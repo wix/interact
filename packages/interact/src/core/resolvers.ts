@@ -25,6 +25,7 @@ const TIME_TRIGGER_TO_DEFAULT_TYPE: Map<TriggerType, TimeAnimationTriggerType> =
   ['click', 'alternate'],
   ['activate', 'alternate'],
   ['interest', 'alternate'],
+  ['scrollState', 'alternate'],
 ]);
 
 // whether CSS has rules for the effect - a customEffect plays at runtime only, but falls back its list entries
@@ -93,13 +94,14 @@ export function resolveEffectForCSS(
     return null;
   }
 
-  const interactionMediaConditions = interactionConditions.filter(
-    (condition: string) => configConditions[condition].type === 'media',
-  );
+  const interactionCSSConditions = interactionConditions.filter((condition: string) => {
+    const type = configConditions[condition]?.type;
+    return type === 'media' || type === 'container';
+  });
 
   conditions = [
     ...new Set(
-      [...(conditions || []), ...interactionMediaConditions].filter(
+      [...(conditions || []), ...interactionCSSConditions].filter(
         (condition: string) => configConditions[condition],
       ),
     ),
@@ -180,13 +182,14 @@ export function resolveSequenceForCSS(
     triggerType = TIME_TRIGGER_TO_DEFAULT_TYPE.get(trigger)!;
   }
 
-  const interactionMediaConditions = interactionConditions.filter(
-    (condition: string) => configConditions[condition].type === 'media',
-  );
+  const interactionCSSConditions = interactionConditions.filter((condition: string) => {
+    const type = configConditions[condition]?.type;
+    return type === 'media' || type === 'container';
+  });
 
   conditions = [
     ...new Set(
-      [...(conditions || []), ...interactionMediaConditions].filter(
+      [...(conditions || []), ...interactionCSSConditions].filter(
         (condition: string) => configConditions[condition],
       ),
     ),

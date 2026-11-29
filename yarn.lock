@@ -1431,7 +1431,7 @@ __metadata:
     "@vitest/coverage-v8": "npm:^4.0.14"
     "@wix/motion": "npm:^2.2.3"
     fastdom: "npm:^1.0.12"
-    fizban: "npm:^0.7.2"
+    fizban: "portal:/Users/Yehonatand/dev/fizban"
     jsdom: "npm:^24.0.0"
     kuliso: "npm:^0.4.13"
     react: "npm:^18.3.1"
@@ -2726,12 +2726,11 @@ __metadata:
   languageName: node
   linkType: hard
 
-"fizban@npm:^0.7.2":
-  version: 0.7.2
-  resolution: "fizban@npm:0.7.2"
-  checksum: 10/ff7f96df55968bdccc132dec82de4aa2edfe87e92a6b3f19e0b8e8ef8e37f7d83617939bc643d38b57beb18e4b3e53765f497508c96aba6b8f037a000765ab77
+"fizban@portal:/Users/Yehonatand/dev/fizban::locator=%40wix%2Finteract%40workspace%3Apackages%2Finteract":
+  version: 0.0.0-use.local
+  resolution: "fizban@portal:/Users/Yehonatand/dev/fizban::locator=%40wix%2Finteract%40workspace%3Apackages%2Finteract"
   languageName: node
-  linkType: hard
+  linkType: soft
 
 "flat-cache@npm:^4.0.0":
   version: 4.0.1

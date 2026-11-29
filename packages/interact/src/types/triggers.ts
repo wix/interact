@@ -1,8 +1,12 @@
-import type { RangeOffset } from '@wix/motion';
+import type { LengthPercentage, RangeOffset } from '@wix/motion';
 
-export type { RangeOffset };
+export type { LengthPercentage, RangeOffset };
 
 export type PointerMoveAxis = 'x' | 'y';
+
+export type ScrollDirection = 'end' | 'start';
+export type ScrollStateAxis = 'y' | 'x';
+export type ScrollStateScroller = 'root' | 'self' | 'nearest';
 
 export type TriggerType =
   | 'hover'
@@ -12,7 +16,8 @@ export type TriggerType =
   | 'viewProgress'
   | 'pointerMove'
   | 'activate'
-  | 'interest';
+  | 'interest'
+  | 'scrollState';
 
 export type EventTriggerKind = 'toggle' | 'enterLeave';
 export type EventTriggerConfigToggle = readonly string[] | string[];
@@ -42,4 +47,16 @@ export type AnimationEndParams = {
   effectId: string;
 };
 
-export type TriggerParams = ViewEnterParams | PointerMoveParams | AnimationEndParams;
+export type ScrollStateParams = {
+  /** A number is pixels */
+  offset?: number | LengthPercentage;
+  direction?: ScrollDirection;
+  axis?: ScrollStateAxis;
+  scroller?: ScrollStateScroller;
+};
+
+export type TriggerParams =
+  | ViewEnterParams
+  | PointerMoveParams
+  | AnimationEndParams
+  | ScrollStateParams;

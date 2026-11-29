@@ -49,4 +49,9 @@ export default {
     add: withEventTriggerConfig('interest'),
     remove: eventTrigger.remove,
   },
+  // Placeholder until Phase 4 implements src/handlers/scrollState.ts
+  scrollState: {
+    add: () => {},
+    remove: () => {},
+  },
 } as TriggerHandlerMap<TriggerType>;
