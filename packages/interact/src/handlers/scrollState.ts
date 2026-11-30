@@ -70,7 +70,7 @@ function hasScrollTimeline(): boolean {
 }
 
 function canUseSentinel(scrollerEl: HTMLElement | null): boolean {
-  // a scroller other than the root is reached through a named timeline scoped to :root
+  // a scroller other than the root is reached through a named timeline scoped to body
   return hasScrollTimeline() && (!scrollerEl || !!supportsTimelineScope);
 }
 
@@ -179,14 +179,18 @@ function renderSentinelStyle() {
 
   timelinesByScroller.forEach((timelines, scrollerEl) => {
     const declarations = timelines.map(({ name, axis }) => `${name} ${getAxisCss(axis)}`);
-    names.push(...timelines.map(({ name }) => name));
+    // the sentinels are in body, so a body scroller's timelines reach them unscoped
+    if (scrollerEl !== document.body) {
+      names.push(...timelines.map(({ name }) => name));
+    }
     rules.push(
       `[${SCROLL_TIMELINE_ATTR}="${getScrollerId(scrollerEl)}"] { scroll-timeline: ${declarations.join(', ')}; }`,
     );
   });
 
+  // scoped on body, the sentinels' parent, since generate() owns `:root { timeline-scope }`
   if (names.length) {
-    rules.push(`:root { timeline-scope: ${names.join(', ')}; }`);
+    rules.push(`body { timeline-scope: ${names.join(', ')}; }`);
   }
 
   if (!sentinelStyleEl) {

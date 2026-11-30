@@ -255,7 +255,7 @@ describe('scrollState handler', () => {
       expect(getSentinels()).toHaveLength(0);
     });
 
-    it('reaches a self scroller through a named timeline scoped to :root', () => {
+    it('reaches a self scroller through a named timeline scoped to body', () => {
       add(stateEffect, { offset: 80, scroller: 'self' });
 
       const id = source.getAttribute('data-interact-scroll-timeline');
@@ -266,7 +266,28 @@ describe('scrollState handler', () => {
       expect(getSentinelStyle()).toContain(
         `[data-interact-scroll-timeline="${id}"] { scroll-timeline: --intrct-tl-${id}-y block; }`,
       );
-      expect(getSentinelStyle()).toContain(`:root { timeline-scope: --intrct-tl-${id}-y; }`);
+      expect(getSentinelStyle()).toContain(`body { timeline-scope: --intrct-tl-${id}-y; }`);
+      // generate() owns :root's timeline-scope
+      expect(getSentinelStyle()).not.toContain(':root');
+    });
+
+    it("doesn't scope a body scroller's timeline, which reaches the sentinels unscoped", () => {
+      scrollStateHandler.add(
+        document.body,
+        target,
+        stateEffect,
+        { offset: 80, scroller: 'self' },
+        {
+          targetController,
+        },
+      );
+
+      const id = document.body.getAttribute('data-interact-scroll-timeline');
+
+      expect(getSentinelStyle()).toContain(`scroll-timeline: --intrct-tl-${id}-y block;`);
+      expect(getSentinelStyle()).not.toContain('timeline-scope');
+
+      scrollStateHandler.remove(document.body);
     });
 
     it('merges both axes of one scroller into one scroll-timeline declaration', () => {
