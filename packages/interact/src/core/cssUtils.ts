@@ -102,13 +102,22 @@ export function keyframesToCSS(name: string, keyframes: Keyframe[]): string {
 }
 
 export function CSSRuleToString(rule: CSSRuleData): string {
-  const { key, childSelector, declarations, media, states, selectorCondition, selectorSuffix } =
-    rule;
+  const {
+    key,
+    childSelector,
+    declarations,
+    media,
+    states,
+    selectorCondition,
+    selectorSuffix,
+    container,
+    supports,
+  } = rule;
   if (!declarations.length) {
     return '';
   }
 
-  let selector = `[data-interact-key="${key}"]`;
+  let selector = rule.selector ?? `[data-interact-key="${key}"]`;
 
   // maybe nesting is simpler? - no need for `:is` only adding `&` before every option
   if (states && states.length) {
@@ -136,7 +145,14 @@ export function CSSRuleToString(rule: CSSRuleData): string {
   const declarationsStr = declarations
     .map(({ name, value, important }) => `${name}: ${value}${important ? ' !important' : ''};`)
     .join('\n  ');
-  const cssRule = `${selector} {\n  ${declarationsStr}\n}`;
+  let cssRule = `${selector} {\n  ${declarationsStr}\n}`;
+
+  if (container) {
+    cssRule = `@container ${container} {\n${cssRule}\n}`;
+  }
+  if (supports) {
+    cssRule = `@supports ${supports} {\n${cssRule}\n}`;
+  }
 
   return media ? `@media ${media} {\n${cssRule}\n}` : cssRule;
 }
@@ -280,7 +296,7 @@ export function buildSequenceListsRule(
 }
 
 export function buildListsRule(
-  targets: { key: string; childSelector?: string }[],
+  targets: { key: string; selector?: string; childSelector?: string }[],
   animationLength: number,
   transitionLength: number,
   timelineLength: number = 0,
@@ -320,12 +336,20 @@ export function buildListsRule(
 
   const joinedSelector = targets
     .map(
-      ({ key, childSelector }) =>
-        `[data-interact-key="${key}"]${childSelector ? ` ${childSelector}` : ''}`,
+      ({ key, selector, childSelector }) =>
+        `${selector ?? `[data-interact-key="${key}"]`}${childSelector ? ` ${childSelector}` : ''}`,
     )
     .join(', ');
 
   return `${joinedSelector} {\n${declarations.map(({ name, value }) => `  ${name}: ${value};`).join('\n')}\n}`;
+}
+
+// the property a scrollState threshold sets to 1 past its offset, inherited so the host's descendants can
+// query it with an unnamed style query
+export function buildScrollStateAtPropertyRules(names: Iterable<string>): string[] {
+  return [...names].map(
+    (name) => `@property --${name} { syntax: "<integer>"; inherits: true; initial-value: 0; }`,
+  );
 }
 
 export function buildTimelineScopeRule(names: string[], configIndex?: number): string {

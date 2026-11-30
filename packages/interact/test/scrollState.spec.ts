@@ -317,6 +317,163 @@ describe('scrollState handler', () => {
     });
   });
 
+  describe('CSS from generate()', () => {
+    let hostAnimations: Map<Element, string>;
+    let supportsScrolled: boolean;
+
+    beforeEach(() => {
+      hostAnimations = new Map();
+      supportsScrolled = true;
+
+      const getComputedStyle = window.getComputedStyle.bind(window);
+      vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+        const style = getComputedStyle(element, pseudo);
+        const isProbe = element.hasAttribute('data-intrct-probe');
+
+        return new Proxy(style, {
+          get(target, prop) {
+            if (prop === 'animationName') return hostAnimations.get(element) ?? 'none';
+            if (prop === 'getPropertyValue') {
+              return (name: string) =>
+                isProbe && name === '--intrct-probe' && supportsScrolled
+                  ? '1'
+                  : target.getPropertyValue(name);
+            }
+            return Reflect.get(target, prop);
+          },
+        });
+      });
+    });
+
+    afterEach(() => {
+      vi.mocked(window.getComputedStyle).mockRestore();
+    });
+
+    it('leaves a Form 1 state to CSS when its threshold runs on :root', () => {
+      hostAnimations.set(document.documentElement, 'other, intrct-scrl-root-y-80px');
+
+      add(stateEffect, { offset: 80 });
+
+      expect(getSentinels()).toHaveLength(0);
+      expect(targetController.toggleEffect).not.toHaveBeenCalled();
+    });
+
+    it('runs JS when the CSS is not on the page, or is for another threshold', () => {
+      hostAnimations.set(document.documentElement, 'intrct-scrl-root-y-120px');
+
+      add(stateEffect, { offset: 80 });
+
+      expect(getSentinels()).toHaveLength(1);
+    });
+
+    it('runs JS without scroll timelines, since the CSS is gated on them', () => {
+      hostAnimations.set(document.documentElement, 'intrct-scrl-root-y-80px');
+      cssSupports.mockReturnValue(false);
+
+      add(stateEffect, { offset: 80 });
+      scrollStateHandler.remove(source);
+
+      expect(cssSupports).toHaveBeenCalledWith(
+        '(animation-timeline: scroll()) and (animation-range: 0% 100%)',
+      );
+      expect(getSentinels()).toHaveLength(0);
+      // the listener path instead, which the scroll listener tests cover
+    });
+
+    it('runs JS for a target CSS cannot reach: the host itself, or outside it', () => {
+      hostAnimations.set(source, 'intrct-scrl-self-y-0px');
+
+      scrollStateHandler.add(
+        source,
+        source,
+        stateEffect,
+        { scroller: 'self' },
+        { targetController },
+      );
+      const outside = document.createElement('div');
+      document.body.appendChild(outside);
+      scrollStateHandler.add(
+        source,
+        outside,
+        stateEffect,
+        { scroller: 'self' },
+        { targetController },
+      );
+
+      expect(getSentinels()).toHaveLength(1);
+      scrollStateHandler.remove(outside);
+    });
+
+    it('leaves a self scroller state to CSS for a descendant target', () => {
+      hostAnimations.set(source, 'intrct-scrl-self-y-0px');
+
+      add(stateEffect, { scroller: 'self' });
+
+      expect(getSentinels()).toHaveLength(0);
+      expect(targetController.toggleEffect).not.toHaveBeenCalled();
+    });
+
+    describe('Form 2', () => {
+      const scrollTo = async (position: number) => {
+        await new Promise((resolve) => setTimeout(resolve));
+        document.documentElement.scrollTop = position;
+        Object.defineProperty(window, 'scrollY', { value: position, configurable: true });
+        window.dispatchEvent(new Event('scroll'));
+        flushFrames();
+      };
+
+      beforeEach(() => {
+        Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+        vi.stubGlobal('innerHeight', 500);
+        vi.stubGlobal('innerWidth', 1000);
+        hostAnimations.set(document.documentElement, 'intrct-scrl-root-y-80px');
+        hostAnimations.set(source, 'intrct-scrl-nearest-y-80px');
+      });
+
+      it('leaves the state to CSS where scroll-state(scrolled) is supported', async () => {
+        add(stateEffect, { offset: 80, direction: 'end' });
+        await scrollTo(200);
+
+        expect(targetController.toggleEffect).not.toHaveBeenCalled();
+        // the support probe is removed
+        expect(document.querySelector('[data-intrct-probe]')).toBeNull();
+      });
+
+      it('runs JS without scroll-state(scrolled)', async () => {
+        supportsScrolled = false;
+
+        add(stateEffect, { offset: 80, direction: 'end' });
+        await scrollTo(200);
+
+        expect(targetController.toggleEffect).toHaveBeenCalledWith(
+          'header-hidden',
+          'add',
+          undefined,
+        );
+      });
+
+      it('always runs JS on a nearest scroller, which CSS cannot select', async () => {
+        add(stateEffect, { offset: 80, direction: 'end', scroller: 'nearest' });
+        await scrollTo(200);
+
+        expect(targetController.toggleEffect).toHaveBeenCalledWith(
+          'header-hidden',
+          'add',
+          undefined,
+        );
+      });
+    });
+
+    it('runs JS for one-way states and TimeEffects', () => {
+      hostAnimations.set(document.documentElement, 'intrct-scrl-root-y-0px');
+
+      add({ ...stateEffect, stateAction: 'add' });
+      add(timeEffect);
+
+      expect(getSentinels()).toHaveLength(1);
+    });
+  });
+
   describe('scroll listener', () => {
     const setWindowScroll = (name: 'scrollY' | 'scrollX', position: number) =>
       Object.defineProperty(window, name, { value: position, configurable: true });

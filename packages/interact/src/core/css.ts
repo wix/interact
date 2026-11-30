@@ -9,6 +9,7 @@ import type {
   InteractPluginStyles,
   GenerateOptions,
   ReducedMotionPolicy,
+  ScrollStateParams,
 } from '../types';
 import { PLUGIN_FIELD_PREFIX } from '../types';
 import {
@@ -33,10 +34,21 @@ import {
   getCustomPropName,
   buildSequenceListsRule,
   buildTimelineScopeRule,
+  buildScrollStateAtPropertyRules,
   LIST_KINDS,
   listKind,
 } from './cssUtils';
 import type { ListKind, ListSlots } from './cssUtils';
+import {
+  SCROLL_TIMELINE_SUPPORTS,
+  ROOT_SCROLL_CONTAINER,
+  SCROLLER_SCROLL_CONTAINER,
+  getAxisCss,
+  getOffsetCss,
+  getScrollStateName,
+  getScrollStateRange,
+  getScrolledQuery,
+} from './scrollState';
 import { effectToAnimationOptions } from '../handlers/utilities';
 import {
   getCSSAnimation,
@@ -66,6 +78,8 @@ const NO_SLOTS: SlotUsage = { animation: false, transition: false, timeline: fal
 type KeyframeSlotMember = { slotKey: string; getNames: (suffix?: string) => string[] };
 type TargetContext = {
   key: string;
+  // replaces the `[data-interact-key]` selector of `key`, for `:root`
+  selector?: string;
   childSelector?: string;
   partSelectors: Set<string>;
   assigned: Set<string>;
@@ -85,6 +99,11 @@ type GenerateContext = {
   keyframeSlots: Map<string, string>;
   // view timelines whose targets may be outside their source's subtree
   scopedTimelines: string[];
+  // the scrollState thresholds' properties, and the hosts already setting each (`<host hash>|<name>`)
+  scrollStateNames: Set<string>;
+  scrollStateHosts: Set<string>;
+  // the container condition of the scrollState interaction being parsed, under which its states apply
+  scrollStateQuery?: string;
   // only collecting the effects' list entries for getKeyframeSlots, without generating CSS
   collectSlots: boolean;
   useFirstChild: boolean;
@@ -94,7 +113,11 @@ type GenerateContext = {
   configIndex?: number;
 };
 
-function createTargetContext(key: string, childSelector?: string): TargetContext {
+function createTargetContext(
+  key: string,
+  childSelector?: string,
+  selector?: string,
+): TargetContext {
   const createListCounters = (): ListCounters => ({
     listIndex: 0,
     slotCursor: 0,
@@ -105,6 +128,7 @@ function createTargetContext(key: string, childSelector?: string): TargetContext
 
   return {
     key,
+    selector,
     childSelector,
     partSelectors: new Set<string>(),
     assigned: new Set<string>(),
@@ -252,6 +276,108 @@ function triggerToCSS(
         value: `--${triggerId}`,
       },
     ],
+  };
+}
+
+function hasToggledState(effect: ResolvedEffect): boolean {
+  return (effect.variants || [effect]).some(
+    (variant) =>
+      getEffectListKind(variant) === 'transition' &&
+      ((variant as { stateAction?: string }).stateAction ?? 'toggle') === 'toggle',
+  );
+}
+
+/**
+ * A scrollState threshold in CSS: a scroll-driven animation on its host (`:root` for the root scroller, the
+ * source for self / nearest) sets the threshold's inherited property to 1 while past the offset, and its
+ * states apply under a style query of it. Form 2 also queries the scroller's last scroll direction, on a
+ * scroll-state container. Descendants of the host only, since a container query can't match its container.
+ *
+ * @returns the host's rules, and the container condition of the states, unless only the runtime can do it
+ */
+function scrollStateToCSS(
+  ctx: GenerateContext,
+  interaction: Interaction,
+): { rules: CSSRuleData[]; query?: string } {
+  const {
+    offset,
+    direction,
+    axis = 'y',
+    scroller = 'root',
+  } = (interaction.params || {}) as ScrollStateParams;
+
+  // the scroll-state container must be the scroller, which CSS can't select for nearest
+  if (direction && scroller === 'nearest') {
+    return { rules: [] };
+  }
+
+  const offsetCss = getOffsetCss(offset);
+  const name = getScrollStateName(scroller, axis, offsetCss);
+  const isRoot = scroller === 'root';
+  const hostHash = isRoot ? ':root' : getElementHash(interaction);
+  const host =
+    ctx.targetsMap.get(hostHash) ||
+    (isRoot
+      ? createTargetContext('', undefined, ':root')
+      : createTargetContext(
+          interaction.key,
+          getSelector(interaction, {
+            asCombinator: true,
+            useFirstChild: ctx.useFirstChild,
+            addItemFilter: true,
+          }),
+        ));
+  ctx.targetsMap.set(hostHash, host);
+
+  const rules: CSSRuleData[] = [];
+  const hostRule = (declarations: CSSRuleData['declarations']): CSSRuleData => ({
+    key: host.key,
+    selector: host.selector,
+    childSelector: host.childSelector,
+    declarations,
+  });
+
+  if (!ctx.scrollStateHosts.has(`${hostHash}|${name}`)) {
+    ctx.scrollStateHosts.add(`${hostHash}|${name}`);
+    ctx.scrollStateNames.add(name);
+    ctx.keyframesMap.set(name, [
+      { [`--${name}`]: 1, offset: 0 },
+      { [`--${name}`]: 1, offset: 1 },
+    ]);
+
+    const customProps = getCustomProps(host, NO_SLOTS, ctx.configIndex);
+    const declarations = [
+      { name: customProps.animation, value: `${name} auto linear` },
+      {
+        name: customProps['animation-timeline'],
+        value: `scroll(${scroller} ${getAxisCss(axis)})`,
+      },
+      { name: customProps['animation-range'], value: getScrollStateRange(offsetCss) },
+    ];
+    rules.push({ ...hostRule(declarations), supports: SCROLL_TIMELINE_SUPPORTS });
+    declarations.forEach(({ name: prop }) => host.assigned.add(prop));
+
+    // an entry of its own, so it never cascades with the interaction's effects on the host
+    endEffect(host, { animation: true, transition: false, timeline: false }, NO_SLOTS);
+    endInteraction(host);
+  }
+
+  const styleQuery = `style(--${name}: 1)`;
+
+  if (!direction) {
+    // the host's descendants inherit the property, so the nearest style container has it
+    return { rules, query: styleQuery };
+  }
+
+  const containerName = isRoot ? ROOT_SCROLL_CONTAINER : SCROLLER_SCROLL_CONTAINER;
+  if (!ctx.scrollStateHosts.has(`${hostHash}|container`)) {
+    ctx.scrollStateHosts.add(`${hostHash}|container`);
+    rules.push(hostRule([{ name: 'container', value: `${containerName} / scroll-state` }]));
+  }
+
+  return {
+    rules,
+    query: `${containerName} ${styleQuery} and ${getScrolledQuery(axis, direction)}`,
   };
 }
 
@@ -441,6 +567,21 @@ function effectToCSS(
       states: [effectId],
       declarations: properties,
     });
+
+    // a scrollState trigger also applies a toggled state in CSS, while its threshold's property is set.
+    // The state rule above stays for the runtime, where this CSS can't apply.
+    const stateAction = (effect as { stateAction?: string }).stateAction ?? 'toggle';
+    if (ctx.scrollStateQuery && stateAction === 'toggle') {
+      rules.push({
+        key,
+        media,
+        selectorCondition,
+        childSelector,
+        declarations: properties,
+        container: ctx.scrollStateQuery,
+        supports: SCROLL_TIMELINE_SUPPORTS,
+      });
+    }
   } else {
     if (isInstantEntrance) {
       rules.push({
@@ -651,9 +792,16 @@ function parseInteraction(
     })
     .filter((effect) => effect !== null);
 
+  if (trigger === 'scrollState' && resolvedEffects.some(hasToggledState)) {
+    const scrollState = scrollStateToCSS(ctx, interaction);
+    cssRules.push(...scrollState.rules);
+    ctx.scrollStateQuery = scrollState.query;
+  }
+
   cssRules.push(
     ...resolvedEffects.flatMap((effect) => parseEffect(ctx, effect, motionTrigger, visited)),
   );
+  ctx.scrollStateQuery = undefined;
 
   const resolvedSequences = sequences
     .map((sequence, seqIndex) =>
@@ -716,6 +864,8 @@ function parseConfig(
       ? new Map()
       : getKeyframeSlots(config, { configIndex, forceReducedMotion, reducedMotionPolicy }),
     scopedTimelines: [],
+    scrollStateNames: new Set<string>(),
+    scrollStateHosts: new Set<string>(),
     collectSlots,
     useFirstChild,
     forceReducedMotion,
@@ -823,6 +973,7 @@ export function _generate(
     timelineLength,
     ctx.configIndex,
   );
+  atProperty.push(...buildScrollStateAtPropertyRules(ctx.scrollStateNames));
 
   // trigger names are unique in a config (and across configs given their configIndex),
   // and a target inside its source still resolves the source's timeline first

@@ -1,4 +1,3 @@
-import { getCssUnits } from '@wix/motion';
 import { Scroll, resolveScrollSource } from 'fizban';
 import type {
   TimeEffect,
@@ -11,11 +10,21 @@ import type {
 } from '../types';
 import { addHandlerToMap, removeElementFromHandlerMap } from './utilities';
 import { createTimeEffectHandler, createTransitionHandler } from './effectHandlers';
+import {
+  SCROLL_TIMELINE_SUPPORTS,
+  getAxisCss,
+  getOffsetCss,
+  getScrollStateName,
+  getScrollStateRange,
+} from '../core/scrollState';
 
 /*
  * The scrollState trigger is active while the scroller is scrolled past `offset` (Form 1), or past
  * `offset` and last scrolled toward `direction` (Form 2). Each threshold crossing feeds the shared
  * effect handlers as an enter or a leave event.
+ *
+ * Tier 1 (StateEffects): when the CSS that generate() writes for the threshold is on the page and the browser
+ * supports it, CSS applies the state and no JS runs.
  *
  * Tier 2 (Form 1, scroll-timeline browsers): a hidden sentinel element runs an empty scroll-driven
  * CSS animation that is active only past the offset, so `animationstart` / `animationend` report
@@ -49,17 +58,66 @@ function registerOptionsGetter(getter: () => Partial<scrollConfig>) {
 
 let supportsScrollTimeline: boolean | undefined;
 let supportsTimelineScope: boolean | undefined;
+let supportsScrolledQuery: boolean | undefined;
 
-function canUseSentinel(scrollerEl: HTMLElement | null): boolean {
+function hasScrollTimeline(): boolean {
   if (supportsScrollTimeline === undefined) {
-    supportsScrollTimeline = !!window.CSS?.supports?.(
-      '(animation-timeline: scroll()) and (animation-range: 0% 100%)',
-    );
+    supportsScrollTimeline = !!window.CSS?.supports?.(SCROLL_TIMELINE_SUPPORTS);
     supportsTimelineScope = !!window.CSS?.supports?.('timeline-scope: --x');
   }
 
+  return supportsScrollTimeline;
+}
+
+function canUseSentinel(scrollerEl: HTMLElement | null): boolean {
   // a scroller other than the root is reached through a named timeline scoped to :root
-  return supportsScrollTimeline && (!scrollerEl || !!supportsTimelineScope);
+  return hasScrollTimeline() && (!scrollerEl || !!supportsTimelineScope);
+}
+
+/**
+ * Whether container queries support `scroll-state(scrolled: …)`, which CSS.supports() can't tell. An unknown
+ * feature makes a query unknown, which fails it, so only a supporting browser matches the tautology.
+ */
+function hasScrolledQuery(): boolean {
+  if (supportsScrolledQuery === undefined) {
+    const query = 'scroll-state(scrolled: block-end)';
+    const container = document.createElement('div');
+    const probe = document.createElement('div');
+    const style = document.createElement('style');
+
+    container.style.container = '--intrct-probe / scroll-state';
+    style.textContent = `@container --intrct-probe ${query} or (not ${query}) { [data-intrct-probe] { --intrct-probe: 1; } }`;
+    probe.setAttribute('data-intrct-probe', '');
+    container.appendChild(probe);
+    document.head.appendChild(style);
+    document.body.appendChild(container);
+
+    supportsScrolledQuery =
+      getComputedStyle(probe).getPropertyValue('--intrct-probe').trim() === '1';
+
+    container.remove();
+    style.remove();
+  }
+
+  return supportsScrolledQuery;
+}
+
+/**
+ * Whether the CSS that generate() writes applies the trigger's state to the target, so no JS is needed: it's
+ * on the page when the threshold's animation runs on its host (see scrollStateToCSS in core/css.ts), and it
+ * reaches only the host's descendants.
+ */
+function isAppliedByCSS(source: HTMLElement, target: HTMLElement, params: ScrollStateParams) {
+  const scroller = params.scroller || 'root';
+  // the scroll-state container must be the scroller, which CSS can't select for nearest
+  if (params.direction && scroller === 'nearest') return false;
+
+  const host = scroller === 'root' ? document.documentElement : source;
+  if (host === target || !host.contains(target)) return false;
+  if (!hasScrollTimeline() || (params.direction && !hasScrolledQuery())) return false;
+
+  const name = getScrollStateName(scroller, params.axis || 'y', getOffsetCss(params.offset));
+  return getComputedStyle(host).animationName.split(/,\s*/).includes(name);
 }
 
 /**
@@ -68,15 +126,6 @@ function canUseSentinel(scrollerEl: HTMLElement | null): boolean {
 function getScrollerElement(source: HTMLElement, scroller: ScrollerType): HTMLElement | null {
   const scrollerEl = resolveScrollSource(scroller, source) as HTMLElement | Window;
   return scrollerEl === window ? null : (scrollerEl as HTMLElement);
-}
-
-function getOffsetCss(offset: ScrollStateParams['offset'] = 0): string {
-  return typeof offset === 'number' ? `${offset}px` : `${offset.value}${getCssUnits(offset.unit)}`;
-}
-
-// past the offset by any amount counts as past it, so scrolled exactly to the offset is not
-function getRangeStart(offsetCss: string): string {
-  return `calc(${offsetCss} + 0.1px)`;
 }
 
 const scrollerIds = new WeakMap<HTMLElement, number>();
@@ -129,9 +178,7 @@ function renderSentinelStyle() {
   const names: string[] = [];
 
   timelinesByScroller.forEach((timelines, scrollerEl) => {
-    const declarations = timelines.map(
-      ({ name, axis }) => `${name} ${axis === 'x' ? 'inline' : 'block'}`,
-    );
+    const declarations = timelines.map(({ name, axis }) => `${name} ${getAxisCss(axis)}`);
     names.push(...timelines.map(({ name }) => name));
     rules.push(
       `[${SCROLL_TIMELINE_ATTR}="${getScrollerId(scrollerEl)}"] { scroll-timeline: ${declarations.join(', ')}; }`,
@@ -159,7 +206,7 @@ function createSentinel(
 ): Sentinel {
   const element = document.createElement('div');
   const sentinel: Sentinel = { element, isActive: false, listeners: new Set() };
-  let timelineCss = `scroll(root ${axis === 'x' ? 'inline' : 'block'})`;
+  let timelineCss = `scroll(root ${getAxisCss(axis)})`;
 
   if (scrollerEl) {
     const id = getScrollerId(scrollerEl);
@@ -168,17 +215,14 @@ function createSentinel(
     scrollerEl.setAttribute(SCROLL_TIMELINE_ATTR, String(id));
   }
 
-  // Scroll progress is clamped to [0%, 100%], so the after phase is unreachable: at or below the
-  // offset is "before", past it is "active". If the scroll range shrinks to the offset or below,
-  // the animation goes idle and fires animationcancel.
-  const rangeEnd = `max(calc(${offsetCss} + 1px), calc(100% + 1px))`;
+  // active only past the offset, and idle (firing animationcancel) if the scroll range shrinks to it
 
   element.setAttribute('aria-hidden', 'true');
   element.setAttribute(
     'style',
     SENTINEL_STYLE +
       `animation-name:${SENTINEL_KEYFRAMES};animation-duration:auto;animation-fill-mode:none;` +
-      `animation-timeline:${timelineCss};animation-range:${getRangeStart(offsetCss)} ${rangeEnd};`,
+      `animation-timeline:${timelineCss};animation-range:${getScrollStateRange(offsetCss)};`,
   );
 
   const setActive = (isActive: boolean) => (event: Event) => {
@@ -367,6 +411,12 @@ function addScrollStateHandler(
   let once = false;
 
   if (isTransition) {
+    const stateAction = (effect as StateEffect).stateAction ?? 'toggle';
+    // generate() writes only toggled states, since CSS can't hold a one-way change
+    if (stateAction === 'toggle' && isAppliedByCSS(source, target, params)) {
+      return;
+    }
+
     handler = createTransitionHandler(
       target,
       targetController!,

@@ -48,12 +48,18 @@ export type ListPropertyName =
 
 export type CSSRuleData = {
   key: string;
+  // replaces the `[data-interact-key]` selector of `key`, e.g. for `:root`
+  selector?: string;
   childSelector?: string;
   declarations: { name: string; value: string | number; important?: boolean }[];
   media?: string;
   states?: string[];
   selectorCondition?: string;
   selectorSuffix?: string;
+  // a container condition (`@container <container>`), inside `supports`
+  container?: string;
+  // a supports condition (`@supports <supports>`), inside `media`
+  supports?: string;
 };
 
 // an effect merged with its definition, as resolved for CSS
