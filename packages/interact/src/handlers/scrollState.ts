@@ -1,4 +1,5 @@
 import { getCssUnits } from '@wix/motion';
+import { Scroll, resolveScrollSource } from 'fizban';
 import type {
   TimeEffect,
   StateEffect,
@@ -21,9 +22,9 @@ import { createTimeEffectHandler, createTransitionHandler } from './effectHandle
  * the crossings without a scroll listener. The sentinel is a separate element so its `animation`
  * never overrides the page's own animations on the scroller.
  *
- * Tier 3 (Form 2, or no scroll timelines): one passive scroll listener per scroller. The offset is
- * sampled from a ScrollTimeline where one exists, so every CSS unit works, and resolved to pixels
- * otherwise.
+ * Tier 3 (Form 2, or no scroll timelines): one fizban Scroll controller per scroller and axis, with
+ * a scene per offset. fizban resolves the offset units, re-resolves them on resize, and reports the
+ * scroll direction through the scene's velocity.
  */
 
 type Axis = NonNullable<ScrollStateParams['axis']>;
@@ -40,6 +41,11 @@ const SENTINEL_STYLE =
 const SCROLL_TIMELINE_ATTR = 'data-interact-scroll-timeline';
 
 const handlerMap = new WeakMap() as HandlerObjectMap;
+let scrollOptionsGetter: () => Partial<scrollConfig> = () => ({});
+
+function registerOptionsGetter(getter: () => Partial<scrollConfig>) {
+  scrollOptionsGetter = getter;
+}
 
 let supportsScrollTimeline: boolean | undefined;
 let supportsTimelineScope: boolean | undefined;
@@ -56,37 +62,12 @@ function canUseSentinel(scrollerEl: HTMLElement | null): boolean {
   return supportsScrollTimeline && (!scrollerEl || !!supportsTimelineScope);
 }
 
-function isScrollContainer(overflow: string): boolean {
-  return overflow !== 'visible' && overflow !== 'clip';
-}
-
 /**
  * The element whose scroll position drives the trigger, or null for the root scroller.
  */
 function getScrollerElement(source: HTMLElement, scroller: ScrollerType): HTMLElement | null {
-  if (scroller === 'self') {
-    return source;
-  }
-
-  if (scroller === 'nearest') {
-    const { body, documentElement } = document;
-
-    for (let el = source.parentElement; el && el !== body && el !== documentElement; ) {
-      const { overflowX, overflowY } = getComputedStyle(el);
-
-      if (isScrollContainer(overflowX) || isScrollContainer(overflowY)) {
-        return el;
-      }
-
-      el = el.parentElement;
-    }
-  }
-
-  return null;
-}
-
-function getRootScrollingElement(): HTMLElement {
-  return (document.scrollingElement || document.documentElement) as HTMLElement;
+  const scrollerEl = resolveScrollSource(scroller, source) as HTMLElement | Window;
+  return scrollerEl === window ? null : (scrollerEl as HTMLElement);
 }
 
 function getOffsetCss(offset: ScrollStateParams['offset'] = 0): string {
@@ -257,166 +238,62 @@ function subscribeSentinel(
 }
 
 /*
- * Tier 3: passive scroll listener
+ * Tier 3: fizban scroll controller
  */
 
-type ScrollSource = {
-  element: HTMLElement;
-  axis: Axis;
-  position: number;
-  maxPosition: number;
-  // sign of the last non-zero scroll delta, latched while idle
-  direction: -1 | 0 | 1;
+type Threshold = {
+  offset: ScrollStateParams['offset'];
+  isPast: boolean;
   subscribers: Set<() => void>;
-  destroy: () => void;
+};
+
+type ScrollSource = {
+  scrollerEl: HTMLElement | null;
+  axis: Axis;
+  // sign of the last non-zero scroll velocity, latched while idle
+  direction: -1 | 0 | 1;
+  thresholds: Map<string, Threshold>;
+  scroll?: InstanceType<typeof Scroll>;
 };
 
 const scrollSources = new Map<string, ScrollSource>();
 
-function measure(source: ScrollSource) {
-  const { element, axis } = source;
-  // in RTL scrollLeft is ≤ 0, so measure from the inline start
-  const position = axis === 'x' ? Math.abs(element.scrollLeft) : element.scrollTop;
-  const maxPosition =
-    axis === 'x'
-      ? element.scrollWidth - element.clientWidth
-      : element.scrollHeight - element.clientHeight;
-  // clamping drops overscroll, so a rubber-band bounce doesn't flip the direction
-  const clamped = Math.min(Math.max(position, 0), Math.max(maxPosition, 0));
-  const delta = clamped - source.position;
-
-  if (delta) {
-    source.direction = delta > 0 ? 1 : -1;
-  }
-
-  source.position = clamped;
-  source.maxPosition = maxPosition;
-}
-
-function subscribeScroll(
-  scrollerEl: HTMLElement | null,
-  axis: Axis,
-  update: (source: ScrollSource) => void,
-): () => void {
-  const key = getScrollerKey(scrollerEl, axis);
-  let source = scrollSources.get(key);
-
-  if (!source) {
-    const controller = new AbortController();
-    let frameId = 0;
-    const created: ScrollSource = {
-      element: scrollerEl || getRootScrollingElement(),
-      axis,
-      position: 0,
-      maxPosition: 0,
-      direction: 0,
-      subscribers: new Set(),
-      destroy: () => {
-        controller.abort();
-        cancelAnimationFrame(frameId);
-      },
-    };
-
-    measure(created);
-    // the initial position is not a scroll, so it sets no direction
-    created.direction = 0;
-
-    (scrollerEl || window).addEventListener(
-      'scroll',
-      () => {
-        if (frameId) return;
-
-        frameId = requestAnimationFrame(() => {
-          frameId = 0;
-          measure(created);
-          created.subscribers.forEach((subscriber) => subscriber());
-        });
-      },
-      { passive: true, signal: controller.signal },
-    );
-
-    source = created;
-    scrollSources.set(key, source);
-  }
-
-  const resolved = source;
-  const subscriber = () => update(resolved);
-
-  resolved.subscribers.add(subscriber);
-  subscriber();
-
-  return () => {
-    if (!resolved.subscribers.delete(subscriber) || resolved.subscribers.size) return;
-
-    resolved.destroy();
-    scrollSources.delete(key);
-  };
-}
-
-function getOffsetPx(offset: ScrollStateParams['offset'] = 0, source: ScrollSource): number {
-  if (typeof offset === 'number') {
-    return offset;
-  }
-
-  const { value, unit } = offset;
-  const { innerWidth, innerHeight } = window;
-
-  switch (unit) {
-    case 'percentage':
-      return (value / 100) * source.maxPosition;
-    case 'vh':
-      return (value / 100) * innerHeight;
-    case 'vw':
-      return (value / 100) * innerWidth;
-    case 'vmin':
-      return (value / 100) * Math.min(innerWidth, innerHeight);
-    case 'vmax':
-      return (value / 100) * Math.max(innerWidth, innerHeight);
-    case 'rem':
-      return value * parseFloat(getComputedStyle(document.documentElement).fontSize);
-    case 'em':
-      return value * parseFloat(getComputedStyle(source.element).fontSize);
-    default:
-      return value;
-  }
-}
-
 /**
- * Whether the scroller is past the offset. Samples a ScrollTimeline where one exists, so the
- * offset resolves exactly as in CSS; otherwise resolves it to pixels.
+ * (Re)starts the source's controller with one scene per threshold. A scene is active once the
+ * position is past its offset, since fizban's progress is 0 up to and exactly at `start`.
  */
-function createOffsetTest(
-  scrollerEl: HTMLElement | null,
-  axis: Axis,
-  params: ScrollStateParams,
-): { isPast: (source: ScrollSource) => boolean; ready: Promise<unknown>; cleanup?: () => void } {
-  if (!('ScrollTimeline' in window)) {
-    return {
-      isPast: (source) => source.position > getOffsetPx(params.offset, source),
-      ready: Promise.resolve(),
-    };
-  }
+function startScrollSource(source: ScrollSource) {
+  source.scroll?.destroy();
 
-  const ScrollTimelineCtor = (window as any).ScrollTimeline;
-  const animation = new Animation(
-    new KeyframeEffect(null, [], { fill: 'forwards', duration: 'auto' } as KeyframeEffectOptions),
-    new ScrollTimelineCtor({
-      source: scrollerEl || getRootScrollingElement(),
-      axis: axis === 'x' ? 'inline' : 'block',
-    }),
-  );
-  const ranged = animation as Animation & { rangeStart: string; rangeEnd: string };
+  const scenes = [...source.thresholds.values()].map((threshold) => ({
+    start: threshold.offset || 0,
+    duration: 0.01,
+    effect: (_scene: unknown, progress: number, velocity?: number) => {
+      // the start and resize re-ticks have no velocity, so they keep the latched direction
+      if (velocity) {
+        source.direction = velocity > 0 ? 1 : -1;
+      }
 
-  ranged.rangeStart = getRangeStart(getOffsetCss(params.offset));
-  ranged.rangeEnd = '100%';
-  animation.play();
+      threshold.isPast = progress > 0;
+      threshold.subscribers.forEach((subscriber) => subscriber());
+    },
+  }));
 
-  return {
-    // progress is null before the range, which starts just past the offset
-    isPast: () => animation.effect!.getComputedTiming().progress != null,
-    ready: animation.ready,
-    cleanup: () => animation.cancel(),
-  };
+  source.scroll = new Scroll({
+    horizontal: source.axis === 'x',
+    observeViewportResize: true,
+    observeContentResize: true,
+    ...scrollOptionsGetter(),
+    root: source.scrollerEl || window,
+    scenes,
+    // the trigger relies on these: direction comes from velocity, the clamp keeps an overscroll
+    // bounce from flipping it, and a lerp would only delay the crossing
+    velocityActive: true,
+    clampToScrollRange: true,
+    observeViewportEntry: false,
+    transitionActive: false,
+  });
+  source.scroll.start();
 }
 
 function subscribeScrollListener(
@@ -425,24 +302,53 @@ function subscribeScrollListener(
   params: ScrollStateParams,
   listener: StateListener,
 ): () => void {
-  const offsetTest = createOffsetTest(scrollerEl, axis, params);
+  const key = getScrollerKey(scrollerEl, axis);
+  const offsetKey = getOffsetCss(params.offset);
   const wantedDirection = params.direction === 'start' ? -1 : 1;
-  let unsubscribe: (() => void) | undefined;
-  let isCancelled = false;
+  let source = scrollSources.get(key);
 
-  offsetTest.ready.then(() => {
-    if (isCancelled) return;
+  if (!source) {
+    source = { scrollerEl, axis, direction: 0, thresholds: new Map() };
+    scrollSources.set(key, source);
+  }
 
-    unsubscribe = subscribeScroll(scrollerEl, axis, (source) => {
-      const isPast = offsetTest.isPast(source);
-      listener(isPast && (!params.direction || source.direction === wantedDirection));
-    });
-  });
+  const resolved = source;
+  let threshold = resolved.thresholds.get(offsetKey);
+  const isNewThreshold = !threshold;
+
+  if (!threshold) {
+    threshold = { offset: params.offset, isPast: false, subscribers: new Set() };
+    resolved.thresholds.set(offsetKey, threshold);
+  }
+
+  const resolvedThreshold = threshold;
+  const subscriber = () =>
+    listener(
+      resolvedThreshold.isPast && (!params.direction || resolved.direction === wantedDirection),
+    );
+
+  resolvedThreshold.subscribers.add(subscriber);
+
+  if (isNewThreshold) {
+    // starting the controller ticks the current position into every scene
+    startScrollSource(resolved);
+  } else {
+    subscriber();
+  }
 
   return () => {
-    isCancelled = true;
-    unsubscribe?.();
-    offsetTest.cleanup?.();
+    if (!resolvedThreshold.subscribers.delete(subscriber) || resolvedThreshold.subscribers.size) {
+      return;
+    }
+
+    resolved.thresholds.delete(offsetKey);
+
+    if (resolved.thresholds.size) {
+      startScrollSource(resolved);
+    } else {
+      resolved.scroll?.destroy();
+      scrollSources.delete(key);
+    }
   };
 }
 
@@ -532,4 +438,5 @@ function removeScrollStateHandler(element: HTMLElement) {
 export default {
   add: addScrollStateHandler,
   remove: removeScrollStateHandler,
+  registerOptionsGetter,
 };
