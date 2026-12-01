@@ -10,7 +10,7 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
-    "@wix/interact": "^2.8.7",
+    "@wix/interact": "^2.8.8",
     "@wix/motion-presets": "^1.1.0"
   },
   "devDependencies": {
