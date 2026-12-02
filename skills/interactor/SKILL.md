@@ -226,14 +226,15 @@ Then run the semantic checklist below.
 
 ## Trigger → use-case quick reference
 
-| Trigger              | Use for                                                         | Effect type & key field                                         |
-| :------------------- | :-------------------------------------------------------------- | :-------------------------------------------------------------- |
-| `viewEnter`          | Entrance animations when an element scrolls into view           | Time effect; `triggerType` (default `'once'`)                   |
-| `viewProgress`       | Scroll-driven (parallax, reveal, scrub tied to scroll position) | Scrub effect; `rangeStart`/`rangeEnd`                           |
-| `hover` / `interest` | Hover effects (`interest` = hover+focus, accessible)            | Time effect (`triggerType`) **or** State effect (`stateAction`) |
-| `click` / `activate` | Click toggles (`activate` = click+keyboard, accessible)         | Time effect (`triggerType`) **or** State effect (`stateAction`) |
-| `pointerMove`        | Cursor-following / tilt / parallax-on-mouse                     | Scrub effect; `params.hitArea`, `params.axis`                   |
-| `animationEnd`       | Chain one effect after another finishes                         | `params.effectId` of the preceding effect                       |
+| Trigger              | Use for                                                         | Effect type & key field                                                                              |
+| :------------------- | :-------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------- |
+| `viewEnter`          | Entrance animations when an element scrolls into view           | Time effect; `triggerType` (default `'once'`)                                                        |
+| `viewProgress`       | Scroll-driven (parallax, reveal, scrub tied to scroll position) | Scrub effect; `rangeStart`/`rangeEnd`                                                                |
+| `hover` / `interest` | Hover effects (`interest` = hover+focus, accessible)            | Time effect (`triggerType`) **or** State effect (`stateAction`)                                      |
+| `click` / `activate` | Click toggles (`activate` = click+keyboard, accessible)         | Time effect (`triggerType`) **or** State effect (`stateAction`)                                      |
+| `pointerMove`        | Cursor-following / tilt / parallax-on-mouse                     | Scrub effect; `params.hitArea`, `params.axis`                                                        |
+| `scrollState`        | Switch state at a scroll position (compact/hiding header)       | Time effect (`triggerType`) **or** State effect (`stateAction`); `params.offset`, `params.direction` |
+| `animationEnd`       | Chain one effect after another finishes                         | `params.effectId` of the preceding effect                                                            |
 
 Per-trigger deep rules and gotchas → **`references/triggers.md`**. Effect catalog (which preset for which look) → **`references/presets.md`**. Full
 field-by-field schema for every config object → **`references/config-schema.md`**.

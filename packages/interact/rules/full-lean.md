@@ -13,6 +13,7 @@ Declarative configuration-driven interaction library. Binds animations to trigge
   - [hover / click](#hover--click)
   - [viewEnter](#viewenter)
   - [viewProgress](#viewprogress)
+  - [scrollState](#scrollstate)
   - [pointerMove](#pointermove)
   - [animationEnd](#animationend)
 - [Effects](#effects)
@@ -226,6 +227,7 @@ For most use cases, `key` alone is sufficient for both source and target resolut
       - REQUIRED. One of:
         - `'hover' | 'click' | 'activate' | 'interest'`: Pointer interactions (`activate` = click with keyboard Space/Enter; `interest` = hover with focus).
         - `'viewEnter' | 'viewProgress'`: Viewport visibility/progress triggers.
+        - `'scrollState'`: Enter/leave at a scroll position of the page or an element scroller (optionally in a scroll direction).
         - `'animationEnd'`: Fires when a specific effect completes on the source element.
         - `'pointerMove'`: Continuous pointer motion over an area.
     - **params?: TriggerParams**
@@ -235,6 +237,7 @@ For most use cases, `key` alone is sufficient for both source and target resolut
           - `threshold?`: number in [0,1] describing intersection threshold
           - `inset?`: string CSS-style inset for rootMargin/observer geometry
         - viewProgress: No trigger params. Progress is driven by ViewTimeline/scroll scenes. Control the range via `ScrubEffect.rangeStart/rangeEnd` and `namedEffect.range`.
+        - scrollState: `ScrollStateParams` — `offset?`, `direction?`, `axis?`, `scroller?` (see [scrollState](#scrollstate))
         - animationEnd: `AnimationEndParams`
           - `effectId`: string of the effect to wait for completion
           - Usage: Fire when the specified effect (by `effectId`) on the source element finishes, useful for chaining sequences.
@@ -309,6 +312,33 @@ Scroll-driven animations using native `ViewTimeline`, with polyfill where not su
 `viewProgress` has no trigger params. Range configuration (`rangeStart`/`rangeEnd`) is on the effect, not on the trigger.
 
 **CRITICAL:** Replace ALL `overflow: hidden` with `overflow: clip` on every element between the trigger source and the scroll container. `overflow: hidden` creates a new scroll context that breaks ViewTimeline. In Tailwind replace `overflow-hidden` with `overflow-clip`.
+
+### scrollState
+
+Discrete enter/leave trigger driven by a scroller's scroll position — active once the scroll offset passes `offset`, inactive at `offset` or above. With `direction`, it's active only while the last scroll direction also matches, and stays inactive on load until the user scrolls.
+
+```ts
+params: {
+  offset?: number | LengthPercentage; // default 0; a number is pixels; MUST be non-negative
+  direction?: 'end' | 'start';        // 'end' = scrolling down/right
+  axis?: 'y' | 'x';                   // default 'y'
+  scroller?:                          // default 'root'
+    | 'root' | 'self' | 'nearest'
+    | { selector: string; containerName?: string }  // a CSS selector matching the scroller element
+    | { selector?: string; containerName: string }; // a container-name the page already sets on it
+}
+// Playback is set on each effect, like hover:
+effect.triggerType: 'alternate' | 'once' | 'repeat' | 'state'; // TimeEffect, default 'alternate'
+effect.stateAction: 'toggle' | 'add' | 'remove' | 'clear';     // StateEffect, default 'toggle'
+```
+
+**Rules:**
+
+- Prefer the default `scroller: 'root'`. If the page scrolls inside an element instead of the document, use `{ selector }` — both are rendered in static CSS by `generate()`, `'self'` / `'nearest'` aren't.
+- A scroller object MUST have `selector`, `containerName`, or both. `selector` SHOULD match a single element. With `containerName`, the page owns the container: with `direction`, or without `selector`, it MUST set `container-type: scroll-state` on it. Without `selector`, the named container MUST be the source's nearest scroll container, since time effects find it with `scroll(nearest)`.
+- `scroller: 'nearest'` counts `overflow: hidden` ancestors as scroll containers, like CSS `scroll(nearest)`.
+- Use `fill: 'both'` on time effects so the end state holds while active.
+- Time effects with `direction` are always played by the runtime (see [Scroll-state CSS](#scroll-state-css-scrollstate)).
 
 ### pointerMove
 
@@ -704,6 +734,15 @@ const css = generate(config, true); // true for web; false for react/vanilla
 
 For `viewProgress` interactions, `generate()` emits `view-timeline` declarations and `animation-timeline`/`animation-range` properties.
 Scroll-driven animations do not need separate FOUC prevention — the animation is continuously driven by scroll position.
+
+### Scroll-state CSS (scrollState)
+
+`generate()` renders a `scrollState` interaction in static CSS for `scroller: 'root'` and `{ selector }` scrollers, and only for:
+
+- state effects with `stateAction: 'toggle'` (with or without `direction`) — on a `{ selector }` scroller, only for targets inside it, and
+- time effects **without** `direction`.
+
+A `{ containerName }` scroller without `selector` is rendered for time effects without `direction` (their trigger is on the source, by its nearest scroller) and for state effects at `offset: 0`. Time effects with `direction`, `scroller: 'self'` / `'nearest'`, sequences, `customEffect`, and `stateAction` `'add'` / `'remove'` / `'clear'` are played by the runtime — CSS holds their animations paused. The runtime also takes over in browsers without the CSS features. For state effects, the generated CSS owns the scroller's `animation` and, without `containerName`, its `container-name` and `container-type` — don't set them on `:root` or the scroller's `selector`. Time effects only set its `timeline-trigger` (or the source's, without `selector`). `triggerType: 'once'` maps to the `play` action: the animation keeps its state, so it plays once. See `scrollstate.md` for the CSS limitations behind this split.
 
 ### Rules
 

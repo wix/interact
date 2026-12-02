@@ -10,6 +10,7 @@ const KNOWN_ORDER = [
   'click.md',
   'hover.md',
   'pointermove.md',
+  'scrollstate.md',
   'viewenter.md',
   'viewprogress.md',
 ];
