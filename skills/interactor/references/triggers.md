@@ -5,12 +5,12 @@ break them. Pair this with `config-schema.md` (effect field definitions) and
 `presets.md` (which effect to use).
 
 `TriggerType` = `'hover' | 'click' | 'viewEnter' | 'animationEnd' |
-'viewProgress' | 'pointerMove' | 'activate' | 'interest'`.
+'viewProgress' | 'pointerMove' | 'activate' | 'interest' | 'scrollState'`.
 
 The trigger sets _when_; the effect's playback field sets _how it plays_:
 
-- **Time effects** (keyframe/named/custom) on hover/click/viewEnter/animationEnd → `triggerType`.
-- **State effects** (CSS transitions) on hover/click → `stateAction`.
+- **Time effects** (keyframe/named/custom) on hover/click/viewEnter/animationEnd/scrollState → `triggerType`.
+- **State effects** (CSS transitions) on hover/click/scrollState → `stateAction`.
 - **Scrub effects** on viewProgress → `rangeStart`/`rangeEnd`; pointerMove → `centeredToTarget`; (no `triggerType`).
 
 Never set both `triggerType` and `stateAction` on the same effect.
@@ -189,6 +189,58 @@ see `presets.md`) or a `customEffect`. A `keyframeEffect` only maps a single axi
     namedEffect: { type: 'Tilt3DMouse', angle: 8 },
   } },
   conditions: { hoverDevice: { type: 'media', predicate: '(hover: hover)' } } }
+```
+
+---
+
+## scrollState — enter/leave at a scroll position
+
+A discrete trigger, like `hover`: it **enters** once the scroller's scroll
+position passes `offset` and **leaves** when it scrolls back to `offset` or above.
+Use it for compact/hiding headers and back-to-top buttons — not for animation
+progress tied to scroll (that's `viewProgress`).
+
+```ts
+params?: {
+  offset?: number | LengthPercentage; // default 0; number = px; % = of the scroll range; non-negative
+  direction?: 'end' | 'start';        // also require the last scroll direction ('end' = down/right)
+  axis?: 'y' | 'x';                   // default 'y'
+  scroller?:                          // default 'root' (the page)
+    | 'root' | 'self' | 'nearest'
+    | { selector: string; containerName?: string }  // CSS selector of the scroller element
+    | { selector?: string; containerName: string }; // container-name the page sets on it
+}
+```
+
+Playback per effect: time effects → `triggerType` (default `'alternate'`); state
+effects → `stateAction` (default `'toggle'`). With `direction`, it stays inactive
+on load until the user scrolls.
+
+**Rules / gotchas:**
+
+- Prefer the default `scroller: 'root'`. If the page scrolls inside an element (e.g. `html, body { overflow: hidden }` with a scrolling `<main>`), `'root'` never activates — use `{ selector: 'main' }`, which `generate()` renders in static CSS (`'nearest'` works too, but only at runtime).
+- A scroller object needs `selector`, `containerName`, or both. `selector` should match one element; `generate()` sets the scroller's `animation` (and, without `containerName`, its `container-name` / `container-type`) — don't animate it otherwise. Pass `containerName` when the page already names the scroller's container; then the page must also set `container-type: scroll-state` on it for `direction` or without `selector`. Without `selector`, the named container must be the source's nearest scroll container — time effects find it with `scroll(nearest)` from the source.
+- `'nearest'` counts `overflow: hidden` ancestors as scroll containers (like CSS `scroll(nearest)`) — a clipping wrapper between the source and the real scroller captures it. Use `overflow: clip` for clipping wrappers.
+- Use `fill: 'both'` on time effects so the end state holds while active.
+- **CSS vs runtime:** `generate()` renders state effects (`stateAction: 'toggle'`, with or without `direction`) and time effects **without** `direction` on the root or a `{ selector }` scroller — state effects only on targets inside that scroller. `{ containerName }` alone renders time effects without `direction` (trigger on the source) and state effects at `offset: 0`. Time effects **with** `direction`, `'self'`/`'nearest'` scrollers, state effects past an offset on `{ containerName }` alone, sequences and `customEffect` run at runtime only. Why — these are CSS limitations, not bugs:
+  - container queries only reach ancestors, so a target outside the scroller can't react to it (the root is every element's ancestor);
+  - an element can't query its own scroll-state, and CSS can't select an element by its container name to put a threshold on it;
+  - CSS can't select the nearest scroll container, and global trigger names collide when a selector matches several scrollers;
+  - a direction would mean switching triggers, which re-applies their play actions and (in current browsers) makes finished animations flicker.
+- `triggerType: 'once'` maps to the `play` action: the animation keeps its state, so it plays once unless reversed, reset or replayed.
+
+```ts
+// Compact header past 80px (static CSS), hidden while scrolling down past 120px (runtime).
+{ interactions: [
+    { key: 'header', trigger: 'scrollState', params: { offset: 80 },
+      effects: [{ effectId: 'compact' }] },
+    { key: 'header', trigger: 'scrollState', params: { offset: 120, direction: 'end' },
+      effects: [{ effectId: 'hide' }] } ],
+  effects: {
+    compact: { transition: { duration: 200, styleProperties: [{ name: 'padding-block', value: '8px' }] } },
+    hide: { duration: 300, fill: 'both', triggerType: 'alternate',
+      keyframeEffect: { name: 'header-hide', keyframes: [{ translate: '0 0' }, { translate: '0 -100%' }] } },
+  } }
 ```
 
 ---

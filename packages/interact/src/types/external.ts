@@ -5,6 +5,7 @@ export type {
   ScrollDirection,
   ScrollStateAxis,
   ScrollStateScroller,
+  ScrollStateScrollerContainer,
   EventTriggerParams,
   ViewEnterParams,
   PointerMoveParams,

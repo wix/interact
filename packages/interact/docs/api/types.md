@@ -342,7 +342,8 @@ type TriggerType =
   | 'viewEnter'
   | 'animationEnd'
   | 'viewProgress'
-  | 'pointerMove';
+  | 'pointerMove'
+  | 'scrollState';
 ```
 
 ### Trigger Parameters
@@ -426,6 +427,47 @@ type AnimationEndParams = {
 ```typescript
 const chainedAnimation: AnimationEndParams = {
   effectId: 'entrance-animation', // Trigger when entrance completes
+};
+```
+
+#### `ScrollStateParams`
+
+Parameters for scroll-state triggers (`scrollState`), which enter once a scroller's scroll position passes `offset` and leave when it scrolls back. Playback is configured on the effect: `triggerType` on a [TimeEffect](#timeeffect) (default `'alternate'`) or `stateAction` on a [StateEffect](#stateeffect) (default `'toggle'`).
+
+```typescript
+type ScrollDirection = 'end' | 'start';
+type ScrollStateAxis = 'y' | 'x';
+type ScrollStateScrollerContainer =
+  | { selector: string; containerName?: string }
+  | { selector?: string; containerName: string };
+type ScrollStateScroller = 'root' | 'self' | 'nearest' | ScrollStateScrollerContainer;
+
+type ScrollStateParams = {
+  offset?: number | LengthPercentage;
+  direction?: ScrollDirection;
+  axis?: ScrollStateAxis;
+  scroller?: ScrollStateScroller;
+};
+```
+
+**Properties:**
+
+- `offset` - Scroll offset past which the trigger is active (default `0`). A number is pixels; a percentage is of the scroll range. Must be non-negative.
+- `direction` - When set, the trigger is also active only while the last scroll direction matches (`'end'` = down/right, `'start'` = up/left). It stays inactive on load until the user scrolls.
+- `axis` - `'y'` (default) or `'x'`
+- `scroller` - `'root'` (default, the page), `'self'` (the source element), `'nearest'` (the source's nearest scroll container, including `overflow: hidden` ancestors), or a scroller element described by an object with at least one of:
+  - `selector` - A CSS selector matching the scroller, which should be a single element. `generate()` sets the threshold animations and timeline triggers on it, and state effects apply in CSS only to targets inside it.
+  - `containerName` - The `container-name` the page already sets on the scroller. Targets query it, and `generate()` sets neither the scroller's `container-name` nor its `container-type`, so with `direction` or without a `selector` the page must also set `container-type: scroll-state` on it. Without a `selector`, time effects find the scroller as the source's nearest scroll container, so the named container must be it. Without `containerName`, `generate()` names the container itself.
+
+[`generate()`](./functions.md#scroll-state-css-scrollstate) renders the root scroller and scrollers given by `selector` in static CSS. A scroller given only by `containerName` is rendered for time effects, and for state effects at `offset: 0`. `'self'` / `'nearest'` and time effects with `direction` are always played at runtime.
+
+**Example:**
+
+```typescript
+// Active past 80px while scrolling down - e.g. hide a header
+const hideOnScrollDown: ScrollStateParams = {
+  offset: 80,
+  direction: 'end',
 };
 ```
 
@@ -942,6 +984,7 @@ type InteractionParamsTypes = {
   animationEnd: AnimationEndParams;
   viewProgress: ViewEnterParams;
   pointerMove: PointerMoveParams;
+  scrollState: ScrollStateParams;
 };
 ```
 
@@ -952,7 +995,7 @@ type InteractionParamsTypes = {
 Union type of all trigger parameter types.
 
 ```typescript
-type TriggerParams = ViewEnterParams | PointerMoveParams | AnimationEndParams;
+type TriggerParams = ViewEnterParams | PointerMoveParams | AnimationEndParams | ScrollStateParams;
 ```
 
 ## Plugin Types

@@ -6,7 +6,14 @@ export type PointerMoveAxis = 'x' | 'y';
 
 export type ScrollDirection = 'end' | 'start';
 export type ScrollStateAxis = 'y' | 'x';
-export type ScrollStateScroller = 'root' | 'self' | 'nearest';
+/**
+ * A scroller given by its element (`selector`), by the name of a container the page already sets on it
+ * (`containerName`), or both.
+ */
+export type ScrollStateScrollerContainer =
+  | { selector: string; containerName?: string }
+  | { selector?: string; containerName: string };
+export type ScrollStateScroller = 'root' | 'self' | 'nearest' | ScrollStateScrollerContainer;
 
 export type TriggerType =
   | 'hover'
