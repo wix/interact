@@ -12,6 +12,7 @@ import {
 } from '../src/core/cssUtils';
 import type { ListSlots } from '../src/core/cssUtils';
 import type { CSSRuleData } from '../src/types/css';
+import { getContainerPredicates } from '../src/utils';
 
 describe('keyframePropertyToCSS', () => {
   it('should convert cssFloat to float', () => {
@@ -560,5 +561,41 @@ describe('buildSequenceListsRule', () => {
 
     expect(rule.media).toBeUndefined();
     expect(rule.selectorCondition).toBeUndefined();
+  });
+});
+
+describe('getContainerPredicates', () => {
+  it('should return empty array when conditionNames is undefined or empty', () => {
+    expect(getContainerPredicates(undefined, {})).toEqual([]);
+    expect(getContainerPredicates([], {})).toEqual([]);
+  });
+
+  it('should filter to container conditions with non-empty predicates', () => {
+    const conditions = {
+      media: { type: 'media' as const, predicate: '(min-width: 768px)' },
+      selector: { type: 'selector' as const, predicate: '.active' },
+      empty: { type: 'container' as const, predicate: '   ' },
+      card: { type: 'container' as const, predicate: '(min-width: 350px)' },
+    };
+
+    expect(
+      getContainerPredicates(['media', 'selector', 'empty', 'missing', 'card'], conditions),
+    ).toEqual(['(min-width: 350px)']);
+  });
+
+  it('should preserve predicates containing "(" and wrap bare declarations in parentheses', () => {
+    const conditions = {
+      bare: { type: 'container' as const, predicate: 'min-width: 350px' },
+      parens: { type: 'container' as const, predicate: '(min-width: 350px)' },
+      named: { type: 'container' as const, predicate: 'sidebar (min-width: 350px)' },
+      style: { type: 'container' as const, predicate: 'style(--x: 1)' },
+    };
+
+    expect(getContainerPredicates(['bare', 'parens', 'named', 'style'], conditions)).toEqual([
+      '(min-width: 350px)',
+      '(min-width: 350px)',
+      'sidebar (min-width: 350px)',
+      'style(--x: 1)',
+    ]);
   });
 });
