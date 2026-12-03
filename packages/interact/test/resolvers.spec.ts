@@ -104,6 +104,26 @@ describe('css resolvers', () => {
         );
         expect(result?.conditions).toEqual(['condition']);
       });
+      it('should cascade interaction-level media and container conditions (but not selector)', () => {
+        const result = resolveEffectForCSS(
+          { conditions: ['effectCond'] },
+          {
+            ...BASE_INTERACTION,
+            conditions: ['mediaCond', 'containerCond', 'selectorCond'],
+          },
+          {
+            interactions: [],
+            effects: {},
+            conditions: {
+              effectCond: BASE_CONDITION,
+              mediaCond: { type: 'media', predicate: '(min-width: 768px)' },
+              containerCond: { type: 'container', predicate: '(min-width: 350px)' },
+              selectorCond: { type: 'selector', predicate: '.active' },
+            },
+          },
+        );
+        expect(result?.conditions).toEqual(['effectCond', 'mediaCond', 'containerCond']);
+      });
     });
 
     describe('triggerType', () => {
@@ -119,6 +139,12 @@ describe('css resolvers', () => {
       it('should default to alternate for click trigger', () => {
         expect(
           resolveEffectForCSS({}, { ...BASE_INTERACTION, trigger: 'click' }, EMPTY_CONFIG)
+            ?.triggerType,
+        ).toBe('alternate');
+      });
+      it('should default to alternate for scrollState trigger', () => {
+        expect(
+          resolveEffectForCSS({}, { ...BASE_INTERACTION, trigger: 'scrollState' }, EMPTY_CONFIG)
             ?.triggerType,
         ).toBe('alternate');
       });
@@ -326,6 +352,15 @@ describe('css resolvers', () => {
           )?.triggerType,
         ).toBe('alternate');
       });
+      it('should default to alternate for scrollState trigger', () => {
+        expect(
+          resolveSequenceForCSS(
+            BASE_SEQUENCE,
+            { ...BASE_INTERACTION, trigger: 'scrollState' },
+            EMPTY_CONFIG,
+          )?.triggerType,
+        ).toBe('alternate');
+      });
       it('should respect explicit sequence-level triggerType', () => {
         expect(
           resolveSequenceForCSS(
@@ -382,6 +417,22 @@ describe('css resolvers', () => {
           { interactions: [], effects: {}, conditions: { condition: BASE_CONDITION } },
         );
         expect(result?.conditions).toEqual(['condition']);
+      });
+      it('should cascade interaction-level container conditions to sequence and its effects', () => {
+        const result = resolveSequenceForCSS(
+          { effects: [{ effectId: 'e1' }] },
+          { ...BASE_INTERACTION, conditions: ['containerCond', 'selectorCond'] },
+          {
+            interactions: [],
+            effects: {},
+            conditions: {
+              containerCond: { type: 'container', predicate: 'sidebar (min-width: 350px)' },
+              selectorCond: { type: 'selector', predicate: '.active' },
+            },
+          },
+        );
+        expect(result?.conditions).toEqual(['containerCond']);
+        expect(result?.effects[0].conditions).toEqual(['containerCond']);
       });
     });
 

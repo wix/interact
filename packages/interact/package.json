@@ -70,7 +70,7 @@
   "dependencies": {
     "@wix/motion": "^2.2.4",
     "fastdom": "^1.0.12",
-    "fizban": "^0.7.2",
+    "fizban": "portal:/Users/Yehonatand/dev/fizban",
     "kuliso": "^0.4.13"
   },
   "peerDependencies": {

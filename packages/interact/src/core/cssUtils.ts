@@ -4,6 +4,7 @@ import {
   roundNumber,
   getFullPredicateByType,
   getSelectorCondition,
+  getContainerPredicates,
   applySelectorCondition,
 } from '../utils';
 
@@ -102,13 +103,22 @@ export function keyframesToCSS(name: string, keyframes: Keyframe[]): string {
 }
 
 export function CSSRuleToString(rule: CSSRuleData): string {
-  const { key, childSelector, declarations, media, states, selectorCondition, selectorSuffix } =
-    rule;
+  const {
+    key,
+    childSelector,
+    declarations,
+    media,
+    containers,
+    supports,
+    states,
+    selectorCondition,
+    selectorSuffix,
+  } = rule;
   if (!declarations.length) {
     return '';
   }
 
-  let selector = `[data-interact-key="${key}"]`;
+  let selector = rule.selector ?? `[data-interact-key="${key}"]`;
 
   // maybe nesting is simpler? - no need for `:is` only adding `&` before every option
   if (states && states.length) {
@@ -138,7 +148,14 @@ export function CSSRuleToString(rule: CSSRuleData): string {
     .join('\n  ');
   const cssRule = `${selector} {\n  ${declarationsStr}\n}`;
 
-  return media ? `@media ${media} {\n${cssRule}\n}` : cssRule;
+  // the first container is the outermost, since each prelude can query a single container name
+  const contained = (containers || []).reduceRight(
+    (inner, container) => `@container ${container} {\n${inner}\n}`,
+    cssRule,
+  );
+  const mediaRule = media ? `@media ${media} {\n${contained}\n}` : contained;
+
+  return supports ? `@supports ${supports} {\n${mediaRule}\n}` : mediaRule;
 }
 
 export const LIST_ANIMATION_PROPERTY_NAMES = [
@@ -173,6 +190,7 @@ export const LIST_PROPERTY_FALLBACKS: Record<ListPropertyName, string> = {
   'animation-composition': 'replace',
   'animation-timeline': 'auto',
   'animation-range': 'normal',
+  'animation-trigger': 'none',
   'view-timeline': 'none',
 };
 
@@ -210,6 +228,7 @@ export function buildAtPropertyRules(
   transitionSlotLength: number,
   timelineLength: number = 0,
   configIndex?: number,
+  hasAnimationTriggers: boolean = false,
 ): string[] {
   const lengths = {
     animation: animationLength,
@@ -223,12 +242,17 @@ export function buildAtPropertyRules(
   };
   const atProperty = (name: ListPropertyName, propName: string) =>
     `@property ${propName} { syntax: "*"; inherits: false; initial-value: ${LIST_PROPERTY_FALLBACKS[name]}; }`;
-  return LIST_PROPERTY_NAMES.flatMap((name) => [
+  // sequences are triggered at runtime, so animation-trigger has no slots
+  const names: ListPropertyName[] = hasAnimationTriggers
+    ? [...LIST_PROPERTY_NAMES, 'animation-trigger']
+    : [...LIST_PROPERTY_NAMES];
+  return names.flatMap((name) => [
     ...Array.from({ length: lengths[listKind(name)] }, (_, i) =>
       atProperty(name, getCustomPropName(name, i, false, configIndex)),
     ),
-    ...Array.from({ length: slotLengths[listKind(name)] }, (_, i) =>
-      atProperty(name, getCustomPropName(name, i, true, configIndex)),
+    ...Array.from(
+      { length: name === 'animation-trigger' ? 0 : slotLengths[listKind(name)] },
+      (_, i) => atProperty(name, getCustomPropName(name, i, true, configIndex)),
     ),
     // registers the lists of the configs before it too, for elements they don't target
     ...Array.from(
@@ -274,6 +298,10 @@ export function buildSequenceListsRule(
   if (conditions) {
     rule.media = getFullPredicateByType(conditions, configConditions || {}, 'media');
     rule.selectorCondition = getSelectorCondition(conditions, configConditions || {});
+    const containers = getContainerPredicates(conditions, configConditions || {});
+    if (containers.length) {
+      rule.containers = containers;
+    }
   }
 
   return rule;
@@ -300,24 +328,39 @@ export function buildListsRule(
     return '';
   }
 
-  const declarations = propertyNames.flatMap((name) => {
-    const value = Array.from(
-      { length: lengths[listKind(name)] },
-      // TODO: maybe add `-intrct` to names? --anm-0 or --trns-0 could collide with user-defined names
-      (_, i) => `var(${getCustomPropName(name, i, false, configIndex)})`,
-    ).join(', ');
+  const declarations = propertyNames.flatMap((name) =>
+    listDeclarations(name, lengths[listKind(name)], configIndex),
+  );
 
-    if (configIndex === undefined) {
-      return [{ name, value }];
-    }
+  return listsRuleToString(targets, declarations);
+}
 
-    // configs' stylesheets are ordered by index, so the last config that targets an element has all of its lists
-    return [
-      { name: getConfigListPropName(name, configIndex), value },
-      { name, value: configListsOf(name, configIndex) },
-    ];
-  });
+function listDeclarations(
+  name: ListPropertyName,
+  length: number,
+  configIndex?: number,
+): { name: string; value: string }[] {
+  const value = Array.from(
+    { length },
+    // TODO: maybe add `-intrct` to names? --anm-0 or --trns-0 could collide with user-defined names
+    (_, i) => `var(${getCustomPropName(name, i, false, configIndex)})`,
+  ).join(', ');
 
+  if (configIndex === undefined) {
+    return [{ name, value }];
+  }
+
+  // configs' stylesheets are ordered by index, so the last config that targets an element has all of its lists
+  return [
+    { name: getConfigListPropName(name, configIndex), value },
+    { name, value: configListsOf(name, configIndex) },
+  ];
+}
+
+function listsRuleToString(
+  targets: { key: string; childSelector?: string }[],
+  declarations: { name: string; value: string }[],
+): string {
   const joinedSelector = targets
     .map(
       ({ key, childSelector }) =>
@@ -326,6 +369,25 @@ export function buildListsRule(
     .join(', ');
 
   return `${joinedSelector} {\n${declarations.map(({ name, value }) => `  ${name}: ${value};`).join('\n')}\n}`;
+}
+
+export const ANIMATION_TRIGGER_SUPPORTS = '(animation-trigger: --x play)';
+
+// must come after buildListsRule's rule, since the animation shorthand resets animation-trigger
+export function buildAnimationTriggerListsRule(
+  targets: { key: string; childSelector?: string }[],
+  animationLength: number,
+  configIndex?: number,
+): string {
+  if (targets.length === 0 || animationLength === 0) {
+    return '';
+  }
+
+  const rule = listsRuleToString(
+    targets,
+    listDeclarations('animation-trigger', animationLength, configIndex),
+  );
+  return `@supports ${ANIMATION_TRIGGER_SUPPORTS} {\n${rule}\n}`;
 }
 
 export function buildTimelineScopeRule(names: string[], configIndex?: number): string {
@@ -344,4 +406,269 @@ export function buildTimelineScopeRule(names: string[], configIndex?: number): s
     (_, i) => `var(${getConfigListPropName('timeline-scope', i)}, --_)`,
   ).join(', ');
   return `:root {\n  ${getConfigListPropName('timeline-scope', configIndex)}: ${names.join(', ')};\n  timeline-scope: ${scopes};\n}`;
+}
+
+// ----- scrollState -----
+
+export const SCROLL_STATE_CONTAINER = '--intrct-root';
+export const SCROLL_TIMELINE_SUPPORTS =
+  '((animation-timeline: scroll()) and (animation-range: 0% 100%))';
+export const SCROLL_TRIGGER_SUPPORTS =
+  '((animation-trigger: --x play) and (animation-timeline: scroll()) and (animation-range: 0% 100%))';
+// a list entry of a config without timeline triggers, since `none` can't be in a list
+const NO_TIMELINE_TRIGGER = '--_ scroll()';
+
+export const ROOT_SCROLLER_ID = 'root';
+
+/**
+ * A scroller of scrollState interactions: its threshold animations and timeline triggers are set on it by
+ * its selector, and its targets query its container by name.
+ */
+export type ScrollStateHost = {
+  // names its lists, so a selector's lists are concatenated across configs
+  id: string;
+  // none for a container the page only names, which CSS can't set anything on
+  selector?: string;
+  containerName: string;
+  // whether generate() sets the container's name and type, or the page does
+  ownsContainer: boolean;
+  usesScrolled: boolean;
+  used: boolean;
+};
+
+export type ScrollThreshold = {
+  host: ScrollStateHost;
+  propName: string;
+  keyframesName: string;
+  axisCss: string;
+  rangeCss: string;
+};
+
+export type TimelineTriggerSource = { key: string; childSelector?: string };
+
+export type TimelineTrigger = {
+  host: ScrollStateHost;
+  // holds the trigger by its nearest scroller when its host has no selector
+  source?: TimelineTriggerSource;
+  name: string;
+  axisCss: string;
+  rangeCss: string;
+};
+
+export function getScrollStateName(name: string, index?: number, configIndex?: number): string {
+  const config = configIndex === undefined ? '' : `-c${configIndex}`;
+  return `${name}${config}${index === undefined ? '' : `-${index}`}`;
+}
+
+// the same in every config, so configs setting the same selector's lists concatenate them
+export function getScrollerId(selector: string): string {
+  let hash = 5381;
+  for (let i = 0; i < selector.length; i++) {
+    hash = ((hash << 5) + hash + selector.charCodeAt(i)) | 0;
+  }
+  return `s${(hash >>> 0).toString(36)}`;
+}
+
+export function getScrollerContainerName(id: string): string {
+  return id === ROOT_SCROLLER_ID ? SCROLL_STATE_CONTAINER : `--intrct-scrlr-${id}`;
+}
+
+// a list property of a scroller, concatenated with the configs' before it like buildListsRule's
+function scrollStateListDeclarations(
+  name: string,
+  configListName: string,
+  fallback: string,
+  values: string[],
+  configIndex?: number,
+): { name: string; value: string }[] {
+  const value = values.join(', ');
+  if (configIndex === undefined) {
+    return [{ name, value }];
+  }
+
+  const configLists = Array.from(
+    { length: configIndex + 1 },
+    (_, i) => `var(${getScrollStateName(configListName, undefined, i)}, ${fallback})`,
+  ).join(', ');
+  return [
+    { name: getScrollStateName(configListName, undefined, configIndex), value },
+    { name, value: configLists },
+  ];
+}
+
+// only state effects query a scroller's container, by its thresholds or its scroll-state, while time effects find
+// its timeline triggers by their global names, so a scroller of time effects alone keeps the page's container-name
+function isScrollerQueried(host: ScrollStateHost, thresholds: ScrollThreshold[]): boolean {
+  return host.usesScrolled || thresholds.some((threshold) => threshold.host === host);
+}
+
+// the rules a scroller's selector sets: its container, threshold animations and timeline triggers
+function scrollerRules(
+  host: ScrollStateHost,
+  thresholds: ScrollThreshold[],
+  triggers: TimelineTrigger[],
+  configIndex?: number,
+): CSSRuleData[] {
+  const { id, selector } = host;
+  if (!selector) {
+    return [];
+  }
+
+  const isRoot = id === ROOT_SCROLLER_ID;
+  const listSuffix = isRoot ? '' : `-${id}`;
+  const scroll = isRoot ? 'root' : 'self';
+  const rules: CSSRuleData[] = [];
+
+  // the root's container-name is set by buildScrollStateSetupRules' first rule
+  if (host.ownsContainer && !isRoot && isScrollerQueried(host, thresholds)) {
+    rules.push({ selector, declarations: [{ name: 'container-name', value: host.containerName }] });
+  }
+
+  // separate longhands, so a config's container-name doesn't reset another's container-type
+  if (host.ownsContainer && host.usesScrolled) {
+    rules.push({
+      selector,
+      supports: '(container-type: scroll-state)',
+      declarations: [{ name: 'container-type', value: 'scroll-state' }],
+    });
+  }
+
+  if (thresholds.length) {
+    rules.push({
+      selector,
+      supports: SCROLL_TIMELINE_SUPPORTS,
+      declarations: [
+        ...scrollStateListDeclarations(
+          'animation',
+          `--intrct-anm${listSuffix}`,
+          'none',
+          thresholds.map(({ keyframesName }) => `${keyframesName} auto linear`),
+          configIndex,
+        ),
+        ...scrollStateListDeclarations(
+          'animation-timeline',
+          `--intrct-tmln${listSuffix}`,
+          'auto',
+          thresholds.map(({ axisCss }) => `scroll(${scroll} ${axisCss})`),
+          configIndex,
+        ),
+        ...scrollStateListDeclarations(
+          'animation-range',
+          `--intrct-rng${listSuffix}`,
+          'normal',
+          thresholds.map(({ rangeCss }) => rangeCss),
+          configIndex,
+        ),
+      ],
+    });
+  }
+
+  if (triggers.length) {
+    rules.push({
+      selector,
+      supports: SCROLL_TRIGGER_SUPPORTS,
+      declarations: scrollStateListDeclarations(
+        'timeline-trigger',
+        `--tmln-trgr-${id}`,
+        NO_TIMELINE_TRIGGER,
+        triggers.map(
+          ({ name, axisCss, rangeCss }) => `${name} scroll(${scroll} ${axisCss}) ${rangeCss}`,
+        ),
+        configIndex,
+      ),
+    });
+  }
+
+  return rules;
+}
+
+// the timeline triggers of containers the page only names, on their sources by their nearest scroller,
+// in lists named by the source so a source's lists are concatenated across configs
+function sourceTriggerRules(triggers: TimelineTrigger[], configIndex?: number): CSSRuleData[] {
+  const bySource = new Map<
+    string,
+    { source: TimelineTriggerSource; triggers: TimelineTrigger[] }
+  >();
+  triggers.forEach((trigger) => {
+    const { source } = trigger;
+    if (!source) {
+      return;
+    }
+    const sourceKey = `[data-interact-key="${source.key}"] ${source.childSelector || ''}`;
+    const entry = bySource.get(sourceKey) || { source, triggers: [] };
+    entry.triggers.push(trigger);
+    bySource.set(sourceKey, entry);
+  });
+
+  return [...bySource].map(([sourceKey, { source, triggers: sourceTriggers }]) => ({
+    key: source.key,
+    childSelector: source.childSelector,
+    supports: SCROLL_TRIGGER_SUPPORTS,
+    declarations: scrollStateListDeclarations(
+      'timeline-trigger',
+      `--tmln-trgr-${getScrollerId(sourceKey)}`,
+      NO_TIMELINE_TRIGGER,
+      sourceTriggers.map(
+        ({ name, axisCss, rangeCss }) => `${name} scroll(nearest ${axisCss}) ${rangeCss}`,
+      ),
+      configIndex,
+    ),
+  }));
+}
+
+/**
+ * The page-level rules of the config's scrollState interactions: the generation marker on :root, on each
+ * scroller its container, the threshold animations of its transitions, and the timeline triggers of its animations,
+ * and the timeline triggers of containers the page only names on their sources.
+ */
+export function buildScrollStateSetupRules({
+  hosts,
+  thresholds,
+  triggers,
+  configIndex,
+}: {
+  hosts: ScrollStateHost[];
+  thresholds: ScrollThreshold[];
+  triggers: TimelineTrigger[];
+  configIndex?: number;
+}): { atProperty: string[]; rules: string[] } {
+  const usedHosts = hosts
+    .filter(({ used }) => used)
+    .sort((a, b) => Number(b.id === ROOT_SCROLLER_ID) - Number(a.id === ROOT_SCROLLER_ID));
+  if (!usedHosts.length) {
+    return { atProperty: [], rules: [] };
+  }
+
+  const atProperty = thresholds.map(
+    ({ propName }) =>
+      `@property ${propName} { syntax: "<integer>"; inherits: false; initial-value: 0; }`,
+  );
+  const keyframes = thresholds.map(
+    ({ propName, keyframesName }) =>
+      `@keyframes ${keyframesName} {\n  0%, 100% {\n    ${propName}: 1;\n  }\n}`,
+  );
+
+  const root = usedHosts[0].id === ROOT_SCROLLER_ID ? usedHosts[0] : undefined;
+  const rules: CSSRuleData[] = [
+    {
+      selector: ':root',
+      declarations: [
+        { name: getScrollStateName('--intrct-scrl-gen', undefined, configIndex), value: 1 },
+        ...(root && isScrollerQueried(root, thresholds)
+          ? [{ name: 'container-name', value: SCROLL_STATE_CONTAINER }]
+          : []),
+      ],
+    },
+    ...usedHosts.flatMap((host) =>
+      scrollerRules(
+        host,
+        thresholds.filter((threshold) => threshold.host === host),
+        triggers.filter((trigger) => trigger.host === host),
+        configIndex,
+      ),
+    ),
+    ...sourceTriggerRules(triggers, configIndex),
+  ];
+
+  return { atProperty, rules: [...keyframes, ...rules.map(CSSRuleToString)] };
 }

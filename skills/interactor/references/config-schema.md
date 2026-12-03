@@ -90,8 +90,8 @@ patterns — see [Element resolution](#element-resolution).
 > own effect at a different rate. See invariant 11 in `SKILL.md`.
 
 `TriggerType` = `'hover' | 'click' | 'viewEnter' | 'animationEnd' |
-'viewProgress' | 'pointerMove' | 'activate' | 'interest'`. Param shapes and
-per-trigger semantics live in `triggers.md`.
+'viewProgress' | 'pointerMove' | 'activate' | 'interest' | 'scrollState'`. Param
+shapes and per-trigger semantics live in `triggers.md`.
 
 ---
 
@@ -399,6 +399,18 @@ hiding rules for the targets. In both cases, set `fill: 'backwards'` on every
 after the entrance marker is set. Use `'both'` when the final keyframe must
 persist. Entrance presets default to `backwards`. For `repeat`/`alternate`/`state`,
 inline the starting keyframe and use `fill: 'both'`. `viewProgress` needs no FOUC rules.
+
+**`scrollState` CSS is partial by design.** `generate()` renders it statically
+for `scroller: 'root'` and `{ selector }` scrollers, and only state effects with
+`stateAction: 'toggle'` (on a `{ selector }` scroller, for targets inside it) and
+time effects **without** `direction`. A `{ containerName }` scroller without
+`selector` renders time effects without `direction` (by the source's nearest
+scroller, which must be the named container) and state effects at `offset: 0`. Time effects with
+`direction`, `scroller: 'self'` / `'nearest'`, sequences and `customEffect` are
+played by the runtime — CSS holds them paused, so `Interact.create()` must still
+run. For state effects, the generated CSS owns the scroller's `animation` and, without
+`containerName`, its `container-name` and `container-type`; don't set them on
+`:root` or the scroller. See `triggers.md` for why.
 
 For when and where to emit this CSS, follow the canonical static/pre-rendered
 policy in `references/integration-recipes.md`.
