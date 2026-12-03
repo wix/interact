@@ -3,7 +3,7 @@ name: ScrollState Trigger Implementation Plan
 overview: Implement the discrete scrollState trigger across fizban (ScrollTimeline JS fallback), @wix/interact (static CSS rendering in generate() and three-tier JS runtime), @wix/interact-validate (schema, semantic checks, and drift guard), and the monorepo documentation and agent rules/skills.
 todos:
   - id: fizban-scroll-timeline
-    content: ScrollTimeline fallback in fizban is implemented in wix-incubator/fizban#22 (open, unreleased). Already linked into @wix/interact through portal. Remaining - address review follow-ups, merge, publish a minor release (0.8.0), and replace the portal link with the published version
+    content: ScrollTimeline fallback merged in wix-incubator/fizban#22 (incl. overflow hidden for 'nearest'), CI + release workflow in #23, yarn in #24. Still 0.7.2 on master, unpublished, linked into @wix/interact through portal. Remaining - real `declare module 'fizban'` types, clamp re-applied lastP in refreshDynamicRanges, run the release workflow as `minor` (0.8.0), and replace the portal link with ^0.8.0
     status: in_progress
   - id: interact-types-resolvers
     content: Add scrollState types, CSSRuleData extensions, default triggerType ('alternate'), and container condition cascading in packages/interact/src/types/, resolvers.ts, and utils.ts
@@ -12,21 +12,46 @@ todos:
     content: Implement scrollState and container condition CSS rendering in packages/interact/src/core/cssUtils.ts and css.ts (deduplicated :root thresholds, :root timeline-triggers, @supports running --anm-N + --anm-trggr-N, configIndex support)
     status: completed
   - id: interact-runtime-handler
-    content: Implement three-tier scrollState runtime handler (Tier 1 native CSS skip guard in add.ts, Tier 2 phase-event sentinel, Tier 3 fizban Scroll controller, and Interact.setup scrollOptionsGetter forwarding)
+    content: Not started (handlers/index.ts still has a no-op scrollState placeholder). Implement the three-tier runtime handler (Tier 1 skip guard in add.ts mirroring generate()'s CSS/runtime split, Tier 2 phase-event sentinel without clobbering the scroller's animation list, Tier 3 fizban Scroll controller), store configIndex on dataCache, and forward Interact.setup scrollOptionsGetter. Must satisfy the runtime contract the shipped docs already promise (see Phase 4)
     status: pending
   - id: interact-validate-schema
-    content: Add scrollState schema, non-negative offset validation, RECOMMENDED_FILL_BOTH semantic check, and type-parity tests in packages/interact-validate
+    content: Not started. Add scrollState schema (incl. scroller objects), non-negative offset validation, containerName-only offset warning, RECOMMENDED_FILL_BOTH semantic check, extend the drift guard to cover TriggerType and trigger params (it currently passes without scrollState), and write the validate docs (rules/validate.md, skills validate.md, interact-validate README)
     status: pending
   - id: interact-tests-verify
-    content: Add unit/integration tests in packages/interact/test/ (css.spec.ts, cssUtils.spec.ts, scrollState.spec.ts) and verify full monorepo build, typecheck, and test suite
+    content: generate() tests are done (css.spec.ts, cssUtils.spec.ts, resolvers.spec.ts). Remaining - add resolveScrollSource to vi.mock('fizban') factories, add scrollState.spec.ts for the runtime tiers, and verify full monorepo build, typecheck, and test suite
     status: pending
   - id: docs-rules-skills
-    content: Update docs, READMEs, packages/interact/rules/ (new scrollstate.md + full-lean/integration/validate), and skills/interactor/ references. Done except validate.md (waits for Phase 5) - scrollstate.md, full-lean.md, integration.md, READMEs, docs/api/types.md + functions.md, docs/guides/understanding-triggers.md, skills/interactor SKILL.md + triggers.md + config-schema.md, and generate-llms.mjs ordering
-    status: in_progress
+    content: First pass done in 44dd6bee - rules/scrollstate.md (new), full-lean.md, integration.md, root + interact READMEs, docs/api/types.md + functions.md, docs/guides/understanding-triggers.md, skills/interactor SKILL.md + triggers.md + config-schema.md, generate-llms.mjs ordering. They document the final generate() split and the runtime contract up front
+    status: completed
+  - id: docs-alignment-pass
+    content: After Phases 4 and 5, a validation and alignment pass over the already-updated docs/rules/skills against the shipped runtime and validator, plus the small gaps left - interact-class.md (scrollOptionsGetter also applies to scrollState), conditions-and-media-queries.md (generate() now emits @container for container conditions), and skills validate.md / rules validate.md cross-checks
+    status: pending
 isProject: false
 ---
 
 # ScrollState Trigger Implementation Plan
+
+## Current Status (Dec 2, 2026)
+
+Branch `scrollstate-trigger-phase-3` (2 commits on `master`: `fbf09ddb` plan + Phase 2, `44dd6bee` Phase 3 + docs), clean working tree.
+
+| Phase | State |
+| :--- | :--- |
+| 1. fizban `ScrollTimeline` | Merged ([#22](https://github.com/wix-incubator/fizban/pull/22), [#23](https://github.com/wix-incubator/fizban/pull/23), [#24](https://github.com/wix-incubator/fizban/pull/24)), not yet published. Interact uses a `portal:` link. |
+| 2. Types, conditions, resolvers | Done. |
+| 3. `generate()` static CSS | Done, with tests. The scope changed (see the Phase 3 decisions). |
+| 4. Runtime | Not started. `src/handlers/index.ts` still has a no-op `scrollState` entry, and `add.ts` / `Interact.ts` are unchanged. |
+| 5. `@wix/interact-validate` | Not started. No changes in the package. |
+| 6. Tests | `generate()` tests done. Runtime tests not started. |
+| 6. Docs, rules, skills | First pass done, ahead of the runtime: the docs already describe the runtime's behavior (see "Runtime contract already documented" in Phase 4). What's left is a validation and alignment pass after Phases 4 and 5, plus the validator docs. |
+
+Decisions made since the original plan, all reflected in the code and docs:
+
+- Scroller objects `{ selector?, containerName? }` (at least one) were added to `ScrollStateScroller`. `selector` lets `generate()` write the scroll-state container and thresholds itself. `containerName` names a container the page already sets up.
+- `'self'` / `'nearest'` stay runtime-only, because CSS can't select an element's own or nearest scroll container. The docs point pages that scroll inside an element to `{ selector }`.
+- Time effects with `direction` are runtime-only, because CSS trigger switching flickers in Chrome 150.
+- `'nearest'` counts `overflow: hidden` ancestors as scroll containers (fixed in fizban #22). The docs promise this.
+- Container conditions now cascade into `generate()` for every trigger, not just `scrollState`.
 
 ## Architecture Overview
 
@@ -62,10 +87,15 @@ flowchart TD
 
 ## Phase 1: `ScrollTimeline` Fallback in `fizban`
 
-**Status:** implemented in [wix-incubator/fizban#22](https://github.com/wix-incubator/fizban/pull/22) (branch `implement-scroll-timeline`, open, no reviews, no CI configured, `package.json` still at `0.7.2`). 61 AVA unit tests and 159 Playwright E2E tests (Chromium, Firefox, WebKit, with native `ScrollTimeline` parity checks) pass locally. What the PR actually implements:
+**Status:** merged on Dec 2, 2026, but not released.
+- [wix-incubator/fizban#22](https://github.com/wix-incubator/fizban/pull/22) (approved) has the implementation below, plus a commit that counts `overflow: hidden` as scrollable.
+- [#23](https://github.com/wix-incubator/fizban/pull/23) adds CI (AVA and Playwright) and a `workflow_dispatch` release workflow, `release-fizban.yml`, which takes a version strategy.
+- [#24](https://github.com/wix-incubator/fizban/pull/24) moves the repo to yarn and prepares it for publishing.
+
+`master` is still `0.7.2`, with no new tag. What #22 implements:
 
 - **`[src/scrollTimeline.js](/Users/Yehonatand/dev/fizban/src/scrollTimeline.js)` (new):**
-  - `resolveScrollSource(scroller = 'root', sourceElement)`: `'root'`, missing, or unknown keywords map to `window`; `'self'` maps to `sourceElement` (falls back to `window`); `'nearest'` walks up from `sourceElement.parentElement` and returns the first ancestor whose computed `overflow-y`, `overflow-x`, or `overflow` shorthand is `auto | scroll | overlay`. The walk stops at `body` / `documentElement` / `scrollingElement` and returns `window`. **Divergence from CSS:** `overflow: hidden` ancestors are skipped, while native `scroll(nearest)` treats them as scroll containers.
+  - `resolveScrollSource(scroller = 'root', sourceElement)`: `'root'`, missing, or unknown keywords map to `window`; `'self'` maps to `sourceElement` (falls back to `window`); `'nearest'` walks up from `sourceElement.parentElement` and returns the first ancestor whose computed `overflow-y`, `overflow-x`, or `overflow` shorthand is `auto | scroll | hidden | overlay`, the same as native `scroll(nearest)`. The walk stops at `body` / `documentElement` / `scrollingElement` and returns `window`. The interact docs promise this behavior for `scroller: 'nearest'`.
   - `getScrollMetrics(root, isHorizontal)` returns `{ viewportSize, scrollSize, maxScroll }`, using `scrollingElement || documentElement` for `window`.
   - `transformScrollRangeToOffset(range, scrollMetrics, absoluteOffsetContext)` resolves a `ScrollRangeOffset` to pixels:
     - `number` is pixels.
@@ -98,12 +128,12 @@ flowchart TD
   - `tick` rounds `p` to 0.1px (`+p.toFixed(1)`) and bails out when `p === lastP`.
   - `calcProgress` returns `0` both before `start` and exactly at `start`, so a handler cannot tell those apart from `progress` alone.
   - Velocity is `dp` normalized by `velocityMax` and passed as `+vp.toFixed(4)`. It is `0` on `start()` and on resize re-ticks.
-- **Review follow-ups for #22 (non-blocking for interact):**
-  1. Treat `overflow: hidden` as a scroll container in `resolveScrollSource('nearest')` to match CSS.
-  2. Add a real `declare module 'fizban' { ... }` with `Scroll` and `resolveScrollSource`.
-  3. Clamp the re-applied `lastP` in `refreshDynamicRanges` when `clampToScrollRange` is on. This only matters briefly, because the browser clamps `scrollTop` and fires its own scroll event.
-  4. Add a PR description, a changelog entry, and CI for the AVA and Playwright suites.
-- **Release & linking:** merge, publish as a minor release (`0.8.0`, because of the behavior changes above), then bump `"fizban"` in `[packages/interact/package.json](packages/interact/package.json)`. Until then, it stays linked as `"fizban": "portal:/Users/Yehonatand/dev/fizban"` (already set in `package.json` and `yarn.lock`). That link must be replaced with the published version before an interact release.
+- **Follow-ups for #22:**
+  1. ~~Treat `overflow: hidden` as a scroll container in `resolveScrollSource('nearest')`.~~ Done in #22.
+  2. Add a real `declare module 'fizban' { ... }` with `Scroll` and `resolveScrollSource`. Still open: `types.d.ts` keeps the shorthand `declare module "fizban";`, so interact's named imports are `any`. This is useful before Phase 4 imports `resolveScrollSource`, but it doesn't block it.
+  3. Clamp the re-applied `lastP` in `refreshDynamicRanges` when `clampToScrollRange` is on. Still open: it calls `tick({ p, vp: 0 })` without clamping. This only matters briefly, because the browser clamps `scrollTop` and fires its own scroll event.
+  4. ~~CI for the AVA and Playwright suites.~~ Done in #23. There's still no changelog entry.
+- **Release & linking:** run `release-fizban.yml` with `minor` to publish `0.8.0` (a minor release because of the behavior changes above), then set `"fizban": "^0.8.0"` in [`packages/interact/package.json`](packages/interact/package.json) and refresh `yarn.lock`. Until then, it stays linked as `"fizban": "portal:/Users/Yehonatand/dev/fizban"`, which must be replaced before any interact release or PR merge. Phase 4 can be developed against the portal link.
 
 ---
 
@@ -131,7 +161,7 @@ flowchart TD
 
 - `abbreviate('animation-trigger')` actually yields `--anm-trggr-N` (the doubled `g` is kept), and the shared abbreviation rule was left unchanged. Phase 4 and the Phase 6 docs should use `--anm-trggr-*`.
 - Timeline trigger names are `--intrct-trgr-<k>` / `--intrct-trgr-c<ci>-<k>`, declared on their scroller (`:root` or a scroller's `selector`) with fixed ranges and deduplicated by scroller, axis and range. Trigger names are global by default (animation-triggers-1 §2.3), so a target finds a trigger no matter where it is in the tree, inside the scroller or not.
-- **Decision: Form 2 (`direction`) time effects are left to the runtime.** `generate()` keeps their base `paused` `--anm-N` rule only, with no trigger. Two CSS approaches were tried in Chrome 150 and both fail (repros in `tmp/scroller-issues/check-root-range-swap.html` and `check-flicker.html`):
+- **Decision: Form 2 (`direction`) time effects are left to the runtime.** `generate()` keeps their base `paused` `--anm-N` rule only, with no trigger. Two CSS approaches were tried in Chrome 150 and both failed. The repros (`check-root-range-swap.html`, `check-flicker.html`) were scratch files and are no longer in the repo; recreate them if the decision is revisited.
   - Swapping each trigger's range per direction (the original `body` triggers): changing a trigger's range so that it no longer contains the scroll position doesn't deactivate it, and the spec doesn't define that case, so the exit action never plays.
   - Switching the target's `animation-trigger` between the offset's trigger and an always-active one per direction: every switch re-applies the new trigger's current action, and in Chrome 150 a play action rewinds an animation that's already finished in its direction (`play-backwards` at the start jumps to the end and plays back), so animations flicker near the top and the offset. Switching only the action pairs on the offset trigger instead misses reversals when a direction flip and an offset crossing land in the same frame, and can't express `direction: 'start'`.
   Form 2 **state effects** stay in CSS: transitions reverse from where they are, without rewinding.
@@ -149,7 +179,7 @@ flowchart TD
   - `{ containerName }` only: no selector, so nothing is written on the scroller; it relies on the container the page sets up. State effects at `offset: 0` query `<name> scroll-state(scrollable: <axis>-start)` (plus `scrolled:` for Form 2); state effects with an offset are left to the runtime (no element to hold the threshold). Time effects without `direction` get a `timeline-trigger` on the interaction's **source** (`[data-interact-key] <childSelector>`) with `scroll(nearest <axis>)`, so the named container must be the source's nearest scroll container. These triggers are deduplicated per host, source, axis and range, and each source's list is named `--tmln-trgr-<djb2 hash of the source selector>` so it concatenates across configs.
   - Thresholds and triggers are deduplicated per host (`<host id> <axis> <offset/range>`); `--intrct-scrl-gen` is always on `:root`, and `:root`'s `container-name` is written only when the root host is used.
   - `'self'` / `'nearest'` stay runtime-only. For a page that scrolls inside an element, the docs recommend `{ selector }`.
-- **Limitations of the CSS path (accepted, documented in `rules/scrollstate.md` and `docs/api/functions.md`).** These are why `'self'` / `'nearest'` aren't static, why a scroller element must be described by `selector` / `containerName`, and why Form 2 time effects are runtime-only. Repros are in `tmp/scroller-issues/` (`01`-`06`).
+- **Limitations of the CSS path (accepted, documented in `rules/scrollstate.md` and `docs/api/functions.md`).** These are why `'self'` / `'nearest'` aren't static, why a scroller element must be described by `selector` / `containerName`, and why Form 2 time effects are runtime-only. The scratch repros (`tmp/scroller-issues/01`-`06`) are no longer in the repo.
 
   | Limitation | Affects |
   | :--- | :--- |
@@ -164,10 +194,10 @@ flowchart TD
   | Direction-based trigger switching re-applies actions, which in Chrome 150 rewinds finished animations (flicker); changing a trigger's range doesn't deactivate it. | Time effects with `direction` |
 
 - **Rule & list builders (`[packages/interact/src/core/cssUtils.ts](packages/interact/src/core/cssUtils.ts)`):**
-  - Add `'animation-trigger': 'none'` to `LIST_PROPERTY_FALLBACKS` (`abbreviate('animation-trigger')` yields `--anm-trgr-0` / `--anm-trgr-c0-0` / `--anm-trgr-c0`).
-  - Update `CSSRuleToString(rule)` to use `rule.selector ?? \`[data-interact-key="${rule.key}"]\``and wrap innermost-to-outermost in`rule.containers`(nested`@container`), `rule.media` (`@media`), and `rule.supports` (`@supports`).
+  - Add `'animation-trigger': 'none'` to `LIST_PROPERTY_FALLBACKS` (`abbreviate('animation-trigger')` yields `--anm-trggr-0` / `--anm-trggr-c0-0` / `--anm-trggr-c0`).
+  - Update `CSSRuleToString(rule)` to use `rule.selector ?? \`[data-interact-key="${rule.key}"]\`` and wrap innermost-to-outermost in `rule.containers` (nested `@container`), `rule.media` (`@media`), and `rule.supports` (`@supports`).
   - Extend `buildSequenceListsRule` to attach `containers` from `getContainerPredicates`.
-  - Extend `buildAtPropertyRules` with `hasAnimationTriggers: boolean = false` so `@property --anm-trgr-*` rules are emitted only when at least one `scrollState` `TimeEffect` is generated (keeping existing configs byte-for-byte unchanged).
+  - Extend `buildAtPropertyRules` with `hasAnimationTriggers: boolean = false` so `@property --anm-trggr-*` rules are emitted only when at least one `scrollState` `TimeEffect` is generated (keeping existing configs byte-for-byte unchanged).
   - Add `buildAnimationTriggerListsRule(targets, animationLength, configIndex)` wrapped in `@supports (animation-trigger: --x play)` with `configIndex` list concatenation.
   - Add `buildScrollStateSetupRules(ctx)` emitting:
     - `:root` generation marker `--intrct-scrl-gen: 1` (or `--intrct-scrl-gen-c<configIndex>: 1`).
@@ -176,20 +206,35 @@ flowchart TD
     - Deduplicated `timeline-trigger` lists on `:root` (`--tmln-trgr-root-*`), holding the offset triggers of Form 1 time effects (Form 2 time effects have none, see the decision above).
 - **Effect & interaction compilation (`[packages/interact/src/core/css.ts](packages/interact/src/core/css.ts)`):**
   - Range helper: `calc(${offsetCss} + 0.1px) max(calc(${offsetCss} + 1px), calc(100% + 1px))` (unreachable `after` phase).
-<<<<<<< HEAD
-  - Defer `scrollState` trigger wiring to runtime (while still emitting base `--trns-N` + `:state()` or `paused` `--anm-N` + `@keyframes` rules and keeping `collectSlots` / `getKeyframeSlots` identical) when `scroller !== 'root'`, `sequence` is present, `customEffect` is used, or `StateEffect.stateAction` is `'add' | 'remove' | 'clear'`.
-  - For `StateEffect` (`scroller === 'root'`, `stateAction === 'toggle'`): emit `@container --intrct-root` rule with `style(--intrct-scrl-<k>: 1)` (Form 1), `style(--intrct-scrl-<k>: 1) and scroll-state(scrolled: <dir>)` (Form 2 `offset > 0`), or zero-animation `scroll-state(scrollable: <axis>-start) and scroll-state(scrolled: <dir>)` (Form 2 `offset === 0`), preserving reduced-motion variants (`0ms` collapsed transition duration with active state intact).
-  - For `TimeEffect` (`scroller === 'root'`, `!sequence`): keep base `paused` `--anm-N` rule and emit `@supports`-gated rule setting `--anm-N` without `paused` (`anim.animation.replace(/\s+paused$/, '')`) and `--anm-trgr-N` (`animations.map(() => \`${triggerName} ${actions}\`).join(', ')`) for `'alternate' -> 'play-forwards play-backwards'`, `'once' -> 'play-once'`, `'repeat' -> 'replay reset'`, and `'state' -> 'play pause'`. Track `--anm-trgr-N`in`current.assigned`so cascading`customEffect`overrides reset it to`none`.
-=======
   - Defer `scrollState` trigger wiring to runtime (while still emitting base `--trns-N` + `:state()` or `paused` `--anm-N` + `@keyframes` rules and keeping `collectSlots` / `getKeyframeSlots` identical) when `scroller` is `'self'` / `'nearest'` (or, for a state effect, a `containerName`-only object with an offset), `sequence` is present, `customEffect` is used, or `StateEffect.stateAction` is `'add' | 'remove' | 'clear'`.
   - For `StateEffect` (root or scroller-object host, `stateAction === 'toggle'`): emit `@container <host containerName>` rule with `style(--intrct-scrl-<k>: 1)` (Form 1), `style(--intrct-scrl-<k>: 1) and scroll-state(scrolled: <dir>)` (Form 2 `offset > 0`), or zero-animation `scroll-state(scrollable: <axis>-start) and scroll-state(scrolled: <dir>)` (Form 2 `offset === 0`), preserving reduced-motion variants (`0ms` collapsed transition duration with active state intact).
-  - For `TimeEffect` (any host, `!sequence`, no `direction`): keep base `paused` `--anm-N` rule and emit `@supports`-gated rule setting `--anm-N` without `paused` (`anim.animation.replace(/\s+paused$/, '')`) and `--anm-trgr-N` (`animations.map(() => \`${triggerName} ${actions}\`).join(', ')`) for `'alternate' -> 'play-forwards play-backwards'`, `'once' -> 'play'` (`play-once` was removed from animation-triggers-1: an animation keeps its own state, so `play` without a reverse/reset/replay plays once), `'repeat' -> 'replay reset'`, and `'state' -> 'play pause'`. Track `--anm-trgr-N` in `current.assigned` so cascading `customEffect` overrides reset it to `none`.
->>>>>>> 44dd6bee (Implemented phase 3 of scrollState trigger plan)
+  - For `TimeEffect` (any host, `!sequence`, no `direction`): keep base `paused` `--anm-N` rule and emit `@supports`-gated rule setting `--anm-N` without `paused` (`anim.animation.replace(/\s+paused$/, '')`) and `--anm-trggr-N` (`animations.map(() => \`${triggerName} ${actions}\`).join(', ')`) for `'alternate' -> 'play-forwards play-backwards'`, `'once' -> 'play'` (`play-once` was removed from animation-triggers-1: an animation keeps its own state, so `play` without a reverse/reset/replay plays once), `'repeat' -> 'replay reset'`, and `'state' -> 'play pause'`. Track `--anm-trggr-N` in `current.assigned` so cascading `customEffect` overrides reset it to `none`.
   - Emit `animationTriggerListsRule` strictly **after** `listsRule` in `generate()` so the `animation` shorthand in `listsRule` never resets `animation-trigger`.
 
 ---
 
 ## Phase 4: Three-Tier JS Runtime & Double-Play Guard in `@wix/interact`
+
+**Status:** not started. `src/handlers/index.ts` has a no-op `scrollState: { add, remove }` placeholder. There's no `src/handlers/scrollState.ts`, and `add.ts` / `Interact.ts` have no `scrollState` code.
+
+**Runtime contract already documented.** `rules/scrollstate.md`, `full-lean.md`, `integration.md`, `docs/api/types.md` / `functions.md`, `docs/guides/understanding-triggers.md`, and `skills/interactor` already promise all of the following, so the runtime has to deliver them (or the alignment pass has to change the docs):
+
+- The runtime handles every limitation of the CSS path except the setup requirement for a `{ containerName }`-only time effect. That covers `'self'` / `'nearest'`, Form 2 time effects, state effects with an offset on `{ containerName }` alone, sequences, `customEffect`, `stateAction: 'add' | 'remove' | 'clear'`, and state effects on a `{ selector }` scroller whose target is **outside** the scroller.
+- It also takes over in browsers without the CSS features. `Interact.create()` must still run when the CSS was generated.
+- Form 1 is active on load when the page is already past the offset. Form 2 stays inactive on load until the user scrolls.
+- `'nearest'` counts `overflow: hidden` ancestors as scroll containers. This comes from fizban's `resolveScrollSource`, merged in #22.
+- `stateAction` `'add'` / `'remove'` / `'clear'` apply on enter only. `triggerType` defaults to `'alternate'` and behaves as it does for `viewEnter`.
+- A scroller object should be described the same way in every interaction, and its `selector` should match a single element.
+
+**Open issues to resolve before coding:**
+
+- **Tier 2's sentinel would clobber the scroller's `animation`.** The plan below sets an `animation` on `scrollerEl` from an adopted sheet. That's exactly the limitation documented for thresholds ("the threshold animation runs in the scroller's own `animation` list and replaces its animations"). On `:root` or a `{ selector }` scroller it would also replace the threshold animations `generate()` wrote for the same scroller's CSS-path interactions, for example a root sequence (runtime) next to a root state effect (CSS). Pick one of these:
+  - Host the sentinel on an injected, visually hidden child of the scroller that uses `scroll(nearest <axis>)`. For the root, append it so that no scroll container sits between it and the root.
+  - Fall back to Tier 3 whenever the scroller already has `animation-name`s.
+  - Drop Tier 2 and always use Tier 3.
+- **`configIndex` isn't stored on `dataCache`.** `parseConfig` receives it (for fallback ids), but `InteractCache` (`src/types/internal.ts`) has no field for it. Add one so `add.ts` can probe `--intrct-scrl-gen-c<ci>`.
+
+**Reuse from Phase 3:** `cssUtils.ts` exports `SCROLL_STATE_CONTAINER`, `SCROLL_TIMELINE_SUPPORTS`, `SCROLL_TRIGGER_SUPPORTS`, `ANIMATION_TRIGGER_SUPPORTS`, `getScrollStateName`, `getScrollerId`, and `getScrollerContainerName`. The Tier 1 probes and the generated-CSS marker name should use these instead of repeating the strings. The decision about which effects `generate()` renders (in `css.ts`, around `getScrollStateHost`, `triggerScrollState`, and the `stateAction` check) is internal. Either extract it into a shared predicate or mirror it exactly in the skip guard, and test that the two agree.
 
 - **Create `[packages/interact/src/handlers/scrollState.ts](packages/interact/src/handlers/scrollState.ts)`:**
   - **Feature & generated-CSS probes (`canUseNativeScrollStateCSS`):** cached one-time checks for `CSS.supports('(animation-timeline: scroll()) and (animation-range: 0% 100%)')`, `@container style(...)` computed-style custom-property probe on `document.body`, `CSS.supports('container-type: scroll-state')` + `@container scroll-state(scrolled: block-end)` computed-style probe, `CSS.supports('animation-trigger: --x play')`, and `getComputedStyle(document.documentElement).getPropertyValue(genMarkerProp).trim() === '1'`.
@@ -210,23 +255,40 @@ flowchart TD
 
 ## Phase 5: Static Validation in `@wix/interact-validate`
 
+**Status:** not started. Nothing in `packages/interact-validate` has changed. Today a `scrollState` interaction fails validation with `SCHEMA_INVALID_UNION`. The drift guard (`test/type-parity.spec.ts`) still passes, because it only covers conditions, top-level config fields, `reducedMotionPolicy`, and plugin keys, not `TriggerType` or trigger params. So it didn't catch Phase 2 adding `'scrollState'` to interact.
+
 - **Schema (`[packages/interact-validate/src/schema/interactions.ts](packages/interact-validate/src/schema/interactions.ts)` & `[packages/interact-validate/src/types.ts](packages/interact-validate/src/types.ts)`):**
   - Add `'scrollState'` to `TriggerType`.
   - Define `ScrollStateParams`: `z.object({ offset: z.union([z.number().min(0), LengthPercentage.refine(v => v.value >= 0)]).optional(), direction: z.enum(['end', 'start']).optional(), axis: z.enum(['y', 'x']).optional(), scroller: z.union([z.enum(['root', 'self', 'nearest']), z.object({ selector: z.string().min(1).optional(), containerName: z.string().min(1).optional() }).strict().refine(s => s.selector || s.containerName)]).optional() }).strict()`. Add a semantic warning for a `{ containerName }` scroller without `selector` that has an `offset` and state effects (never rendered in CSS).
   - Add `ScrollStateInteraction` (accepting `TimeEffect | TimeEffectRef | StateEffect | StateEffectRef`, `sequences`, and `hasEffectsOrSequences` refinement) to `TriggerParams` and the `Interaction` discriminated union.
 - **Semantic nudges & drift guard:**
   - `[packages/interact-validate/src/semantic/recommendedPatterns.ts](packages/interact-validate/src/semantic/recommendedPatterns.ts)`: include `scrollState` `TimeEffect`s whose effective `triggerType` (`effect.triggerType ?? 'alternate'`) is in `RETRIGGER_TYPES` when checking `RECOMMENDED_FILL_BOTH`.
-  - Verify compile-time parity in `[packages/interact-validate/test/type-parity.spec.ts](packages/interact-validate/test/type-parity.spec.ts)` and add schema/semantic unit tests in `packages/interact-validate/test/`.
+  - Extend the drift guard in [`packages/interact-validate/test/type-parity.spec.ts`](packages/interact-validate/test/type-parity.spec.ts) with `toEqualTypeOf` assertions for the inferred `trigger` union against `TriggerType`, and for `ScrollStateParams`, `ScrollStateScroller`, and `ScrollDirection` against `@wix/interact`'s exports. This makes the guard catch the next trigger that's added. Then add schema and semantic unit tests in `packages/interact-validate/test/`.
+- **Docs written in this phase** (not done in the docs pass, because they depend on the final codes):
+  - [`packages/interact/rules/validate.md`](packages/interact/rules/validate.md): the `scrollState` schema, the new semantic code(s) in the semantic-checks table, and the `RECOMMENDED_FILL_BOTH` row now covering `scrollState`.
+  - [`skills/interactor/references/validate.md`](skills/interactor/references/validate.md).
+  - [`packages/interact-validate/README.md`](packages/interact-validate/README.md).
 
 ---
 
 ## Phase 6: Tests, Documentation & Agent Rules/Skills
 
 - **Unit & integration tests (`packages/interact/test/`):**
-  - Extend `[packages/interact/test/cssUtils.spec.ts](packages/interact/test/cssUtils.spec.ts)` and `[packages/interact/test/css.spec.ts](packages/interact/test/css.spec.ts)` (Form 1 & Form 2 `StateEffect` / `TimeEffect`, threshold & `timeline-trigger` deduplication, `offset: 0` Form 2 fast path, `configIndex` multi-config coexistence, `reducedMotionPolicy`, `Sequence` & `customEffect` deferral, `type: 'container'` conditions, and `animationTriggerListsRule` ordering after `listsRule`).
+  - ~~Extend `cssUtils.spec.ts` and `css.spec.ts`~~ Done in Phase 3, along with `resolvers.spec.ts` (the `scrollState` default `triggerType` and container-condition cascading). `css.spec.ts` has `css.generate scrollState` and `css.generate container conditions`, which cover Form 1 / Form 2, deduplication, the `offset: 0` fast path, scroller objects, `configIndex`, reduced motion, deferral, and the ordering of the lists rules.
   - Add `resolveScrollSource` to the existing `vi.mock('fizban', ...)` factories (for example in `conditions.spec.ts`), which currently export only `Scroll`. Vitest throws when code reaches an export that the mock does not define.
   - Add `[packages/interact/test/scrollState.spec.ts](packages/interact/test/scrollState.spec.ts)` covering Tier 1 double-play skip guard, Tier 2 phase-event sentinel enter/leave/cancel & ref-counted cleanup, Tier 3 `fizban` `Scroll` integration (direction latching, `offset` units, `scrollOptionsGetter`, `Sequence` reverse stagger), and custom element / React / vanilla controller cleanup.
-- **Documentation, rules & skills:**
-  - Add `[packages/interact/rules/scrollstate.md](packages/interact/rules/scrollstate.md)` and update `[packages/interact/rules/full-lean.md](packages/interact/rules/full-lean.md)`, `[packages/interact/rules/integration.md](packages/interact/rules/integration.md)`, and `[packages/interact/rules/validate.md](packages/interact/rules/validate.md)`.
-  - Update `[packages/interact/README.md](packages/interact/README.md)`, `[packages/interact/docs/api/types.md](packages/interact/docs/api/types.md)`, `[packages/interact/docs/api/interact-class.md](packages/interact/docs/api/interact-class.md)`, `[packages/interact/docs/api/functions.md](packages/interact/docs/api/functions.md)`, `[packages/interact/docs/guides/understanding-triggers.md](packages/interact/docs/guides/understanding-triggers.md)`, `[packages/interact/docs/guides/conditions-and-media-queries.md](packages/interact/docs/guides/conditions-and-media-queries.md)`, and `[packages/interact-validate/README.md](packages/interact-validate/README.md)`.
-  - Update `[skills/interactor/SKILL.md](skills/interactor/SKILL.md)`, `[skills/interactor/references/triggers.md](skills/interactor/references/triggers.md)`, `[skills/interactor/references/config-schema.md](skills/interactor/references/config-schema.md)`, and `[skills/interactor/references/validate.md](skills/interactor/references/validate.md)`.
+- **Documentation, rules & skills: first pass done (`44dd6bee`).** It added [`rules/scrollstate.md`](packages/interact/rules/scrollstate.md) and updated:
+  - [`rules/full-lean.md`](packages/interact/rules/full-lean.md) and [`rules/integration.md`](packages/interact/rules/integration.md)
+  - the root [`README.md`](README.md) and [`packages/interact/README.md`](packages/interact/README.md)
+  - [`docs/api/types.md`](packages/interact/docs/api/types.md), [`docs/api/functions.md`](packages/interact/docs/api/functions.md) (the "Scroll-state CSS" section and "Limitations of the CSS path"), and [`docs/guides/understanding-triggers.md`](packages/interact/docs/guides/understanding-triggers.md)
+  - [`skills/interactor/SKILL.md`](skills/interactor/SKILL.md), [`references/triggers.md`](skills/interactor/references/triggers.md), and [`references/config-schema.md`](skills/interactor/references/config-schema.md)
+  - `scripts/generate-llms.mjs`, to place `scrollstate.md` in the ordering
+
+  These docs describe the final `generate()` split, the scroller objects, and the runtime contract listed in Phase 4. The validator docs moved to Phase 5.
+- **Docs alignment pass (after Phases 4 and 5).** This is validation, not a rewrite:
+  - Re-check every runtime claim in the files above against the shipped handler: the scope of "the runtime handles every case below", Form 2 being inactive on load, `'nearest'` and `overflow: hidden`, how a scroller object's `selector` / `containerName` is resolved at runtime, and taking over in browsers without the CSS features. Fix whichever side diverges.
+  - If Tier 2's design changes how the scroller's `animation` is owned (see the open issue in Phase 4), update the "Don't set the scroller's `animation` yourself" notes in `scrollstate.md`, `functions.md`, `integration.md`, and `triggers.md`.
+  - [`docs/api/interact-class.md`](packages/interact/docs/api/interact-class.md) and the `scrollOptionsGetter` rows in `full-lean.md` / `config-schema.md`: say that the getter also applies to `scrollState`'s fizban fallback, and which options are forced (`velocityActive`, `clampToScrollRange`, `observeViewportEntry`, `transitionActive`). Today they say it's for `viewProgress` only, or say nothing.
+  - [`docs/guides/conditions-and-media-queries.md`](packages/interact/docs/guides/conditions-and-media-queries.md): `generate()` now wraps effect rules in `@container` for interaction- and effect-level `type: 'container'` conditions. That changed for every trigger in Phase 2/3 and isn't documented yet.
+  - Check that the validator docs from Phase 5 agree with `scrollstate.md`. For example, the `{ containerName }`-only offset warning should match the "Runtime only" row of the `generate()` table.
+  - Regenerate the llms output (`scripts/generate-llms.mjs`) and check that `scrollstate.md` is included.
