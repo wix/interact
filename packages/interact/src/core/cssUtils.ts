@@ -1,5 +1,5 @@
-import type { Condition, ListPropertyName, CSSRuleData } from '../types';
-import { toCSSPropertyName } from '@wix/motion';
+import type { Condition, ListPropertyName, CSSRuleData, ScrollStateParams } from '../types';
+import { getCssUnits, toCSSPropertyName } from '@wix/motion';
 import {
   roundNumber,
   getFullPredicateByType,
@@ -471,6 +471,30 @@ export function getScrollerId(selector: string): string {
 
 export function getScrollerContainerName(id: string): string {
   return id === ROOT_SCROLLER_ID ? SCROLL_STATE_CONTAINER : `--intrct-scrlr-${id}`;
+}
+
+export function getScrollStateOffsetCss(offset: NonNullable<ScrollStateParams['offset']>): string {
+  return typeof offset === 'number' ? `${offset}px` : `${offset.value}${getCssUnits(offset.unit)}`;
+}
+
+// active past the offset, with an unreachable after phase since a scroll timeline's progress is clamped
+export function getScrollStateRangeCss(offsetCss: string): string {
+  return `calc(${offsetCss} + 0.1px) max(calc(${offsetCss} + 1px), calc(100% + 1px))`;
+}
+
+export function isZeroScrollStateOffset(offset: NonNullable<ScrollStateParams['offset']>): boolean {
+  return (typeof offset === 'number' ? offset : offset.value) === 0;
+}
+
+// a scroller past its start is scrollable towards it, so at offset 0 a toggled state effect queries that instead of a
+// threshold when it has a direction, or when its scroller is a container the page only names (which can't hold one)
+export function usesScrollStateThreshold({
+  offset = 0,
+  direction,
+  scroller = 'root',
+}: ScrollStateParams): boolean {
+  const isNamedOnly = typeof scroller === 'object' && !scroller.selector;
+  return !(isZeroScrollStateOffset(offset) && (direction || isNamedOnly));
 }
 
 // a list property of a scroller, concatenated with the configs' before it like buildListsRule's

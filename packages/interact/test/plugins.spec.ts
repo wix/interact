@@ -51,6 +51,7 @@ vi.mock('kuliso', () => ({
 
 vi.mock('fizban', () => ({
   Scroll: vi.fn().mockImplementation(() => ({ start: vi.fn(), end: vi.fn() })),
+  resolveScrollSource: vi.fn(() => window),
 }));
 
 describe('interact plugin bridge', () => {

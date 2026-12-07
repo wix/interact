@@ -225,6 +225,9 @@ export class Interact {
       TRIGGER_TO_HANDLER_MODULE_MAP.viewProgress.registerOptionsGetter?.(
         options.scrollOptionsGetter,
       );
+      TRIGGER_TO_HANDLER_MODULE_MAP.scrollState.registerOptionsGetter?.(
+        options.scrollOptionsGetter,
+      );
     }
 
     if (options.pointerOptionsGetter) {
@@ -651,6 +654,7 @@ function parseConfig(
     conditions: withReducedMotionConditions(conditions),
     reducedMotionPolicy: options.reducedMotionPolicy,
     forceReducedMotion: options.forceReducedMotion,
+    configIndex,
     interactions,
   };
 }

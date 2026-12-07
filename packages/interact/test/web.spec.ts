@@ -56,7 +56,7 @@ vi.mock('fizban', () => {
     this.start = vi.fn();
     this.end = vi.fn();
   }) as any;
-  return { Scroll: MockScroll };
+  return { Scroll: MockScroll, resolveScrollSource: vi.fn(() => window) };
 });
 
 // Shared mock MQL storage for breakpoint tests

@@ -3,7 +3,7 @@ name: ScrollState Trigger Implementation Plan
 overview: Implement the discrete scrollState trigger across fizban (ScrollTimeline JS fallback), @wix/interact (static CSS rendering in generate() and three-tier JS runtime), @wix/interact-validate (schema, semantic checks, and drift guard), and the monorepo documentation and agent rules/skills.
 todos:
   - id: fizban-scroll-timeline
-    content: ScrollTimeline fallback merged in wix-incubator/fizban#22 (incl. overflow hidden for 'nearest'), CI + release workflow in #23, yarn in #24. Still 0.7.2 on master, unpublished, linked into @wix/interact through portal. Remaining - real `declare module 'fizban'` types, clamp re-applied lastP in refreshDynamicRanges, run the release workflow as `minor` (0.8.0), and replace the portal link with ^0.8.0
+    content: ScrollTimeline fallback merged in wix-incubator/fizban#22 (incl. overflow hidden for 'nearest'), CI + release workflow in
     status: in_progress
   - id: interact-types-resolvers
     content: Add scrollState types, CSSRuleData extensions, default triggerType ('alternate'), and container condition cascading in packages/interact/src/types/, resolvers.ts, and utils.ts
@@ -12,8 +12,8 @@ todos:
     content: Implement scrollState and container condition CSS rendering in packages/interact/src/core/cssUtils.ts and css.ts (deduplicated :root thresholds, :root timeline-triggers, @supports running --anm-N + --anm-trggr-N, configIndex support)
     status: completed
   - id: interact-runtime-handler
-    content: Not started (handlers/index.ts still has a no-op scrollState placeholder). Implement the three-tier runtime handler (Tier 1 skip guard in add.ts mirroring generate()'s CSS/runtime split, Tier 2 phase-event sentinel without clobbering the scroller's animation list, Tier 3 fizban Scroll controller), store configIndex on dataCache, and forward Interact.setup scrollOptionsGetter. Must satisfy the runtime contract the shipped docs already promise (see Phase 4)
-    status: pending
+    content: Done. src/handlers/scrollState.ts implements the three tiers (Tier 1 skip guard in add.ts sharing isScrollStateEffectInCSS with generate(), Tier 2 sentinel that falls back to Tier 3 when the scroller already has animations, Tier 3 fizban Scroll per scroller and axis), configIndex is on dataCache, and Interact.setup forwards scrollOptionsGetter. Runtime tests in test/scrollState.spec.ts
+    status: completed
   - id: interact-validate-schema
     content: Not started. Add scrollState schema (incl. scroller objects), non-negative offset validation, containerName-only offset warning, RECOMMENDED_FILL_BOTH semantic check, extend the drift guard to cover TriggerType and trigger params (it currently passes without scrollState), and write the validate docs (rules/validate.md, skills validate.md, interact-validate README)
     status: pending
@@ -40,9 +40,9 @@ Branch `scrollstate-trigger-phase-3` (2 commits on `master`: `fbf09ddb` plan + P
 | 1. fizban `ScrollTimeline` | Merged ([#22](https://github.com/wix-incubator/fizban/pull/22), [#23](https://github.com/wix-incubator/fizban/pull/23), [#24](https://github.com/wix-incubator/fizban/pull/24)), not yet published. Interact uses a `portal:` link. |
 | 2. Types, conditions, resolvers | Done. |
 | 3. `generate()` static CSS | Done, with tests. The scope changed (see the Phase 3 decisions). |
-| 4. Runtime | Not started. `src/handlers/index.ts` still has a no-op `scrollState` entry, and `add.ts` / `Interact.ts` are unchanged. |
+| 4. Runtime | Done (Dec 6). See the Phase 4 status for the decisions. |
 | 5. `@wix/interact-validate` | Not started. No changes in the package. |
-| 6. Tests | `generate()` tests done. Runtime tests not started. |
+| 6. Tests | `generate()` tests and runtime tests (`test/scrollState.spec.ts`) done, and the `fizban` mocks export `resolveScrollSource`. Sequence and custom element / React cleanup coverage for `scrollState` still missing. |
 | 6. Docs, rules, skills | First pass done, ahead of the runtime: the docs already describe the runtime's behavior (see "Runtime contract already documented" in Phase 4). What's left is a validation and alignment pass after Phases 4 and 5, plus the validator docs. |
 
 Decisions made since the original plan, all reflected in the code and docs:
@@ -214,7 +214,13 @@ flowchart TD
 
 ## Phase 4: Three-Tier JS Runtime & Double-Play Guard in `@wix/interact`
 
-**Status:** not started. `src/handlers/index.ts` has a no-op `scrollState: { add, remove }` placeholder. There's no `src/handlers/scrollState.ts`, and `add.ts` / `Interact.ts` have no `scrollState` code.
+**Status:** done (Dec 6, 2026). How the open issues and details below were resolved:
+
+- **Tier 2 vs. the scroller's `animation`:** Tier 2 is kept, but a watcher uses it only when the scroller's computed `animation-name` has no names other than the runtime's own sentinels (`intrct-scrl-s<n>`). Otherwise, including when `generate()` wrote threshold animations on the scroller, it uses Tier 3. The sentinels of a scroller share one rule in one adopted sheet, on `:root` (with `scroll(root <axis>)`) or on a `[data-interact-scroll-state="<n>"]` attribute the runtime sets on the scroller (`scroll(self <axis>)`, removed with its last sentinel). The longhands are `!important` so page-wide resets (e.g. reduced motion) don't stop them. Tier 2 also needs `document.adoptedStyleSheets`.
+- **Shared predicate:** `isScrollStateEffectInCSS(effect, params)` and `getScrollStateCSSSupport(params)` in `css.ts` decide which effects `generate()` wires, and `effectToCSS` uses them. `usesScrollStateThreshold`, `isZeroScrollStateOffset`, `getScrollStateOffsetCss`, and `getScrollStateRangeCss` moved to `cssUtils.ts`, shared with the runtime. `test/scrollState.spec.ts` checks the predicate against `generate()`'s output for every scroller × offset × direction.
+- **Tier 1 probes (`canUseNativeScrollStateCSS` in the handler):** the `:root` marker is read every time (not cached). `CSS.supports()` results and a one-time DOM probe for style queries and `scroll-state(scrolled: none)` are cached (`scrollStateHandler.reset()` clears them).
+- **Tier 3:** one controller per (scroller, axis). Its scenes are fixed on creation, so it's recreated (batched in a microtask) whenever its watchers change, with new scene objects, since fizban resolves offsets on the scene in place. Watcher state (`active`, latched `lastDirection`) lives outside the controller, so a rebuild's velocity-0 first tick doesn't change it. `root` and `horizontal` are forced after `scrollOptionsGetter()` too, not only the four options in the plan. The window scroller is passed as `document.documentElement`, which fizban normalizes to `window`.
+- **Watchers:** effects with the same scroller, axis, offset, and direction share one watcher. A subscriber that joins an active watcher gets an enter right away. A `'once'` time effect unsubscribes after its first enter.
 
 **Runtime contract already documented.** `rules/scrollstate.md`, `full-lean.md`, `integration.md`, `docs/api/types.md` / `functions.md`, `docs/guides/understanding-triggers.md`, and `skills/interactor` already promise all of the following, so the runtime has to deliver them (or the alignment pass has to change the docs):
 

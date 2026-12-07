@@ -82,7 +82,9 @@ export type HandlerObject = {
 
 export type HandlerObjectMap = WeakMap<HTMLElement, Set<HandlerObject>>;
 
+export type TriggerEvent = Pick<Event, 'type'>;
+
 export type TimeEffectHandler = {
-  handler: (event: Event) => void;
+  handler: (event: TriggerEvent) => void;
   cleanup: () => void;
 };

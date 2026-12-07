@@ -12,6 +12,9 @@ import type {
   ScrollStateParams,
   StateAction,
   TimeAnimationTriggerType,
+  Effect,
+  StateEffect,
+  TimeEffect,
 } from '../types';
 import { PLUGIN_FIELD_PREFIX } from '../types';
 import {
@@ -21,6 +24,7 @@ import {
   getFullPredicateByType,
   getSelectorCondition,
   getContainerPredicates,
+  isTransitionEffect,
 } from '../utils';
 import { Interact, getSelector } from './Interact';
 import { resolveEffectForCSS, resolveSequenceForCSS } from './resolvers';
@@ -40,6 +44,10 @@ import {
   buildAnimationTriggerListsRule,
   buildScrollStateSetupRules,
   getScrollStateName,
+  getScrollStateOffsetCss,
+  getScrollStateRangeCss,
+  isZeroScrollStateOffset,
+  usesScrollStateThreshold,
   getScrollerContainerName,
   getScrollerId,
   LIST_KINDS,
@@ -58,7 +66,6 @@ import type {
 import { effectToAnimationOptions } from '../handlers/utilities';
 import {
   getCSSAnimation,
-  getCssUnits,
   getRegisteredEffect,
   MotionKeyframeEffect,
   TriggerVariant,
@@ -107,6 +114,15 @@ type ScrollStateCSS = {
   axisCss: 'block' | 'inline';
   rangeCss: string;
   scrolled?: string;
+  usesThreshold: boolean;
+  support: ScrollStateCSSSupport;
+};
+
+type ScrollStateCSSSupport = {
+  // time effects, by a timeline trigger
+  trigger: boolean;
+  // toggled state effects, by a container query
+  container: boolean;
 };
 
 type GenerateContext = {
@@ -305,6 +321,49 @@ function getScrollStateHost(
   return host;
 }
 
+/**
+ * Which of a scrollState interaction's effects generate() wires in CSS, outside sequences:
+ * - a time effect without a direction, since switching an animation between triggers by the scroll direction
+ *   re-applies their actions, which in current browsers rewinds an animation that's already finished in its direction
+ * - a toggled state effect, unless its scroller is a container the page only names and it has an offset, since such
+ *   a container can't hold the offset's threshold animation
+ * CSS can't select an element's own or nearest scroll container, so neither is wired for them.
+ */
+export function getScrollStateCSSSupport({
+  offset = 0,
+  direction,
+  scroller = 'root',
+}: ScrollStateParams): ScrollStateCSSSupport {
+  const hasHost =
+    scroller === 'root' ||
+    (typeof scroller === 'object' && !!(scroller.selector || scroller.containerName));
+
+  return {
+    trigger: hasHost && !direction,
+    container:
+      hasHost &&
+      (typeof scroller !== 'object' || !!scroller.selector || isZeroScrollStateOffset(offset)),
+  };
+}
+
+/** Whether generate() wires an effect of a scrollState interaction (not of its sequences) in CSS. */
+export function isScrollStateEffectInCSS(effect: Effect, params: ScrollStateParams): boolean {
+  const support = getScrollStateCSSSupport(params);
+
+  if (isTransitionEffect(effect)) {
+    const { stateAction = 'toggle', transition, transitionProperties } = effect as StateEffect;
+    const styleProperties = transition?.styleProperties || transitionProperties || [];
+    return support.container && stateAction === 'toggle' && styleProperties.length > 0;
+  }
+
+  const { namedEffect, keyframeEffect } = effect as ResolvedEffect;
+  return (
+    support.trigger &&
+    !!(namedEffect || keyframeEffect) &&
+    getCSSAnimation(null, effectToAnimationOptions(effect as TimeEffect)).some(({ name }) => name)
+  );
+}
+
 function getScrollStateCSS(
   ctx: GenerateContext,
   interaction: Interaction,
@@ -316,10 +375,8 @@ function getScrollStateCSS(
     return undefined;
   }
 
-  const isZeroOffset = (typeof offset === 'number' ? offset : offset.value) === 0;
-
-  const offsetCss =
-    typeof offset === 'number' ? `${offset}px` : `${offset.value}${getCssUnits(offset.unit)}`;
+  const isZeroOffset = isZeroScrollStateOffset(offset);
+  const offsetCss = getScrollStateOffsetCss(offset);
   const axisCss = axis === 'x' ? 'inline' : 'block';
 
   return {
@@ -335,9 +392,10 @@ function getScrollStateCSS(
     offsetCss,
     isZeroOffset,
     axisCss,
-    // active past the offset, with an unreachable after phase since a scroll timeline's progress is clamped
-    rangeCss: `calc(${offsetCss} + 0.1px) max(calc(${offsetCss} + 1px), calc(100% + 1px))`,
+    rangeCss: getScrollStateRangeCss(offsetCss),
     scrolled: direction && `${axisCss}-${direction}`,
+    usesThreshold: usesScrollStateThreshold(params),
+    support: getScrollStateCSSSupport(params),
   };
 }
 
@@ -380,13 +438,12 @@ function getTimelineTriggerName(ctx: GenerateContext, scrollState: ScrollStateCS
 
 // the scroller's scroll-state a toggled state effect is applied in
 function getScrollStateContainer(ctx: GenerateContext, scrollState: ScrollStateCSS): string {
-  const { host, axisCss, isZeroOffset, scrolled } = scrollState;
+  const { host, axisCss, usesThreshold, scrolled } = scrollState;
   host.used = true;
   host.usesScrolled ||= !!scrolled;
 
   const scrolledQuery = scrolled && `scroll-state(scrolled: ${scrolled})`;
-  // a scroller past its start is scrollable towards it, which a named container without a threshold relies on
-  if (isZeroOffset && (scrolledQuery || !host.selector)) {
+  if (!usesThreshold) {
     const scrollableQuery = `scroll-state(scrollable: ${axisCss}-start)`;
     return `${host.containerName} ${scrolledQuery ? `${scrollableQuery} and ${scrolledQuery}` : scrollableQuery}`;
   }
@@ -503,9 +560,7 @@ function effectToCSS(
 
   // a sequence's stagger and reverse need its runtime, so only its effects' paused animations are generated
   const scrollState = sequence ? undefined : ctx.scrollState;
-  // switching an animation between triggers by the scroll direction re-applies their actions, which in current
-  // browsers rewinds an animation that's already finished in its direction, so a direction is left to the runtime
-  const triggerScrollState = scrollState?.scrolled ? undefined : scrollState;
+  const triggerScrollState = scrollState?.support.trigger ? scrollState : undefined;
   const triggerProp = getCustomPropName(
     'animation-trigger',
     target.animation.listIndex,
@@ -659,13 +714,9 @@ function effectToCSS(
       declarations: properties,
     });
 
-    // a state that's only added or removed on enter isn't a function of the scroll-state, so it's set at runtime,
-    // and a container the page only names can't hold the threshold animation of an offset
+    // a state that's only added or removed on enter isn't a function of the scroll-state, so it's set at runtime
     const { stateAction = 'toggle' } = effect as { stateAction?: StateAction };
-    const stateScrollState =
-      scrollState && (scrollState.host.selector || scrollState.isZeroOffset)
-        ? scrollState
-        : undefined;
+    const stateScrollState = scrollState?.support.container ? scrollState : undefined;
     if (stateScrollState && stateAction === 'toggle' && properties.length) {
       rules.push({
         ...scope,

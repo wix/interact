@@ -20,6 +20,8 @@ export type InteractCache = {
   // the instance's
   reducedMotionPolicy?: ReducedMotionPolicy;
   forceReducedMotion?: boolean;
+  // the config's index among the configs on the page (see `GenerateOptions`)
+  configIndex?: number;
   interactions: {
     [path: string]: {
       triggers: Interaction[];
