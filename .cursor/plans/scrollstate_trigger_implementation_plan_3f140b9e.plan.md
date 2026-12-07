@@ -31,6 +31,7 @@ isProject: false
 ## Architecture Overview
 
 `scrollState` introduces a discrete enter/leave trigger (structurally parallel to `hover` and `interest`) covering two forms:
+
 - **Form 1 (`direction` omitted):** active when `scrollOffset > offset`; inactive when `scrollOffset <= offset`.
 - **Form 2 (`direction: 'end' | 'start'`):** active when `scrollOffset > offset` **and** last scroll direction matches `direction`; inactive when `scrollOffset <= offset` **or** scroll direction reverses.
 
@@ -128,7 +129,7 @@ flowchart TD
 
 - **Rule & list builders (`[packages/interact/src/core/cssUtils.ts](packages/interact/src/core/cssUtils.ts)`):**
   - Add `'animation-trigger': 'none'` to `LIST_PROPERTY_FALLBACKS` (`abbreviate('animation-trigger')` yields `--anm-trgr-0` / `--anm-trgr-c0-0` / `--anm-trgr-c0`).
-  - Update `CSSRuleToString(rule)` to use `rule.selector ?? \`[data-interact-key="${rule.key}"]\`` and wrap innermost-to-outermost in `rule.containers` (nested `@container`), `rule.media` (`@media`), and `rule.supports` (`@supports`).
+  - Update `CSSRuleToString(rule)` to use `rule.selector ?? \`[data-interact-key="${rule.key}"]\``and wrap innermost-to-outermost in`rule.containers`(nested`@container`), `rule.media` (`@media`), and `rule.supports` (`@supports`).
   - Extend `buildSequenceListsRule` to attach `containers` from `getContainerPredicates`.
   - Extend `buildAtPropertyRules` with `hasAnimationTriggers: boolean = false` so `@property --anm-trgr-*` rules are emitted only when at least one `scrollState` `TimeEffect` is generated (keeping existing configs byte-for-byte unchanged).
   - Add `buildAnimationTriggerListsRule(targets, animationLength, configIndex)` wrapped in `@supports (animation-trigger: --x play)` with `configIndex` list concatenation.
@@ -141,7 +142,7 @@ flowchart TD
   - Range helper: `calc(${offsetCss} + 0.1px) max(calc(${offsetCss} + 1px), calc(100% + 1px))` (unreachable `after` phase).
   - Defer `scrollState` trigger wiring to runtime (while still emitting base `--trns-N` + `:state()` or `paused` `--anm-N` + `@keyframes` rules and keeping `collectSlots` / `getKeyframeSlots` identical) when `scroller !== 'root'`, `sequence` is present, `customEffect` is used, or `StateEffect.stateAction` is `'add' | 'remove' | 'clear'`.
   - For `StateEffect` (`scroller === 'root'`, `stateAction === 'toggle'`): emit `@container --intrct-root` rule with `style(--intrct-scrl-<k>: 1)` (Form 1), `style(--intrct-scrl-<k>: 1) and scroll-state(scrolled: <dir>)` (Form 2 `offset > 0`), or zero-animation `scroll-state(scrollable: <axis>-start) and scroll-state(scrolled: <dir>)` (Form 2 `offset === 0`), preserving reduced-motion variants (`0ms` collapsed transition duration with active state intact).
-  - For `TimeEffect` (`scroller === 'root'`, `!sequence`): keep base `paused` `--anm-N` rule and emit `@supports`-gated rule setting `--anm-N` without `paused` (`anim.animation.replace(/\s+paused$/, '')`) and `--anm-trgr-N` (`animations.map(() => \`${triggerName} ${actions}\`).join(', ')`) for `'alternate' -> 'play-forwards play-backwards'`, `'once' -> 'play-once'`, `'repeat' -> 'replay reset'`, and `'state' -> 'play pause'`. Track `--anm-trgr-N` in `current.assigned` so cascading `customEffect` overrides reset it to `none`.
+  - For `TimeEffect` (`scroller === 'root'`, `!sequence`): keep base `paused` `--anm-N` rule and emit `@supports`-gated rule setting `--anm-N` without `paused` (`anim.animation.replace(/\s+paused$/, '')`) and `--anm-trgr-N` (`animations.map(() => \`${triggerName} ${actions}\`).join(', ')`) for `'alternate' -> 'play-forwards play-backwards'`, `'once' -> 'play-once'`, `'repeat' -> 'replay reset'`, and `'state' -> 'play pause'`. Track `--anm-trgr-N`in`current.assigned`so cascading`customEffect`overrides reset it to`none`.
   - Emit `animationTriggerListsRule` strictly **after** `listsRule` in `generate()` so the `animation` shorthand in `listsRule` never resets `animation-trigger`.
 
 ---
