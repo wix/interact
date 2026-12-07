@@ -1431,7 +1431,7 @@ __metadata:
     "@vitest/coverage-v8": "npm:^4.0.14"
     "@wix/motion": "npm:^2.2.4"
     fastdom: "npm:^1.0.12"
-    fizban: "npm:^0.7.2"
+    fizban: "npm:^0.8.0"
     jsdom: "npm:^24.0.0"
     kuliso: "npm:^0.4.13"
     react: "npm:^18.3.1"
@@ -2726,10 +2726,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"fizban@npm:^0.7.2":
-  version: 0.7.2
-  resolution: "fizban@npm:0.7.2"
-  checksum: 10/ff7f96df55968bdccc132dec82de4aa2edfe87e92a6b3f19e0b8e8ef8e37f7d83617939bc643d38b57beb18e4b3e53765f497508c96aba6b8f037a000765ab77
+"fizban@npm:^0.8.0":
+  version: 0.8.0
+  resolution: "fizban@npm:0.8.0"
+  checksum: 10/261fdc1feb70437a7b663fffd7a0eab1882903ebb4c1495995fc583de66938fbcd8e3f6786deebc1c623fe4b1e3cbe882559a5835e347dc8844ae9ef49a802e9
   languageName: node
   linkType: hard
 

@@ -173,6 +173,7 @@ export const LIST_PROPERTY_FALLBACKS: Record<ListPropertyName, string> = {
   'animation-composition': 'replace',
   'animation-timeline': 'auto',
   'animation-range': 'normal',
+  'animation-trigger': 'none',
   'view-timeline': 'none',
 };
 

@@ -44,13 +44,17 @@ export type ListPropertyName =
   | 'animation-composition'
   | 'animation-timeline'
   | 'animation-range'
+  | 'animation-trigger'
   | 'view-timeline';
 
 export type CSSRuleData = {
-  key: string;
+  key?: string;
+  selector?: string;
   childSelector?: string;
   declarations: { name: string; value: string | number; important?: boolean }[];
   media?: string;
+  containers?: string[];
+  supports?: string;
   states?: string[];
   selectorCondition?: string;
   selectorSuffix?: string;
