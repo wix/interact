@@ -219,16 +219,17 @@ The target element is what the effect animates. Resolved in priority order:
 
 ## Triggers
 
-| Trigger        | Description                            | Trigger `params`                                                                        | Rules                                |
-| :------------- | :------------------------------------- | :-------------------------------------------------------------------------------------- | :----------------------------------- |
-| `hover`        | Mouse enter/leave                      | No params. Set `triggerType` on TimeEffect or `stateAction` on StateEffect.             | [hover.md](./hover.md)               |
-| `click`        | Mouse click                            | Same as `hover`                                                                         | [click.md](./click.md)               |
-| `interest`     | Accessible hover (hover + focus)       | Same as `hover`                                                                         | [hover.md](./hover.md)               |
-| `activate`     | Accessible click (click + Enter/Space) | Same as `click`                                                                         | [click.md](./click.md)               |
-| `viewEnter`    | Element enters viewport                | `threshold?`; `inset?`. Set `triggerType` on TimeEffect or sequence config.             | [viewenter.md](./viewenter.md)       |
-| `viewProgress` | Scroll-driven (ViewTimeline)           | No trigger params. Configure `rangeStart`/`rangeEnd` on the **effect**, not on `params` | [viewprogress.md](./viewprogress.md) |
-| `pointerMove`  | Mouse movement                         | `hitArea?`: `'self'` \| `'root'`; `axis?`: `'x'` \| `'y'`                               | [pointermove.md](./pointermove.md)   |
-| `animationEnd` | Chain after another effect             | `effectId`: ID of the preceding effect                                                  | —                                    |
+| Trigger        | Description                            | Trigger `params`                                                                                 | Rules                                |
+| :------------- | :------------------------------------- | :----------------------------------------------------------------------------------------------- | :----------------------------------- |
+| `hover`        | Mouse enter/leave                      | No params. Set `triggerType` on TimeEffect or `stateAction` on StateEffect.                      | [hover.md](./hover.md)               |
+| `click`        | Mouse click                            | Same as `hover`                                                                                  | [click.md](./click.md)               |
+| `interest`     | Accessible hover (hover + focus)       | Same as `hover`                                                                                  | [hover.md](./hover.md)               |
+| `activate`     | Accessible click (click + Enter/Space) | Same as `click`                                                                                  | [click.md](./click.md)               |
+| `viewEnter`    | Element enters viewport                | `threshold?`; `inset?`. Set `triggerType` on TimeEffect or sequence config.                      | [viewenter.md](./viewenter.md)       |
+| `viewProgress` | Scroll-driven (ViewTimeline)           | No trigger params. Configure `rangeStart`/`rangeEnd` on the **effect**, not on `params`          | [viewprogress.md](./viewprogress.md) |
+| `scrollState`  | Enter/leave at a scroll position       | `offset?`; `direction?`; `axis?`; `scroller?`. Set `triggerType` or `stateAction` on the effect. | [scrollstate.md](./scrollstate.md)   |
+| `pointerMove`  | Mouse movement                         | `hitArea?`: `'self'` \| `'root'`; `axis?`: `'x'` \| `'y'`                                        | [pointermove.md](./pointermove.md)   |
+| `animationEnd` | Chain after another effect             | `effectId`: ID of the preceding effect                                                           | —                                    |
 
 For `hover`/`click` (and their accessible variants `interest`/`activate`): set `triggerType` on the effect for keyframe/named/custom effects (TimeEffect), or `stateAction` on the effect for transitions (StateEffect). Do not mix both on the same effect.
 

@@ -4,6 +4,7 @@ import viewProgressHandler from './viewProgress';
 import pointerMoveHandler from './pointerMove';
 import animationEndHandler from './animationEnd';
 import eventTrigger from './eventTrigger';
+import scrollStateHandler from './scrollState';
 import { EVENT_TRIGGER_PRESETS } from './constants';
 
 const a11yTriggerOverrides = {
@@ -49,4 +50,5 @@ export default {
     add: withEventTriggerConfig('interest'),
     remove: eventTrigger.remove,
   },
+  scrollState: scrollStateHandler,
 } as TriggerHandlerMap<TriggerType>;

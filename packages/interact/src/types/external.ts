@@ -2,10 +2,15 @@
 export type {
   TriggerType,
   PointerMoveAxis,
+  ScrollDirection,
+  ScrollStateAxis,
+  ScrollStateScroller,
+  ScrollStateScrollerContainer,
   EventTriggerParams,
   ViewEnterParams,
   PointerMoveParams,
   AnimationEndParams,
+  ScrollStateParams,
   TriggerParams,
   RangeOffset,
 } from './triggers';

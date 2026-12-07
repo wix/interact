@@ -15,6 +15,7 @@ import type {
   AnimationOptions,
   ReducedMotionPolicy,
   TriggerLatch,
+  ScrollStateParams,
 } from '../types';
 import { PLUGIN_FIELD_PREFIX } from '../types';
 import {
@@ -33,6 +34,8 @@ import {
 import { effectToAnimationOptions } from '../handlers/utilities';
 import { Interact, getSelector } from './Interact';
 import TRIGGER_TO_HANDLER_MODULE_MAP from '../handlers';
+import { canUseNativeScrollStateCSS } from '../handlers/scrollState';
+import { isScrollStateEffectInCSS } from './css';
 import type { AnimationGroupArgs } from '@wix/motion';
 
 type InteractionsToApply = Array<
@@ -1344,6 +1347,30 @@ function addEffectsForTarget(
 }
 
 /**
+ * Whether the CSS generate() wrote applies the effect's scroll-state natively, so attaching it would play it twice.
+ * Decided per effect: e.g. a time effect with a direction is never in CSS. A sequence needs its runtime, so its
+ * triggers are always attached (see `_attachSequenceTriggers`).
+ */
+function _isScrollStateInCSS(
+  source: HTMLElement,
+  target: HTMLElement,
+  effect: Effect,
+  params: ScrollStateParams,
+  key: string,
+): boolean {
+  return (
+    isScrollStateEffectInCSS(effect, params) &&
+    canUseNativeScrollStateCSS(
+      source,
+      target,
+      params,
+      isTransitionEffect(effect),
+      Interact.getInstance(key)?.dataCache.configIndex,
+    )
+  );
+}
+
+/**
  * Registers a handler to an event on a given element.
  */
 function addInteraction<T extends TriggerType>(
@@ -1357,6 +1384,19 @@ function addInteraction<T extends TriggerType>(
   useFirstChild?: boolean,
   sourceKey?: string,
 ): void {
+  if (
+    trigger === 'scrollState' &&
+    _isScrollStateInCSS(
+      source,
+      target,
+      effect,
+      options as ScrollStateParams,
+      sourceKey || targetKey,
+    )
+  ) {
+    return;
+  }
+
   let targetController;
 
   if (isTransitionEffect(effect)) {
