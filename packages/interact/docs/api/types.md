@@ -386,7 +386,8 @@ const paramsWithMargin: ViewEnterParams = {
 Parameters for pointer/mouse movement triggers.
 
 ```typescript
-type PointerMoveAxis = 'x' | 'y';
+type Axis = 'x' | 'y';
+type PointerMoveAxis = Axis;
 
 type PointerMoveParams = {
   hitArea?: 'root' | 'self';
@@ -436,10 +437,10 @@ Parameters for scroll-state triggers (`scrollState`), which enter once a scrolle
 
 ```typescript
 type ScrollDirection = 'end' | 'start';
-type ScrollStateAxis = 'y' | 'x';
+type ScrollStateAxis = Axis;
 type ScrollStateScrollerContainer =
-  | { selector: string; containerName?: string }
-  | { selector?: string; containerName: string };
+  | { scrollerSelector: string; containerName?: string }
+  | { scrollerSelector?: string; containerName: string };
 type ScrollStateScroller = 'root' | 'self' | 'nearest' | ScrollStateScrollerContainer;
 
 type ScrollStateParams = {
@@ -456,10 +457,10 @@ type ScrollStateParams = {
 - `direction` - When set, the trigger is also active only while the last scroll direction matches (`'end'` = down/right, `'start'` = up/left). It stays inactive on load until the user scrolls.
 - `axis` - `'y'` (default) or `'x'`
 - `scroller` - `'root'` (default, the page), `'self'` (the source element), `'nearest'` (the source's nearest scroll container, including `overflow: hidden` ancestors), or a scroller element described by an object with at least one of:
-  - `selector` - A CSS selector matching the scroller, which should be a single element. `generate()` sets the threshold animations and timeline triggers on it, and state effects apply in CSS only to targets inside it.
-  - `containerName` - The `container-name` the page already sets on the scroller. Targets query it, and `generate()` sets neither the scroller's `container-name` nor its `container-type`, so with `direction` or without a `selector` the page must also set `container-type: scroll-state` on it. Without a `selector`, time effects find the scroller as the source's nearest scroll container, so the named container must be it. Without `containerName`, `generate()` names the container itself.
+  - `scrollerSelector` - A CSS selector matching the scroller, which should be a single element. `generate()` sets the threshold animations and timeline triggers on it, and state effects apply in CSS only to targets inside it.
+  - `containerName` - The `container-name` the page already sets on the scroller. Targets query it, and `generate()` sets neither the scroller's `container-name` nor its `container-type`, so with `direction` or without a `scrollerSelector` the page must also set `container-type: scroll-state` on it. Without a `scrollerSelector`, time effects find the scroller as the source's nearest scroll container, so the named container must be it. Without `containerName`, `generate()` names the container itself.
 
-[`generate()`](./functions.md#scroll-state-css-scrollstate) renders the root scroller and scrollers given by `selector` in static CSS. A scroller given only by `containerName` is rendered for time effects, and for state effects at `offset: 0`. `'self'` / `'nearest'` and time effects with `direction` are always played at runtime.
+[`generate()`](./functions.md#scroll-state-css-scrollstate) renders the root scroller and scrollers given by `scrollerSelector` in static CSS. A scroller given only by `containerName` is rendered for time effects, and for state effects at `offset: 0`. `'self'` / `'nearest'` and time effects with `direction` are always played at runtime.
 
 **Example:**
 

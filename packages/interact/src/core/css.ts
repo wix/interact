@@ -20,7 +20,6 @@ import {
   transitionEffectToTransitionsList,
   getFullPredicateByType,
   getSelectorCondition,
-  getContainerPredicates,
 } from '../utils';
 import { Interact, getSelector } from './Interact';
 import { resolveEffectForCSS, resolveSequenceForCSS } from './resolvers';
@@ -35,26 +34,21 @@ import {
   buildListsRule,
   buildAtPropertyRules,
   getCustomPropName,
+  getListPropertyNames,
   buildSequenceListsRule,
   buildTimelineScopeRule,
-  buildAnimationTriggerListsRule,
-  buildScrollStateSetupRules,
+  buildScrollStateRule,
+  buildScrollThresholdAtPropertyRule,
   getScrollStateName,
   getScrollerContainerName,
   getScrollerId,
   LIST_KINDS,
   listKind,
   ROOT_SCROLLER_ID,
-  SCROLL_TRIGGER_SUPPORTS,
+  SCROLL_TIMELINE_SUPPORTS,
+  TRIGGER_PLAY_STATE,
 } from './cssUtils';
-import type {
-  ListKind,
-  ListSlots,
-  ScrollStateHost,
-  ScrollThreshold,
-  TimelineTrigger,
-  TimelineTriggerSource,
-} from './cssUtils';
+import type { ListKind, ListSlots } from './cssUtils';
 import { effectToAnimationOptions } from '../handlers/utilities';
 import {
   getCSSAnimation,
@@ -74,39 +68,65 @@ export const DEFAULT_INITIAL = [
   { name: 'rotate', value: 'none', important: true },
 ];
 
-type AnimationPropertyName = (typeof LIST_ANIMATION_PROPERTY_NAMES)[number];
+type MotionAnimationPropertyName = (typeof LIST_ANIMATION_PROPERTY_NAMES)[number];
+type AnimationPropertyName = MotionAnimationPropertyName | 'animation-trigger';
 
 type ListCounters = ListSlots & {
   slotsInInteraction: number;
   touched: boolean;
 };
 type SlotUsage = Record<ListKind, boolean>;
-const NO_SLOTS: SlotUsage = { animation: false, transition: false, timeline: false };
+const NO_SLOTS: SlotUsage = {
+  animation: false,
+  transition: false,
+  timeline: false,
+  trigger: false,
+};
 type KeyframeSlotMember = { slotKey: string; getNames: (suffix?: string) => string[] };
 type TargetContext = {
-  key: string;
+  // none for a scroller, which its childSelector selects from the document
+  key?: string;
   childSelector?: string;
   partSelectors: Set<string>;
   assigned: Set<string>;
   animation: ListCounters;
   transition: ListCounters;
   timeline: ListCounters;
+  trigger: ListCounters;
   // namedEffects by the animation list entry they write (see getKeyframeSlots)
   keyframeEntries: Map<string, KeyframeSlotMember[]>;
-  hasAnimationTrigger: boolean;
 };
 type TargetsMap = Map<string, TargetContext>;
+
+// a scroller of scrollState interactions, whose targets query its container by name
+type ScrollStateHost = {
+  id: string;
+  // selects it from the document, to hold its thresholds, triggers and container, which a container the page
+  // only names can't
+  selector?: string;
+  containerName: string;
+  // whether generate() sets the container's name and type, or the page does
+  ownsContainer: boolean;
+  setsContainerName: boolean;
+  setsContainerType: boolean;
+};
+
+type ScrollThreshold = { propName: string; keyframesName: string };
 
 // a scrollState interaction whose trigger generate() wires
 type ScrollStateCSS = {
   host: ScrollStateHost;
-  // of the interaction, which holds its timeline triggers when CSS can't select its scroller
-  source: TimelineTriggerSource;
+  // holds the interaction's timeline triggers when CSS can't select its scroller
+  source: { key: string; childSelector?: string; hash: string };
   offsetCss: string;
   isZeroOffset: boolean;
   axisCss: 'block' | 'inline';
   rangeCss: string;
   scrolled?: string;
+  // what its effects use of its scroller, which is written on the scroller when it isn't yet
+  newThreshold?: ScrollThreshold;
+  newTriggerName?: string;
+  queriesContainer: boolean;
 };
 
 type GenerateContext = {
@@ -124,15 +144,20 @@ type GenerateContext = {
   reducedMotionPolicy: ReducedMotionPolicy;
   plugins?: InteractPluginStyles;
   configIndex?: number;
+  // whether the config may trigger animations, which then list animation-trigger (see getListPropertyNames)
+  hasAnimationTriggers: boolean;
+  listPropertyNames: ListPropertyName[];
+  animationPropertyNames: AnimationPropertyName[];
   // of the interaction being parsed
   scrollState?: ScrollStateCSS;
-  // shared by the config's scrollState interactions, by their scroller, axis and offset (or range for triggers)
+  hasScrollStateCSS: boolean;
+  // shared by the config's scrollState interactions, by their scroller, axis and offset (and source for triggers)
   scrollStateHosts: Map<string, ScrollStateHost>;
   scrollThresholds: Map<string, ScrollThreshold>;
-  timelineTriggers: Map<string, TimelineTrigger>;
+  timelineTriggers: Map<string, string>;
 };
 
-function createTargetContext(key: string, childSelector?: string): TargetContext {
+function createTargetContext(key: string | undefined, childSelector?: string): TargetContext {
   const createListCounters = (): ListCounters => ({
     listIndex: 0,
     slotCursor: 0,
@@ -149,18 +174,19 @@ function createTargetContext(key: string, childSelector?: string): TargetContext
     animation: createListCounters(),
     transition: createListCounters(),
     timeline: createListCounters(),
+    trigger: createListCounters(),
     keyframeEntries: new Map<string, KeyframeSlotMember[]>(),
-    hasAnimationTrigger: false,
   };
 }
 
 function getCustomProps(
+  ctx: GenerateContext,
   target: TargetContext,
   useSlots: SlotUsage,
-  configIndex?: number,
 ): Record<ListPropertyName, string> {
+  const { configIndex } = ctx;
   return Object.fromEntries(
-    LIST_PROPERTY_NAMES.map((name) => {
+    ctx.listPropertyNames.map((name) => {
       const kind = listKind(name);
       const { listIndex, slotCursor, slotsInSequence } = target[kind];
       return [
@@ -217,7 +243,12 @@ function getSlotUsage(sequence: ResolvedSequence): Map<string, SlotUsage> {
     }
 
     const targetHash = getElementHash(effect);
-    const count = counts.get(targetHash) || { animation: 0, transition: 0, timeline: 0 };
+    const count = counts.get(targetHash) || {
+      animation: 0,
+      transition: 0,
+      timeline: 0,
+      trigger: 0,
+    };
     count[kind] += 1;
     counts.set(targetHash, count);
   });
@@ -225,7 +256,7 @@ function getSlotUsage(sequence: ResolvedSequence): Map<string, SlotUsage> {
   return new Map(
     [...counts].map(([targetHash, { animation, transition }]) => [
       targetHash,
-      { animation: animation > 1, transition: transition > 1, timeline: false },
+      { animation: animation > 1, transition: transition > 1, timeline: false, trigger: false },
     ]),
   );
 }
@@ -248,7 +279,7 @@ function endInteraction(target: TargetContext): void {
   });
 }
 
-const LIST_PROPERTY_NAMES_MOTION: Record<AnimationPropertyName, string> = {
+const LIST_PROPERTY_NAMES_MOTION: Record<MotionAnimationPropertyName, string> = {
   animation: 'animation',
   'animation-composition': 'composition',
   'animation-timeline': 'animationTimeline',
@@ -262,8 +293,8 @@ const TRIGGER_TYPE_TO_ACTIONS: Record<TimeAnimationTriggerType, string> = {
   state: 'play pause',
 };
 
-function withContainers(containers: string[]): Pick<CSSRuleData, 'containers'> {
-  return containers.length ? { containers } : {};
+function withContainer(container: string): Pick<CSSRuleData, 'containers'> {
+  return container ? { containers: [container] } : {};
 }
 
 // CSS can't select an element's own or nearest scroll container, so their interactions are wired at runtime.
@@ -276,17 +307,17 @@ function getScrollStateHost(
     return undefined;
   }
 
-  const { selector, containerName } =
-    scroller === 'root' ? { selector: ':root', containerName: undefined } : scroller;
-  if (!selector && !containerName) {
+  const { scrollerSelector, containerName } =
+    scroller === 'root' ? { scrollerSelector: ':root', containerName: undefined } : scroller;
+  if (!scrollerSelector && !containerName) {
     return undefined;
   }
 
   const id =
     scroller === 'root'
       ? ROOT_SCROLLER_ID
-      : selector
-        ? getScrollerId(selector)
+      : scrollerSelector
+        ? getScrollerId(scrollerSelector)
         : `name ${containerName}`;
   const existing = ctx.scrollStateHosts.get(id);
   if (existing) {
@@ -295,11 +326,11 @@ function getScrollStateHost(
 
   const host = {
     id,
-    selector,
+    selector: scrollerSelector,
     containerName: containerName || getScrollerContainerName(id),
     ownsContainer: !containerName,
-    usesScrolled: false,
-    used: false,
+    setsContainerName: false,
+    setsContainerType: false,
   };
   ctx.scrollStateHosts.set(id, host);
   return host;
@@ -331,6 +362,7 @@ function getScrollStateCSS(
         useFirstChild: ctx.useFirstChild,
         addItemFilter: true,
       }),
+      hash: getElementHash(interaction),
     },
     offsetCss,
     isZeroOffset,
@@ -338,11 +370,12 @@ function getScrollStateCSS(
     // active past the offset, with an unreachable after phase since a scroll timeline's progress is clamped
     rangeCss: `calc(${offsetCss} + 0.1px) max(calc(${offsetCss} + 1px), calc(100% + 1px))`,
     scrolled: direction && `${axisCss}-${direction}`,
+    queriesContainer: false,
   };
 }
 
 function getScrollThreshold(ctx: GenerateContext, scrollState: ScrollStateCSS): ScrollThreshold {
-  const { host, axisCss, offsetCss, rangeCss } = scrollState;
+  const { host, axisCss, offsetCss } = scrollState;
   const thresholdKey = `${host.id} ${axisCss} ${offsetCss}`;
   const existing = ctx.scrollThresholds.get(thresholdKey);
   if (existing) {
@@ -351,38 +384,39 @@ function getScrollThreshold(ctx: GenerateContext, scrollState: ScrollStateCSS): 
 
   const index = ctx.scrollThresholds.size;
   const threshold = {
-    host,
     propName: getScrollStateName('--intrct-scrl', index, ctx.configIndex),
     keyframesName: getScrollStateName('intrct-scrl', index, ctx.configIndex),
-    axisCss,
-    rangeCss,
   };
   ctx.scrollThresholds.set(thresholdKey, threshold);
+  ctx.keyframesMap.set(threshold.keyframesName, [
+    { [threshold.propName]: 1 },
+    { [threshold.propName]: 1 },
+  ]);
+  scrollState.newThreshold = threshold;
   return threshold;
 }
 
-// a container the page only names can't be selected, so its triggers are on their sources, by their nearest scroller
 function getTimelineTriggerName(ctx: GenerateContext, scrollState: ScrollStateCSS): string {
-  const { host, axisCss, rangeCss } = scrollState;
-  const source = host.selector ? undefined : scrollState.source;
-  host.used = true;
-  const sourceKey = source ? ` ${source.key} ${source.childSelector || ''}` : '';
+  const { host, source, axisCss, rangeCss } = scrollState;
+  ctx.hasScrollStateCSS = true;
+  const sourceKey = host.selector ? '' : ` ${source.hash}`;
   const triggerKey = `${host.id}${sourceKey} ${axisCss} ${rangeCss}`;
   const existing = ctx.timelineTriggers.get(triggerKey);
   if (existing) {
-    return existing.name;
+    return existing;
   }
 
   const name = getScrollStateName('--intrct-trgr', ctx.timelineTriggers.size, ctx.configIndex);
-  ctx.timelineTriggers.set(triggerKey, { host, source, name, axisCss, rangeCss });
+  ctx.timelineTriggers.set(triggerKey, name);
+  scrollState.newTriggerName = name;
   return name;
 }
 
 // the scroller's scroll-state a toggled state effect is applied in
 function getScrollStateContainer(ctx: GenerateContext, scrollState: ScrollStateCSS): string {
   const { host, axisCss, isZeroOffset, scrolled } = scrollState;
-  host.used = true;
-  host.usesScrolled ||= !!scrolled;
+  ctx.hasScrollStateCSS = true;
+  scrollState.queriesContainer = true;
 
   const scrolledQuery = scrolled && `scroll-state(scrolled: ${scrolled})`;
   // a scroller past its start is scrollable towards it, which a named container without a threshold relies on
@@ -393,6 +427,84 @@ function getScrollStateContainer(ctx: GenerateContext, scrollState: ScrollStateC
 
   const thresholdQuery = `style(${getScrollThreshold(ctx, scrollState).propName}: 1)`;
   return `${host.containerName} ${scrolledQuery ? `${thresholdQuery} and ${scrolledQuery}` : thresholdQuery}`;
+}
+
+/**
+ * What the interaction's effects use of its scroller: the scroller's container, and its threshold and trigger as
+ * entries of its animation and timeline-trigger lists. A container the page only names can't be selected, so its
+ * triggers are entries of the interaction's source, by its nearest scroller.
+ * Thresholds and triggers are shared by interactions, so they aren't conditioned by any of them.
+ */
+function scrollStateTriggerToCSS(
+  ctx: GenerateContext,
+  scrollState: ScrollStateCSS,
+  visited: Set<string>,
+): CSSRuleData[] {
+  const { host, source, axisCss, rangeCss, scrolled, newThreshold, newTriggerName } = scrollState;
+  const holderHash = host.selector ? `\0${host.selector}` : source.hash;
+  const holder =
+    ctx.targetsMap.get(holderHash) ||
+    (host.selector
+      ? createTargetContext(undefined, host.selector)
+      : createTargetContext(source.key, source.childSelector));
+  const scope = { key: holder.key, childSelector: holder.childSelector };
+  const customProps = getCustomProps(ctx, holder, NO_SLOTS);
+  const scroller = host.id === ROOT_SCROLLER_ID ? 'root' : host.selector ? 'self' : 'nearest';
+  const timeline = `scroll(${scroller} ${axisCss})`;
+  const rules: CSSRuleData[] = [];
+
+  // only state effects query the container, which time effects' triggers don't need
+  if (host.ownsContainer && scrollState.queriesContainer) {
+    // separate longhands, so a config's container-name doesn't reset another's container-type
+    const declarations = [];
+    if (!host.setsContainerName) {
+      declarations.push({ name: 'container-name', value: host.containerName });
+      host.setsContainerName = true;
+    }
+    if (scrolled && !host.setsContainerType) {
+      declarations.push({ name: 'container-type', value: 'scroll-state' });
+      host.setsContainerType = true;
+    }
+    if (declarations.length) {
+      rules.push({ ...scope, declarations });
+    }
+  }
+
+  if (newThreshold) {
+    rules.push({
+      ...scope,
+      supports: SCROLL_TIMELINE_SUPPORTS,
+      declarations: [
+        { name: customProps.animation, value: `${newThreshold.keyframesName} auto linear` },
+        { name: customProps['animation-timeline'], value: timeline },
+        { name: customProps['animation-range'], value: rangeCss },
+      ],
+    });
+  }
+
+  if (newTriggerName) {
+    rules.push({
+      ...scope,
+      declarations: [
+        {
+          name: customProps['timeline-trigger'],
+          value: `${newTriggerName} ${timeline} ${rangeCss}`,
+        },
+      ],
+    });
+  }
+
+  if (newThreshold || newTriggerName) {
+    endEffect(
+      holder,
+      { animation: !!newThreshold, transition: false, timeline: false, trigger: !!newTriggerName },
+      NO_SLOTS,
+    );
+    ctx.targetsMap.set(holderHash, holder);
+    visited.add(holderHash);
+  }
+
+  return rules;
 }
 
 // the interaction's timeline is an entry of its source's view-timeline list
@@ -415,8 +527,12 @@ function triggerToCSS(
 
   const sourceHash = getElementHash(interaction);
   const source = ctx.targetsMap.get(sourceHash) || createTargetContext(key, childSelector);
-  const name = getCustomProps(source, NO_SLOTS, ctx.configIndex)['view-timeline'];
-  endEffect(source, { animation: false, transition: false, timeline: true }, NO_SLOTS);
+  const name = getCustomProps(ctx, source, NO_SLOTS)['view-timeline'];
+  endEffect(
+    source,
+    { animation: false, transition: false, timeline: true, trigger: false },
+    NO_SLOTS,
+  );
   ctx.targetsMap.set(sourceHash, source);
   visited.add(sourceHash);
 
@@ -424,7 +540,7 @@ function triggerToCSS(
     key,
     media,
     selectorCondition,
-    ...withContainers(getContainerPredicates(conditions, ctx.configConditions)),
+    ...withContainer(getFullPredicateByType(conditions, ctx.configConditions, 'container')),
     childSelector,
     declarations: [
       {
@@ -473,7 +589,12 @@ function effectToCSS(
   wrote: Record<ListKind, boolean>;
 } {
   const { assigned, childSelector, partSelectors } = target;
-  const wrote: Record<ListKind, boolean> = { animation: false, transition: false, timeline: false };
+  const wrote: Record<ListKind, boolean> = {
+    animation: false,
+    transition: false,
+    timeline: false,
+    trigger: false,
+  };
   const {
     key,
     effectId,
@@ -487,8 +608,8 @@ function effectToCSS(
 
   const media = getFullPredicateByType(conditions, ctx.configConditions, 'media');
   const selectorCondition = getSelectorCondition(conditions, ctx.configConditions);
-  const containers = getContainerPredicates(conditions, ctx.configConditions);
-  const scope = { key, media, selectorCondition, ...withContainers(containers) };
+  const container = getFullPredicateByType(conditions, ctx.configConditions, 'container');
+  const scope = { key, media, selectorCondition, ...withContainer(container) };
 
   const rules: CSSRuleData[] = [
     {
@@ -506,16 +627,6 @@ function effectToCSS(
   // switching an animation between triggers by the scroll direction re-applies their actions, which in current
   // browsers rewinds an animation that's already finished in its direction, so a direction is left to the runtime
   const triggerScrollState = scrollState?.scrolled ? undefined : scrollState;
-  const triggerProp = getCustomPropName(
-    'animation-trigger',
-    target.animation.listIndex,
-    false,
-    ctx.configIndex,
-  );
-  // an effect overriding a triggered one in its animation list entry
-  const triggerReset = assigned.has(triggerProp)
-    ? [{ name: triggerProp, value: LIST_PROPERTY_FALLBACKS['animation-trigger'] }]
-    : [];
 
   if (ctx.plugins) {
     rules.push(...collectFieldPluginStyles('effect', effect, key, media, ctx.plugins));
@@ -544,6 +655,23 @@ function effectToCSS(
       keyframes: anim.keyframes,
     }));
 
+    const animationTrigger =
+      triggerScrollState && cssAnimations.length
+        ? `${getTimelineTriggerName(ctx, triggerScrollState)} ${TRIGGER_TYPE_TO_ACTIONS[effect.triggerType]}`
+        : undefined;
+    const listValue = (animation: (typeof cssAnimations)[number], name: AnimationPropertyName) => {
+      if (name === 'animation-trigger') {
+        return animationTrigger || LIST_PROPERTY_FALLBACKS[name];
+      }
+      const value =
+        ((animation as Record<string, unknown>)[LIST_PROPERTY_NAMES_MOTION[name]] as string) ||
+        LIST_PROPERTY_FALLBACKS[name];
+      // a triggered animation plays where triggers are supported (see buildScrollStateRule)
+      return name === 'animation' && animationTrigger
+        ? value.replace(/\s+paused$/, ` var(${TRIGGER_PLAY_STATE}, paused)`)
+        : value;
+    };
+
     // declare custom parameters
     // TODO - register those to define with @property to prevent unintended override
     declarations.push(
@@ -553,29 +681,21 @@ function effectToCSS(
           .map(([key, value]) => ({ name: key, value: value as string | number })),
       ),
     );
-    if (!triggerScrollState) {
-      declarations.push(...triggerReset);
-    }
 
     // TODO - part animations introduce a problem with cascade where to override it you must override all parts.
     // Currently this is in play only for background scroll effects, which are not mixed with other effects in cascade,
     // but this should be fixed. style queries may help in handling this and cascade in general by setting --active-effect-id and querying it by order.
     Object.entries(animationsByPart).forEach(([part, animations]) => {
-      const animationDeclarations = LIST_ANIMATION_PROPERTY_NAMES.map((propertyName) => ({
-        _listPropertyName: propertyName,
-        name: customProps[propertyName],
-        value: animations
-          .map((animation) => {
-            const name = LIST_PROPERTY_NAMES_MOTION[propertyName];
-            return (
-              (animation as Record<string, unknown>)[name] || LIST_PROPERTY_FALLBACKS[propertyName]
-            );
-          })
-          .join(', '),
-      })).filter(
-        ({ _listPropertyName, name, value }) =>
-          value !== LIST_PROPERTY_FALLBACKS[_listPropertyName] || assigned.has(name),
-      );
+      const animationDeclarations = ctx.animationPropertyNames
+        .map((propertyName) => ({
+          _listPropertyName: propertyName,
+          name: customProps[propertyName],
+          value: animations.map((animation) => listValue(animation, propertyName)).join(', '),
+        }))
+        .filter(
+          ({ _listPropertyName, name, value }) =>
+            value !== LIST_PROPERTY_FALLBACKS[_listPropertyName] || assigned.has(name),
+        );
       animationDeclarations.forEach(({ name }) => assigned.add(name));
       wrote.animation = wrote.animation || animationDeclarations.length > 0;
 
@@ -610,32 +730,6 @@ function effectToCSS(
           declarations.push(...animationDeclarations);
         }
       }
-
-      // where triggers are supported, they play the animation, which stays paused if it's paused
-      if (triggerScrollState && animations.length) {
-        const triggerName = getTimelineTriggerName(ctx, triggerScrollState);
-        const actions = TRIGGER_TYPE_TO_ACTIONS[effect.triggerType];
-        assigned.add(triggerProp);
-        target.hasAnimationTrigger = true;
-
-        rules.push({
-          ...scope,
-          supports: SCROLL_TRIGGER_SUPPORTS,
-          childSelector: childOrPartSelector,
-          declarations: [
-            {
-              name: customProps.animation,
-              value: animations
-                .map(({ animation }) => animation.replace(/\s+paused$/, ''))
-                .join(', '),
-            },
-            {
-              name: triggerProp,
-              value: animations.map(() => `${triggerName} ${actions}`).join(', '),
-            },
-          ],
-        });
-      }
     });
   } else if (transition || transitionProperties) {
     const properties = getStateStyleProperties(effect);
@@ -669,7 +763,10 @@ function effectToCSS(
     if (stateScrollState && stateAction === 'toggle' && properties.length) {
       rules.push({
         ...scope,
-        containers: [...containers, getScrollStateContainer(ctx, stateScrollState)],
+        containers: [
+          ...(container ? [container] : []),
+          getScrollStateContainer(ctx, stateScrollState),
+        ],
         childSelector,
         declarations: properties,
       });
@@ -685,13 +782,12 @@ function effectToCSS(
     }
     // setting off animation custom properties
     declarations.push(
-      ...LIST_ANIMATION_PROPERTY_NAMES.filter((propertyName) =>
-        assigned.has(customProps[propertyName]),
-      ).map((propertyName) => ({
-        name: customProps[propertyName],
-        value: LIST_PROPERTY_FALLBACKS[propertyName],
-      })),
-      ...triggerReset,
+      ...ctx.animationPropertyNames
+        .filter((propertyName) => assigned.has(customProps[propertyName]))
+        .map((propertyName) => ({
+          name: customProps[propertyName],
+          value: LIST_PROPERTY_FALLBACKS[propertyName],
+        })),
     );
   }
 
@@ -755,7 +851,7 @@ function parseEffect(
   visited.add(targetHash);
 
   const useSlots = slotUsage?.get(targetHash) || NO_SLOTS;
-  const customProps = getCustomProps(current, useSlots, ctx.configIndex);
+  const customProps = getCustomProps(ctx, current, useSlots);
   const variants = effect.variants || [effect];
   const kind = getVariantsListKind(effect);
 
@@ -763,9 +859,17 @@ function parseEffect(
     variants.forEach((variant) =>
       collectKeyframeEntry(current, variant, customProps.animation, effect.slotKey!),
     );
+    // includes every effect whose animations effectToCSS triggers
+    ctx.hasAnimationTriggers ||=
+      kind === 'animation' && !sequence && !!ctx.scrollState && !ctx.scrollState.scrolled;
     endEffect(
       current,
-      { animation: kind === 'animation', transition: kind === 'transition', timeline: false },
+      {
+        animation: kind === 'animation',
+        transition: kind === 'transition',
+        timeline: false,
+        trigger: false,
+      },
       useSlots,
     );
     ctx.targetsMap.set(targetHash, current);
@@ -829,7 +933,13 @@ function parseSequence(
     visited.add(targetHash);
     const current = ctx.targetsMap.get(targetHash)!;
 
-    const rule = buildSequenceListsRule(current, conditions, ctx.configConditions, ctx.configIndex);
+    const rule = buildSequenceListsRule(
+      current,
+      conditions,
+      ctx.configConditions,
+      ctx.configIndex,
+      ctx.listPropertyNames,
+    );
     if (rule) {
       rule.declarations.forEach(({ name }) => current.assigned.add(name));
       cssRules.push(rule);
@@ -869,7 +979,9 @@ function parseInteraction(
   if (trigger === 'viewProgress') {
     cssRules.push(triggerToCSS(ctx, interaction, motionTrigger.id, visited));
   }
-  ctx.scrollState = trigger === 'scrollState' ? getScrollStateCSS(ctx, interaction) : undefined;
+  const scrollState = trigger === 'scrollState' ? getScrollStateCSS(ctx, interaction) : undefined;
+  ctx.scrollState = scrollState;
+  const effectRules: CSSRuleData[] = [];
 
   const resolvedEffects = effects
     .map((effect, effIndex) => {
@@ -884,7 +996,7 @@ function parseInteraction(
     })
     .filter((effect) => effect !== null);
 
-  cssRules.push(
+  effectRules.push(
     ...resolvedEffects.flatMap((effect) => parseEffect(ctx, effect, motionTrigger, visited)),
   );
 
@@ -901,12 +1013,18 @@ function parseInteraction(
     )
     .filter((sequence) => sequence !== null);
 
-  cssRules.push(
+  effectRules.push(
     ...resolvedSequences.flatMap((sequence) =>
       parseSequence(ctx, sequence, motionTrigger, visited),
     ),
   );
   ctx.scrollState = undefined;
+
+  // the effects tell which of the scroller's thresholds, triggers and container they use
+  if (scrollState) {
+    cssRules.push(...scrollStateTriggerToCSS(ctx, scrollState, visited));
+  }
+  cssRules.push(...effectRules);
 
   // a named view timeline is visible only in its source's subtree, so targets outside it, e.g. siblings,
   // need its name scoped to the page (visited holds the source and every target)
@@ -941,14 +1059,22 @@ function parseConfig(
     forceReducedMotion = Interact.forceReducedMotion,
     reducedMotionPolicy = Interact.reducedMotionPolicy,
   } = options;
+  const collected = collectSlots
+    ? undefined
+    : parseConfig(config, {
+        configIndex,
+        forceReducedMotion,
+        reducedMotionPolicy,
+        collectSlots: true,
+      }).ctx;
+  const hasAnimationTriggers = !!collected?.hasAnimationTriggers;
+  const listPropertyNames = getListPropertyNames(hasAnimationTriggers);
   const ctx: GenerateContext = {
     config,
     configConditions: withReducedMotionConditions(config.conditions),
     targetsMap: new Map<string, TargetContext>(),
     keyframesMap: new Map<string, Keyframe[]>(),
-    keyframeSlots: collectSlots
-      ? new Map()
-      : getKeyframeSlots(config, { configIndex, forceReducedMotion, reducedMotionPolicy }),
+    keyframeSlots: collected ? getKeyframeSlotsOf(collected) : new Map(),
     scopedTimelines: [],
     collectSlots,
     useFirstChild,
@@ -956,6 +1082,12 @@ function parseConfig(
     reducedMotionPolicy,
     plugins,
     configIndex,
+    hasAnimationTriggers,
+    listPropertyNames,
+    animationPropertyNames: listPropertyNames.filter(
+      (name): name is AnimationPropertyName => listKind(name) === 'animation',
+    ),
+    hasScrollStateCSS: false,
     scrollStateHosts: new Map(),
     scrollThresholds: new Map(),
     timelineTriggers: new Map(),
@@ -996,7 +1128,10 @@ export function getKeyframeSlots(
   config: InteractConfig,
   options: Pick<GenerateOptions, 'configIndex' | 'forceReducedMotion' | 'reducedMotionPolicy'> = {},
 ): Map<string, string> {
-  const { ctx } = parseConfig(config, { ...options, collectSlots: true });
+  return getKeyframeSlotsOf(parseConfig(config, { ...options, collectSlots: true }).ctx);
+}
+
+function getKeyframeSlotsOf(ctx: GenerateContext): Map<string, string> {
   const slots = new Map<string, string>();
   const suffixOf = (slot: number) => (slot ? `-${slot}` : undefined);
 
@@ -1028,39 +1163,47 @@ export function _generate(
   keyframes: Map<string, Keyframe[]>;
   atProperty: string[];
   timelineScopeRule: string;
-  scrollStateRules: string[];
-  animationTriggerListsRule: string;
+  scrollStateRule: string;
 } {
   const { ctx, cssRules } = parseConfig(config, normalizeGenerateOptions(options));
 
   const targets = [...ctx.targetsMap.values()];
-  const withParts = (target: TargetContext) => [
-    target,
-    ...[...target.partSelectors].map((childSelector) => ({ key: target.key, childSelector })),
-  ];
+  const lengthsOf = (targets: TargetContext[]) =>
+    Object.fromEntries(
+      LIST_KINDS.map((kind) => [
+        kind,
+        Math.max(0, ...targets.map((target) => target[kind].listIndex)),
+      ]),
+    ) as Record<ListKind, number>;
+  const listsRuleOf = (targets: TargetContext[], propertyNames: ListPropertyName[]) => {
+    const lengths = lengthsOf(targets);
+    return buildListsRule(
+      targets.flatMap((target) => [
+        target,
+        ...[...target.partSelectors].map((childSelector) => ({ key: target.key, childSelector })),
+      ]),
+      lengths.animation,
+      lengths.transition,
+      lengths.timeline,
+      ctx.configIndex,
+      lengths.trigger,
+      propertyNames,
+    );
+  };
 
-  const animationLength = Math.max(0, ...targets.map(({ animation }) => animation.listIndex));
-  const transitionLength = Math.max(0, ...targets.map(({ transition }) => transition.listIndex));
-  const timelineLength = Math.max(0, ...targets.map(({ timeline }) => timeline.listIndex));
-  const listsRule = buildListsRule(
-    targets.flatMap(withParts),
-    animationLength,
-    transitionLength,
-    timelineLength,
-    ctx.configIndex,
-  );
-  const animationTriggerListsRule = buildAnimationTriggerListsRule(
-    targets.filter(({ hasAnimationTrigger }) => hasAnimationTrigger).flatMap(withParts),
-    animationLength,
-    ctx.configIndex,
-  );
-  const scrollStateSetup = buildScrollStateSetupRules({
-    hosts: [...ctx.scrollStateHosts.values()],
-    thresholds: [...ctx.scrollThresholds.values()],
-    triggers: [...ctx.timelineTriggers.values()],
-    configIndex: ctx.configIndex,
-  });
+  // a scroller is assigned only the lists it holds, keeping the page's other list properties on it
+  const scrollers = targets.filter(({ key }) => key === undefined);
+  const listsRule = [
+    listsRuleOf(
+      targets.filter(({ key }) => key !== undefined),
+      ctx.listPropertyNames,
+    ),
+    ...scrollers.map((scroller) => listsRuleOf([scroller], [...LIST_PROPERTY_NAMES])),
+  ]
+    .filter((rule) => rule)
+    .join('\n');
 
+  const lengths = lengthsOf(targets);
   const animationSlotLength = Math.max(0, ...targets.map(({ animation }) => animation.slotCursor));
   const transitionSlotLength = Math.max(
     0,
@@ -1068,20 +1211,26 @@ export function _generate(
   );
   const atProperty = [
     ...buildAtPropertyRules(
-      animationLength,
-      transitionLength,
+      lengths.animation,
+      lengths.transition,
       animationSlotLength,
       transitionSlotLength,
-      timelineLength,
+      lengths.timeline,
       ctx.configIndex,
-      ctx.timelineTriggers.size > 0,
+      lengths.trigger,
+      ctx.listPropertyNames,
     ),
-    ...scrollStateSetup.atProperty,
+    ...[...ctx.scrollThresholds.values()].map(({ propName }) =>
+      buildScrollThresholdAtPropertyRule(propName),
+    ),
   ];
 
   // trigger names are unique in a config (and across configs given their configIndex),
   // and a target inside its source still resolves the source's timeline first
   const timelineScopeRule = buildTimelineScopeRule(ctx.scopedTimelines, ctx.configIndex);
+  const scrollStateRule = ctx.hasScrollStateCSS
+    ? buildScrollStateRule(ctx.timelineTriggers.size > 0, ctx.configIndex)
+    : '';
 
   return {
     keyframes: ctx.keyframesMap,
@@ -1089,8 +1238,7 @@ export function _generate(
     cssRules,
     listsRule,
     timelineScopeRule,
-    scrollStateRules: scrollStateSetup.rules,
-    animationTriggerListsRule,
+    scrollStateRule,
   };
 }
 /**
@@ -1111,24 +1259,16 @@ export function _generate(
  * @returns string containing all of the CSS rules needed for time-based animations
  */
 export function generate(config: InteractConfig, options?: boolean | GenerateOptions): string {
-  const {
-    cssRules,
-    keyframes,
-    atProperty,
-    listsRule,
-    timelineScopeRule,
-    scrollStateRules,
-    animationTriggerListsRule,
-  } = _generate(config, options);
+  const { cssRules, keyframes, atProperty, listsRule, timelineScopeRule, scrollStateRule } =
+    _generate(config, options);
 
   const css = [
     ...atProperty,
     ...[...keyframes.entries()].map(([name, keyframes]) => keyframesToCSS(name, keyframes)),
-    ...scrollStateRules,
     ...cssRules.map(CSSRuleToString),
     listsRule,
-    animationTriggerListsRule,
     timelineScopeRule,
+    scrollStateRule,
   ].filter((rule) => rule);
 
   return css.join('\n');

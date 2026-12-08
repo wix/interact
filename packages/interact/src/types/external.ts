@@ -1,6 +1,7 @@
 // Triggers
 export type {
   TriggerType,
+  Axis,
   PointerMoveAxis,
   ScrollDirection,
   ScrollStateAxis,

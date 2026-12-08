@@ -8,14 +8,14 @@ import {
   buildListsRule,
   buildSequenceListsRule,
   buildAtPropertyRules,
-  buildAnimationTriggerListsRule,
-  buildScrollStateSetupRules,
+  buildScrollStateRule,
   getCustomPropName,
+  getListPropertyNames,
   getScrollerId,
+  listKind,
 } from '../src/core/cssUtils';
-import type { ListSlots, ScrollStateHost } from '../src/core/cssUtils';
+import type { ListSlots } from '../src/core/cssUtils';
 import type { CSSRuleData } from '../src/types/css';
-import { getContainerPredicates } from '../src/utils';
 
 describe('keyframePropertyToCSS', () => {
   it('should convert cssFloat to float', () => {
@@ -318,8 +318,8 @@ describe('CSSRuleToString', () => {
     expect(CSSRuleToString(rule)).toEqual(expected);
   });
 
-  it('should use an explicit selector instead of the key', () => {
-    const rule: CSSRuleData = { selector: ':root', declarations: [{ name: '--x', value: 1 }] };
+  it('should select by the childSelector alone without a key', () => {
+    const rule: CSSRuleData = { childSelector: ':root', declarations: [{ name: '--x', value: 1 }] };
     expect(CSSRuleToString(rule)).toBe(':root {\n  --x: 1;\n}');
   });
 
@@ -423,279 +423,23 @@ describe('buildAtPropertyRules', () => {
     expect(buildAtPropertyRules(0, 0, 0, 0)).toEqual([]);
   });
 
-  it('should declare the animation-trigger list entries only when there are triggers', () => {
+  it('should declare the timeline-trigger list entries with a placeholder trigger', () => {
+    expect(buildAtPropertyRules(0, 0, 0, 0, 0, undefined, 1)).toEqual([
+      '@property --tmln-trggr-0 { syntax: "*"; inherits: false; initial-value: --_ scroll(); }',
+    ]);
+  });
+
+  it('should declare the animation-trigger entries and slots of the given list properties', () => {
     const trigger = (rule: string) => rule.includes('--anm-trggr');
 
     expect(buildAtPropertyRules(2, 0, 1, 0).filter(trigger)).toEqual([]);
-    expect(buildAtPropertyRules(2, 0, 1, 0, 0, undefined, true).filter(trigger)).toEqual([
+    expect(
+      buildAtPropertyRules(2, 0, 1, 0, 0, undefined, 0, getListPropertyNames(true)).filter(trigger),
+    ).toEqual([
       '@property --anm-trggr-0 { syntax: "*"; inherits: false; initial-value: none; }',
       '@property --anm-trggr-1 { syntax: "*"; inherits: false; initial-value: none; }',
+      '@property --anm-trggr-slot-0 { syntax: "*"; inherits: false; initial-value: none; }',
     ]);
-  });
-
-  it('should declare the animation-trigger lists of the configs before it', () => {
-    expect(
-      buildAtPropertyRules(1, 0, 0, 0, 0, 1, true).filter((rule) => rule.includes('--anm-trggr')),
-    ).toEqual([
-      '@property --anm-trggr-c1-0 { syntax: "*"; inherits: false; initial-value: none; }',
-      '@property --anm-trggr-c0 { syntax: "*"; inherits: false; initial-value: none; }',
-      '@property --anm-trggr-c1 { syntax: "*"; inherits: false; initial-value: none; }',
-    ]);
-  });
-});
-
-describe('buildAnimationTriggerListsRule', () => {
-  it('should assign animation-trigger from its list entries under @supports', () => {
-    expect(buildAnimationTriggerListsRule([{ key: 'a', childSelector: '> :first-child' }], 2)).toBe(
-      [
-        '@supports (animation-trigger: --x play) {',
-        '[data-interact-key="a"] > :first-child {',
-        '  animation-trigger: var(--anm-trggr-0), var(--anm-trggr-1);',
-        '}',
-        '}',
-      ].join('\n'),
-    );
-  });
-
-  it('should concatenate the lists of the configs before it', () => {
-    const rule = buildAnimationTriggerListsRule([{ key: 'a' }], 1, 1);
-
-    expect(rule).toContain('--anm-trggr-c1: var(--anm-trggr-c1-0);');
-    expect(rule).toContain('animation-trigger: var(--anm-trggr-c0), var(--anm-trggr-c1);');
-  });
-
-  it('should return an empty string without targets or animations', () => {
-    expect(buildAnimationTriggerListsRule([], 1)).toBe('');
-    expect(buildAnimationTriggerListsRule([{ key: 'a' }], 0)).toBe('');
-  });
-});
-
-describe('buildScrollStateSetupRules', () => {
-  const range = (offset: string) =>
-    `calc(${offset} + 0.1px) max(calc(${offset} + 1px), calc(100% + 1px))`;
-  const rootHost = (overrides: Partial<ScrollStateHost> = {}): ScrollStateHost => ({
-    id: 'root',
-    selector: ':root',
-    containerName: '--intrct-root',
-    ownsContainer: true,
-    usesScrolled: false,
-    used: true,
-    ...overrides,
-  });
-  const root = rootHost();
-  const threshold = (index: number, offset: string, host = root) => ({
-    host,
-    propName: `--intrct-scrl-${index}`,
-    keyframesName: `intrct-scrl-${index}`,
-    axisCss: 'block',
-    rangeCss: range(offset),
-  });
-
-  it('should return nothing when the config has no scroll-state CSS', () => {
-    expect(buildScrollStateSetupRules({ hosts: [], thresholds: [], triggers: [] })).toEqual({
-      atProperty: [],
-      rules: [],
-    });
-    expect(
-      buildScrollStateSetupRules({
-        hosts: [rootHost({ used: false })],
-        thresholds: [],
-        triggers: [],
-      }),
-    ).toEqual({ atProperty: [], rules: [] });
-  });
-
-  it('should mark the root as the generated scroll-state container', () => {
-    const { rules } = buildScrollStateSetupRules({
-      hosts: [rootHost({ usesScrolled: true })],
-      thresholds: [],
-      triggers: [],
-    });
-
-    expect(rules).toEqual([
-      ':root {\n  --intrct-scrl-gen: 1;\n  container-name: --intrct-root;\n}',
-      '@supports (container-type: scroll-state) {\n:root {\n  container-type: scroll-state;\n}\n}',
-    ]);
-  });
-
-  it('should animate the thresholds on the root scroll timeline', () => {
-    const { atProperty, rules } = buildScrollStateSetupRules({
-      hosts: [root],
-      thresholds: [threshold(0, '80px'), threshold(1, '10vh')],
-      triggers: [],
-    });
-
-    expect(atProperty).toEqual([
-      '@property --intrct-scrl-0 { syntax: "<integer>"; inherits: false; initial-value: 0; }',
-      '@property --intrct-scrl-1 { syntax: "<integer>"; inherits: false; initial-value: 0; }',
-    ]);
-    expect(rules).toContain(
-      '@keyframes intrct-scrl-0 {\n  0%, 100% {\n    --intrct-scrl-0: 1;\n  }\n}',
-    );
-    expect(rules).toContain(
-      [
-        '@supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {',
-        ':root {',
-        '  animation: intrct-scrl-0 auto linear, intrct-scrl-1 auto linear;',
-        '  animation-timeline: scroll(root block), scroll(root block);',
-        `  animation-range: ${range('80px')}, ${range('10vh')};`,
-        '}',
-        '}',
-      ].join('\n'),
-    );
-    expect(rules.join('\n')).not.toContain('container-type');
-  });
-
-  it('should define the timeline triggers on the root', () => {
-    const { rules } = buildScrollStateSetupRules({
-      hosts: [root],
-      thresholds: [],
-      triggers: [
-        { host: root, name: '--intrct-trgr-0', axisCss: 'block', rangeCss: range('80px') },
-        { host: root, name: '--intrct-trgr-1', axisCss: 'inline', rangeCss: range('0px') },
-      ],
-    });
-
-    expect(rules).toContain(
-      `@supports ((animation-trigger: --x play) and (animation-timeline: scroll()) and (animation-range: 0% 100%)) {\n:root {\n  timeline-trigger: --intrct-trgr-0 scroll(root block) ${range('80px')}, --intrct-trgr-1 scroll(root inline) ${range('0px')};\n}\n}`,
-    );
-    expect(rules.join('\n')).not.toContain('container-type');
-    expect(rules.join('\n')).not.toContain('container-name');
-  });
-
-  it('should concatenate the lists of the configs before it, with placeholders for unset ones', () => {
-    const host = rootHost({ usesScrolled: true });
-    const { rules } = buildScrollStateSetupRules({
-      hosts: [host],
-      thresholds: [{ ...threshold(0, '80px', host), keyframesName: 'intrct-scrl-c1-0' }],
-      triggers: [
-        { host, name: '--intrct-trgr-c1-0', axisCss: 'block', rangeCss: range('80px') },
-        { host, name: '--intrct-trgr-c1-1', axisCss: 'block', rangeCss: range('120px') },
-      ],
-      configIndex: 1,
-    });
-    const css = rules.join('\n');
-
-    expect(css).toContain('--intrct-scrl-gen-c1: 1;');
-    expect(css).toContain('--intrct-anm-c1: intrct-scrl-c1-0 auto linear;');
-    expect(css).toContain('animation: var(--intrct-anm-c0, none), var(--intrct-anm-c1, none);');
-    expect(css).toContain(
-      'animation-timeline: var(--intrct-tmln-c0, auto), var(--intrct-tmln-c1, auto);',
-    );
-    expect(css).toContain(
-      'animation-range: var(--intrct-rng-c0, normal), var(--intrct-rng-c1, normal);',
-    );
-    expect(css).toContain(
-      `--tmln-trgr-root-c1: --intrct-trgr-c1-0 scroll(root block) ${range('80px')}, --intrct-trgr-c1-1 scroll(root block) ${range('120px')};`,
-    );
-    expect(css).toContain(
-      'timeline-trigger: var(--tmln-trgr-root-c0, --_ scroll()), var(--tmln-trgr-root-c1, --_ scroll());',
-    );
-  });
-
-  describe('scrollers other than the root', () => {
-    const scroller = (overrides: Partial<ScrollStateHost> = {}): ScrollStateHost => ({
-      id: 'sabc',
-      selector: '#main',
-      containerName: '--intrct-scrlr-sabc',
-      ownsContainer: true,
-      usesScrolled: false,
-      used: true,
-      ...overrides,
-    });
-
-    it('should set the container, thresholds and triggers on the scroller by its own scroll timeline', () => {
-      const host = scroller({ usesScrolled: true });
-      const { rules } = buildScrollStateSetupRules({
-        hosts: [host],
-        thresholds: [threshold(0, '80px', host)],
-        triggers: [{ host, name: '--intrct-trgr-0', axisCss: 'block', rangeCss: range('80px') }],
-      });
-
-      expect(rules).toEqual([
-        '@keyframes intrct-scrl-0 {\n  0%, 100% {\n    --intrct-scrl-0: 1;\n  }\n}',
-        ':root {\n  --intrct-scrl-gen: 1;\n}',
-        '#main {\n  container-name: --intrct-scrlr-sabc;\n}',
-        '@supports (container-type: scroll-state) {\n#main {\n  container-type: scroll-state;\n}\n}',
-        [
-          '@supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {',
-          '#main {',
-          '  animation: intrct-scrl-0 auto linear;',
-          '  animation-timeline: scroll(self block);',
-          `  animation-range: ${range('80px')};`,
-          '}',
-          '}',
-        ].join('\n'),
-        `@supports ((animation-trigger: --x play) and (animation-timeline: scroll()) and (animation-range: 0% 100%)) {\n#main {\n  timeline-trigger: --intrct-trgr-0 scroll(self block) ${range('80px')};\n}\n}`,
-      ]);
-    });
-
-    it("should leave the container of a scroller of animations alone, since they don't query it", () => {
-      const host = scroller();
-      const { rules } = buildScrollStateSetupRules({
-        hosts: [host],
-        thresholds: [],
-        triggers: [{ host, name: '--intrct-trgr-0', axisCss: 'block', rangeCss: range('80px') }],
-      });
-      const css = rules.join('\n');
-
-      expect(css).not.toContain('container-name');
-      expect(css).not.toContain('container-type');
-      expect(css).toContain('timeline-trigger: --intrct-trgr-0 scroll(self block)');
-    });
-
-    it('should leave the container of a named scroller to the page', () => {
-      const host = scroller({ containerName: 'main', ownsContainer: false, usesScrolled: true });
-      const { rules } = buildScrollStateSetupRules({
-        hosts: [host],
-        thresholds: [threshold(0, '80px', host)],
-        triggers: [],
-      });
-      const css = rules.join('\n');
-
-      expect(css).not.toContain('container-name');
-      expect(css).not.toContain('container-type');
-      expect(css).toContain('animation-timeline: scroll(self block);');
-    });
-
-    it('should only mark the generated CSS for a container without a selector', () => {
-      const { rules } = buildScrollStateSetupRules({
-        hosts: [scroller({ selector: undefined, containerName: 'main', ownsContainer: false })],
-        thresholds: [],
-        triggers: [],
-      });
-
-      expect(rules).toEqual([':root {\n  --intrct-scrl-gen: 1;\n}']);
-    });
-
-    it('should keep the root first and name each scroller its own lists', () => {
-      const host = scroller();
-      const { rules } = buildScrollStateSetupRules({
-        hosts: [host, root],
-        thresholds: [threshold(0, '80px', host), threshold(1, '80px')],
-        triggers: [],
-        configIndex: 1,
-      });
-      const css = rules.join('\n');
-
-      expect(rules[2]).toBe(
-        ':root {\n  --intrct-scrl-gen-c1: 1;\n  container-name: --intrct-root;\n}',
-      );
-      expect(css.indexOf(':root {\n  --intrct-anm-c1')).toBeLessThan(
-        css.indexOf('#main {\n  --intrct-anm-sabc-c1'),
-      );
-      expect(css).toContain(
-        'animation: var(--intrct-anm-sabc-c0, none), var(--intrct-anm-sabc-c1, none);',
-      );
-    });
-  });
-});
-
-describe('getScrollerId', () => {
-  it('should be stable and differ between selectors', () => {
-    expect(getScrollerId('#main')).toBe(getScrollerId('#main'));
-    expect(getScrollerId('#main')).not.toBe(getScrollerId('#side'));
-    expect(getScrollerId('#main')).toMatch(/^s[0-9a-z]+$/);
   });
 });
 
@@ -759,6 +503,33 @@ describe('buildListsRule', () => {
 
   it('should return an empty string when there are no list properties', () => {
     expect(buildListsRule([{ key: 'my-el' }], 0, 0)).toBe('');
+  });
+
+  it('should select a target without a key by its childSelector alone', () => {
+    const rule = buildListsRule([{ childSelector: ':root' }, { key: 'b' }], 1, 0);
+
+    expect(rule).toContain(':root, [data-interact-key="b"] {');
+  });
+
+  it('should list the timeline triggers', () => {
+    const rule = buildListsRule([{ childSelector: '#main' }], 0, 0, 0, undefined, 2);
+
+    expect(rule).toBe('#main {\n  timeline-trigger: var(--tmln-trggr-0), var(--tmln-trggr-1);\n}');
+  });
+
+  it('should list animation-trigger after the animation shorthand, which resets it', () => {
+    const rule = buildListsRule(
+      [{ key: 'my-el' }],
+      1,
+      0,
+      0,
+      undefined,
+      0,
+      getListPropertyNames(true),
+    );
+
+    expect(rule.split('\n').slice(1, 2)).toEqual(['  animation: var(--anm-0);']);
+    expect(rule.split('\n').slice(-2)).toEqual(['  animation-trigger: var(--anm-trggr-0);', '}']);
   });
 });
 
@@ -863,59 +634,81 @@ describe('buildSequenceListsRule', () => {
     expect(rule.media).toBeFalsy();
   });
 
-  it('should add containers when conditions with container type are provided', () => {
-    const rule = buildSequenceListsRule(
-      target({ animation: { slotsInSequence: 1 } }),
-      ['wide', 'sidebar'],
-      {
-        wide: { type: 'container' as const, predicate: 'min-width: 300px' },
-        sidebar: { type: 'container' as const, predicate: 'sidebar (min-width: 200px)' },
-      },
-    )!;
-
-    expect(rule.containers).toEqual(['(min-width: 300px)', 'sidebar (min-width: 200px)']);
-  });
-
   it('should have no media or selectorCondition when no conditions are given', () => {
     const rule = buildSequenceListsRule(target({ animation: { slotsInSequence: 1 } }))!;
 
     expect(rule.media).toBeUndefined();
     expect(rule.selectorCondition).toBeUndefined();
   });
+
+  it('should add the container query of conditions with container type', () => {
+    const rule = buildSequenceListsRule(
+      target({ animation: { slotsInSequence: 1 } }),
+      ['wide', 'tall'],
+      {
+        wide: { type: 'container' as const, predicate: 'min-width: 300px' },
+        tall: { type: 'container' as const, predicate: 'min-height: 200px' },
+      },
+    )!;
+
+    expect(rule.containers).toEqual(['(min-width: 300px) and (min-height: 200px)']);
+  });
+
+  it('should assign the animation-trigger slots when the config lists animation-trigger', () => {
+    const rule = buildSequenceListsRule(
+      target({ animation: { slotsInSequence: 2 } }),
+      undefined,
+      undefined,
+      undefined,
+      getListPropertyNames(true),
+    )!;
+
+    expect(rule.declarations.at(-1)).toEqual({
+      name: '--anm-trggr-0',
+      value: 'var(--anm-trggr-slot-0), var(--anm-trggr-slot-1)',
+    });
+  });
 });
 
-describe('getContainerPredicates', () => {
-  it('should return empty array when conditionNames is undefined or empty', () => {
-    expect(getContainerPredicates(undefined, {})).toEqual([]);
-    expect(getContainerPredicates([], {})).toEqual([]);
+describe('list properties', () => {
+  it('should list each property in its kind', () => {
+    expect(listKind('animation-trigger')).toBe('animation');
+    expect(listKind('view-timeline')).toBe('timeline');
+    expect(listKind('timeline-trigger')).toBe('trigger');
   });
 
-  it('should filter to container conditions with non-empty predicates', () => {
-    const conditions = {
-      media: { type: 'media' as const, predicate: '(min-width: 768px)' },
-      selector: { type: 'selector' as const, predicate: '.active' },
-      empty: { type: 'container' as const, predicate: '   ' },
-      card: { type: 'container' as const, predicate: '(min-width: 350px)' },
-    };
+  it('should list animation-trigger last, and only when animations are triggered', () => {
+    expect(getListPropertyNames(false)).not.toContain('animation-trigger');
+    expect(getListPropertyNames(true).at(-1)).toBe('animation-trigger');
+  });
+});
 
-    expect(
-      getContainerPredicates(['media', 'selector', 'empty', 'missing', 'card'], conditions),
-    ).toEqual(['(min-width: 350px)']);
+describe('buildScrollStateRule', () => {
+  it('should mark the generated CSS on the root', () => {
+    expect(buildScrollStateRule(false)).toBe(':root {\n  --intrct-scrl-gen: 1;\n}');
+    expect(buildScrollStateRule(false, 1)).toBe(':root {\n  --intrct-scrl-gen-c1: 1;\n}');
   });
 
-  it('should preserve predicates containing "(" and wrap bare declarations in parentheses', () => {
-    const conditions = {
-      bare: { type: 'container' as const, predicate: 'min-width: 350px' },
-      parens: { type: 'container' as const, predicate: '(min-width: 350px)' },
-      named: { type: 'container' as const, predicate: 'sidebar (min-width: 350px)' },
-      style: { type: 'container' as const, predicate: 'style(--x: 1)' },
-    };
+  it('should play triggered animations where triggers are supported', () => {
+    expect(buildScrollStateRule(true)).toBe(
+      [
+        ':root {',
+        '  --intrct-scrl-gen: 1;',
+        '}',
+        '@supports ((animation-trigger: --x play) and (animation-timeline: scroll()) and (animation-range: 0% 100%)) {',
+        ':root {',
+        '  --intrct-trgr-play-state: running;',
+        '}',
+        '}',
+      ].join('\n'),
+    );
+  });
+});
 
-    expect(getContainerPredicates(['bare', 'parens', 'named', 'style'], conditions)).toEqual([
-      '(min-width: 350px)',
-      '(min-width: 350px)',
-      'sidebar (min-width: 350px)',
-      'style(--x: 1)',
-    ]);
+describe('getScrollerId', () => {
+  it('should be stable and differ between selectors', () => {
+    expect(getScrollerId('#main')).toBe(getScrollerId('#main'));
+    expect(getScrollerId('#main')).not.toBe(getScrollerId('#side'));
+    expect(getScrollerId('#main')).toMatch(/^s[0-9a-z]+$/);
   });
 });

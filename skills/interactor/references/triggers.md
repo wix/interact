@@ -207,8 +207,8 @@ params?: {
   axis?: 'y' | 'x';                   // default 'y'
   scroller?:                          // default 'root' (the page)
     | 'root' | 'self' | 'nearest'
-    | { selector: string; containerName?: string }  // CSS selector of the scroller element
-    | { selector?: string; containerName: string }; // container-name the page sets on it
+    | { scrollerSelector: string; containerName?: string }  // CSS selector of the scroller element
+    | { scrollerSelector?: string; containerName: string }; // container-name the page sets on it
 }
 ```
 
@@ -218,14 +218,14 @@ on load until the user scrolls.
 
 **Rules / gotchas:**
 
-- Prefer the default `scroller: 'root'`. If the page scrolls inside an element (e.g. `html, body { overflow: hidden }` with a scrolling `<main>`), `'root'` never activates — use `{ selector: 'main' }`, which `generate()` renders in static CSS (`'nearest'` works too, but only at runtime).
-- A scroller object needs `selector`, `containerName`, or both. `selector` should match one element; `generate()` sets the scroller's `animation` (and, without `containerName`, its `container-name` / `container-type`) — don't animate it otherwise. Pass `containerName` when the page already names the scroller's container; then the page must also set `container-type: scroll-state` on it for `direction` or without `selector`. Without `selector`, the named container must be the source's nearest scroll container — time effects find it with `scroll(nearest)` from the source.
+- Prefer the default `scroller: 'root'`. If the page scrolls inside an element (e.g. `html, body { overflow: hidden }` with a scrolling `<main>`), `'root'` never activates — use `{ scrollerSelector: 'main' }`, which `generate()` renders in static CSS (`'nearest'` works too, but only at runtime).
+- A scroller object needs `scrollerSelector`, `containerName`, or both. `scrollerSelector` should match one element; `generate()` sets the scroller's `animation` (and, without `containerName`, its `container-name` / `container-type`) — don't animate it otherwise. Pass `containerName` when the page already names the scroller's container; then the page must also set `container-type: scroll-state` on it for `direction` or without `scrollerSelector`. Without `scrollerSelector`, the named container must be the source's nearest scroll container — time effects find it with `scroll(nearest)` from the source.
 - `'nearest'` counts `overflow: hidden` ancestors as scroll containers (like CSS `scroll(nearest)`) — a clipping wrapper between the source and the real scroller captures it. Use `overflow: clip` for clipping wrappers.
 - Use `fill: 'both'` on time effects so the end state holds while active.
-- **CSS vs runtime:** `generate()` renders state effects (`stateAction: 'toggle'`, with or without `direction`) and time effects **without** `direction` on the root or a `{ selector }` scroller — state effects only on targets inside that scroller. `{ containerName }` alone renders time effects without `direction` (trigger on the source) and state effects at `offset: 0`. Time effects **with** `direction`, `'self'`/`'nearest'` scrollers, state effects past an offset on `{ containerName }` alone, sequences and `customEffect` run at runtime only. Why — these are CSS limitations, not bugs:
+- **CSS vs runtime:** `generate()` renders state effects (`stateAction: 'toggle'`, with or without `direction`) and time effects **without** `direction` on the root or a `{ scrollerSelector }` scroller — state effects only on targets inside that scroller. `{ containerName }` alone renders time effects without `direction` (trigger on the source) and state effects at `offset: 0`. Time effects **with** `direction`, `'self'`/`'nearest'` scrollers, state effects past an offset on `{ containerName }` alone, sequences and `customEffect` run at runtime only. Why — these are CSS limitations, not bugs:
   - container queries only reach ancestors, so a target outside the scroller can't react to it (the root is every element's ancestor);
   - an element can't query its own scroll-state, and CSS can't select an element by its container name to put a threshold on it;
-  - CSS can't select the nearest scroll container, and global trigger names collide when a selector matches several scrollers;
+  - CSS can't select the nearest scroll container, and global trigger names collide when a `scrollerSelector` matches several scrollers;
   - a direction would mean switching triggers, which re-applies their play actions and (in current browsers) makes finished animations flicker.
 - `triggerType: 'once'` maps to the `play` action: the animation keeps its state, so it plays once unless reversed, reset or replayed.
 

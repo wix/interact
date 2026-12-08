@@ -169,23 +169,6 @@ export function getFullPredicateByType(
   return conditionContent && `(${conditionContent})`;
 }
 
-export function getContainerPredicates(
-  conditionNames: string[] | undefined,
-  conditions: Record<string, Condition>,
-): string[] {
-  return (conditionNames || [])
-    .filter((conditionName) => {
-      return (
-        conditions[conditionName]?.type === 'container' &&
-        conditions[conditionName].predicate?.trim()
-      );
-    })
-    .map((conditionName) => {
-      const predicate = conditions[conditionName].predicate.trim();
-      return predicate.includes('(') ? predicate : `(${predicate})`;
-    });
-}
-
 export function getMediaQuery(
   conditionNames: string[] | undefined,
   conditions: Record<string, Condition>,

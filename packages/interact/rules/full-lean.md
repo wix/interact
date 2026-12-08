@@ -324,8 +324,8 @@ params: {
   axis?: 'y' | 'x';                   // default 'y'
   scroller?:                          // default 'root'
     | 'root' | 'self' | 'nearest'
-    | { selector: string; containerName?: string }  // a CSS selector matching the scroller element
-    | { selector?: string; containerName: string }; // a container-name the page already sets on it
+    | { scrollerSelector: string; containerName?: string }  // a CSS selector matching the scroller element
+    | { scrollerSelector?: string; containerName: string }; // a container-name the page already sets on it
 }
 // Playback is set on each effect, like hover:
 effect.triggerType: 'alternate' | 'once' | 'repeat' | 'state'; // TimeEffect, default 'alternate'
@@ -334,8 +334,8 @@ effect.stateAction: 'toggle' | 'add' | 'remove' | 'clear';     // StateEffect, d
 
 **Rules:**
 
-- Prefer the default `scroller: 'root'`. If the page scrolls inside an element instead of the document, use `{ selector }` — both are rendered in static CSS by `generate()`, `'self'` / `'nearest'` aren't.
-- A scroller object MUST have `selector`, `containerName`, or both. `selector` SHOULD match a single element. With `containerName`, the page owns the container: with `direction`, or without `selector`, it MUST set `container-type: scroll-state` on it. Without `selector`, the named container MUST be the source's nearest scroll container, since time effects find it with `scroll(nearest)`.
+- Prefer the default `scroller: 'root'`. If the page scrolls inside an element instead of the document, use `{ scrollerSelector }` — both are rendered in static CSS by `generate()`, `'self'` / `'nearest'` aren't.
+- A scroller object MUST have `scrollerSelector`, `containerName`, or both. `scrollerSelector` SHOULD match a single element. With `containerName`, the page owns the container: with `direction`, or without `scrollerSelector`, it MUST set `container-type: scroll-state` on it. Without `scrollerSelector`, the named container MUST be the source's nearest scroll container, since time effects find it with `scroll(nearest)`.
 - `scroller: 'nearest'` counts `overflow: hidden` ancestors as scroll containers, like CSS `scroll(nearest)`.
 - Use `fill: 'both'` on time effects so the end state holds while active.
 - Time effects with `direction` are always played by the runtime (see [Scroll-state CSS](#scroll-state-css-scrollstate)).
@@ -737,12 +737,12 @@ Scroll-driven animations do not need separate FOUC prevention — the animation 
 
 ### Scroll-state CSS (scrollState)
 
-`generate()` renders a `scrollState` interaction in static CSS for `scroller: 'root'` and `{ selector }` scrollers, and only for:
+`generate()` renders a `scrollState` interaction in static CSS for `scroller: 'root'` and `{ scrollerSelector }` scrollers, and only for:
 
-- state effects with `stateAction: 'toggle'` (with or without `direction`) — on a `{ selector }` scroller, only for targets inside it, and
+- state effects with `stateAction: 'toggle'` (with or without `direction`) — on a `{ scrollerSelector }` scroller, only for targets inside it, and
 - time effects **without** `direction`.
 
-A `{ containerName }` scroller without `selector` is rendered for time effects without `direction` (their trigger is on the source, by its nearest scroller) and for state effects at `offset: 0`. Time effects with `direction`, `scroller: 'self'` / `'nearest'`, sequences, `customEffect`, and `stateAction` `'add'` / `'remove'` / `'clear'` are played by the runtime — CSS holds their animations paused. The runtime also takes over in browsers without the CSS features. For state effects, the generated CSS owns the scroller's `animation` and, without `containerName`, its `container-name` and `container-type` — don't set them on `:root` or the scroller's `selector`. Time effects only set its `timeline-trigger` (or the source's, without `selector`). `triggerType: 'once'` maps to the `play` action: the animation keeps its state, so it plays once. See `scrollstate.md` for the CSS limitations behind this split.
+A `{ containerName }` scroller without `scrollerSelector` is rendered for time effects without `direction` (their trigger is on the source, by its nearest scroller) and for state effects at `offset: 0`. Time effects with `direction`, `scroller: 'self'` / `'nearest'`, sequences, `customEffect`, and `stateAction` `'add'` / `'remove'` / `'clear'` are played by the runtime — CSS holds their animations paused. The runtime also takes over in browsers without the CSS features. For state effects, the generated CSS owns the scroller's `animation` and, without `containerName`, its `container-name` and `container-type` — don't set them on `:root` or the `scrollerSelector`. Time effects only set its `timeline-trigger` (or the source's, without `scrollerSelector`). `triggerType: 'once'` maps to the `play` action: the animation keeps its state, so it plays once. See `scrollstate.md` for the CSS limitations behind this split.
 
 ### Rules
 

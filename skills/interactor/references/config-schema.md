@@ -401,8 +401,8 @@ persist. Entrance presets default to `backwards`. For `repeat`/`alternate`/`stat
 inline the starting keyframe and use `fill: 'both'`. `viewProgress` needs no FOUC rules.
 
 **`scrollState` CSS is partial by design.** `generate()` renders it statically
-for `scroller: 'root'` and `{ selector }` scrollers, and only state effects with
-`stateAction: 'toggle'` (on a `{ selector }` scroller, for targets inside it) and
+for `scroller: 'root'` and `{ scrollerSelector }` scrollers, and only state effects with
+`stateAction: 'toggle'` (on a `{ scrollerSelector }` scroller, for targets inside it) and
 time effects **without** `direction`. A `{ containerName }` scroller without
 `selector` renders time effects without `direction` (by the source's nearest
 scroller, which must be the named container) and state effects at `offset: 0`. Time effects with

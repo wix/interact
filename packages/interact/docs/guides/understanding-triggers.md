@@ -632,13 +632,13 @@ The `scrollState` trigger enters once a scroller's scroll position passes `offse
 - `offset` - Scroll offset past which the trigger is active (default `0`). A number is pixels; a percentage is of the scroll range.
 - `direction` - `'end'` (scrolling down/right) or `'start'` (scrolling up/left)
 - `axis` - `'y'` (default) or `'x'`
-- `scroller` - `'root'` (default, the page), `'self'` (the source element), `'nearest'` (the source's nearest scroll container, including `overflow: hidden` ancestors), or an object describing a scroller element: `{ selector }` (a CSS selector matching it), `{ containerName }` (a `container-name` the page already sets on it, which must be the source's nearest scroll container when there's no `selector`), or both. If the page scrolls inside an element instead of the document, prefer `{ selector }` over `'nearest'` — it's rendered in static CSS.
+- `scroller` - `'root'` (default, the page), `'self'` (the source element), `'nearest'` (the source's nearest scroll container, including `overflow: hidden` ancestors), or an object describing a scroller element: `{ scrollerSelector }` (a CSS selector matching it), `{ containerName }` (a `container-name` the page already sets on it, which must be the source's nearest scroll container when there's no `scrollerSelector`), or both. If the page scrolls inside an element instead of the document, prefer `{ scrollerSelector }` over `'nearest'` — it's rendered in static CSS.
 
 ```typescript
 {
     key: 'site-header',
     trigger: 'scrollState',
-    params: { offset: 80, scroller: { selector: '#app-main' } },
+    params: { offset: 80, scroller: { scrollerSelector: '#app-main' } },
     effects: [/* ... */]
 }
 ```
@@ -665,7 +665,7 @@ The `scrollState` trigger enters once a scroller's scroll position passes `offse
 
 ### CSS Generation
 
-[`generate()`](../api/functions.md#scroll-state-css-scrollstate) renders `scrollState` in static CSS for the root scroller and scrollers given by `selector`, for state effects with `stateAction: 'toggle'` and time effects without `direction`. A scroller given only by `containerName` is rendered for time effects without `direction` — their trigger is on the source, by its nearest scroll container, which must be the named container — and for state effects at `offset: 0`. Time effects with `direction` (like the example above), `scroller: 'self'` / `'nearest'`, sequences and `customEffect` are played at runtime. See [Limitations of the CSS path](../api/functions.md#limitations-of-the-css-path) for why.
+[`generate()`](../api/functions.md#scroll-state-css-scrollstate) renders `scrollState` in static CSS for the root scroller and scrollers given by `scrollerSelector`, for state effects with `stateAction: 'toggle'` and time effects without `direction`. A scroller given only by `containerName` is rendered for time effects without `direction` — their trigger is on the source, by its nearest scroll container, which must be the named container — and for state effects at `offset: 0`. Time effects with `direction` (like the example above), `scroller: 'self'` / `'nearest'`, sequences and `customEffect` are played at runtime. See [Limitations of the CSS path](../api/functions.md#limitations-of-the-css-path) for why.
 
 ## Combining Triggers
 
