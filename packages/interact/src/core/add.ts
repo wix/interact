@@ -24,7 +24,7 @@ import {
   generateId,
   isTransitionEffect,
 } from '../utils';
-import { getInterpolatedKey } from './utilities';
+import { getInterpolatedKey, getKeysMatchingTemplate } from './utilities';
 import {
   REDUCED_MOTION_REDUCE,
   getReducedMotionPolicy,
@@ -1181,6 +1181,25 @@ function _processSequencesForTarget(
   });
 }
 
+/**
+ * The sources to attach to a target. The target fills the source key's list segments from its own;
+ * a segment it cannot fill (the target is not in the source's list) stands for every connected
+ * item, so each of those is a source of its own. `idKey` is the key that fills the unit's id.
+ */
+function _resolveSources(
+  sourceTemplate: string,
+  targetKey: string,
+): Array<{ sourceKey: string; idKey: string }> {
+  const sourceKey = getInterpolatedKey(sourceTemplate, targetKey);
+  const itemKeys = sourceKey.includes('[]')
+    ? getKeysMatchingTemplate(sourceKey, Interact.controllerCache.keys())
+    : [];
+
+  return itemKeys.length
+    ? itemKeys.map((itemKey) => ({ sourceKey: itemKey, idKey: itemKey }))
+    : [{ sourceKey, idKey: targetKey }];
+}
+
 function addEffectsForTarget(
   targetKey: string,
   targetController: IInteractionController,
@@ -1193,8 +1212,15 @@ function addEffectsForTarget(
   const interactionIds = Object.keys(effects);
   const interactionsToApply: InteractionsToApply = [];
 
-  interactionIds.forEach((interactionId_) => {
-    const interactionId = getInterpolatedKey(interactionId_, targetKey);
+  const effectSources = interactionIds.flatMap((interactionId_) =>
+    _resolveSources(effects[interactionId_][0].key!, targetKey).map((source) => ({
+      interactionId_,
+      ...source,
+    })),
+  );
+
+  effectSources.forEach(({ interactionId_, sourceKey, idKey }) => {
+    const interactionId = getInterpolatedKey(interactionId_, idKey);
 
     if (instance.addedInteractions[interactionId] && !elements) {
       // Skip this interaction if it has already been added
@@ -1243,7 +1269,6 @@ function addEffectsForTarget(
       );
 
       if (effectOptions) {
-        const sourceKey = interaction.key && getInterpolatedKey(interaction.key, targetKey);
         const sourceController = Interact.getController(sourceKey);
 
         if (!sourceController) {

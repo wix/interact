@@ -1479,17 +1479,54 @@ describe('interact (web)', () => {
 
         expect(getWebAnimation).toHaveBeenCalledTimes(0);
 
-        // Now add the target — addEffectsForTarget should wire things up
-        // Note: the current architecture can't resolve template sources from the target side,
-        // so these interactions require the target to be present when sources are added.
-        // Adding all source elements after the target should work:
-        Interact.destroy();
+        // Now add the target — addEffectsForTarget wires every connected source item to it
+        add(targetElement, 'target-anim');
+
+        expect(getWebAnimation).toHaveBeenCalledTimes(3);
+        getWebAnimation.mock.calls.forEach((call: any[]) => {
+          expect(call[0]).toBe(targetDiv);
+        });
+      });
+
+      it('should wire only the source items that match the template when the target connects last', async () => {
+        const { getWebAnimation: getWebAnimationFn } = await import('@wix/motion');
+        const getWebAnimation = getWebAnimationFn as unknown as MockInstance;
+
+        const config: InteractConfig = {
+          interactions: [
+            {
+              trigger: 'click',
+              key: 'list/item[]/button',
+              effects: [{ key: 'target-anim', effectId: 'bounce-effect' }],
+            },
+          ],
+          effects: {
+            'bounce-effect': {
+              namedEffect: { type: 'BounceIn', direction: 'center', power: 'hard' } as NamedEffect,
+              duration: 500,
+            },
+          },
+        };
+
         Interact.create(config, { useCustomElement: true });
 
+        const createElement = () => {
+          const el = document.createElement('interact-element') as IInteractElement;
+          el.append(document.createElement('div'));
+          return el;
+        };
+
+        add(createElement(), 'list/item[a]/button');
+        add(createElement(), 'list/item[b]/button');
+        add(createElement(), 'list/item[c]/label');
+
+        const targetElement = createElement();
         add(targetElement, 'target-anim');
-        add(sourceDivs[0].parentElement as IInteractElement, 'item[0]');
-        add(sourceDivs[1].parentElement as IInteractElement, 'item[1]');
-        add(sourceDivs[2].parentElement as IInteractElement, 'item[2]');
+
+        expect(getWebAnimation).toHaveBeenCalledTimes(2);
+
+        // an item that connects after the target is attached once, by its own pass
+        add(createElement(), 'list/item[d]/button');
 
         expect(getWebAnimation).toHaveBeenCalledTimes(3);
       });

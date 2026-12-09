@@ -16,6 +16,19 @@ export function getInterpolatedKey(template: string, key: string) {
     : template;
 }
 
+/**
+ * The keys of connected elements that fit a key whose list segments (`[]`) are still open, e.g.
+ * `list/[]/button` fits `list/[a]/button` and `list/[b]/button`.
+ */
+export function getKeysMatchingTemplate(template: string, keys: Iterable<string>): string[] {
+  const pattern = new RegExp(`^${template.split('[]').map(escapeRegExp).join('\\[[-\\w]+\\]')}$`);
+  return [...keys].filter((key) => pattern.test(key));
+}
+
+function escapeRegExp(text: string) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 export function shouldUseInitial(
   interaction: Interaction,
   effect: ElementIdentifier & { triggerType: TimeAnimationTriggerType },
