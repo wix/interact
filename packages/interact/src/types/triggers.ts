@@ -30,6 +30,8 @@ export type EventTriggerConfig = string | EventTriggerConfigToggle | EventTrigge
 
 export type EventTriggerParams = {
   eventConfig: EventTriggerConfig;
+  /** A touch tap on an already-entered source leaves it, and a tap on a left source enters it again */
+  toggleOnTouchTap?: boolean;
 };
 
 export type ViewEnterParams = {

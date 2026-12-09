@@ -106,6 +106,54 @@ function getEnterLeaveConfig(
     : undefined;
 }
 
+// A touch tap fires mouseenter and focus only when it lands on a new element, so a second tap on the same element
+// never reaches the leave events. This turns the tap's click into the missing leave, and into an enter after one.
+function addTouchTapToggle(
+  source: HTMLElement,
+  signal: AbortSignal,
+  enter: string[],
+  leave: string[],
+  handler: EventHandler,
+) {
+  let isEntered = false;
+  let enteredByThisTap = false;
+  let isTouchTap = false;
+
+  const track = (events: string[], onEvent: () => void) =>
+    events.forEach((eventType) =>
+      source.addEventListener(eventType, onEvent, { passive: true, signal }),
+    );
+
+  track(enter, () => {
+    isEntered = true;
+    enteredByThisTap = true;
+  });
+  track(leave, () => {
+    isEntered = false;
+  });
+  source.addEventListener(
+    'pointerdown',
+    (e) => {
+      isTouchTap = (e as PointerEvent).pointerType === 'touch';
+      enteredByThisTap = false;
+    },
+    { passive: true, signal },
+  );
+  source.addEventListener(
+    'click',
+    () => {
+      const wasTouchTap = isTouchTap;
+      isTouchTap = false;
+      if (!wasTouchTap || enteredByThisTap) {
+        return;
+      }
+      isEntered = !isEntered;
+      handler(new Event(isEntered ? enter[0] : leave[0]));
+    },
+    { passive: true, signal },
+  );
+}
+
 function addEventTriggerHandler(
   source: HTMLElement,
   target: HTMLElement,
@@ -190,6 +238,10 @@ function addEventTriggerHandler(
         }
         addListener(source, eventType, { passive: true });
       });
+
+      if (options.toggleOnTouchTap) {
+        addTouchTapToggle(source, controller.signal, enter, leaveEvents, resolvedHandler);
+      }
     }
   } else {
     const events = genericConfig.toggle ?? [];

@@ -24,7 +24,13 @@ function withEventTriggerConfig(presetKey: keyof typeof EVENT_TRIGGER_PRESETS) {
       interactOptions?.allowA11yTriggers && presetKey in a11yTriggerOverrides
         ? a11yTriggerOverrides[presetKey as keyof typeof a11yTriggerOverrides]
         : preset;
-    eventTrigger.add(source, target, effect, { eventConfig }, interactOptions ?? {});
+    eventTrigger.add(
+      source,
+      target,
+      effect,
+      { eventConfig, toggleOnTouchTap: eventConfig === EVENT_TRIGGER_PRESETS.interest },
+      interactOptions ?? {},
+    );
   };
 }
 

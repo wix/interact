@@ -2921,6 +2921,130 @@ describe('interact (web)', () => {
     });
   });
 
+  describe('interest trigger on touch devices', () => {
+    const EFFECT = 'touch-toggle-effect';
+
+    function createInterestSource(stateAction: 'toggle' | 'add' = 'toggle') {
+      Interact.create(
+        {
+          effects: {
+            [EFFECT]: {
+              transition: { duration: 300, styleProperties: [{ name: 'opacity', value: '0.5' }] },
+            },
+          },
+          interactions: [
+            {
+              key: 'touch-source',
+              trigger: 'interest',
+              effects: [{ key: 'touch-source', effectId: EFFECT, stateAction }],
+            },
+          ],
+        },
+        { useCustomElement: true },
+      );
+      const interactElement = document.createElement('interact-element') as IInteractElement;
+      const div = document.createElement('div');
+      interactElement.append(div);
+      document.body.append(interactElement);
+      add(interactElement, 'touch-source');
+      return { interactElement, div };
+    }
+
+    const fire = (el: Element, type: string, init: PointerEventInit = {}) =>
+      el.dispatchEvent(new PointerEvent(type, { bubbles: true, ...init }));
+
+    // What a mobile browser emits for a tap: pointer events first, then compatibility mouse events (mouseenter and
+    // focus only when the tap lands on an element that is not already hovered/focused), then click
+    const tap = (el: HTMLElement, { newTarget }: { newTarget: boolean }) => {
+      fire(el, 'pointerdown', { pointerType: 'touch' });
+      fire(el, 'pointerup', { pointerType: 'touch' });
+      if (newTarget) {
+        el.dispatchEvent(new MouseEvent('mouseenter'));
+        el.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      }
+      el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+      fire(el, 'click', { pointerType: 'touch', detail: 1 } as PointerEventInit);
+    };
+
+    const tapOutside = (el: HTMLElement) => {
+      el.dispatchEvent(new MouseEvent('mouseleave'));
+      el.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: document.body }));
+    };
+
+    afterEach(() => {
+      document.body.innerHTML = '';
+    });
+
+    it('adds the state on the first tap and removes it on a second tap on the same element', () => {
+      const { interactElement, div } = createInterestSource();
+
+      tap(div, { newTarget: true });
+      expect(interactElement.getActiveEffects()).toEqual([EFFECT]);
+
+      tap(div, { newTarget: false });
+      expect(interactElement.getActiveEffects()).toEqual([]);
+    });
+
+    it('adds the state again on a third tap on the same element', () => {
+      const { interactElement, div } = createInterestSource();
+
+      tap(div, { newTarget: true });
+      tap(div, { newTarget: false });
+      tap(div, { newTarget: false });
+
+      expect(interactElement.getActiveEffects()).toEqual([EFFECT]);
+    });
+
+    it('removes the state when the tap lands outside the element', () => {
+      const { interactElement, div } = createInterestSource();
+
+      tap(div, { newTarget: true });
+      tapOutside(div);
+
+      expect(interactElement.getActiveEffects()).toEqual([]);
+    });
+
+    it('re-adds the state on a new tap after a tap outside', () => {
+      const { interactElement, div } = createInterestSource();
+
+      tap(div, { newTarget: true });
+      tapOutside(div);
+      tap(div, { newTarget: true });
+
+      expect(interactElement.getActiveEffects()).toEqual([EFFECT]);
+    });
+
+    it('keeps the state on a mouse click after the pointer entered the element', () => {
+      const { interactElement, div } = createInterestSource();
+
+      div.dispatchEvent(new MouseEvent('mouseenter'));
+      fire(div, 'pointerdown', { pointerType: 'mouse' });
+      fire(div, 'click', { pointerType: 'mouse', detail: 1 } as PointerEventInit);
+
+      expect(interactElement.getActiveEffects()).toEqual([EFFECT]);
+    });
+
+    it('keeps the state on a mouse click that Safari reports without a pointerType', () => {
+      const { interactElement, div } = createInterestSource();
+
+      div.dispatchEvent(new MouseEvent('mouseenter'));
+      fire(div, 'pointerdown', { pointerType: 'mouse' });
+      div.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+
+      expect(interactElement.getActiveEffects()).toEqual([EFFECT]);
+    });
+
+    it('does not remove the state on a second tap when stateAction is not toggle', () => {
+      const { interactElement, div } = createInterestSource('add');
+
+      tap(div, { newTarget: true });
+      tap(div, { newTarget: false });
+
+      expect(interactElement.getActiveEffects()).toEqual([EFFECT]);
+    });
+  });
+
   describe('breakpoint media query listeners', () => {
     let instance: Interact;
     let testElement: IInteractElement;
