@@ -34,12 +34,10 @@ import {
   buildListsRule,
   buildAtPropertyRules,
   getCustomPropName,
-  getListPropertyNames,
   buildSequenceListsRule,
   buildTimelineScopeRule,
   buildScrollStateRule,
   buildScrollThresholdAtPropertyRule,
-  getScrollStateName,
   getScrollerContainerName,
   getScrollerId,
   LIST_KINDS,
@@ -68,8 +66,7 @@ export const DEFAULT_INITIAL = [
   { name: 'rotate', value: 'none', important: true },
 ];
 
-type MotionAnimationPropertyName = (typeof LIST_ANIMATION_PROPERTY_NAMES)[number];
-type AnimationPropertyName = MotionAnimationPropertyName | 'animation-trigger';
+type AnimationPropertyName = (typeof LIST_ANIMATION_PROPERTY_NAMES)[number];
 
 type ListCounters = ListSlots & {
   slotsInInteraction: number;
@@ -144,10 +141,6 @@ type GenerateContext = {
   reducedMotionPolicy: ReducedMotionPolicy;
   plugins?: InteractPluginStyles;
   configIndex?: number;
-  // whether the config may trigger animations, which then list animation-trigger (see getListPropertyNames)
-  hasAnimationTriggers: boolean;
-  listPropertyNames: ListPropertyName[];
-  animationPropertyNames: AnimationPropertyName[];
   // of the interaction being parsed
   scrollState?: ScrollStateCSS;
   hasScrollStateCSS: boolean;
@@ -186,7 +179,7 @@ function getCustomProps(
 ): Record<ListPropertyName, string> {
   const { configIndex } = ctx;
   return Object.fromEntries(
-    ctx.listPropertyNames.map((name) => {
+    LIST_PROPERTY_NAMES.map((name) => {
       const kind = listKind(name);
       const { listIndex, slotCursor, slotsInSequence } = target[kind];
       return [
@@ -279,7 +272,10 @@ function endInteraction(target: TargetContext): void {
   });
 }
 
-const LIST_PROPERTY_NAMES_MOTION: Record<MotionAnimationPropertyName, string> = {
+const LIST_PROPERTY_NAMES_MOTION: Record<
+  Exclude<AnimationPropertyName, 'animation-trigger'>,
+  string
+> = {
   animation: 'animation',
   'animation-composition': 'composition',
   'animation-timeline': 'animationTimeline',
@@ -383,10 +379,8 @@ function getScrollThreshold(ctx: GenerateContext, scrollState: ScrollStateCSS): 
   }
 
   const index = ctx.scrollThresholds.size;
-  const threshold = {
-    propName: getScrollStateName('--intrct-scrl', index, ctx.configIndex),
-    keyframesName: getScrollStateName('intrct-scrl', index, ctx.configIndex),
-  };
+  const propName = getCustomPropName('intrct-scrl', index, false, ctx.configIndex);
+  const threshold = { propName, keyframesName: propName.slice(2) };
   ctx.scrollThresholds.set(thresholdKey, threshold);
   ctx.keyframesMap.set(threshold.keyframesName, [
     { [threshold.propName]: 1 },
@@ -406,7 +400,7 @@ function getTimelineTriggerName(ctx: GenerateContext, scrollState: ScrollStateCS
     return existing;
   }
 
-  const name = getScrollStateName('--intrct-trgr', ctx.timelineTriggers.size, ctx.configIndex);
+  const name = getCustomPropName('intrct-trgr', ctx.timelineTriggers.size, false, ctx.configIndex);
   ctx.timelineTriggers.set(triggerKey, name);
   scrollState.newTriggerName = name;
   return name;
@@ -686,16 +680,14 @@ function effectToCSS(
     // Currently this is in play only for background scroll effects, which are not mixed with other effects in cascade,
     // but this should be fixed. style queries may help in handling this and cascade in general by setting --active-effect-id and querying it by order.
     Object.entries(animationsByPart).forEach(([part, animations]) => {
-      const animationDeclarations = ctx.animationPropertyNames
-        .map((propertyName) => ({
-          _listPropertyName: propertyName,
-          name: customProps[propertyName],
-          value: animations.map((animation) => listValue(animation, propertyName)).join(', '),
-        }))
-        .filter(
-          ({ _listPropertyName, name, value }) =>
-            value !== LIST_PROPERTY_FALLBACKS[_listPropertyName] || assigned.has(name),
-        );
+      const animationDeclarations = LIST_ANIMATION_PROPERTY_NAMES.map((propertyName) => ({
+        _listPropertyName: propertyName,
+        name: customProps[propertyName],
+        value: animations.map((animation) => listValue(animation, propertyName)).join(', '),
+      })).filter(
+        ({ _listPropertyName, name, value }) =>
+          value !== LIST_PROPERTY_FALLBACKS[_listPropertyName] || assigned.has(name),
+      );
       animationDeclarations.forEach(({ name }) => assigned.add(name));
       wrote.animation = wrote.animation || animationDeclarations.length > 0;
 
@@ -782,12 +774,12 @@ function effectToCSS(
     }
     // setting off animation custom properties
     declarations.push(
-      ...ctx.animationPropertyNames
-        .filter((propertyName) => assigned.has(customProps[propertyName]))
-        .map((propertyName) => ({
-          name: customProps[propertyName],
-          value: LIST_PROPERTY_FALLBACKS[propertyName],
-        })),
+      ...LIST_ANIMATION_PROPERTY_NAMES.filter((propertyName) =>
+        assigned.has(customProps[propertyName]),
+      ).map((propertyName) => ({
+        name: customProps[propertyName],
+        value: LIST_PROPERTY_FALLBACKS[propertyName],
+      })),
     );
   }
 
@@ -859,9 +851,6 @@ function parseEffect(
     variants.forEach((variant) =>
       collectKeyframeEntry(current, variant, customProps.animation, effect.slotKey!),
     );
-    // includes every effect whose animations effectToCSS triggers
-    ctx.hasAnimationTriggers ||=
-      kind === 'animation' && !sequence && !!ctx.scrollState && !ctx.scrollState.scrolled;
     endEffect(
       current,
       {
@@ -933,13 +922,7 @@ function parseSequence(
     visited.add(targetHash);
     const current = ctx.targetsMap.get(targetHash)!;
 
-    const rule = buildSequenceListsRule(
-      current,
-      conditions,
-      ctx.configConditions,
-      ctx.configIndex,
-      ctx.listPropertyNames,
-    );
+    const rule = buildSequenceListsRule(current, conditions, ctx.configConditions, ctx.configIndex);
     if (rule) {
       rule.declarations.forEach(({ name }) => current.assigned.add(name));
       cssRules.push(rule);
@@ -1067,8 +1050,6 @@ function parseConfig(
         reducedMotionPolicy,
         collectSlots: true,
       }).ctx;
-  const hasAnimationTriggers = !!collected?.hasAnimationTriggers;
-  const listPropertyNames = getListPropertyNames(hasAnimationTriggers);
   const ctx: GenerateContext = {
     config,
     configConditions: withReducedMotionConditions(config.conditions),
@@ -1082,11 +1063,6 @@ function parseConfig(
     reducedMotionPolicy,
     plugins,
     configIndex,
-    hasAnimationTriggers,
-    listPropertyNames,
-    animationPropertyNames: listPropertyNames.filter(
-      (name): name is AnimationPropertyName => listKind(name) === 'animation',
-    ),
     hasScrollStateCSS: false,
     scrollStateHosts: new Map(),
     scrollThresholds: new Map(),
@@ -1175,7 +1151,7 @@ export function _generate(
         Math.max(0, ...targets.map((target) => target[kind].listIndex)),
       ]),
     ) as Record<ListKind, number>;
-  const listsRuleOf = (targets: TargetContext[], propertyNames: ListPropertyName[]) => {
+  const listsRuleOf = (targets: TargetContext[]) => {
     const lengths = lengthsOf(targets);
     return buildListsRule(
       targets.flatMap((target) => [
@@ -1187,18 +1163,14 @@ export function _generate(
       lengths.timeline,
       ctx.configIndex,
       lengths.trigger,
-      propertyNames,
     );
   };
 
   // a scroller is assigned only the lists it holds, keeping the page's other list properties on it
   const scrollers = targets.filter(({ key }) => key === undefined);
   const listsRule = [
-    listsRuleOf(
-      targets.filter(({ key }) => key !== undefined),
-      ctx.listPropertyNames,
-    ),
-    ...scrollers.map((scroller) => listsRuleOf([scroller], [...LIST_PROPERTY_NAMES])),
+    listsRuleOf(targets.filter(({ key }) => key !== undefined)),
+    ...scrollers.map((scroller) => listsRuleOf([scroller])),
   ]
     .filter((rule) => rule)
     .join('\n');
@@ -1218,7 +1190,6 @@ export function _generate(
       lengths.timeline,
       ctx.configIndex,
       lengths.trigger,
-      ctx.listPropertyNames,
     ),
     ...[...ctx.scrollThresholds.values()].map(({ propName }) =>
       buildScrollThresholdAtPropertyRule(propName),

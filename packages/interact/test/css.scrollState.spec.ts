@@ -72,7 +72,7 @@ describe('css.generate scrollState', () => {
         { '--intrct-scrl-0': 1 },
       ]);
       expect(listsRule).toContain(':root {\n  animation: var(--anm-0);');
-      expect(scrollStateRule).toBe(':root {\n  --intrct-scrl-gen: 1;\n}');
+      expect(scrollStateRule).toBe(':root {\n  --intrct-scrl: 1;\n}');
     });
 
     it('assigns the root only the lists it holds', () => {
@@ -88,6 +88,7 @@ describe('css.generate scrollState', () => {
           '  animation-composition: var(--anm-cmps-0);',
           '  animation-timeline: var(--anm-tmln-0);',
           '  animation-range: var(--anm-rng-0);',
+          '  animation-trigger: var(--anm-trggr-0);',
           '}',
         ].join('\n'),
       );
@@ -179,7 +180,7 @@ describe('css.generate scrollState', () => {
       expect(atProperty.join('\n')).not.toContain('--intrct-scrl');
       expect([...keyframes.keys()]).toEqual([]);
       expect(listsRule).not.toContain(':root');
-      expect(scrollStateRule).toBe(':root {\n  --intrct-scrl-gen: 1;\n}');
+      expect(scrollStateRule).toBe(':root {\n  --intrct-scrl: 1;\n}');
     });
 
     it('nests the scroll-state container in the effect container conditions', () => {
@@ -269,7 +270,7 @@ describe('css.generate scrollState', () => {
         '@property --anm-trggr-0 { syntax: "*"; inherits: false; initial-value: none; }',
       );
       expect(atProperty).toContain(
-        '@property --tmln-trggr-0 { syntax: "*"; inherits: false; initial-value: --_ scroll(); }',
+        '@property --tmln-trggr-0 { syntax: "*"; inherits: false; initial-value: --_ none; }',
       );
       // a threshold and the container are only needed by state effects
       expect(atProperty.join('\n')).not.toContain('--intrct-scrl');
@@ -277,7 +278,7 @@ describe('css.generate scrollState', () => {
       expect(scrollStateRule).toBe(
         [
           ':root {',
-          '  --intrct-scrl-gen: 1;',
+          '  --intrct-scrl: 1;',
           '}',
           '@supports ((animation-trigger: --x play) and (animation-timeline: scroll()) and (animation-range: 0% 100%)) {',
           ':root {',
@@ -313,8 +314,8 @@ describe('css.generate scrollState', () => {
       expect(cssRules[0].declarations).toMatchObject([
         { name: '--anm-0', value: 'slide 300ms 0ms linear both 1 paused' },
       ]);
-      expect(atProperty.join('\n')).not.toContain('trggr');
-      expect(listsRule).not.toContain('trigger');
+      expect(atProperty.join('\n')).not.toContain('--tmln-trggr');
+      expect(listsRule).not.toContain('timeline-trigger');
       expect(scrollStateRule).toBe('');
     });
 
@@ -438,7 +439,8 @@ describe('css.generate scrollState', () => {
 
       expect(cssRules.length).toBeGreaterThan(0);
       expect(cssRules.every(({ key }) => key !== undefined)).toBe(true);
-      expect(atProperty.join('\n')).not.toContain('trggr');
+      expect(JSON.stringify(cssRules)).not.toContain('--intrct-trgr');
+      expect(atProperty.join('\n')).not.toContain('--tmln-trggr');
       expect(scrollStateRule).toBe('');
     });
   });
@@ -465,7 +467,7 @@ describe('css.generate scrollState', () => {
       );
       expect(listsRule).toContain('timeline-trigger: var(--tmln-trggr-c0), var(--tmln-trggr-c1);');
       expect(listsRule).toContain('animation-trigger: var(--anm-trggr-c0), var(--anm-trggr-c1);');
-      expect(scrollStateRule).toContain('--intrct-scrl-gen-c1: 1;');
+      expect(scrollStateRule).toContain('--intrct-scrl-c1: 1;');
     });
   });
 
@@ -628,7 +630,7 @@ describe('css.generate scrollState', () => {
         expect(containersOf(cssRules)).toEqual([[container]]);
         expect(cssRules.every(({ key }) => key !== undefined)).toBe(true);
         expect(atProperty.join('\n')).not.toContain('intrct');
-        expect(scrollStateRule).toBe(':root {\n  --intrct-scrl-gen: 1;\n}');
+        expect(scrollStateRule).toBe(':root {\n  --intrct-scrl: 1;\n}');
       },
     );
 
@@ -652,7 +654,7 @@ describe('css.generate scrollState', () => {
       );
 
       expect(containersOf(cssRules)).toEqual([]);
-      expect(listsRule).not.toContain('trigger');
+      expect(listsRule).not.toContain('timeline-trigger');
       expect(scrollStateRule).toBe('');
     });
 
@@ -718,13 +720,14 @@ describe('css.generate scrollState', () => {
     });
   });
 
-  it('leaves the CSS of configs without scrollState unchanged', () => {
+  it('adds no scroll-state CSS to configs without scrollState', () => {
     const css = generate({
       interactions: [{ key: 'card', trigger: 'hover', effects: [slide, color] }],
     });
 
     expect(css).not.toContain('intrct');
-    expect(css).not.toContain('trggr');
+    expect(css).not.toContain('timeline-trigger');
+    expect(css).not.toMatch(/--anm-trggr-\d+:/);
     expect(css).not.toContain('@container');
     expect(css).not.toContain('@supports');
   });
