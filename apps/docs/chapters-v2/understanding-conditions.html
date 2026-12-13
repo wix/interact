@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- version routing: chapters-v2/ is the current documentation. This must be the first
+       script on the page — it redirects a stale chapters/ page to its v2 twin and points
+       the sidebar at the current version of every chapter. -->
+  <script src="../design-system/docs/docs-v2-canonical.js?v=54"></script>
+  <title>Understanding conditions — @wix/interact docs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
+  <!-- shared design system: tokens → nav → chapter styles → v2 additions (order matters) -->
+  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=54" />
+</head>
+<body>
+
+  <div class="doc-shell">
+    <aside class="doc-sidebar"><div id="docsNav"></div></aside>
+
+    <div class="wrap has-prev">
+      <!-- chapter sub-nav -->
+      <div class="subnav">
+        <a class="nav-prev" href="multi-interaction.html"><span class="arw">←</span> Previous chapter</a>
+        <div class="pillbar">
+          <div class="pill-track">
+            <a class="pill active" href="#overview">Overview</a>
+            <a class="pill" href="#defining">Defining</a>
+            <a class="pill" href="#media">Media</a>
+            <a class="pill" href="#selector">Selector</a>
+            <a class="pill" href="#where">Where they apply</a>
+            <a class="pill" href="#combining">Combining</a>
+          </div>
+        </div>
+        <a class="pill-next" href="responsive-design.html">Next chapter <span class="arw">→</span></a>
+      </div>
+
+      <!-- No visual example on this chapter. Nothing designed for it in the new visual-examples/
+           system; the code blocks are the content. -->
+
+      <!-- title -->
+      <div id="overview" class="breadcrumb">Conditions <span>›</span> <b>Understanding conditions</b></div>
+      <h1>Understanding conditions</h1>
+
+      <p class="lead">Conditions gate <b>when</b> an interaction, effect, or sequence is allowed to run. Use them to build responsive interactions that adapt to screen size, user preferences (like reduced motion), or the current state of the page — without duplicating configs or writing imperative checks.</p>
+      <p class="body">A condition is a named, reusable rule defined once in the top-level <span class="ic">conditions</span> map and referenced by ID wherever you need it.</p>
+      <div class="code-solo">
+<pre><span class="hl-k">const</span> config: <span class="hl-t">InteractConfig</span> = {
+  <span class="hl-k">conditions</span>: {
+    <span class="hl-k">desktop</span>: { type: <span class="hl-s">'media'</span>, predicate: <span class="hl-s">'(min-width: 1024px)'</span> },
+  },
+  <span class="hl-k">effects</span>: {
+    <span class="hl-k">lift</span>: {
+      <span class="hl-k">duration</span>: <span class="hl-n">300</span>,
+      <span class="hl-k">easing</span>: <span class="hl-s">'cubicOut'</span>,
+      <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+      <span class="hl-k">keyframeEffect</span>: {
+        <span class="hl-k">name</span>: <span class="hl-s">'lift'</span>,
+        <span class="hl-k">keyframes</span>: [
+          { transform: <span class="hl-s">'translateY(0)'</span> },
+          { transform: <span class="hl-s">'translateY(-8px)'</span> },
+        ],
+      },
+    },
+  },
+  <span class="hl-k">interactions</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'product-card'</span>,
+      <span class="hl-k">trigger</span>: <span class="hl-s">'hover'</span>,
+      <span class="hl-k">conditions</span>: [<span class="hl-s">'desktop'</span>], <span class="hl-c">// only runs on viewports ≥ 1024px</span>
+      <span class="hl-k">effects</span>: [{ effectId: <span class="hl-s">'lift'</span> }],
+    },
+  ],
+};</pre>
+      </div>
+      <p class="note-line"><b>Note:</b> Conditions never <i>cause</i> an interaction — a trigger does. They only decide whether a triggered interaction is permitted to run in the current environment.</p>
+
+      <!-- ═══ Defining ═══ -->
+      <h2 id="defining">Defining conditions</h2>
+      <p class="body">Every condition has two fields, and both are required:</p>
+      <div class="ptable">
+        <table>
+          <thead><tr><th class="p-name">Field</th><th class="p-type">Type</th><th class="p-default">Default</th><th class="p-desc">Description</th></tr></thead>
+          <tbody>
+            <tr><td class="p-name"><code class="t">type</code></td><td class="p-type" data-label="Type"><code class="t">'media'&nbsp;| 'selector'</code></td><td class="p-default" data-label="Default"><i>required</i></td><td class="p-desc">How the condition is evaluated: <span class="ic">'media'</span> against the viewport, <span class="ic">'selector'</span> against the element.</td></tr>
+            <tr><td class="p-name"><code class="t">predicate</code></td><td class="p-type" data-label="Type"><code class="t">string</code></td><td class="p-default" data-label="Default"><i>required</i></td><td class="p-desc">The media query or CSS selector to test, matching the <span class="ic">type</span>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="code-solo">
+<pre><span class="hl-c">// inside InteractConfig</span>
+<span class="hl-k">conditions</span>: {
+  <span class="hl-s">'desktop'</span>:    { type: <span class="hl-s">'media'</span>,    predicate: <span class="hl-s">'(min-width: 1024px)'</span> },
+  <span class="hl-s">'can-hover'</span>:  { type: <span class="hl-s">'media'</span>,    predicate: <span class="hl-s">'(hover: hover)'</span> },
+  <span class="hl-s">'is-active'</span>:  { type: <span class="hl-s">'selector'</span>, predicate: <span class="hl-s">'.is-active'</span> },
+},</pre>
+      </div>
+
+      <!-- ═══ Media conditions ═══ -->
+      <h2 id="media">Media conditions</h2>
+      <p class="body">A media condition evaluates a standard CSS media query against the viewport. Use it to target device width, pointer capabilities, or user preferences.</p>
+      <div class="code-solo">
+<pre><span class="hl-c">// inside InteractConfig</span>
+<span class="hl-k">conditions</span>: {
+  <span class="hl-s">'desktop'</span>:        { type: <span class="hl-s">'media'</span>, predicate: <span class="hl-s">'(min-width: 1024px)'</span> },
+  <span class="hl-s">'mobile'</span>:         { type: <span class="hl-s">'media'</span>, predicate: <span class="hl-s">'(max-width: 767px)'</span> },
+  <span class="hl-s">'can-hover'</span>:      { type: <span class="hl-s">'media'</span>, predicate: <span class="hl-s">'(hover: hover)'</span> },
+  <span class="hl-s">'prefers-motion'</span>: {
+    <span class="hl-k">type</span>: <span class="hl-s">'media'</span>,
+    <span class="hl-k">predicate</span>: <span class="hl-s">'(prefers-reduced-motion: no-preference)'</span>,
+  },
+},</pre>
+      </div>
+      <p class="body">Write the predicate without the <span class="ic">@media</span> keyword — just the query itself, as it would appear inside the parentheses of a media rule.</p>
+      <p class="body">Media conditions are evaluated with <span class="ic">window.matchMedia</span> at runtime and emitted as <span class="ic">@media</span> rules in the <a href="html-integration.html#generate">generated CSS</a>, so they re-evaluate automatically when the viewport changes. Interact also registers a change listener on each media query list: when the match state flips, the affected element is disconnected and reconnected, so a gated interaction is attached once the query starts matching and torn down when it stops.</p>
+
+      <!-- ═══ Selector conditions ═══ -->
+      <h2 id="selector">Selector conditions</h2>
+      <p class="body">A selector condition scopes an interaction or effect to when the element matches a CSS selector. Use it to make interactions depend on a state class (for example, only animate while an element carries <span class="ic">.is-active</span>, or when a <span class="ic">.dark-mode</span> theme is applied).</p>
+      <div class="code-solo">
+<pre><span class="hl-c">// inside InteractConfig</span>
+<span class="hl-k">conditions</span>: {
+  <span class="hl-s">'is-active'</span>: { type: <span class="hl-s">'selector'</span>, predicate: <span class="hl-s">'.is-active'</span> },
+},
+<span class="hl-k">interactions</span>: [
+  {
+    <span class="hl-k">key</span>: <span class="hl-s">'menu-item'</span>,
+    <span class="hl-k">trigger</span>: <span class="hl-s">'hover'</span>,
+    <span class="hl-k">conditions</span>: [<span class="hl-s">'is-active'</span>], <span class="hl-c">// only when the element matches .is-active</span>
+    <span class="hl-k">effects</span>: [{ effectId: <span class="hl-s">'glow'</span> }],
+  },
+],</pre>
+      </div>
+      <p class="body">Each predicate is wrapped in CSS <span class="ic">:is(...)</span> and applied to the selector Interact generates for the element, so the rule takes effect only while the element matches. Because it's expressed in CSS, it updates live as the element's classes or attributes change — there is no listener to register and no config to re-create.</p>
+
+      <h3>The &amp; placeholder</h3>
+      <p class="body">A selector predicate may contain <span class="ic">&amp;</span>, which stands for the element's own generated selector. It behaves exactly like the nesting selector in CSS:</p>
+      <ul class="prose-list">
+        <li><b>Without <span class="ic">&amp;</span></b> — the predicate is appended to the element's selector, forming a compound selector. The keyed element itself has to match.</li>
+        <li><b>With <span class="ic">&amp;</span></b> — every <span class="ic">&amp;</span> in the predicate is replaced by the element's selector, and the result becomes the whole selector. Use this for contextual rules, such as "only when this element sits inside a <span class="ic">.theme-dark</span> ancestor".</li>
+      </ul>
+      <p class="body">For an element keyed <span class="ic">menu-item</span>, whose base selector is <span class="ic">[data-interact-key="menu-item"]</span>:</p>
+      <div class="ptable">
+        <table>
+          <thead><tr><th class="p-name">Predicate</th><th>Resulting selector</th><th class="p-desc">Matches when</th></tr></thead>
+          <tbody>
+            <tr><td class="p-name"><code class="t">.is-active</code></td><td data-label="Resulting selector"><code class="t">[data-interact-key="menu-item"]:is(.is-active)</code></td><td class="p-desc" data-label="Matches when">the element itself carries <span class="ic">.is-active</span></td></tr>
+            <tr><td class="p-name"><code class="t">.theme-dark&nbsp;&amp;</code></td><td data-label="Resulting selector"><code class="t">:is(.theme-dark [data-interact-key="menu-item"])</code></td><td class="p-desc" data-label="Matches when">the element has a <span class="ic">.theme-dark</span> ancestor</td></tr>
+            <tr><td class="p-name"><code class="t">&amp;:nth-child(odd)</code></td><td data-label="Resulting selector"><code class="t">:is([data-interact-key="menu-item"]:nth-child(odd))</code></td><td class="p-desc" data-label="Matches when">the element is an odd-numbered child</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="note-wrap">
+        <div class="note note--warning">
+          <div class="note-head">
+            <svg class="note-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.1732 12.3C1.06603 12.1144 1.06603 11.8856 1.17321 11.7L6.3268 2.77372C6.43397 2.58808 6.63205 2.47372 6.84641 2.47372H17.1536C17.3679 2.47372 17.566 2.58808 17.6732 2.77372L22.8268 11.7C22.934 11.8856 22.934 12.1144 22.8268 12.3L17.6732 21.2263C17.566 21.4119 17.3679 21.5263 17.1536 21.5263H6.84641C6.63205 21.5263 6.43397 21.4119 6.32679 21.2263L1.1732 12.3Z"/><path d="M12 8L12 12"/><path d="M12 16.01L12.01 15.9989"/></svg>
+            <span class="lbl">WARNING</span>
+          </div>
+          <p>A predicate with no <span class="ic">&amp;</span> is appended, not nested. <span class="ic">.theme-dark</span> on its own means "this element has class <span class="ic">theme-dark</span>", not "this element is inside <span class="ic">.theme-dark</span>". Add <span class="ic">&amp;</span> whenever you mean an ancestor or sibling relationship.</p>
+        </div>
+      </div>
+
+      <h3 id="ex-glow">Example: gating a glow to a dark-theme ancestor</h3>
+      <div class="codeblock">
+        <div class="codetabs"><div class="codetabs-track">
+          <button class="codetab active" data-lang="config">Config</button>
+          <button class="codetab" data-lang="web">Markup</button>
+        </div></div>
+        <div class="codebody">
+<pre data-lang="config"><span class="hl-k">const</span> config: <span class="hl-t">InteractConfig</span> = {
+  <span class="hl-k">conditions</span>: {
+    <span class="hl-s">'dark-theme'</span>: { type: <span class="hl-s">'selector'</span>, predicate: <span class="hl-s">'.theme-dark &amp;'</span> },
+  },
+  <span class="hl-k">effects</span>: {
+    <span class="hl-k">glow</span>: {
+      <span class="hl-k">duration</span>: <span class="hl-n">300</span>,
+      <span class="hl-k">easing</span>: <span class="hl-s">'quadOut'</span>,
+      <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+      <span class="hl-k">keyframeEffect</span>: {
+        <span class="hl-k">name</span>: <span class="hl-s">'glow'</span>,
+        <span class="hl-k">keyframes</span>: [
+          { boxShadow: <span class="hl-s">'0 0 0 0 rgba(120, 180, 255, 0)'</span> },
+          { boxShadow: <span class="hl-s">'0 0 24px 4px rgba(120, 180, 255, 0.6)'</span> },
+        ],
+      },
+    },
+  },
+  <span class="hl-k">interactions</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'menu-item'</span>,
+      <span class="hl-k">trigger</span>: <span class="hl-s">'hover'</span>,
+      <span class="hl-k">conditions</span>: [<span class="hl-s">'dark-theme'</span>],
+      <span class="hl-k">effects</span>: [{ effectId: <span class="hl-s">'glow'</span> }],
+    },
+  ],
+};</pre>
+<pre data-lang="web" hidden>&lt;<span class="hl-t">nav</span> class=<span class="hl-s">"theme-dark"</span>&gt;
+  &lt;<span class="hl-t">a</span> data-interact-key=<span class="hl-s">"menu-item"</span> href=<span class="hl-s">"/pricing"</span>&gt;Pricing&lt;/<span class="hl-t">a</span>&gt;
+&lt;/<span class="hl-t">nav</span>&gt;</pre>
+        </div>
+      </div>
+      <p class="result"><b>Result:</b> Hovering the link makes it glow, but only while it sits inside a <span class="ic">.theme-dark</span> ancestor. A theme switcher that adds or removes <span class="ic">theme-dark</span> on the <span class="ic">&lt;nav&gt;</span> turns the glow on and off immediately — no config change, and nothing to re-create.</p>
+
+      <!-- ═══ Where they apply ═══ -->
+      <h2 id="where">Where conditions can be applied</h2>
+      <p class="body">Reference conditions by ID from a <span class="ic">conditions: string[]</span> array at three levels. <b>All listed conditions must pass</b> (they combine with AND).</p>
+      <div class="ptable">
+        <table>
+          <thead><tr><th class="p-name">Level</th><th class="p-desc">Effect when it fails</th></tr></thead>
+          <tbody>
+            <tr><td class="p-name">interaction</td><td class="p-desc" data-label="Effect when it fails">The entire interaction (all its effects and sequences) is gated.</td></tr>
+            <tr><td class="p-name">effect</td><td class="p-desc" data-label="Effect when it fails">Only that individual effect is gated.</td></tr>
+            <tr><td class="p-name">sequence</td><td class="p-desc" data-label="Effect when it fails">The whole sequence is gated.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="code-solo">
+<pre><span class="hl-c">// inside interactions[]</span>
+{
+  <span class="hl-k">key</span>: <span class="hl-s">'card'</span>,
+  <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>,
+  <span class="hl-c">// interaction-level: gates everything below</span>
+  <span class="hl-k">conditions</span>: [<span class="hl-s">'desktop'</span>],
+  <span class="hl-k">effects</span>: [
+    { effectId: <span class="hl-s">'reveal'</span> },
+    <span class="hl-c">// effect-level: gates only this effect</span>
+    { effectId: <span class="hl-s">'extra'</span>, conditions: [<span class="hl-s">'prefers-motion'</span>] },
+  ],
+},</pre>
+      </div>
+
+      <!-- ═══ Combining ═══ -->
+      <h2 id="combining">Combining conditions</h2>
+      <p class="body">List several IDs to require all of them — <span class="ic">conditions: ['desktop', 'can-hover']</span> runs only when <b>both</b> match. Interact groups the referenced conditions by type before applying them:</p>
+      <ul class="prose-list">
+        <li>Multiple media predicates are merged into a single and-joined media query, so <span class="ic">['desktop', 'can-hover']</span> becomes <span class="ic">((min-width: 1024px)) and ((hover: hover))</span>.</li>
+        <li>Multiple selector predicates are each wrapped in <span class="ic">:is(...)</span> and concatenated, so <span class="ic">['is-active', 'is-open']</span> becomes <span class="ic">:is(.is-active):is(.is-open)</span> — the element must satisfy every one.</li>
+        <li>Mixing the two types is fine. The media part gates the rule as an <span class="ic">@media</span> query, the selector part narrows the selector, and the effect runs only when both hold.</li>
+      </ul>
+
+      <div class="note-wrap">
+        <div class="note note--warning">
+          <div class="note-head">
+            <svg class="note-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.1732 12.3C1.06603 12.1144 1.06603 11.8856 1.17321 11.7L6.3268 2.77372C6.43397 2.58808 6.63205 2.47372 6.84641 2.47372H17.1536C17.3679 2.47372 17.566 2.58808 17.6732 2.77372L22.8268 11.7C22.934 11.8856 22.934 12.1144 22.8268 12.3L17.6732 21.2263C17.566 21.4119 17.3679 21.5263 17.1536 21.5263H6.84641C6.63205 21.5263 6.43397 21.4119 6.32679 21.2263L1.1732 12.3Z"/><path d="M12 8L12 12"/><path d="M12 16.01L12.01 15.9989"/></svg>
+            <span class="lbl">WARNING</span>
+          </div>
+          <p>A <span class="ic">conditions</span> array is always AND — there is no OR form. Each predicate is also wrapped in parentheses before being joined, so a comma-separated media query list in a single predicate does not work either. To express OR, declare two effects (or two interactions), each carrying one condition.</p>
+        </div>
+      </div>
+
+      <!-- ═══ Reduced motion ═══ -->
+      <h2 id="reduced">Reduced motion</h2>
+      <p class="body">To respect users who prefer less motion, gate motion-heavy effects behind a <span class="ic">prefers-reduced-motion</span> media condition and provide a gentler alternative:</p>
+      <div class="code-solo">
+<pre>{
+  <span class="hl-k">conditions</span>: {
+    <span class="hl-s">'ok-motion'</span>: {
+      <span class="hl-k">type</span>: <span class="hl-s">'media'</span>,
+      <span class="hl-k">predicate</span>: <span class="hl-s">'(prefers-reduced-motion: no-preference)'</span>,
+    },
+    <span class="hl-s">'less-motion'</span>: {
+      <span class="hl-k">type</span>: <span class="hl-s">'media'</span>,
+      <span class="hl-k">predicate</span>: <span class="hl-s">'(prefers-reduced-motion: reduce)'</span>,
+    },
+  },
+  <span class="hl-k">interactions</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'hero'</span>,
+      <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>,
+      <span class="hl-k">effects</span>: [
+        { conditions: [<span class="hl-s">'ok-motion'</span>], effectId: <span class="hl-s">'full-reveal'</span> },
+        { conditions: [<span class="hl-s">'less-motion'</span>], effectId: <span class="hl-s">'simple-fade'</span> },
+      ],
+    },
+  ],
+}</pre>
+      </div>
+      <p class="body">You can also force reduced-motion behavior globally, regardless of the OS setting:</p>
+      <div class="code-solo">
+<pre><span class="hl-t">Interact</span>.forceReducedMotion = <span class="hl-k">true</span>;</pre>
+      </div>
+
+      <!-- ═══ Validation ═══ -->
+      <h2 id="validation">Validation</h2>
+      <p class="body">Condition IDs referenced from a <span class="ic">conditions: [...]</span> array must exist in the top-level <span class="ic">conditions</span> map, and media predicates must be valid media queries. <a href="https://github.com/wix/interact/tree/master/packages/interact-validate">@wix/interact-validate</a> checks both. Invalid media predicates are reported as <b>errors</b>; unreferenced condition definitions are reported as <b>warnings</b>. Use <span class="ic">strict: true</span> to promote warnings to errors, or <span class="ic">severityOverrides</span> to tune them.</p>
+
+      <!-- footer nav -->
+      <div class="footer-nav">
+        <div class="seealso">
+          <a href="config-object.html">↗ The config object</a>
+          <a href="responsive-design.html">↗ Responsive animation design</a>
+          <a href="what-are-effects.html">↗ What are effects?</a>
+          <a href="what-is-a-sequence.html">↗ What is a sequence?</a>
+          <a href="https://github.com/wix/interact/tree/master/packages/interact-validate">↗ @wix/interact-validate</a>
+        </div>
+        <nav class="chapter-nav">
+          <a class="chnav prev" href="multi-interaction.html"><span class="arw">←</span> Previous chapter</a>
+          <a class="chnav next" href="responsive-design.html">Next chapter <span class="arw">→</span></a>
+        </nav>
+      </div>
+
+      <footer class="pg">@wix/interact · Understanding conditions</footer>
+    </div><!-- /.wrap -->
+  </div><!-- /.doc-shell -->
+
+  <!-- shared chapter behavior: code tabs + sub-nav sliding indicators -->
+  <script src="../design-system/docs/docs-chapter.js?v=54"></script>
+
+  <!-- left navigation menu. Hrefs are pointed at the current version of each chapter by
+       docs-v2-canonical.js, loaded in <head>. -->
+  <!-- deterministic touch scrolling for nested scrollers (the nav card, and every
+       example iframe). Must load BEFORE docs-nav-v2.js and docs-example-controls.js,
+       which are its two consumers. -->
+  <script src="../design-system/docs/docs-touch-scroll.js?v=54"></script>
+  <script src="../design-system/docs/docs-nav-v2.js?v=54"></script>
+  <script>
+    mountDocsNavV2(document.getElementById('docsNav'), {
+      activeSection: 'conditions',
+      activeChapter: 'understanding-conditions'
+    });
+  </script>
+
+  <!-- host chrome for visual-examples/ iframes (Full screen · Code · Replay).
+       Harmless on a page with no example yet — it early-returns. -->
+  <script src="../design-system/docs/docs-example-controls.js?v=54"></script>
+</body>
+</html>

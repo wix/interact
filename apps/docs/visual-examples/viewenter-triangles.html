@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>viewEnter — four triggerType behaviours down one canvas — @wix/interact</title>
+  <style>html{background:#111111}</style>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&display=swap" rel="stylesheet" />
+  <!-- shared design system for visual-examples/ — units, dot field, type plates, colour -->
+  <link rel="stylesheet" href="visual-example.css?v=54" />
+  <style>
+    /* ---------------------------------------------------------------------
+       Designed in Figma (Interact-LP, frame "Frame 657" = node 1973-39332), which stacks
+       two 493 × 493 states: Frame 619 before the animation and Frame 616 after. Every
+       measurement below is the Figma value divided by 4.93, so 1 unit is 1% of the side.
+
+       WHY THIS IS ONE CANVAS RATHER THAN TABS. The click example puts its four triggerTypes
+       in one file and switches between them in place. viewEnter cannot work that way: the
+       trigger IS "the element came into view", so the only honest way to show four
+       behaviours is to give each its own section and let the reader scroll them into view.
+       The four labels top-right are therefore NOT tabs — they are scroll-to buttons, and the
+       lit one is whichever section the reader is looking at.
+
+       WHAT THE TWO STATES TURN OUT TO BE. Four right-pointing triangles. Figma reports each
+       as a `regular-polygon` with a SQUARE bounding box, which cannot describe a rotated
+       triangle, so the vertices were measured off the render instead. They are all
+       equilateral, and — the useful part — all four share one rotation: every apex sits at
+       −15.72° from its own centroid. So this is a single triangle at four sizes marching up
+       and to the left, not four different shapes:
+
+           i   side     circumradius   centroid
+           0   262.44   151.52         (169.333, 161.000)   ← largest, enters last
+           1   156.32    90.25         (272.333, 258.333)
+           2   122.76    70.88         (351.667, 340.333)
+           3    79.79    46.07         (404.000, 397.333)   ← already at rest
+
+       The `points` on each polygon below are that reconstruction, and they land within 0.4px
+       of the measured render. Triangle 3 is present in BOTH states, so it is the at-rest
+       element and the other three are the entrance.
+
+       Layering, bottom to top:
+         1  .vx-field   dotted ground (shared)
+         2  .canvas     the scroller: four sections, each one scrollport tall
+         3  .rail       scroll-position indicator
+         4  chrome      the four scroll-to buttons and the centred hint
+       --------------------------------------------------------------------- */
+    body {
+      /* K = 1.15. Across both states the triangles span y 55 → 443 of 493, so per the
+         ceiling in design.md the binding constraint is the bottom: s ≤ H / (0.5 + 443/493
+         − 0.5) works out at s ≤ 1.2544 H. 1.15 keeps ~4% clearance at the bottom and 5% at
+         the top rather than sitting on the limit. */
+      --vx-u: min(1vw, 1.15vh);
+      /* the scroll indicator, straight off the Figma: a 5-wide gold bar 63.12 tall, 23 in
+         from the left edge — slightly inside the 25.35 the type plates use. */
+      --rail-x: calc(var(--vx-u0) * 4.665);      /* 23    */
+      --rail-w: calc(var(--vx-u0) * 1.014);      /* 5     */
+      --thumb-h: calc(var(--vx-u0) * 12.803);    /* 63.12 */
+      --p: 0;                                    /* scroll progress, 0 → 1 */
+    }
+
+    /* The scroller. Four sections, each exactly one scrollport tall, so a section is fully
+       in view when it is the one being read. `clip` never `hidden` on the cross axis —
+       `hidden` would establish a second scroll context. */
+    .canvas {
+      position: fixed; inset: 0; z-index: 2;
+      overflow-y: auto; overflow-x: clip;
+      scroll-behavior: smooth;              /* the scroll-to buttons glide rather than jump */
+      /* NOT overscroll-behavior: contain — at either end the wheel must chain out to the
+         host page, or the example traps the reader mid-chapter */
+      scrollbar-width: none; -ms-overflow-style: none;
+    }
+    .canvas::-webkit-scrollbar { display: none; }
+
+    .sec { position: relative; height: 100%; }
+
+    /* Every section is one scrollport tall, so the SECTIONS are evenly spaced — but the
+       compositions are not, because each occupies a different band of its 493 frame. Section
+       2's sawtooth sits low (y 287→423, leaving only 70 below it) while section 3's arc starts
+       high (60 above), so those two crowded: 130.44px of daylight against 338.19px between
+       sections 1 and 2. This spacer restores the difference, and it is measured in --vx-u —
+       the compositions' own unit — so the gap stays constant whatever shape the frame is. */
+    .gap-2-3 { height: calc(var(--vx-u) * 42.14); }        /* 207.75 */
+
+    /* The composition. A 100u square centred in its section, so at 1:1 it overlays the Figma
+       frame exactly and the designer's off-centre balance survives. Taller than the section
+       once K > 1, which is fine: the arithmetic above keeps the triangles inside. */
+    .stage {
+      position: absolute; top: 50%; left: 50%; translate: -50% -50%;
+      width: calc(var(--vx-u) * 100); height: calc(var(--vx-u) * 100);
+      overflow: visible;
+    }
+
+    /* Gold fill with a dark hairline, the same treatment the reading bar gives its discs.
+       The stroke is invisible in the static design and that is not a contradiction: none of
+       the four triangles overlap at rest, and #111 on #111 disappears. It earns its keep
+       during the entrance, where the growing triangles pass over each other and the hairline
+       keeps each one readable as a separate shape.
+       vx-stroke pins it to 1 device px, so scaling the composition never thickens it. */
+    .tri { fill: var(--vx-gold); stroke: var(--vx-bg); stroke-width: 1; }
+
+    /* Scale about each triangle's own CENTROID, not its bounding-box centre: for a triangle
+       those differ by ~6px and the growth would visibly drift. transform-box defaults to
+       view-box for SVG children, so these are viewBox user units. */
+    .tri--0 { transform-origin: 169.333px 161px; }
+    .tri--1 { transform-origin: 272.333px 258.333px; }
+    .tri--2 { transform-origin: 351.667px 340.333px; }
+
+    /* At-rest paint lives here, never in the first keyframe: the three entering triangles
+       start collapsed so nothing flashes before the trigger fires or if the module fails. */
+    .tri--0, .tri--1, .tri--2 { transform: scale(0); }
+
+    /* Section 2's row is the inverse of section 1's triangles: opaque #111 with a gold
+       hairline rather than gold with a dark one. Opaque matters — each triangle hides the
+       previous one's trailing edge, which is what turns eleven overlapping outlines into a
+       single clean sawtooth instead of a lattice. */
+    .rt { fill: var(--vx-bg); stroke: var(--vx-gold); stroke-width: 1; }
+
+    /* Scale origins: each triangle's own centroid. They share a y because the whole row does. */
+    .rt-0  { transform-origin:  13.992px 377.531px; }
+    .rt-1  { transform-origin:  60.375px 377.531px; }
+    .rt-2  { transform-origin: 106.760px 377.531px; }
+    .rt-3  { transform-origin: 153.142px 377.531px; }
+    .rt-4  { transform-origin: 199.525px 377.531px; }
+    .rt-6  { transform-origin: 293.218px 377.531px; }
+    .rt-7  { transform-origin: 340.531px 377.531px; }
+    .rt-8  { transform-origin: 387.845px 377.531px; }
+    .rt-9  { transform-origin: 435.156px 377.531px; }
+    .rt-10 { transform-origin: 482.468px 377.531px; }
+    /* the sliver off the left edge. Measuring apex distance from the seed puts it at 279.84
+       against the outermost pair's 232 / 237, so it is one step FURTHER out and enters last —
+       it is the tail of the line, not a static decoration. */
+    .rt-x  { transform-origin: -33.929px 377.531px; }
+
+    /* at-rest only the seed is drawn; everything else grows outward from it */
+    .rt-p1, .rt-p2, .rt-p3, .rt-p4, .rt-p5, .rt-x { transform: scale(0); }
+
+    /* Section 3's arc. Scale origin is each triangle's own centroid, so it grows in place
+       along the curve instead of sliding along it. */
+    .al-1  { transform-origin: 156.67px 369.00px; }
+    .al-2  { transform-origin: 212.33px 340.67px; }
+    .al-3  { transform-origin: 275.00px 322.00px; }
+    .al-4  { transform-origin: 326.00px 296.00px; }
+    .al-5  { transform-origin: 364.67px 254.33px; }
+    .al-6  { transform-origin: 376.67px 200.00px; }
+    .al-7  { transform-origin: 361.33px 156.67px; }
+    .al-8  { transform-origin: 323.33px 110.33px; }
+    .al-9  { transform-origin: 264.33px 99.67px; }
+    .al-10 { transform-origin: 205.67px 111.33px; }
+    .al-11 { transform-origin: 151.00px 137.67px; }
+    .al-12 { transform-origin: 115.00px 182.33px; }
+
+    /* at-rest: only the seed at the arc's open end is drawn */
+    .al { transform: scale(0); }
+
+    /* Section 4's lattice. Reuses .rt for paint — outlined, same as section 2's row. */
+    .st-2  { transform-origin: 208.93px 100.68px; }
+    .st-3  { transform-origin: 164.57px 149.05px; }
+    .st-4  { transform-origin: 253.98px 148.50px; }
+    .st-5  { transform-origin: 120.49px 196.28px; }
+    .st-6  { transform-origin: 297.52px 196.35px; }
+    .st-7  { transform-origin: 341.63px 244.23px; }
+    .st-8  { transform-origin: 296.64px 290.54px; }
+    .st-9  { transform-origin: 252.38px 337.52px; }
+    .st-10 { transform-origin: 340.91px 337.98px; }
+    .st-11 { transform-origin: 209.75px 383.86px; }
+    .st-12 { transform-origin: 384.99px 384.43px; }
+    .st-13 { transform-origin: 165.52px 431.74px; }
+    .st-14 { transform-origin: 341.35px 431.31px; }
+
+    /* at-rest: only the seed at the top of the lattice is drawn */
+    .st { transform: scale(0); }
+
+    /* Section 4's band starts at y 21.29, higher than any other composition, so without this it
+       would sit only 67.33px below section 3's against the 338.19px between sections 1 and 2.
+       Same reasoning and same unit as .gap-2-3. */
+    .gap-3-4 { height: calc(var(--vx-u) * 54.94); }        /* 270.86 */
+
+    /* ── chrome ───────────────────────────────────────────────────────────
+       All of it fixed and on --vx-u0, so it is identical at every frame shape. */
+
+    /* scroll-position indicator */
+    .rail {
+      position: fixed; z-index: 3; pointer-events: none;
+      left: var(--rail-x); width: var(--rail-w);
+      /* the track runs between the design's first and last plate rows, so the thumb never
+         collides with the labels' band */
+      top: calc(var(--vx-u0) * 5.6795);                      /* 28  */
+      bottom: calc(var(--vx-u0) * 5.6795);
+    }
+    .thumb {
+      position: absolute; left: 0; width: 100%; height: var(--thumb-h);
+      top: calc(var(--p) * (100% - var(--thumb-h)));
+      background: var(--vx-gold);
+    }
+
+    /* The centred message plate is SHARED — .vx-hint in visual-example.css, which this file is
+       the origin of. The designer, 18 Aug 2026: "i like how the message of scroll down looks in the
+       viewenter header. lets make this how the message looks on mobile. same text style same
+       location." It moved there verbatim so the two cannot drift; nothing is left here. */
+
+    /* the four scroll-to buttons — placement only; the plate, its type and its hug are shared */
+    nav .vx-tag { z-index: 4; }
+  </style>
+</head>
+<body>
+  <div class="vx-field"></div>
+
+  <div class="canvas" id="canvas">
+    <!-- Section 1 — ONCE, built from Frame 657. Sections 2–4 reuse this composition until
+         frames 658 / 659 / 660 are transcribed; what differs between them TODAY is the
+         triggerType, which is the behaviour the chapter is actually teaching. -->
+    <section class="sec" id="once">
+      <interact-element data-interact-key="ve-once">
+        <div class="stage" data-vx-object>
+          <svg viewBox="0 0 493 493" width="100%" height="100%" aria-hidden="true" overflow="visible">
+            <!-- vertices reconstructed from centroid + circumradius + the shared −15.72°
+                 apex angle; each within 0.4px of the measured render -->
+            <g data-vx-extent>
+              <polygon class="tri vx-stroke tri--0" points="315.19,119.96 131.87,307.82 60.93,55.12" />
+              <polygon class="tri vx-stroke tri--1" points="359.21,233.89 250.02,345.78 207.76,195.27" />
+              <polygon class="tri vx-stroke tri--2" points="419.90,321.13 334.14,409.01 300.95,290.80" />
+              <polygon class="tri vx-stroke tri--3" points="448.35,384.85 392.61,441.98 371.04,365.14" />
+            </g>
+          </svg>
+        </div>
+      </interact-element>
+    </section>
+
+    <!-- Section 2 — REPEAT, from Figma frame 659 (node 1973-39334): Frame 618 before,
+         Frame 611 after. Eleven identical triangles in a row with their bases aligned, which
+         is what draws that continuous baseline, overlapping enough to read as a sawtooth. The
+         middle one is in the start state too, so it is the seed and the other ten grow
+         outward from it in pairs, with a twelfth off the left edge as a sliver — exactly as
+         drawn — arriving last, since it sits furthest from the seed. Unlike section 1 these are OUTLINED — opaque #111 with a gold hairline; the
+         render proves the fill is opaque, showing 10 edges per row where an unfilled row
+         would show 22. -->
+    <section class="sec" id="repeat">
+      <interact-element data-interact-key="ve-repeat">
+        <div class="stage">
+          <svg viewBox="0 0 493 493" width="100%" height="100%" aria-hidden="true" overflow="visible">
+            <polygon class="rt vx-stroke rt-p5 rt-0" points="13.99,287.17 50.32,422.71 -22.34,422.71" />
+            <polygon class="rt vx-stroke rt-p4 rt-1" points="60.38,287.17 96.70,422.71 24.05,422.71" />
+            <polygon class="rt vx-stroke rt-p3 rt-2" points="106.76,287.17 143.09,422.71 70.43,422.71" />
+            <polygon class="rt vx-stroke rt-p2 rt-3" points="153.14,287.17 189.47,422.71 116.81,422.71" />
+            <polygon class="rt vx-stroke rt-p1 rt-4" points="199.53,287.17 235.85,422.71 163.20,422.71" />
+            <polygon class="rt vx-stroke rt-c" points="245.91,287.17 282.24,422.71 209.58,422.71" />
+            <polygon class="rt vx-stroke rt-p1 rt-6" points="293.22,287.17 329.55,422.71 256.89,422.71" />
+            <polygon class="rt vx-stroke rt-p2 rt-7" points="340.53,287.17 376.86,422.71 304.20,422.71" />
+            <polygon class="rt vx-stroke rt-p3 rt-8" points="387.85,287.17 424.17,422.71 351.52,422.71" />
+            <polygon class="rt vx-stroke rt-p4 rt-9" points="435.16,287.17 471.48,422.71 398.83,422.71" />
+            <polygon class="rt vx-stroke rt-p5 rt-10" points="482.47,287.17 518.80,422.71 446.14,422.71" />
+            <polygon class="rt vx-stroke rt-x" points="-33.93,287.17 2.59,422.71 -70.45,422.71" />
+          </svg>
+        </div>
+      </interact-element>
+    </section>
+
+    <!-- Section 3 — ALTERNATE, from Figma frame 658 (node 1973-39333): Frame 617 before,
+         Frame 615 after. Thirteen triangles flowing along an open arc.
+
+         The composition looked hand-scattered and is not: fitting it showed every triangle
+         shares one circumradius (43.91 mean, 42.35–44.22 spread — the low one was occluded by
+         a neighbour), the steps along the loop are even at ~59px, and each triangle is rotated
+         so a vertex points along the arc TANGENT, within −12° to +8°. What it is NOT is a
+         ring: the closing step back to the first triangle is 222.6px against that ~59px
+         spacing, so the arc is deliberately open at the lower left.
+
+         Each polygon is therefore rebuilt from (centroid, shared R, measured rotation) rather
+         than from its traced outline — exact by construction, and it drops ~0.5px of edge
+         noise while keeping the placement and rotation, which are hers. Same paint as section
+         1: gold with a dark hairline, which is what separates neighbours where they touch. -->
+    <div class="gap-2-3" aria-hidden="true"></div>
+
+    <section class="sec" id="alternate">
+      <interact-element data-interact-key="ve-alternate">
+        <div class="stage">
+          <svg viewBox="0 0 493 493" width="100%" height="100%" aria-hidden="true" overflow="visible">
+            <polygon class="tri vx-stroke al-seed" points="115.99,446.96 61.38,393.91 134.63,373.14" />
+            <polygon class="tri vx-stroke al al-1" points="156.34,412.96 118.77,346.73 194.90,347.31" />
+            <polygon class="tri vx-stroke al al-2" points="201.18,383.19 181.08,309.75 254.73,329.06" />
+            <polygon class="tri vx-stroke al al-3" points="270.71,365.75 239.26,296.41 315.03,303.84" />
+            <polygon class="tri vx-stroke al al-4" points="332.92,339.41 284.94,280.29 360.13,268.30" />
+            <polygon class="tri vx-stroke al al-5" points="387.19,292.09 320.71,254.95 386.11,215.95" />
+            <polygon class="tri vx-stroke al al-6" points="414.10,223.05 337.99,220.89 377.91,156.06" />
+            <polygon class="tri vx-stroke al al-7" points="404.92,162.35 334.61,191.58 344.46,116.08" />
+            <polygon class="tri vx-stroke al al-8" points="325.54,154.23 284.20,90.29 360.25,86.46" />
+            <polygon class="tri vx-stroke al al-9" points="288.93,136.10 220.48,102.76 283.58,60.15" />
+            <polygon class="tri vx-stroke al al-10" points="239.69,139.17 164.55,126.88 212.77,67.95" />
+            <polygon class="tri vx-stroke al al-11" points="191.55,154.64 116.03,164.30 145.42,94.07" />
+            <polygon class="tri vx-stroke al al-12" points="94.11,221.01 91.95,144.90 158.94,181.09" />
+          </svg>
+        </div>
+      </interact-element>
+    </section>
+
+    <div class="gap-3-4" aria-hidden="true"></div>
+
+    <!-- Section 4 — STATE, from Figma frame 660 (node 1973-39336): Frame 620 before, Frame 621
+         after. Fourteen identical 105 x 65 triangles, unrotated — so unlike sections 1 and 3 the
+         metadata boxes describe them directly and the inscribe rule gives exact vertices, checked
+         against the render where the top triangle's apex lands at x 164.5 and its base edges at
+         123 / 205 against 122.87 / 206.27 predicted.
+
+         They sit on a TRIANGULAR LATTICE: column pitch 44.13, exactly half the 90.93 triangle
+         width, and row pitch 47.24 against a 48.75 height, so rows stack edge to edge and every
+         occupied cell has column parity opposite to its row parity. Occupancy:
+
+             row 0  .#.....     row 5  ....#..
+             row 1  ..#....     row 6  ...#.#.
+             row 2  .#.#...     row 7  ..#...#
+             row 3  #...#..     row 8  .#...#.
+             row 4  .....#.
+
+         Which is why the reveal goes row by row rather than by proximity: a nearest-neighbour
+         walk has to hop 142px and 176px between the separate chains, and the jump back up reads
+         as a mistake. Eight rows below the seed, so eight stages. Outlined like section 2 —
+         opaque #111 with a gold hairline, confirmed at 2 edge pixels per row. -->
+    <section class="sec" id="state">
+      <interact-element data-interact-key="ve-state">
+        <div class="stage">
+          <svg viewBox="0 0 493 493" width="100%" height="100%" aria-hidden="true" overflow="visible">
+            <polygon class="rt vx-stroke st-seed" points="164.57,21.29 210.04,70.04 119.10,70.04" />
+            <polygon class="rt vx-stroke st st-2 st-r1" points="208.93,68.18 254.39,116.93 163.46,116.93" />
+            <polygon class="rt vx-stroke st st-3 st-r2" points="164.57,116.55 210.04,165.30 119.10,165.30" />
+            <polygon class="rt vx-stroke st st-4 st-r2" points="253.98,116.00 299.45,164.75 208.51,164.75" />
+            <polygon class="rt vx-stroke st st-5 st-r3" points="120.49,163.78 165.95,212.53 75.02,212.53" />
+            <polygon class="rt vx-stroke st st-6 st-r3" points="297.52,163.85 342.98,212.60 252.05,212.60" />
+            <polygon class="rt vx-stroke st st-7 st-r4" points="341.63,211.73 387.10,260.48 296.17,260.48" />
+            <polygon class="rt vx-stroke st st-8 st-r5" points="296.64,258.04 342.11,306.79 251.18,306.79" />
+            <polygon class="rt vx-stroke st st-9 st-r6" points="252.38,305.02 297.85,353.77 206.91,353.77" />
+            <polygon class="rt vx-stroke st st-10 st-r6" points="340.91,305.48 386.38,354.23 295.44,354.23" />
+            <polygon class="rt vx-stroke st st-11 st-r7" points="209.75,351.36 255.22,400.11 164.28,400.11" />
+            <polygon class="rt vx-stroke st st-12 st-r7" points="384.99,351.93 430.46,400.68 339.53,400.68" />
+            <polygon class="rt vx-stroke st st-13 st-r8" points="165.52,399.24 210.98,447.99 120.05,447.99" />
+            <polygon class="rt vx-stroke st st-14 st-r8" points="341.35,398.81 386.81,447.56 295.88,447.56" />
+          </svg>
+        </div>
+      </interact-element>
+    </section>
+  </div>
+
+  <div class="rail" aria-hidden="true"><div class="thumb" id="thumb"></div></div>
+
+  <!-- Not tabs: each one scrolls its section into view, and the lit one reflects where the
+       reader is. Real links, so they stay keyboard-reachable and individually addressable. -->
+  <nav aria-label="viewEnter trigger type">
+    <a class="vx-tag vx-tag--right vx-row-1" href="#once"      data-sec-link="once">ONCE</a>
+    <a class="vx-tag vx-tag--right vx-row-2" href="#repeat"    data-sec-link="repeat">REPEAT</a>
+    <a class="vx-tag vx-tag--right vx-row-3" href="#alternate" data-sec-link="alternate">ALTERNATE</a>
+    <a class="vx-tag vx-tag--right vx-row-4" href="#state"     data-sec-link="state">STATE</a>
+  </nav>
+
+  <p class="vx-hint">Scroll to see behaviour</p>
+
+  <script type="module">
+    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.5.2/web';
+
+    const BEAT = 600;                                    // the set's unit of time
+    const SNAP = 'cubic-bezier(0.34, 1.56, 0.64, 1)';    // everything that travels
+    const HOLD = 'linear';                               // between two equal values
+
+    const canvas = document.getElementById('canvas');
+    const thumb  = document.getElementById('thumb');
+    const links  = [...document.querySelectorAll('[data-sec-link]')];
+    /* One stage of the ripple, shared by every section. This is the fix for section 2 feeling
+       rushed: the entrance used to last BEAT * 2 regardless of how many stages it had, so a
+       three-stage section got 400ms a stage and a six-stage one only 200ms — the more there
+       was to watch, the faster it went past. Pinning the STAGE instead means a longer line
+       simply takes longer. Section 1 keeps its original 3 × 400 = 1200; section 2 becomes
+       6 × 400 = 2400. */
+    const STEP = (BEAT * 2) / 3;                         // 400 — the default stage
+
+    /* A section may override the pace. Section 3 has twelve stages where the others have three
+       and six, so at the default it ran 4800ms; BEAT / 2 brings it to 3600 without making any
+       single triangle's growth feel snatched. */
+    const SECTION_STEP = { alternate: BEAT / 2 };        // 300
+
+    /* `targets` is the entry ORDER: index in this list is the stagger slot. Section 1 grows
+       three triangles outward from the resting one; section 2 grows five symmetric PAIRS
+       outward from the seed in the middle of its row — one selector covers both of a pair —
+       and then the sliver at the far left last of all. */
+    const SECTIONS = [
+      { id: 'once',      key: 've-once',      triggerType: 'once',
+        targets: ['.tri--2', '.tri--1', '.tri--0'] },
+      { id: 'repeat',    key: 've-repeat',    triggerType: 'repeat',
+        targets: ['.rt-p1', '.rt-p2', '.rt-p3', '.rt-p4', '.rt-p5', '.rt-x'] },
+      /* Twelve stages, one triangle each, tracing the arc away from the seed. 12 × 300 =
+         3600ms — see SECTION_STEP above for why this one runs a notch quicker than the rest. */
+      { id: 'alternate', key: 've-alternate', triggerType: 'alternate',
+        targets: ['.al-1', '.al-2', '.al-3', '.al-4', '.al-5', '.al-6',
+                  '.al-7', '.al-8', '.al-9', '.al-10', '.al-11', '.al-12'] },
+      /* One stage per lattice row, so the structure builds downwards. 8 × 400 = 3200ms. */
+      { id: 'state',     key: 've-state',     triggerType: 'state',
+        targets: ['.st-r1', '.st-r2', '.st-r3', '.st-r4',
+                  '.st-r5', '.st-r6', '.st-r7', '.st-r8'] },
+    ];
+
+    /* The entrance. Three triangles grow outward from the one already at rest, in size order,
+       each taking a third of one BEAT * 2 timeline.
+
+       Staged inside ONE set of keyframes with HOLD segments rather than with `delay`: that is
+       what lets the same effect reverse as a unit under `alternate` and hold mid-flight under
+       `state`, which is exactly what sections 3 and 4 need. A delay-based stagger would start
+       each triangle's reversal at the wrong moment. */
+    function entrance(name, slot, total, step) {
+      const t0 = slot / total, t1 = (slot + 1) / total;
+      const frames = [];
+      if (t0 > 0) {
+        frames.push({ offset: 0,  transform: 'scale(0)', easing: HOLD });
+        frames.push({ offset: t0, transform: 'scale(0)', easing: SNAP });
+      } else {
+        frames.push({ offset: 0,  transform: 'scale(0)', easing: SNAP });
+      }
+      frames.push({ offset: t1, transform: 'scale(1)', easing: HOLD });
+      if (t1 < 1) frames.push({ offset: 1, transform: 'scale(1)' });
+      return {
+        keyframeEffect: { name, keyframes: frames },
+        duration: step * total,
+        /* linear at the effect level because the keyframes carry their own per-segment
+           easing — otherwise the two compose and the stagger drifts out of time */
+        easing: 'linear',
+        fill: 'both',
+      };
+    }
+
+    /* One interaction per section. The SOURCE is the section and the TARGETS are the
+       triangles inside it, reached with `selector` — never the same element for both. That is
+       not tidiness: viewEnter on a self-triggering element only permits `once`, because an
+       animation that moves the element across the viewport edge re-triggers itself forever.
+       Splitting source from target is what makes repeat / alternate / state safe here. */
+    const config = { interactions: [], effects: {} };
+    for (const sec of SECTIONS) {
+      const ids = sec.targets.map((selector, slot) => {
+        const id = `${sec.id}-${slot}`;
+        config.effects[id] = {
+          ...entrance(id, slot, sec.targets.length, SECTION_STEP[sec.id] || STEP),
+          selector,
+          triggerType: sec.triggerType,
+        };
+        return { effectId: id };
+      });
+      config.interactions.push({ key: sec.key, trigger: 'viewEnter', effects: ids });
+    }
+
+    const genStyle = document.head.appendChild(document.createElement('style'));
+    const hosts = [...document.querySelectorAll('interact-element')];
+
+    function mount() {
+      genStyle.textContent = generate(config, /* useFirstChild: web / interact-element */ true);
+      Interact.create(config);
+    }
+    mount();
+
+    /* ── chrome: the indicator and the lit button ─────────────────────────
+       Both are plain scroll readouts, not interact effects — they describe where the reader
+       is, which is not something the library's triggers model. */
+    function paintChrome() {
+      const max = canvas.scrollHeight - canvas.clientHeight;
+      const p = max > 0 ? canvas.scrollTop / max : 0;
+      document.body.style.setProperty('--p', p.toFixed(5));
+
+      /* The lit button is the last section whose top has passed the middle of the scrollport.
+         Measured from offsetTop rather than by dividing by the scrollport height: the sections
+         are no longer evenly spaced now that a gap sits between 2 and 3, and this way any
+         future spacer or odd-height section needs no change here. */
+      const mid = canvas.scrollTop + canvas.clientHeight / 2;
+      let i = 0;
+      SECTIONS.forEach((sec, k) => {
+        const el = document.getElementById(sec.id);
+        if (el && el.offsetTop <= mid) i = k;
+      });
+      links.forEach((a) => {
+        const on = a.dataset.secLink === SECTIONS[i].id;
+        a.classList.toggle('vx-tag--dim', !on);
+        if (on) a.setAttribute('aria-current', 'true');
+        else a.removeAttribute('aria-current');
+      });
+    }
+    canvas.addEventListener('scroll', paintChrome, { passive: true });
+    window.addEventListener('resize', paintChrome);
+    paintChrome();
+
+    /* Replay — the host chrome posts this. A spent `once` has to become unspent, so the
+       example is rebuilt from scratch rather than rewound. Unmount before destroy(), or
+       <interact-element>'s disconnectedCallback cannot find its instance; and destroy()
+       rather than remove(), which leaves the registry populated.
+
+       THE ORDER OF THESE STEPS IS THE WHOLE THING, and three of them are easy to get wrong:
+
+       - Cancel FIRST, while the triangles are still attached. `document.getAnimations()`
+         only reports animations whose target is in the document, so cancelling after the
+         detach silently cancels nothing and the spent animations survive the rebuild.
+       - Re-append BEFORE mount(). `Interact.create` resolves every `selector` against the
+         live DOM, so mounting while the children are detached finds nothing — it logs
+         "No elements found for selector …" for all thirty and section 1, which is already
+         in view, never fires: its three triangles stay at scale(0) and only the resting one
+         paints. Sections 2–4 escaped it because their trigger fires when the reader scrolls
+         to them, long after the children are back.
+       - `behavior: 'instant'`, not `'auto'`. `auto` defers to CSS, and .canvas sets
+         `scroll-behavior: smooth`, so the canvas was still travelling when mount() ran and
+         whether section 1 was in view when Interact.create measured came down to timing.
+         `instant` puts scrollTop at 0 first.
+
+       Do NOT try to replace the <interact-element> hosts with fresh clones — the obvious
+       defence against stale library state, and it cannot be done quietly. Inserted after
+       destroy(), the clone's connectedCallback finds no instance and warns; inserted before,
+       it connects to the dying instance and its controller keeps `connected: true`, which
+       the next create() silently skips. mount() handles that flag directly instead. */
+    window.addEventListener('message', (e) => {
+      if ((e.data || {}).type !== 'replay') return;
+      document.getAnimations().forEach((a) => a.cancel());
+      const kids = hosts.map((el) => {
+        const c = [...el.children];
+        el.replaceChildren();
+        return c;
+      });
+      Interact.destroy();
+      hosts.forEach((el, i) => el.append(...kids[i]));
+      canvas.scrollTo({ top: 0, behavior: 'instant' });
+      mount();
+      paintChrome();
+    });
+  </script>
+</body>
+</html>

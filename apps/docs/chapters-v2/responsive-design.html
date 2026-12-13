@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- version routing: chapters-v2/ is the current documentation. This must be the first
+       script on the page — it redirects a stale chapters/ page to its v2 twin and points
+       the sidebar at the current version of every chapter. -->
+  <script src="../design-system/docs/docs-v2-canonical.js?v=54"></script>
+  <title>Responsive animation design — @wix/interact docs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
+  <!-- shared design system: tokens → nav → chapter styles → v2 additions (order matters) -->
+  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=54" />
+</head>
+<body>
+
+  <div class="doc-shell">
+    <aside class="doc-sidebar"><div id="docsNav"></div></aside>
+
+    <div class="wrap has-prev">
+      <!-- chapter sub-nav -->
+      <div class="subnav">
+        <a class="nav-prev" href="understanding-conditions.html"><span class="arw">←</span> Previous chapter</a>
+        <div class="pillbar">
+          <div class="pill-track">
+            <a class="pill active" href="#overview">Overview</a>
+            <a class="pill" href="#cascading">Cascading effects</a>
+            <a class="pill" href="#signals">Multiple signals</a>
+            <a class="pill" href="#swapping">Swapping models</a>
+            <a class="pill" href="#practices">Best practices</a>
+          </div>
+        </div>
+        <a class="pill-next" href="what-is-a-list.html">Next chapter <span class="arw">→</span></a>
+      </div>
+
+      <!-- No visual example on this chapter. Nothing designed for it in the new visual-examples/
+           system; the code blocks are the content. -->
+
+      <!-- title -->
+      <div id="overview" class="breadcrumb">Conditions <span>›</span> <b>Responsive animation design</b></div>
+      <h1>Responsive animation design</h1>
+
+      <p class="lead">Conditions let you adapt interactions to different screen sizes and user preferences without duplicating your entire animation system. A condition is a named predicate you declare once in the config's <span class="ic">conditions</span> map and then reference by name from an interaction, a sequence, or a single effect entry.</p>
+      <p class="body">This page covers the three patterns you reach for most often: cascading effect variants across breakpoints, gating one interaction behind several signals at once, and swapping the interaction model entirely between mobile and desktop. For the mechanics of conditions themselves, see <a href="understanding-conditions.html">understanding conditions</a>.</p>
+
+      <!-- ═══ Cascading effects ═══ -->
+      <h2 id="cascading">Cascading effects</h2>
+      <p class="body">Effects in the same <span class="ic">effects</span> array cascade like CSS: when several of them target the same element and animate the same output, whichever conditions match decide what runs, and the entry placed later wins. <a href="effects-array.html">Effects array and cascading logic</a> has the full rules.</p>
+      <p class="body">For responsive variants this means writing the base effect first, with no conditions, then layering more specific breakpoint overrides after it.</p>
+
+      <div class="note-wrap">
+        <div class="note note--warning">
+          <div class="note-head">
+            <svg class="note-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.1732 12.3C1.06603 12.1144 1.06603 11.8856 1.17321 11.7L6.3268 2.77372C6.43397 2.58808 6.63205 2.47372 6.84641 2.47372H17.1536C17.3679 2.47372 17.566 2.58808 17.6732 2.77372L22.8268 11.7C22.934 11.8856 22.934 12.1144 22.8268 12.3L17.6732 21.2263C17.566 21.4119 17.3679 21.5263 17.1536 21.5263H6.84641C6.63205 21.5263 6.43397 21.4119 6.32679 21.2263L1.1732 12.3Z"/><path d="M12 8L12 12"/><path d="M12 16.01L12.01 15.9989"/></svg>
+            <span class="lbl">WARNING</span>
+          </div>
+          <p>Cascading happens only between entries in one interaction's <span class="ic">effects</span> array. Put the conditions on the effect entries, not on the interaction — a condition on the interaction gates the whole interaction on or off instead of layering variants inside it.</p>
+        </div>
+      </div>
+
+      <h3 id="ex-card">Example: mobile-first card slide-in</h3>
+      <div class="codeblock">
+        <div class="codetabs"><div class="codetabs-track">
+          <button class="codetab active" data-lang="config">Config</button>
+          <button class="codetab" data-lang="web">Markup</button>
+        </div></div>
+        <div class="codebody">
+<pre data-lang="config"><span class="hl-k">const</span> responsiveConfig: <span class="hl-t">InteractConfig</span> = {
+  <span class="hl-k">conditions</span>: {
+    <span class="hl-k">tablet</span>: {
+      <span class="hl-k">type</span>: <span class="hl-s">'media'</span>,
+      <span class="hl-k">predicate</span>: <span class="hl-s">'(min-width: 768px)'</span>,
+    },
+    <span class="hl-k">desktop</span>: {
+      <span class="hl-k">type</span>: <span class="hl-s">'media'</span>,
+      <span class="hl-k">predicate</span>: <span class="hl-s">'(min-width: 1024px)'</span>,
+    },
+  },
+
+  <span class="hl-k">effects</span>: {
+    <span class="hl-s">'slide-mobile'</span>: {
+      <span class="hl-k">keyframeEffect</span>: {
+        <span class="hl-k">name</span>: <span class="hl-s">'slide-mobile'</span>,
+        <span class="hl-k">keyframes</span>: [
+          { transform: <span class="hl-s">'translateY(100%)'</span> },
+          { transform: <span class="hl-s">'translateY(0)'</span> },
+        ],
+      },
+      <span class="hl-k">duration</span>: <span class="hl-n">600</span>,
+      <span class="hl-k">easing</span>: <span class="hl-s">'backOut'</span>,
+    },
+    <span class="hl-s">'slide-tablet'</span>: {
+      <span class="hl-k">keyframeEffect</span>: {
+        <span class="hl-k">name</span>: <span class="hl-s">'slide-tablet'</span>,
+        <span class="hl-k">keyframes</span>: [
+          { transform: <span class="hl-s">'translateY(50%)'</span> },
+          { transform: <span class="hl-s">'translateY(0)'</span> },
+        ],
+      },
+      <span class="hl-k">duration</span>: <span class="hl-n">400</span>,
+      <span class="hl-k">easing</span>: <span class="hl-s">'ease-in-out'</span>,
+    },
+    <span class="hl-s">'slide-desktop'</span>: {
+      <span class="hl-k">keyframeEffect</span>: {
+        <span class="hl-k">name</span>: <span class="hl-s">'slide-desktop'</span>,
+        <span class="hl-k">keyframes</span>: [
+          { transform: <span class="hl-s">'translateY(100px)'</span> },
+          { transform: <span class="hl-s">'translateY(0)'</span> },
+        ],
+      },
+      <span class="hl-k">duration</span>: <span class="hl-n">400</span>,
+      <span class="hl-k">easing</span>: <span class="hl-s">'ease-out'</span>,
+    },
+  },
+
+  <span class="hl-k">interactions</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'product-card'</span>,
+      <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>,
+      <span class="hl-k">effects</span>: [
+        {
+          <span class="hl-k">effectId</span>: <span class="hl-s">'slide-mobile'</span>,
+        },
+        {
+          <span class="hl-k">conditions</span>: [<span class="hl-s">'tablet'</span>],
+          <span class="hl-k">effectId</span>: <span class="hl-s">'slide-tablet'</span>,
+        },
+        {
+          <span class="hl-k">conditions</span>: [<span class="hl-s">'desktop'</span>],
+          <span class="hl-k">effectId</span>: <span class="hl-s">'slide-desktop'</span>,
+        },
+      ],
+    },
+  ],
+};</pre>
+<pre data-lang="web" hidden>&lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"product-card"</span>&gt;
+  &lt;<span class="hl-t">article</span> class=<span class="hl-s">"product-card"</span>&gt;
+    &lt;<span class="hl-t">h3</span>&gt;Trail runner&lt;/<span class="hl-t">h3</span>&gt;
+    &lt;<span class="hl-t">p</span>&gt;Lightweight, all-terrain.&lt;/<span class="hl-t">p</span>&gt;
+  &lt;/<span class="hl-t">article</span>&gt;
+&lt;/<span class="hl-t">interact-element</span>&gt;</pre>
+        </div>
+      </div>
+      <p class="result"><b>Result:</b> The card slides up into place the first time it scrolls into view. On a phone it travels its own full height over 600 ms with a springy overshoot. From 768px the tablet entry takes over: the card starts halfway up and settles in 400 ms. From 1024px the desktop entry wins in turn, moving a fixed 100px with a plain ease-out. Exactly one variant plays at any given width — the last entry whose condition matches.</p>
+      <p class="note-line"><b>Note:</b> The order of the array is what makes this work. Reversing it so that <span class="ic">slide-desktop</span> comes first would leave the unconditional <span class="ic">slide-mobile</span> entry last, and it would win everywhere.</p>
+
+      <!-- ═══ Multiple signals ═══ -->
+      <h2 id="signals">Combining multiple responsive signals</h2>
+      <p class="body">Responsive animation design is not limited to viewport width. You can combine media conditions and user-preference conditions to gate more advanced effects. When an interaction lists several conditions, all of them must match before it runs.</p>
+
+      <h3 id="ex-hero">Example: gating a hero animation on viewport width</h3>
+      <div class="codeblock">
+        <div class="codetabs"><div class="codetabs-track">
+          <button class="codetab active" data-lang="config">Config</button>
+          <button class="codetab" data-lang="web">Markup</button>
+        </div></div>
+        <div class="codebody">
+<pre data-lang="config"><span class="hl-k">const</span> complexConfig: <span class="hl-t">InteractConfig</span> = {
+  <span class="hl-k">conditions</span>: {
+    <span class="hl-k">desktop</span>: {
+      <span class="hl-k">type</span>: <span class="hl-s">'media'</span>,
+      <span class="hl-k">predicate</span>: <span class="hl-s">'(min-width: 1024px)'</span>,
+    },
+    <span class="hl-s">'motion-ok'</span>: {
+      <span class="hl-k">type</span>: <span class="hl-s">'media'</span>,
+      <span class="hl-k">predicate</span>: <span class="hl-s">'(prefers-reduced-motion: no-preference)'</span>,
+    },
+  },
+
+  <span class="hl-k">interactions</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'hero-animation'</span>, <span class="hl-c">// SOURCE</span>
+      <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>,
+      <span class="hl-k">conditions</span>: [<span class="hl-s">'desktop'</span>, <span class="hl-s">'motion-ok'</span>],
+      <span class="hl-k">effects</span>: [
+        {
+          <span class="hl-k">key</span>: <span class="hl-s">'hero-background'</span>, <span class="hl-c">// TARGET</span>
+          <span class="hl-k">keyframeEffect</span>: {
+            <span class="hl-k">name</span>: <span class="hl-s">'focus-background'</span>,
+            <span class="hl-k">keyframes</span>: [
+              { transform: <span class="hl-s">'scale(1.1)'</span>, filter: <span class="hl-s">'blur(2px)'</span> },
+              { transform: <span class="hl-s">'scale(1)'</span>, filter: <span class="hl-s">'blur(0)'</span> },
+            ],
+          },
+          <span class="hl-k">duration</span>: <span class="hl-n">1200</span>,
+          <span class="hl-k">easing</span>: <span class="hl-s">'ease-out'</span>,
+        },
+        {
+          <span class="hl-k">key</span>: <span class="hl-s">'hero-content'</span>, <span class="hl-c">// TARGET</span>
+          <span class="hl-k">keyframeEffect</span>: {
+            <span class="hl-k">name</span>: <span class="hl-s">'slide-content'</span>,
+            <span class="hl-k">keyframes</span>: [
+              { opacity: <span class="hl-n">0</span>, transform: <span class="hl-s">'translateY(80px)'</span> },
+              { opacity: <span class="hl-n">1</span>, transform: <span class="hl-s">'translateY(0)'</span> },
+            ],
+          },
+          <span class="hl-k">duration</span>: <span class="hl-n">800</span>,
+          <span class="hl-k">delay</span>: <span class="hl-n">400</span>,
+        },
+      ],
+    },
+  ],
+};</pre>
+<pre data-lang="web" hidden>&lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"hero-animation"</span>&gt;
+  &lt;<span class="hl-t">section</span> class=<span class="hl-s">"hero"</span>&gt;
+    &lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"hero-background"</span>&gt;
+      &lt;<span class="hl-t">img</span> src=<span class="hl-s">"/hero.jpg"</span> alt=<span class="hl-s">""</span> /&gt;
+    &lt;/<span class="hl-t">interact-element</span>&gt;
+    &lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"hero-content"</span>&gt;
+      &lt;<span class="hl-t">div</span> class=<span class="hl-s">"hero__copy"</span>&gt;
+        &lt;<span class="hl-t">h1</span>&gt;Built for the long run&lt;/<span class="hl-t">h1</span>&gt;
+        &lt;<span class="hl-t">a</span> href=<span class="hl-s">"/shop"</span>&gt;Shop the range&lt;/<span class="hl-t">a</span>&gt;
+      &lt;/<span class="hl-t">div</span>&gt;
+    &lt;/<span class="hl-t">interact-element</span>&gt;
+  &lt;/<span class="hl-t">section</span>&gt;
+&lt;/<span class="hl-t">interact-element</span>&gt;</pre>
+        </div>
+      </div>
+      <p class="result"><b>Result:</b> On a wide screen, as the hero scrolls into view, the background image pulls back from a slightly blurred 110% crop to a sharp 100% over 1.2 seconds, and the headline and button fade up from 80px below starting 400 ms in. Below 1024px neither effect is created and the hero simply appears.</p>
+      <p class="body">Use this pattern when the animation should only run in environments that can support it comfortably.</p>
+
+      <!-- ═══ Swapping models ═══ -->
+      <h2 id="swapping">Swapping interaction models by breakpoint</h2>
+      <p class="body">Sometimes the right responsive behavior is not just a milder or stronger version of the same animation. Sometimes the interaction model itself should change. For example:</p>
+      <ul class="prose-list">
+        <li>On mobile, a menu should open on tap.</li>
+        <li>On desktop, navigation should respond to hover.</li>
+      </ul>
+      <p class="body">In that case, use separate interactions rather than trying to cascade effect variants inside one interaction. Each interaction carries its own trigger and its own condition, so only one of them is ever active.</p>
+
+      <h3 id="ex-nav">Example: tap to open on mobile, hover to open on desktop</h3>
+      <div class="codeblock">
+        <div class="codetabs"><div class="codetabs-track">
+          <button class="codetab active" data-lang="config">Config</button>
+          <button class="codetab" data-lang="web">Markup</button>
+        </div></div>
+        <div class="codebody">
+<pre data-lang="config"><span class="hl-k">const</span> navigationConfig: <span class="hl-t">InteractConfig</span> = {
+  <span class="hl-k">conditions</span>: {
+    <span class="hl-k">mobile</span>: {
+      <span class="hl-k">type</span>: <span class="hl-s">'media'</span>,
+      <span class="hl-k">predicate</span>: <span class="hl-s">'(max-width: 767px)'</span>,
+    },
+    <span class="hl-k">desktop</span>: {
+      <span class="hl-k">type</span>: <span class="hl-s">'media'</span>,
+      <span class="hl-k">predicate</span>: <span class="hl-s">'(min-width: 768px)'</span>,
+    },
+  },
+
+  <span class="hl-k">interactions</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'menu-toggle'</span>, <span class="hl-c">// SOURCE</span>
+      <span class="hl-k">trigger</span>: <span class="hl-s">'activate'</span>,
+      <span class="hl-k">conditions</span>: [<span class="hl-s">'mobile'</span>],
+      <span class="hl-k">effects</span>: [
+        {
+          <span class="hl-k">key</span>: <span class="hl-s">'mobile-menu'</span>, <span class="hl-c">// TARGET</span>
+          <span class="hl-k">keyframeEffect</span>: {
+            <span class="hl-k">name</span>: <span class="hl-s">'mobile-menu-slide'</span>,
+            <span class="hl-k">keyframes</span>: [
+              { transform: <span class="hl-s">'translateX(-100%)'</span> },
+              { transform: <span class="hl-s">'translateX(0)'</span> },
+            ],
+          },
+          <span class="hl-k">duration</span>: <span class="hl-n">300</span>,
+          <span class="hl-k">easing</span>: <span class="hl-s">'ease-out'</span>,
+          <span class="hl-k">triggerType</span>: <span class="hl-s">'alternate'</span>,
+          <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+        },
+        {
+          <span class="hl-k">key</span>: <span class="hl-s">'menu-overlay'</span>, <span class="hl-c">// TARGET</span>
+          <span class="hl-k">keyframeEffect</span>: {
+            <span class="hl-k">name</span>: <span class="hl-s">'mobile-menu-overlay'</span>,
+            <span class="hl-k">keyframes</span>: [{ opacity: <span class="hl-n">0</span> }, { opacity: <span class="hl-n">0.5</span> }],
+          },
+          <span class="hl-k">duration</span>: <span class="hl-n">300</span>,
+          <span class="hl-k">triggerType</span>: <span class="hl-s">'alternate'</span>,
+          <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+        },
+      ],
+    },
+
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'nav-item'</span>, <span class="hl-c">// SOURCE</span>
+      <span class="hl-k">trigger</span>: <span class="hl-s">'hover'</span>,
+      <span class="hl-k">conditions</span>: [<span class="hl-s">'desktop'</span>],
+      <span class="hl-k">effects</span>: [
+        {
+          <span class="hl-k">key</span>: <span class="hl-s">'dropdown-menu'</span>, <span class="hl-c">// TARGET</span>
+          <span class="hl-k">keyframeEffect</span>: {
+            <span class="hl-k">name</span>: <span class="hl-s">'desktop-dropdown'</span>,
+            <span class="hl-k">keyframes</span>: [
+              { opacity: <span class="hl-n">0</span>, transform: <span class="hl-s">'translateY(-10px)'</span> },
+              { opacity: <span class="hl-n">1</span>, transform: <span class="hl-s">'translateY(0)'</span> },
+            ],
+          },
+          <span class="hl-k">duration</span>: <span class="hl-n">200</span>,
+        },
+      ],
+    },
+  ],
+};</pre>
+<pre data-lang="web" hidden>&lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"menu-toggle"</span>&gt;
+  &lt;<span class="hl-t">button</span> type=<span class="hl-s">"button"</span> aria-label=<span class="hl-s">"Menu"</span>&gt;Menu&lt;/<span class="hl-t">button</span>&gt;
+&lt;/<span class="hl-t">interact-element</span>&gt;
+
+&lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"menu-overlay"</span>&gt;
+  &lt;<span class="hl-t">div</span> class=<span class="hl-s">"overlay"</span>&gt;&lt;/<span class="hl-t">div</span>&gt;
+&lt;/<span class="hl-t">interact-element</span>&gt;
+
+&lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"mobile-menu"</span>&gt;
+  &lt;<span class="hl-t">nav</span> class=<span class="hl-s">"drawer"</span>&gt;
+    &lt;<span class="hl-t">a</span> href=<span class="hl-s">"/shop"</span>&gt;Shop&lt;/<span class="hl-t">a</span>&gt;
+    &lt;<span class="hl-t">a</span> href=<span class="hl-s">"/about"</span>&gt;About&lt;/<span class="hl-t">a</span>&gt;
+  &lt;/<span class="hl-t">nav</span>&gt;
+&lt;/<span class="hl-t">interact-element</span>&gt;
+
+&lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"nav-item"</span>&gt;
+  &lt;<span class="hl-t">div</span> class=<span class="hl-s">"nav__item"</span>&gt;
+    &lt;<span class="hl-t">a</span> href=<span class="hl-s">"/shop"</span>&gt;Shop&lt;/<span class="hl-t">a</span>&gt;
+    &lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"dropdown-menu"</span>&gt;
+      &lt;<span class="hl-t">div</span> class=<span class="hl-s">"dropdown"</span>&gt;
+        &lt;<span class="hl-t">a</span> href=<span class="hl-s">"/shop/shoes"</span>&gt;Shoes&lt;/<span class="hl-t">a</span>&gt;
+        &lt;<span class="hl-t">a</span> href=<span class="hl-s">"/shop/packs"</span>&gt;Packs&lt;/<span class="hl-t">a</span>&gt;
+      &lt;/<span class="hl-t">div</span>&gt;
+    &lt;/<span class="hl-t">interact-element</span>&gt;
+  &lt;/<span class="hl-t">div</span>&gt;
+&lt;/<span class="hl-t">interact-element</span>&gt;</pre>
+        </div>
+      </div>
+      <p class="result"><b>Result:</b> Below 768px, tapping the menu button slides the drawer in from the left over 300 ms while a dark overlay fades to 50% opacity; tapping again plays both in reverse. From 768px the drawer interaction is never created — instead, hovering a navigation item fades its dropdown down into place over 200 ms, and moving the pointer away plays it back out. The two models never overlap, because their conditions are mutually exclusive.</p>
+      <p class="body">Use this approach when different breakpoints need different triggers, not just different effect strengths.</p>
+
+      <!-- ═══ Best practices ═══ -->
+      <h2 id="practices">Best practices</h2>
+      <p class="body">Name conditions for what they mean, not for the number they contain. A name like <span class="ic">desktop-large</span> or <span class="ic">touch-primary</span> survives a breakpoint change and reads well at the call site; <span class="ic">min-width-1200</span> has to be renamed the moment the design shifts.</p>
+      <div class="code-solo">
+<pre><span class="hl-c">// inside conditions</span>
+<span class="hl-s">'desktop-large'</span>: { type: <span class="hl-s">'media'</span>, predicate: <span class="hl-s">'(min-width: 1200px)'</span> },
+<span class="hl-s">'touch-primary'</span>: { type: <span class="hl-s">'media'</span>, predicate: <span class="hl-s">'(pointer: coarse)'</span> },
+<span class="hl-s">'motion-safe'</span>: {
+  <span class="hl-k">type</span>: <span class="hl-s">'media'</span>,
+  <span class="hl-k">predicate</span>: <span class="hl-s">'(prefers-reduced-motion: no-preference)'</span>,
+},</pre>
+      </div>
+      <p class="note-line"><b>Tip:</b> Build by progressive enhancement. Start with a baseline interaction that works everywhere, then layer enhancements for devices and contexts that can support them. An effect entry with no conditions always matches, which makes it the natural base of a cascade.</p>
+
+      <div class="note-wrap">
+        <div class="note note--warning">
+          <div class="note-head">
+            <svg class="note-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.1732 12.3C1.06603 12.1144 1.06603 11.8856 1.17321 11.7L6.3268 2.77372C6.43397 2.58808 6.63205 2.47372 6.84641 2.47372H17.1536C17.3679 2.47372 17.566 2.58808 17.6732 2.77372L22.8268 11.7C22.934 11.8856 22.934 12.1144 22.8268 12.3L17.6732 21.2263C17.566 21.4119 17.3679 21.5263 17.1536 21.5263H6.84641C6.63205 21.5263 6.43397 21.4119 6.32679 21.2263L1.1732 12.3Z"/><path d="M12 8L12 12"/><path d="M12 16.01L12.01 15.9989"/></svg>
+            <span class="lbl">WARNING</span>
+          </div>
+          <p>Put accessibility first. Always provide a motion-safe alternative when the primary interaction depends on animation (see <a href="understanding-conditions.html#reduced">reduced motion</a>).</p>
+        </div>
+      </div>
+
+      <!-- footer nav -->
+      <div class="footer-nav">
+        <div class="seealso">
+          <a href="understanding-conditions.html">↗ Understanding conditions</a>
+          <a href="effects-array.html">↗ Effects array and cascading logic</a>
+          <a href="multi-interaction.html">↗ Multi-interaction compositions</a>
+          <a href="viewenter.html">↗ Entrance animations (viewEnter)</a>
+          <a href="click-hover.html">↗ Click and hover</a>
+        </div>
+        <nav class="chapter-nav">
+          <a class="chnav prev" href="understanding-conditions.html"><span class="arw">←</span> Previous chapter</a>
+          <a class="chnav next" href="what-is-a-list.html">Next chapter <span class="arw">→</span></a>
+        </nav>
+      </div>
+
+      <footer class="pg">@wix/interact · Responsive animation design</footer>
+    </div><!-- /.wrap -->
+  </div><!-- /.doc-shell -->
+
+  <!-- shared chapter behavior: code tabs + sub-nav sliding indicators -->
+  <script src="../design-system/docs/docs-chapter.js?v=54"></script>
+
+  <!-- left navigation menu. Hrefs are pointed at the current version of each chapter by
+       docs-v2-canonical.js, loaded in <head>. -->
+  <!-- deterministic touch scrolling for nested scrollers (the nav card, and every
+       example iframe). Must load BEFORE docs-nav-v2.js and docs-example-controls.js,
+       which are its two consumers. -->
+  <script src="../design-system/docs/docs-touch-scroll.js?v=54"></script>
+  <script src="../design-system/docs/docs-nav-v2.js?v=54"></script>
+  <script>
+    mountDocsNavV2(document.getElementById('docsNav'), {
+      activeSection: 'conditions',
+      activeChapter: 'responsive-design'
+    });
+  </script>
+
+  <!-- host chrome for visual-examples/ iframes (Full screen · Code · Replay).
+       Harmless on a page with no example yet — it early-returns. -->
+  <script src="../design-system/docs/docs-example-controls.js?v=54"></script>
+</body>
+</html>

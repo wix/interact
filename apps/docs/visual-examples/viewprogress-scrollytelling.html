@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>viewProgress — sticky scrolly-telling, nine circles spiralling out — @wix/interact</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&display=swap" rel="stylesheet" />
+  <!-- shared design system for visual-examples/ — units, dot field, type plates, colour -->
+  <link rel="stylesheet" href="visual-example.css?v=54" />
+  <style>
+    /* ---------------------------------------------------------------------
+       Designed in Figma (Interact-LP, frame "scrollytelling" 1932-4) as ten
+       493 × 493 keyframes: frames 587, 589, 590, 591, 592, 593, 594, 595, 596,
+       597, left to right. Every measurement below is the Figma value divided by
+       4.93, so 1 unit is 1% of the design's side.
+
+       WHAT THE TEN FRAMES TURN OUT TO BE. Nine circles, all 147 across, one of
+       them gold-filled and drawn on top, the other eight opaque #111 with a 1px
+       gold outline. Circle 0 sits at (178,150) in every frame and never moves —
+       it is the origin. Measuring the other eight against it shows the design is
+       a SPIRAL: each circle's distance from circle 0 grows monotonically while
+       its angle advances at a steady rate, and that rate scales with the
+       circle's index (~20° per keyframe per index, so the outermost circle
+       sweeps ~161° per keyframe while the innermost manages ~14°).
+
+       That is why frame 596 is a straight row: it is the keyframe where every
+       orbit lands on the horizontal axis at once, alternating side to side by
+       index. It is the payoff of the piece, not a separate idea.
+
+       Two consequences for the code below:
+         - the circles are interpolated in POLAR coordinates about circle 0, not
+           in x/y. Straight-line tweening between the keyframes would cut chords
+           across the designed arcs and flatten the spiral; polar tweening arcs
+           through, and still lands exactly on every one of the ten frames.
+         - identity is Figma child order. That was tested rather than assumed:
+           scoring every alternative assignment for the two frames where the
+           gold circle looked out of place, as-drawn order won on monotonicity
+           by a wide margin (penalty 156 against 251–310).
+
+       Layering, bottom to top:
+         1  .vx-field  dotted ground (shared)
+         2  .deck      the nine circles, pinned — this is the "sticky" part
+         3  .viewport  the scroll container, transparent, on top to catch the wheel
+         4  .vx-tag    the two labels
+       --------------------------------------------------------------------- */
+    body {
+      /* K = 1 — deliberately, and this is the one example in the set that cannot
+         scale up. The composition is drawn edge-to-edge vertically: across the ten
+         frames the topmost circle reaches y=3.4 and the lowest bottoms out at
+         y=450 of 493, so the deck may only grow 1.4% before the top circle clips.
+         (The binding constraint is the top: 3.4/493 = 0.68% of clearance.) On a
+         wide frame the composition therefore holds its designed size, centred,
+         and simply gains dotted field either side. */
+      --vx-u: var(--vx-u0);
+      --deck: calc(var(--vx-u) * 100);          /* 493 — the design square      */
+      --disc: calc(var(--vx-u) * 29.8174);      /* 147 — circle diameter        */
+      /* Scroll distance. The span is inset one scrollport height at each end (see
+         .span), so the reader's travel is 100vh + this. Nine segments across ~440vh
+         is about half a screen per keyframe — enough for each pose to register. */
+      --span-run: 340vh;
+    }
+
+    /* The scroll container = the ViewTimeline source. It is empty and transparent:
+       its only jobs are to provide the scroll distance and to sit above the deck so
+       the wheel reaches it. overflow-x is `clip`, never `hidden` — `hidden` would
+       establish a second scroll context and kill the timeline. */
+    .viewport {
+      position: fixed; inset: 0; z-index: 3;
+      overflow-y: auto; overflow-x: clip;
+      /* NOT overscroll-behavior: contain — at either end the wheel must chain out
+         to the host page, or the example traps the reader mid-chapter */
+      scrollbar-width: none; -ms-overflow-style: none;
+    }
+    .viewport::-webkit-scrollbar { display: none; }
+
+    .rail { position: relative; height: calc(200vh + var(--span-run)); }
+
+    /* The ViewTimeline subject, inset from both ends of the rail by exactly one
+       scrollport height. That inset is what makes the default `cover 0% → 100%`
+       line up precisely with scrollTop 0 → max — @wix/interact 2.5.2 ignores
+       `rangeStart: { name: 'contain' }`, so this is the way to get "how far
+       through the content am I" without bespoke range maths. */
+    .span { position: absolute; left: 0; right: 0; top: 100vh; bottom: 100vh; }
+
+    /* The pinned scene. Dead-centre of the frame at every shape — being a fixed
+       100u square means that at 1:1 it overlays the Figma frame exactly, so the
+       composition keeps the designer's off-centre balance (circle 0 sits at
+       251.5,223.5 against a frame centre of 246.5,246.5) instead of being
+       re-centred on its own bounding box. */
+    .deck {
+      position: fixed; top: 50%; left: 50%; translate: -50% -50%;
+      width: var(--deck); height: var(--deck);
+      z-index: 2; pointer-events: none;
+    }
+
+    /* --dx / --dy are the circle's top-left in design units, written by the scrub.
+       Driving a `translate` rather than left/top keeps the work on the compositor,
+       and multiplying by --vx-u in CSS means a resize rescales the whole scene
+       without JavaScript touching it. */
+    .disc {
+      position: absolute; left: 0; top: 0;
+      width: var(--disc); height: var(--disc);
+      border-radius: 50%;
+      background: var(--vx-bg);                 /* opaque: a circle in front fully
+                                                   hides the outline behind it, which
+                                                   is what the frames show */
+      border: 1px solid var(--vx-gold);         /* 1 device px, per the set */
+      translate: calc(var(--dx) * var(--vx-u)) calc(var(--dy) * var(--vx-u));
+      will-change: transform;
+    }
+    /* The leading circle — outermost and fastest-orbiting, so it reads as the one
+       the scroll is driving. Last in the DOM, therefore painted on top. */
+    .disc--lead { background: var(--vx-gold); }
+
+    /* Placement only — the plate, its type and its 8-either-side hug are shared. */
+    .vx-tag { z-index: 4; pointer-events: none; }
+    /* the −0.03em tracking closes the gap before the arrow — give it its own space back */
+    .label-scroll span { margin-left: .3em; letter-spacing: 0; }
+  </style>
+</head>
+<body>
+  <div class="vx-field"></div>
+
+  <!-- The nine circles. Order IS identity: 0 is the fixed origin, 8 the outermost.
+       Positions are written entirely by the scrub, so the markup carries none. -->
+  <div class="deck" id="deck" data-vx-object aria-hidden="true">
+    <div class="disc"></div>
+    <div class="disc"></div>
+    <div class="disc"></div>
+    <div class="disc"></div>
+    <div class="disc"></div>
+    <div class="disc"></div>
+    <div class="disc"></div>
+    <div class="disc"></div>
+    <div class="disc disc--lead"></div>
+  </div>
+
+  <div class="viewport" id="viewport">
+    <div class="rail" id="rail">
+      <interact-element data-interact-key="scrolly-rail"><div class="span"></div></interact-element>
+    </div>
+  </div>
+
+  <span class="vx-tag vx-tag--left vx-row-1">viewProgress</span>
+  <p class="vx-tag vx-tag--right vx-row-1 label-scroll">Scroll <span aria-hidden="true">↓</span></p>
+
+  <!-- @wix/interact — ONE viewProgress range scrubs ONE custom effect that lays out
+       all nine circles. The scene is position: fixed, so it stays put while the rail
+       scrolls past: sticky and scroll-driven from a single interaction. -->
+  <script type="module">
+    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.5.2/web';
+
+    const viewport = document.getElementById('viewport');
+    const rail     = document.getElementById('rail');
+    const discs    = Array.from(document.querySelectorAll('.disc'));
+
+    const SIDE = 493;                    // the design's side
+    const DISC = 147;                    // circle diameter
+    const AX = 251.5, AY = 223.5;        // circle 0's centre — the spiral's origin
+    const TAU = Math.PI * 2;
+
+    /* The ten Figma keyframes, as each circle's TOP-LEFT in design pixels.
+       Index within a row is the circle's identity; row order is the frame order
+       along the Figma strip. */
+    const LAYOUTS = [
+      /* Frame 587 — all nine coincident, which is why the frame shows one circle */
+      [[168,150], [168,150], [168,150], [168,150], [168,150], [168,150], [168,150], [168,150], [168,150]],
+      /* Frame 589 — its Pattern group reports no children in the Figma API, so these nine
+         were recovered by locating the circles in the render and checking them against the
+         group's own bounding box, which they satisfy exactly. The POSITIONS are therefore
+         solid but the order is inferred, where every other row is as-drawn. Two things fix
+         it: circle 8 is pinned to the position the render paints gold, and the rest are
+         ranked by distance from the origin — which is what index means everywhere else in
+         the strip. That ordering is what makes every circle's radius grow monotonically
+         from this frame into the next; the arbitrary order it replaced had circle 7
+         starting closer in than circle 2 and then lurching outwards. */
+      [[178,150], [177.168,165.878], [171.666,170.79], [154.668,173.095], [137.721,161.021], [132.5,137.079], [176.488,101.854], [146.334,112.473], [209.707,115.004]],
+      /* Frame 590 */
+      [[178,150], [177.168,165.878], [154.668,173.095], [133,150], [146.334,112.473], [193.834,105.256], [228,150], [202.166,209.179], [129.668,216.396]],
+      /* Frame 591 */
+      [[178,150], [171.666,170.79], [137.721,161.021], [146.334,112.473], [209.707,115.004], [218.217,192.139], [129.668,216.396], [85.516,119.979], [185.172,52.613]],
+      /* Frame 592 */
+      [[178,150], [163.852,173.525], [132.5,137.079], [193.834,105.256], [218.219,192.139], [107.143,201.065], [121.334,69.171], [268.756,113.328], [189.029,269.271]],
+      /* Frame 593 */
+      [[178,150], [154.666,173.094], [146.334,112.472], [228,149.999], [129.666,216.395], [121.332,69.171], [278,150], [104.666,259.696], [96.332,25.869]],
+      /* Frame 594 */
+      [[178,150], [145.445,168.927], [176.488,101.854], [202.168,209.178], [85.516,119.978], [268.756,113.328], [104.666,259.696], [142.629,6.108], [294.824,256.417]],
+      /* Frame 595 */
+      [[178,150], [137.721,161.021], [209.707,115.003], [129.666,216.395], [185.172,52.613], [189.031,269.271], [96.334,25.869], [294.824,256.417], [-8.453,85.775]],
+      /* Frame 596 — the row. Every orbit is on the horizontal axis at once,
+         alternating side by index: this is the alignment the spiral was built for. */
+      [[178,150], [133,150], [228,150], [83,150], [278,150], [33,150], [328,150], [-17,150], [378,150]],
+      /* Frame 597 */
+      [[178,150], [132.5,137.079], [218.219,192.139], [121.334,69.171], [189.031,269.271], [193.855,3.373], [79.666,302.998], [324.613,18.586], [-50.219,229.425]],
+    ];
+
+    /* Convert every keyframe to polar about circle 0 and unwrap the angle along the
+       SHORTEST path from the previous keyframe. Shortest-path is correct here rather
+       than merely convenient: the fastest circle advances ~161° per keyframe, still
+       under half a turn, so the short way round is always the designed way round.
+       A circle sitting exactly on the origin has no meaningful angle, so it inherits
+       the previous one and its radius of 0 makes the value moot. */
+    const POLAR = LAYOUTS.map(() => []);
+    for (let c = 0; c < 9; c++) {
+      let prev = null;
+      for (let n = 0; n < LAYOUTS.length; n++) {
+        const [x, y] = LAYOUTS[n][c];
+        const dx = x + DISC / 2 - AX, dy = y + DISC / 2 - AY;
+        const r = Math.hypot(dx, dy);
+        let a = r < 0.5 ? (prev ? prev.a : Math.PI) : Math.atan2(dy, dx);
+        if (prev) a = prev.a + (((a - prev.a) % TAU) + TAU * 1.5) % TAU - Math.PI;
+        POLAR[n][c] = { r, a };
+        prev = POLAR[n][c];
+      }
+    }
+
+    /* Smoothstep across each segment, so every one of the ten designed frames is a
+       moment of rest the eye can read, while the motion between them stays
+       continuous and fully reversible. Linear tweening runs the poses together. */
+    const smooth = (f) => f * f * (3 - 2 * f);
+
+    /* The whole scene is a pure function of progress — nothing here reads scrollTop.
+       That is what makes resize, replay and any future deep-link fall out for free. */
+    function draw(progress) {
+      const t = Math.min(1, Math.max(0, progress)) * (LAYOUTS.length - 1);
+      const i = Math.min(LAYOUTS.length - 2, Math.floor(t));
+      const f = smooth(t - i);
+      for (let c = 0; c < discs.length; c++) {
+        const A = POLAR[i][c], B = POLAR[i + 1][c];
+        const r = A.r + (B.r - A.r) * f;
+        const a = A.a + (B.a - A.a) * f;
+        const x = AX + r * Math.cos(a) - DISC / 2;
+        const y = AY + r * Math.sin(a) - DISC / 2;
+        /* design pixels → design units (1 unit = 1% of the side = --vx-u) */
+        discs[c].style.setProperty('--dx', (x / SIDE * 100).toFixed(4));
+        discs[c].style.setProperty('--dy', (y / SIDE * 100).toFixed(4));
+      }
+    }
+
+    const config = {
+      interactions: [
+        { key: 'scrolly-rail', trigger: 'viewProgress',
+          effects: [{ effectId: 'disc-spiral' }] }
+      ],
+      effects: {
+        'disc-spiral': {
+          rangeStart: { name: 'cover', offset: { value: 0, unit: 'percentage' } },
+          rangeEnd:   { name: 'cover', offset: { value: 100, unit: 'percentage' } },
+          fill: 'both',
+          customEffect: (element, progress) => { draw(progress); }
+        }
+      }
+    };
+
+    const style = document.createElement('style');
+    style.textContent = generate(config, /* useFirstChild: web / interact-element */ true);
+    document.head.appendChild(style);
+    Interact.create(config);
+
+    /* Where the reader is, as a fraction. Kept ONLY so a resize can put them back —
+       the effect itself never reads it. */
+    let anchor = 0;
+    const range = () => Math.max(0, rail.offsetHeight - viewport.clientHeight);
+    viewport.addEventListener('scroll', () => {
+      const max = range();
+      anchor = max > 0 ? viewport.scrollTop / max : 0;
+    }, { passive: true });
+
+    // First paint — the scrub only fires once the reader moves.
+    requestAnimationFrame(() => draw(anchor));
+
+    /* The rail is sized in vh, so a resize changes the scroll range while the browser
+       holds the pixel offset — which silently moves the reading position. Restore the
+       POSITION, not the pixels. `anchor` has to come from the scroll listener: by the
+       time `resize` fires the timeline has already re-reported progress against the
+       NEW geometry, so that value is the number we are trying to correct. Coalesced
+       into one frame so dragging a window edge cannot thrash layout. */
+    let pending = 0;
+    window.addEventListener('resize', () => {
+      if (pending) return;
+      const held = anchor;
+      pending = requestAnimationFrame(() => {
+        pending = 0;
+        const max = range();
+        if (max > 0) viewport.scrollTop = held * max;
+        draw(held);
+      });
+    });
+
+    // the chapter's Replay control rewinds the reading position
+    window.addEventListener('message', (e) => {
+      if ((e.data || {}).type === 'replay') viewport.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  </script>
+</body>
+</html>

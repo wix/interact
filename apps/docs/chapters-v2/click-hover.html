@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- version routing: chapters-v2/ is the current documentation. This must be the first
+       script on the page — it redirects a stale chapters/ page to its v2 twin and points
+       the sidebar at the current version of every chapter. -->
+  <script src="../design-system/docs/docs-v2-canonical.js?v=54"></script>
+  <title>Click and hover — @wix/interact docs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
+  <!-- shared design system: tokens → nav → chapter styles → v2 additions (order matters) -->
+  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=54" />
+  <style>
+    /* All three of this chapter's demos are visual-examples/ squares, and .tg-preview defaults to
+       the 8:5 header ratio, so each needs the 1:1 override. Ported from chapters/click-hover.html. */
+
+    /* The Click section's left-rail demo is the hexagon set. It rides the standard .sticky-demo cell
+       (position: sticky, top 96) for the whole section, so it stays beside the triggerType table and
+       the prose that explains it, and releases where the section closes. */
+    /* The Hover section's worked example sits in a normal .example-media cell — no sticky rail,
+       because this example is not a scroll-driven one. */
+    /* Align the hexagon's top with the "Click" heading, not the section's top edge. The flow
+       column's first child is <h2>Click</h2>, which carries a --doc-flow-section (96px) top margin;
+       the sticky-demo cell has none, so the hexagon would otherwise float a section-gap ABOVE the
+       heading. Match that offset so the two tops line up. */
+    .sticky-demo:has(#clickHexPreview) { margin-top: var(--doc-flow-section); }
+
+    /* ═══ Chapter hero ═══ the hover-modes example — all four hover trigger types on one object — is
+       this chapter's header. A HERO RUNWAY (an empty scroll zone at the top) followed by the article
+       section; the banner is FIXED and drawn over the runway, and scrolling through it shrinks the
+       banner into the 1:1 left-column square. The article lives BELOW the runway, so the banner never
+       covers it. Past the runway the square holds a constant viewport position until the TOP of the
+       Hover behaviour table reaches it, then releases top-aligned to that table. */
+  </style>
+</head>
+<body>
+
+  <div class="doc-shell">
+    <aside class="doc-sidebar"><div id="docsNav"></div></aside>
+
+    <div class="wrap has-prev">
+      <!-- chapter sub-nav -->
+      <div class="subnav">
+        <a class="nav-prev" href="viewenter.html"><span class="arw">←</span> Previous chapter</a>
+        <div class="pillbar">
+          <div class="pill-track">
+            <a class="pill active" href="#overview">Overview</a>
+            <a class="pill" href="#payloads">Payloads</a>
+            <a class="pill" href="#a11y">Accessibility</a>
+            <a class="pill" href="#hover">Hover</a>
+            <a class="pill" href="#click">Click</a>
+            <a class="pill" href="#state">States</a>
+          </div>
+        </div>
+        <a class="pill-next" href="viewprogress.html">Next chapter <span class="arw">→</span></a>
+      </div>
+
+      <!-- HERO RUNWAY — an empty scroll zone the fixed banner is drawn over. Scrolling through it
+           shrinks the banner from full width into the 1:1 left-column square. The article lives
+           BELOW the runway so it is never covered. Height is set once by JS. -->
+      <div class="ch-runway" id="chRunway" aria-hidden="true"></div>
+
+      <div class="sticky-section" id="chSection">
+        <div class="sticky-demo" id="chHome">
+          <div class="tg-preview" id="chPreview">
+            <!-- Full screen · Code · Replay are injected as host chrome by
+                 docs-example-controls.js, so no controls are hand-authored here. -->
+            <iframe class="tg-frame" src="../visual-examples/hover-modes.html?v=54" data-vx-name="HOVER"
+                    title="The four hover trigger types — alternate, repeat, once and state — on one object"
+                    loading="eager"></iframe>
+          </div>
+        </div>
+        <div class="flow">
+      <!-- title -->
+      <div id="overview" class="breadcrumb">Triggers <span>›</span> <b>Click and hover</b></div>
+      <h1>Click and hover</h1>
+
+      <p class="lead">Click and hover are the triggers of direct manipulation: the visitor does something, and the interface answers — a card lifts to meet the cursor, a menu unfolds on tap, a button pulses to confirm. They use the same declarative config as everything else in Interact, so the library owns animation playback, event listeners, and cleanup. Application state that carries meaning — whether a menu is open, for example — still belongs to your UI code and accessibility layer.</p>
+
+      <!-- ═══ One trigger, two kinds of payloads ═══ -->
+      <h2 id="payloads">One trigger, two kinds of payloads</h2>
+      <p class="body">Here's the key mental model for this page. Click and hover can drive both effect families:</p>
+      <ul class="prose-list">
+        <li><b>Time effects</b> — <span class="ic">keyframeEffect</span>, <span class="ic">namedEffect</span>, or <span class="ic">customEffect</span> with a duration. A choreographed piece of motion that plays, reverses, restarts, or pauses when the trigger fires.</li>
+        <li><b>State effects</b> — <span class="ic">transition</span> / <span class="ic">transitionProperties</span>. A set of target CSS values the element should move to, animated by a CSS transition. Firing the trigger switches the state on or off; think of it as a class toggle that comes with its transition built in.</li>
+      </ul>
+      <p class="body">The rule of thumb: if you're describing motion — keyframes, a bounce, a multi-step sequence — use a time effect. If you're describing a second look for the element — "while hovered, the button is dark and lifted" — use a state effect, and let the transition handle getting there and back.</p>
+      <p class="body">Both behaviors are configured on the effect itself: time effects with <span class="ic">triggerType</span> (how the animation behaves across repeated triggers), state effects with <span class="ic">stateAction</span> (how the state is switched). Both are covered below.</p>
+      <p class="body">As with <span class="ic">viewEnter</span>, the interaction's <span class="ic">key</span> identifies the keyed root used to resolve the source, and each effect's <span class="ic">key</span> identifies its target root. Interaction-level <span class="ic">selector</span> or <span class="ic">listContainer</span> fields can resolve descendant or list-item sources; effect-level selection does the same for targets. Omit the effect <span class="ic">key</span> to use the source root as the target root, or add <span class="ic">selector</span> to target descendants inside it.</p>
+      <p class="body">Time effects can also be grouped into a sequence when one click or hover should coordinate several targets. See <a href="using-sequences.html">using sequences</a>.</p>
+
+      <!-- ═══ Accessibility upgrades ═══
+           ⚠ This section's table comes BEFORE the Hover behaviour table, which is why the morph's
+           release anchor is pinned by id further down: `section.querySelector('table')` would find
+           THIS one and release the header three sections early. -->
+      <h2 id="a11y">Accessibility upgrades: interest and activate</h2>
+      <p class="body">Pointer-only interactions exclude keyboard users, so Interact ships an accessible counterpart for each pointer trigger and swaps them in by default:</p>
+      <div class="ptable">
+        <table>
+          <thead><tr><th class="p-name">Pointer trigger</th><th class="p-name">Accessible upgrade</th><th class="p-desc">Events it listens to</th></tr></thead>
+          <tbody>
+            <tr><td class="p-name"><code class="t">hover</code></td><td class="p-name"><code class="t">interest</code></td><td class="p-desc"><span class="ic">mouseenter</span> + <span class="ic">focusin</span> on enter; <span class="ic">mouseleave</span> + <span class="ic">focusout</span> on leave</td></tr>
+            <tr><td class="p-name"><code class="t">click</code></td><td class="p-name"><code class="t">activate</code></td><td class="p-desc"><span class="ic">click</span> + <span class="ic">keydown</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="body"><span class="ic">interest</span> adds focus to the hover pair. The source element gets <span class="ic">tabIndex = 0</span> so it can receive focus at all, focus in maps to pointer enter, and focus out maps to pointer leave. Focus moving between descendants of the source does not re-fire the effect — only focus crossing the source's own boundary counts.</p>
+      <p class="body"><span class="ic">activate</span> adds keyboard activation to click. Enter fires the effect; Space fires it too, and its default page scroll is suppressed with <span class="ic">preventDefault()</span>. This is not redundant with the plain <span class="ic">click</span> trigger: that listener only responds to click events that carry a <span class="ic">pointerType</span>, and clicks that browsers synthesize from keyboard activation carry none.</p>
+      <p class="body">Both upgrades are on by default and cost you nothing to configure — writing <span class="ic">trigger: 'hover'</span> or <span class="ic">trigger: 'click'</span> is enough. Writing <span class="ic">trigger: 'interest'</span> or <span class="ic">trigger: 'activate'</span> explicitly is also valid, and is the way to opt a single interaction in regardless of the global setting.</p>
+
+      <div class="note-wrap">
+        <div class="note note--warning">
+          <div class="note-head">
+            <svg class="note-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.1732 12.3C1.06603 12.1144 1.06603 11.8856 1.17321 11.7L6.3268 2.77372C6.43397 2.58808 6.63205 2.47372 6.84641 2.47372H17.1536C17.3679 2.47372 17.566 2.58808 17.6732 2.77372L22.8268 11.7C22.934 11.8856 22.934 12.1144 22.8268 12.3L17.6732 21.2263C17.566 21.4119 17.3679 21.5263 17.1536 21.5263H6.84641C6.63205 21.5263 6.43397 21.4119 6.32679 21.2263L1.1732 12.3Z"/><path d="M12 8L12 12"/><path d="M12 16.01L12.01 15.9989"/></svg>
+            <span class="lbl">WARNING</span>
+          </div>
+          <p><span class="ic">Interact.allowA11yTriggers</span> (default <span class="ic">true</span>) gates the automatic upgrade. Setting it to <span class="ic">false</span>, either directly or through <span class="ic">Interact.setup({ allowA11yTriggers: false })</span>, makes <span class="ic">hover</span> listen for <span class="ic">mouseenter</span>/<span class="ic">mouseleave</span> only and <span class="ic">click</span> for pointer clicks only. Keyboard users then get no animation at all, and hover sources are no longer made focusable. Turn it off only when you are wiring keyboard behavior yourself.</p>
+        </div>
+      </div>
+
+      <p class="body">Two things about configuring them:</p>
+      <ul class="prose-list">
+        <li>They take no <span class="ic">params</span>. Like <span class="ic">hover</span> and <span class="ic">click</span>, everything about their behavior is configured per effect, with <span class="ic">triggerType</span> for time effects or <span class="ic">stateAction</span> for state effects.</li>
+        <li>Their default <span class="ic">triggerType</span> is <span class="ic">alternate</span>, the same default <span class="ic">hover</span> and <span class="ic">click</span> use.</li>
+      </ul>
+      <p class="body">Two things remain your responsibility: semantic state (a toggled menu must still update <span class="ic">aria-expanded</span> — Interact only animates), and respecting <span class="ic">prefers-reduced-motion</span>.</p>
+
+      <!-- ═══ Conditions ═══ -->
+      <h2 id="conditions">Use conditions for input capabilities and motion preferences</h2>
+      <p class="body">Hover is not a dependable interaction on coarse-pointer touch devices. For decorative pointer-only effects, add a media condition so the interaction is installed only on devices that can hover accurately. Don't use this condition to suppress a focus treatment keyboard users need — use <a href="#a11y">interest</a> for that.</p>
+      <div class="code-solo">
+<pre><span class="hl-k">const</span> config: <span class="hl-t">InteractConfig</span> = {
+  <span class="hl-k">conditions</span>: {
+    <span class="hl-s">'fine-hover'</span>: {
+      <span class="hl-k">type</span>: <span class="hl-s">'media'</span>,
+      <span class="hl-k">predicate</span>: <span class="hl-s">'(hover: hover) and (pointer: fine)'</span>,
+    },
+  },
+  <span class="hl-k">interactions</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'decorative-card'</span>, <span class="hl-c">// SOURCE</span>
+      <span class="hl-k">trigger</span>: <span class="hl-s">'hover'</span>,
+      <span class="hl-k">conditions</span>: [<span class="hl-s">'fine-hover'</span>],
+      <span class="hl-k">effects</span>: [
+        {
+          <span class="hl-k">selector</span>: <span class="hl-s">'.artwork'</span>, <span class="hl-c">// TARGET</span>
+          <span class="hl-k">keyframeEffect</span>: {
+            <span class="hl-k">name</span>: <span class="hl-s">'decorative-tilt'</span>,
+            <span class="hl-k">keyframes</span>: [{ <span class="hl-k">transform</span>: <span class="hl-s">'rotate(0deg)'</span> }, { <span class="hl-k">transform</span>: <span class="hl-s">'rotate(2deg)'</span> }],
+          },
+          <span class="hl-k">duration</span>: <span class="hl-n">250</span>,
+          <span class="hl-k">easing</span>: <span class="hl-s">'ease-out'</span>,
+          <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+        },
+      ],
+    },
+  ],
+};</pre>
+      </div>
+      <p class="result"><b>Result:</b> On a laptop with a mouse, hovering the card tilts the artwork inside it. On a phone, the interaction is never installed, so nothing is bound and nothing can get stuck mid-tilt.</p>
+
+      <!-- ═══ Hover ═══ the header releases at this table, which is why it carries #chRelease -->
+      <h2 id="hover">Hover</h2>
+      <p class="body">The pointer path for hover uses enter and leave; with the default accessibility upgrade, focus in and focus out follow the same playback behavior. For time effects, <span class="ic">triggerType</span> decides how those paired events map onto playback:</p>
+      <div class="ptable" id="chRelease">
+        <table>
+          <thead><tr><th class="p-name">triggerType</th><th class="p-desc">On enter (pointer in, focus in)</th><th class="p-desc">On leave (pointer out, focus out)</th></tr></thead>
+          <tbody>
+            <tr><td class="p-name"><code class="t">alternate</code> (default)</td><td class="p-desc">Plays forward</td><td class="p-desc">Reverses from wherever it is</td></tr>
+            <tr><td class="p-name"><code class="t">repeat</code></td><td class="p-desc">Restarts from the first keyframe</td><td class="p-desc">Cancels — the target snaps back to its unanimated state</td></tr>
+            <tr><td class="p-name"><code class="t">once</code></td><td class="p-desc">Plays once, then the listener is removed</td><td class="p-desc">No leave listener is attached</td></tr>
+            <tr><td class="p-name"><code class="t">state</code></td><td class="p-desc">Plays, or resumes if paused; does nothing once the animation has finished</td><td class="p-desc">Pauses, keeping its progress</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="body"><span class="ic">alternate</span> is the natural hover feel and the default: the effect builds up while the pointer arrives and unwinds when it leaves. It's fully interruption-safe — if the pointer leaves mid-animation, the direction simply flips from wherever it is, with no jumps or restarts. Give <span class="ic">alternate</span> effects <span class="ic">fill: 'both'</span> so the target holds the hovered look while the pointer stays, and holds the rest look after unwinding.</p>
+      <p class="body"><span class="ic">repeat</span> replays an attention effect — a wiggle, a pulse — from the top on every enter. Use <span class="ic">fill: 'both'</span> for <span class="ic">repeat</span> effects as well, so the animation remains available for efficient replay. <span class="ic">state</span> turns hover into a play/pause control for a loop (<span class="ic">iterations: Infinity</span>): spinning while hovered, frozen when not. Once a finite <span class="ic">state</span> animation finishes, it is not restarted by later hover entries, so use an infinite iteration count when ongoing play/pause behavior is required.</p>
+      <p class="note-line"><b>Note:</b> With the default accessibility upgrade, <span class="ic">once</span> applies independently to pointer entry and keyboard focus — each gets its own one-shot listener. A pointer entry and a later focus can therefore each play the effect once. Do not use this mode as a global exactly-once business guard.</p>
+
+      <div class="note-wrap">
+        <div class="note note--warning">
+          <div class="note-head">
+            <svg class="note-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.1732 12.3C1.06603 12.1144 1.06603 11.8856 1.17321 11.7L6.3268 2.77372C6.43397 2.58808 6.63205 2.47372 6.84641 2.47372H17.1536C17.3679 2.47372 17.566 2.58808 17.6732 2.77372L22.8268 11.7C22.934 11.8856 22.934 12.1144 22.8268 12.3L17.6732 21.2263C17.566 21.4119 17.3679 21.5263 17.1536 21.5263H6.84641C6.63205 21.5263 6.43397 21.4119 6.32679 21.2263L1.1732 12.3Z"/><path d="M12 8L12 12"/><path d="M12 16.01L12.01 15.9989"/></svg>
+            <span class="lbl">WARNING</span>
+          </div>
+          <p>Keep the hover hit area stable. If an animation moves, scales, or rotates the hovered element itself, the element can slide out from under the pointer, fire leave, reverse, and settle back under the pointer again — a flicker loop. Prefer a stationary source with a separate animated child; see <a href="source-target.html">source and target resolving</a> for the full treatment.</p>
+        </div>
+      </div>
+        </div><!-- /.flow -->
+      </div><!-- /.sticky-section — the header/square release top-aligned to the table above -->
+
+      <!-- ═══ THE HOVER WORKED EXAMPLE ═══ ported verbatim from chapters/click-hover.html.
+           The designer, 17 Aug 2026: "ideally i want to keep all the visual examples already made. i dont
+           want the examples from the new version, only the content." So this is hover-layers and its
+           own four-tab code block, not the rewrite's product-card config. The heading also keeps her
+           9 Aug rename — "a card that responds in layers", where the doc still says "a product card".
+           The prose is ours because it describes THIS example: eleven effects off one stable hit
+           area, not the doc's three. -->
+      <h3>Example: a card that responds in layers</h3>
+      <p class="body">One hover, eleven effects. The keyed element is <span class="ic">.hl-hit</span> — a box the exact size of the <em>finished</em> card, which never itself animates — and every effect reaches a descendant through <span class="ic">selector</span>, so nothing the pointer is standing on can move out from under it. The card grows up out of a bottom edge that never moves, four layers open from the edge nearest each of them, the toggle travels and turns, and each numeral fades in as its shape settles. All of it is <span class="ic">alternate</span>, the hover default, so leaving unwinds the whole build in reverse from wherever it had got to.</p>
+      <div class="example-block">
+        <div class="example-media">
+          <div class="tg-preview" id="hoverLayersPreview"><iframe class="tg-frame" src="../visual-examples/hover-layers.html?v=54" data-vx-name="HOVER · LAYERS" title="A card that builds itself in layers while hovered" loading="lazy"></iframe></div>
+        </div>
+        <div class="example-code">
+      <div class="codeblock">
+        <div class="codetabs"><div class="codetabs-track">
+          <button class="codetab active" data-lang="config">Config</button>
+          <button class="codetab" data-lang="effect">Effects</button>
+          <button class="codetab" data-lang="web">Markup</button>
+          <button class="codetab" data-lang="css">CSS</button>
+        </div></div>
+        <div class="codebody">
+<pre data-lang="config"><span class="hl-k">const</span> config = {
+  <span class="hl-k">interactions</span>: [
+    {
+      <span class="hl-c">// SOURCE — the finished card's box, which never animates</span>
+      <span class="hl-k">key</span>: <span class="hl-s">'hover-layers'</span>,
+      <span class="hl-k">trigger</span>: <span class="hl-s">'interest'</span>,       <span class="hl-c">// hover — and focus, below</span>
+      <span class="hl-k">sequences</span>: [
+        {
+          <span class="hl-c">// the hover default: forward in, reverse out</span>
+          <span class="hl-k">triggerType</span>: <span class="hl-s">'alternate'</span>,
+          <span class="hl-c">// TARGETS — every one a descendant, via selector</span>
+          <span class="hl-k">effects</span>: [
+            { <span class="hl-k">effectId</span>: <span class="hl-s">'open'</span>,  <span class="hl-k">selector</span>: <span class="hl-s">'.hl-card'</span>,  <span class="hl-k">fill</span>: <span class="hl-s">'both'</span> },
+            { <span class="hl-k">effectId</span>: <span class="hl-s">'slide'</span>, <span class="hl-k">selector</span>: <span class="hl-s">'.hl-knob'</span>,  <span class="hl-k">fill</span>: <span class="hl-s">'both'</span> },
+            { <span class="hl-k">effectId</span>: <span class="hl-s">'turn'</span>,  <span class="hl-k">selector</span>: <span class="hl-s">'.hl-glyph'</span>, <span class="hl-k">fill</span>: <span class="hl-s">'both'</span> },
+            <span class="hl-c">// one per layer, then one per numeral</span>
+            ...[<span class="hl-n">1</span>, <span class="hl-n">2</span>, <span class="hl-n">3</span>, <span class="hl-n">4</span>].flatMap((n) =&gt; [
+              { <span class="hl-k">effectId</span>: <span class="hl-s">`open-${n}`</span>,
+                <span class="hl-k">selector</span>: <span class="hl-s">`.hl-layer--${n}`</span>, <span class="hl-k">fill</span>: <span class="hl-s">'both'</span> },
+              { <span class="hl-k">effectId</span>: <span class="hl-s">`num-${n}`</span>,
+                <span class="hl-k">selector</span>: <span class="hl-s">`.hl-layer--${n} .hl-num`</span>,
+                <span class="hl-k">fill</span>: <span class="hl-s">'both'</span> },
+            ]),
+          ],
+        },
+      ],
+    },
+  ],
+  effects,                    <span class="hl-c">// see the Effects tab</span>
+};
+
+<span class="hl-c">// focus behaves exactly like hover</span>
+<span class="hl-t">Interact</span>.allowA11yTriggers = <span class="hl-k">true</span>;</pre>
+<pre data-lang="effect" hidden><span class="hl-c">// ONE duration governs the whole build, and every part waits its
+// turn INSIDE its own keyframes with a linear hold — never with a
+// `delay`. That is what makes the eleven effects reverse as a
+// single unit on pointer-out, from any point mid-build.</span>
+<span class="hl-k">const</span> DUR = <span class="hl-n">840</span>;
+
+<span class="hl-c">// One spring family, amplitude sized to the room each move has.</span>
+<span class="hl-k">const</span> SNAP   = <span class="hl-s">'cubic-bezier(0.34, 1.56, 0.64, 1)'</span>;  <span class="hl-c">// ~9.8%</span>
+<span class="hl-k">const</span> SPRING = <span class="hl-s">'cubic-bezier(0.34, 1.36, 0.64, 1)'</span>;  <span class="hl-c">// ~4.3%</span>
+<span class="hl-k">const</span> HOLD   = <span class="hl-s">'linear'</span>;
+
+<span class="hl-k">const</span> u = (n) =&gt; <span class="hl-s">`calc(var(--u) * ${n})`</span>;
+
+<span class="hl-c">// A part that runs between t0 and t1 of the shared timeline:
+// wait at `from`, travel on `ease`, then hold at `to`.</span>
+<span class="hl-k">const</span> at = (name, [t0, t1], from, to, ease) =&gt; ({
+  <span class="hl-k">keyframeEffect</span>: { name, keyframes: [
+    ...(t0 &gt; <span class="hl-n">0</span> ? [{ offset: <span class="hl-n">0</span>, ...from, easing: HOLD }] : []),
+    { offset: t0, ...from, easing: ease },
+    { offset: t1, ...to,   easing: HOLD },
+    ...(t1 &lt; <span class="hl-n">1</span> ? [{ offset: <span class="hl-n">1</span>, ...to }] : []),
+  ] },
+  <span class="hl-c">// The keyframes carry their own easing, so the effect-level
+  // one MUST be linear — otherwise the two compose and every
+  // offset above quietly drifts out of time.</span>
+  <span class="hl-k">duration</span>: DUR, <span class="hl-k">easing</span>: HOLD, <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+});
+
+<span class="hl-k">const</span> effects = {
+  <span class="hl-c">// Pinned by its bottom in CSS, so height is all that moves —
+  // and it carries the BIGGEST spring, which is what makes the
+  // whole gesture feel quick: a spring arrives early and
+  // finishes late, so the card is still settling at 0.89.</span>
+  <span class="hl-k">open</span>: at(<span class="hl-s">'open'</span>, [<span class="hl-n">0</span>, <span class="hl-n">0.89</span>],
+           { height: u(<span class="hl-n">21.75</span>) }, { height: u(<span class="hl-n">63.29</span>) }, SNAP),
+
+  <span class="hl-c">// The toggle travels on one axis and lands FIRST, at 0.36.</span>
+  <span class="hl-k">slide</span>: at(<span class="hl-s">'slide'</span>, [<span class="hl-n">0</span>, <span class="hl-n">0.36</span>],
+            { transform: <span class="hl-s">'translateX(0)'</span> },
+            { transform: <span class="hl-s">`translateX(${u(59.93)})`</span> }, SPRING),
+
+  <span class="hl-c">// + becomes ×. Same window as the travel, so the glyph turns
+  // across the whole path, not just the first third of it.</span>
+  <span class="hl-k">turn</span>: at(<span class="hl-s">'turn'</span>, [<span class="hl-n">0</span>, <span class="hl-n">0.36</span>],
+           { transform: <span class="hl-s">'rotate(0deg)'</span> },
+           { transform: <span class="hl-s">'rotate(45deg)'</span> }, SNAP),
+
+  <span class="hl-c">// One per layer. The windows overlap and are graded in
+  // LENGTH, so the four settle 1 → 2 → 3 → 4 as a ripple
+  // instead of stopping together on one frame.</span>
+  <span class="hl-s">'open-1'</span>: at(<span class="hl-s">'open-1'</span>, [<span class="hl-n">0.12</span>, <span class="hl-n">0.60</span>],
+             { width: <span class="hl-s">'0px'</span> }, { width: u(<span class="hl-n">33.08</span>) }, SPRING),
+  <span class="hl-s">'open-2'</span>: at(<span class="hl-s">'open-2'</span>, [<span class="hl-n">0.16</span>, <span class="hl-n">0.66</span>],
+             { height: <span class="hl-s">'0px'</span> }, { height: u(<span class="hl-n">19.23</span>) }, SPRING),
+  <span class="hl-c">// …open-3, open-4, then num-1…num-4 fading 0 → 1</span>
+};</pre>
+<pre data-lang="web" hidden><span class="hl-c">&lt;!-- The SOURCE is .hl-hit. Everything that moves is inside it. --&gt;</span>
+&lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"hover-layers"</span>&gt;
+  &lt;<span class="hl-t">div</span> class=<span class="hl-s">"hl-hit"</span> role=<span class="hl-s">"button"</span> tabindex=<span class="hl-s">"0"</span>
+       aria-label=<span class="hl-s">"Hover to build the card in layers"</span>&gt;
+    &lt;<span class="hl-t">div</span> class=<span class="hl-s">"hl-card"</span>&gt;&lt;/<span class="hl-t">div</span>&gt;
+
+    <span class="hl-c">&lt;!-- One per layer. The numeral is a CHILD, so it can fade in
+         on its own effect while the layer is still opening. --&gt;</span>
+    &lt;<span class="hl-t">div</span> class=<span class="hl-s">"hl-layer hl-layer--4"</span>&gt;
+      &lt;<span class="hl-t">span</span> class=<span class="hl-s">"hl-num"</span>&gt;4&lt;/<span class="hl-t">span</span>&gt;
+    &lt;/<span class="hl-t">div</span>&gt;
+    <span class="hl-c">&lt;!-- …hl-layer--1, --2 and --3 exactly the same way --&gt;</span>
+
+    &lt;<span class="hl-t">div</span> class=<span class="hl-s">"hl-knob"</span>&gt;
+      <span class="hl-c">&lt;!-- the glyph is its own element, so the disc's translate
+           and the glyph's rotate never contend for `transform` --&gt;</span>
+      &lt;<span class="hl-t">svg</span> class=<span class="hl-s">"hl-glyph"</span> viewBox=<span class="hl-s">"0 0 82.1 82.1"</span>&gt;
+        &lt;<span class="hl-t">line</span> x1=<span class="hl-s">"25.05"</span> y1=<span class="hl-s">"41.05"</span>
+              x2=<span class="hl-s">"57.05"</span> y2=<span class="hl-s">"41.05"</span> /&gt;
+        &lt;<span class="hl-t">line</span> x1=<span class="hl-s">"41.05"</span> y1=<span class="hl-s">"25.05"</span>
+              x2=<span class="hl-s">"41.05"</span> y2=<span class="hl-s">"57.05"</span> /&gt;
+      &lt;/<span class="hl-t">svg</span>&gt;
+    &lt;/<span class="hl-t">div</span>&gt;
+  &lt;/<span class="hl-t">div</span>&gt;
+&lt;/<span class="hl-t">interact-element</span>&gt;</pre>
+<pre data-lang="css" hidden><span class="hl-c">/* The hit area is the FINISHED card's box. At rest the reader
+   hovers the region the card is about to fill; at full height
+   the two are the same rectangle. It never moves, which is what
+   keeps enter and leave symmetric. */</span>
+<span class="hl-t">.hl-hit</span> { position: absolute; width: <span class="hl-n">82.51</span>u; height: <span class="hl-n">63.29</span>u; }
+
+<span class="hl-c">/* AT-REST PAINT LIVES HERE, not in the animation's first
+   keyframe. Pinned by its bottom, so the card grows upward. */</span>
+<span class="hl-t">.hl-card</span> {
+  position: absolute; left: <span class="hl-n">0</span>; right: <span class="hl-n">0</span>; bottom: <span class="hl-n">0</span>;
+  height: <span class="hl-k">calc</span>(<span class="hl-k">var</span>(--u) * <span class="hl-n">21.75</span>);   <span class="hl-c">/* the rest height */</span>
+}
+
+<span class="hl-c">/* Each layer is ZERO along the axis it opens on — and opacity
+   backs that up, because a border-box of width 0 with 1px
+   borders can still paint a 2px tick. */</span>
+<span class="hl-t">.hl-layer</span> {
+  position: absolute; border: <span class="hl-n">1</span>px solid <span class="hl-s">#ffd882</span>; opacity: <span class="hl-n">0</span>;
+}
+<span class="hl-c">/* opens rightwards from a left edge that never moves */</span>
+<span class="hl-t">.hl-layer--1</span> { left: <span class="hl-n">2.69</span>u; top: <span class="hl-n">23.11</span>u; width: <span class="hl-n">0</span>; }
+<span class="hl-c">/* opens upwards from a bottom edge that never moves */</span>
+<span class="hl-t">.hl-layer--2</span> { left: <span class="hl-n">37.85</span>u; bottom: <span class="hl-n">20.95</span>u; height: <span class="hl-n">0</span>; }
+
+<span class="hl-c">/* each numeral is faded in by its own effect */</span>
+<span class="hl-t">.hl-num</span> { opacity: <span class="hl-n">0</span>; }</pre>
+        </div>
+      </div>
+        </div><!-- /.example-code -->
+      </div><!-- /.example-block -->
+      <p class="body"><b>Match your CSS to the first keyframe.</b> Before the first hover nothing has animated yet, so the elements render exactly as the stylesheet says — which means the stylesheet has to agree with each animation's opening frame. Here every layer is zero-width or zero-height with <span class="ic">opacity: 0</span>, and the card sits at its rest height; if any of those disagreed, the first hover would flash. <span class="ic">fill: 'both'</span> covers the other end, holding the built card while the pointer stays and the rest state once it has unwound. (This is the pointer-trigger cousin of the entrance-flash problem covered in the viewEnter chapter.)</p>
+
+      <!-- ═══ Click ═══ the section pins the hexagon set in the left rail alongside the triggerType
+           table. The section closes where the State effects section begins. -->
+      <div class="sticky-section">
+        <div class="sticky-demo">
+          <div class="tg-preview" id="clickHexPreview">
+            <iframe class="tg-frame" src="../visual-examples/click%20example/click-hexagon.html?v=54" data-vx-name="CLICK"
+                    title="Three nested hexagons; click to play a quarter turn, with one mode per triggerType"
+                    loading="lazy"></iframe>
+          </div>
+        </div>
+        <div class="flow">
+      <h2 id="click">Click</h2>
+      <p class="body">Click fires once per activation — there's no natural "opposite" event like leave — so <span class="ic">triggerType</span> decides what successive activations mean:</p>
+      <div class="ptable">
+        <table>
+          <thead><tr><th class="p-name">triggerType</th><th class="p-desc">On each activation (click, or Enter/Space with <span class="ic">activate</span>)</th></tr></thead>
+          <tbody>
+            <tr><td class="p-name"><code class="t">alternate</code> (default)</td><td class="p-desc">The first activation plays forward; each later one reverses direction — a toggle</td></tr>
+            <tr><td class="p-name"><code class="t">repeat</code></td><td class="p-desc">Restarts from the first keyframe</td></tr>
+            <tr><td class="p-name"><code class="t">once</code></td><td class="p-desc">Plays once, then the listener is removed</td></tr>
+            <tr><td class="p-name"><code class="t">state</code></td><td class="p-desc">Plays; pauses while running, resumes while paused; does nothing once the animation has finished</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="body"><span class="ic">alternate</span> turns any animation into an open/close toggle: click to play forward, click again to reverse — even mid-animation, where the direction just flips in place. <span class="ic">repeat</span> is for feedback bursts that confirm an action. <span class="ic">state</span> makes the click a play/pause button while the animation is unfinished; once a finite animation reaches its finished state, later clicks do not restart it. Use <span class="ic">iterations: Infinity</span> for a persistent play/pause control. If your element starts in the "open" pose and the first click should close it, add <span class="ic">reversed: true</span> to the effect to flip the initial direction.</p>
+      <p class="body">Use <span class="ic">fill: 'both'</span> for <span class="ic">alternate</span> and <span class="ic">repeat</span> click effects so their endpoints remain applied and the animation can be replayed or reversed efficiently. For a once-only effect with a delay, <span class="ic">fill: 'backwards'</span> holds the first keyframe during that delay.</p>
+
+      <div class="note-wrap">
+        <div class="note note--warning">
+          <div class="note-head">
+            <svg class="note-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.1732 12.3C1.06603 12.1144 1.06603 11.8856 1.17321 11.7L6.3268 2.77372C6.43397 2.58808 6.63205 2.47372 6.84641 2.47372H17.1536C17.3679 2.47372 17.566 2.58808 17.6732 2.77372L22.8268 11.7C22.934 11.8856 22.934 12.1144 22.8268 12.3L17.6732 21.2263C17.566 21.4119 17.3679 21.5263 17.1536 21.5263H6.84641C6.63205 21.5263 6.43397 21.4119 6.32679 21.2263L1.1732 12.3Z"/><path d="M12 8L12 12"/><path d="M12 16.01L12.01 15.9989"/></svg>
+            <span class="lbl">WARNING</span>
+          </div>
+          <p>As with hover, <span class="ic">once</span> installs independent pointer and keyboard listeners, so it is not a global exactly-once guard across input methods. The keyboard listener is itself one-shot, so pressing any key while the source is focused consumes it — even a key that is neither Enter nor Space. Do not use this mode as an exactly-once business guard.</p>
+        </div>
+      </div>
+        </div><!-- /.flow -->
+      </div><!-- /.sticky-section — the hexagon releases here -->
+
+      <!-- ═══ State effects ═══ -->
+      <h2 id="state">State effects: toggle a look, not a timeline</h2>
+      <p class="body">State effects flip the target between its stylesheet look and a declared alternate look. Instead of keyframes, you declare the destination values, and a transition carries the element there:</p>
+      <div class="code-solo">
+<pre><span class="hl-c">// inside interactions[]</span>
+{
+  <span class="hl-k">key</span>: <span class="hl-s">'pricing-card'</span>, <span class="hl-c">// SOURCE</span>
+  <span class="hl-k">trigger</span>: <span class="hl-s">'hover'</span>,
+  <span class="hl-k">effects</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'pricing-card'</span>,
+      <span class="hl-k">selector</span>: <span class="hl-s">'.cta-button'</span>, <span class="hl-c">// TARGET — hovering the card highlights its button</span>
+      <span class="hl-k">transition</span>: {
+        <span class="hl-k">duration</span>: <span class="hl-n">250</span>,
+        <span class="hl-k">easing</span>: <span class="hl-s">'ease-out'</span>,
+        <span class="hl-k">styleProperties</span>: [
+          { <span class="hl-k">name</span>: <span class="hl-s">'background-color'</span>, <span class="hl-k">value</span>: <span class="hl-s">'#111'</span> },
+          { <span class="hl-k">name</span>: <span class="hl-s">'color'</span>, <span class="hl-k">value</span>: <span class="hl-s">'#fff'</span> },
+        ],
+      },
+    },
+  ],
+}</pre>
+      </div>
+      <p class="note-line"><b>Note:</b> Property names in <span class="ic">styleProperties</span> are written in kebab-case here — <span class="ic">background-color</span>, not <span class="ic">backgroundColor</span> — because that is literally what the browser receives in the generated CSS rule. Both casings are accepted: Interact normalizes every state-effect property name to its CSS form before writing the rule (<span class="ic">getStateStyleProperties()</span> calls <span class="ic">toCSSPropertyName()</span>). Kebab-case is the idiomatic choice for state effects; camelCase is the idiomatic choice for <span class="ic">keyframeEffect</span> keyframes, because those are handed to the Web Animations API, which expects camelCase. Custom properties (<span class="ic">--accent-color</span>) are case-sensitive and pass through untouched.</p>
+      <p class="body">This is <span class="ic">:hover</span> with superpowers: it can target a different element than the one being hovered, it can be switched by clicks as well as hovers, and its on/off behavior is configurable via <span class="ic">stateAction</span> on the effect:</p>
+      <div class="ptable">
+        <table>
+          <thead><tr><th class="p-name">stateAction</th><th class="p-desc">On hover / interest enter</th><th class="p-desc">On each click / activate</th></tr></thead>
+          <tbody>
+            <tr><td class="p-name"><code class="t">toggle</code> (default)</td><td class="p-desc">Adds the state on enter and removes it on leave</td><td class="p-desc">Flips the state on and off</td></tr>
+            <tr><td class="p-name"><code class="t">add</code></td><td class="p-desc">Adds the state on enter; leave does not remove it</td><td class="p-desc">Adds the state; repeat activations are a no-op</td></tr>
+            <tr><td class="p-name"><code class="t">remove</code></td><td class="p-desc">Removes the state on enter; leave does nothing</td><td class="p-desc">Removes the state; repeat activations are a no-op</td></tr>
+            <tr><td class="p-name"><code class="t">clear</code></td><td class="p-desc">Removes every active state on the target, on enter</td><td class="p-desc">Removes every active state on the target</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="body"><span class="ic">remove</span> only has something stable to remove when it refers to the same <span class="ic">effectId</span> that was previously added. <span class="ic">clear</span> is not scoped to this effect — it empties the target's whole set of active states.</p>
+      <p class="body">Under the hood, Interact generates the CSS for you: your <span class="ic">styleProperties</span> are applied while the state is on, and the transition rule lives on the target — so both directions animate, into the state and back out. States persist until something removes them. If you pre-generate the CSS, apply the reduced-motion guidance above. Custom properties (<span class="ic">--accent-color</span>) can be set as state values; register them with CSS <span class="ic">@property</span> if they must interpolate smoothly. If you need different timing per property, use <span class="ic">transitionProperties</span> instead of <span class="ic">transition</span> — each entry carries its own duration, delay, and easing.</p>
+
+      <div class="note-wrap">
+        <div class="note note--warning">
+          <div class="note-head">
+            <svg class="note-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.1732 12.3C1.06603 12.1144 1.06603 11.8856 1.17321 11.7L6.3268 2.77372C6.43397 2.58808 6.63205 2.47372 6.84641 2.47372H17.1536C17.3679 2.47372 17.566 2.58808 17.6732 2.77372L22.8268 11.7C22.934 11.8856 22.934 12.1144 22.8268 12.3L17.6732 21.2263C17.566 21.4119 17.3679 21.5263 17.1536 21.5263H6.84641C6.63205 21.5263 6.43397 21.4119 6.32679 21.2263L1.1732 12.3Z"/><path d="M12 8L12 12"/><path d="M12 16.01L12.01 15.9989"/></svg>
+            <span class="lbl">WARNING</span>
+          </div>
+          <p>A state effect declared inline inside <span class="ic">interactions[]</span> is given a randomly generated <span class="ic">effectId</span> the first time the config is resolved, and that id is baked into the generated CSS selector (<code class="t">[data-interact-effect~="…"]</code>). That is fine when <span class="ic">generate(config)</span> and <span class="ic">Interact.create(config)</span> run against the same in-memory config object, because the id is written back onto it. A server or build process and a separately evaluated client bundle are two different objects, so they mint two different ids and the pre-generated CSS never matches the state the client toggles. For deterministic pre-generated state CSS, declare the state effect in the top-level <span class="ic">effects</span> map and reference it by a stable <span class="ic">effectId</span>, as below.</p>
+        </div>
+      </div>
+
+      <!-- The cart-drawer config is kept as CONTENT, not as an example: the designer, 17 Aug 2026 — the brief
+           cut the cart drawer ("cart drawer not needed") so it gets no demo box and no "Example:"
+           badge, but it is the only place on this page that shows stateAction add / remove sharing one
+           effectId, which the section above describes and nothing else here demonstrates. -->
+      <p class="body">Because a state outlives the interaction that set it, several interactions can drive the same state. Declare the effect once in the top-level <span class="ic">effects</span> map, and reference it by <span class="ic">effectId</span>:</p>
+      <div class="code-solo">
+<pre><span class="hl-k">const</span> config: <span class="hl-t">InteractConfig</span> = {
+  <span class="hl-k">effects</span>: {
+    <span class="hl-s">'cart-open'</span>: {
+      <span class="hl-k">key</span>: <span class="hl-s">'cart-panel'</span>, <span class="hl-c">// TARGET</span>
+      <span class="hl-k">transition</span>: {
+        <span class="hl-k">duration</span>: <span class="hl-n">400</span>,
+        <span class="hl-k">easing</span>: <span class="hl-s">'ease-in-out'</span>,
+        <span class="hl-k">styleProperties</span>: [{ <span class="hl-k">name</span>: <span class="hl-s">'transform'</span>, <span class="hl-k">value</span>: <span class="hl-s">'translateX(0)'</span> }],
+      },
+    },
+  },
+  <span class="hl-k">interactions</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'open-cart-button'</span>, <span class="hl-c">// SOURCE</span>
+      <span class="hl-k">trigger</span>: <span class="hl-s">'click'</span>,
+      <span class="hl-k">effects</span>: [{ <span class="hl-k">effectId</span>: <span class="hl-s">'cart-open'</span>, <span class="hl-k">stateAction</span>: <span class="hl-s">'add'</span> }], <span class="hl-c">// opening an open cart is a no-op</span>
+    },
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'close-cart-button'</span>, <span class="hl-c">// SOURCE</span>
+      <span class="hl-k">trigger</span>: <span class="hl-s">'click'</span>,
+      <span class="hl-k">effects</span>: [{ <span class="hl-k">effectId</span>: <span class="hl-s">'cart-open'</span>, <span class="hl-k">stateAction</span>: <span class="hl-s">'remove'</span> }],
+    },
+  ],
+};</pre>
+      </div>
+      <div class="code-solo">
+<pre><span class="hl-t">.cart-panel</span> {
+  position: fixed;
+  inset: <span class="hl-n">0</span> <span class="hl-n">0</span> <span class="hl-n">0</span> auto;
+  transform: translateX(<span class="hl-n">100</span>%); <span class="hl-c">/* the "off" look — off-screen to the right */</span>
+}</pre>
+      </div>
+      <p class="result"><b>Result:</b> The cart button slides the panel in; the × slides it out. Because <span class="ic">add</span> and <span class="ic">remove</span> are idempotent, mashing either button never gets the drawer into a broken half-state — the two interactions just converge on the same shared <span class="ic">cart-open</span> state.</p>
+
+      <!-- ═══ Presets ═══ -->
+      <h2 id="presets">Presets from @wix/motion-presets</h2>
+      <p class="body">For pointer feedback, reach for ongoing presets from <a href="https://github.com/wix/interact/tree/master/packages/motion-presets">@wix/motion-presets</a> that return to a neutral pose: <span class="ic">Bounce</span>, <span class="ic">Breathe</span>, <span class="ic">Cross</span>, <span class="ic">Flash</span>, <span class="ic">Flip</span>, <span class="ic">Fold</span>, <span class="ic">Jello</span>, <span class="ic">Poke</span>, <span class="ic">Pulse</span>, <span class="ic">Rubber</span>, <span class="ic">Spin</span>, <span class="ic">Swing</span>, and <span class="ic">Wiggle</span>. They pair naturally with <span class="ic">triggerType: 'repeat'</span> for a fresh burst per interaction. For play/pause looping with <span class="ic">triggerType: 'state'</span>, also set <span class="ic">iterations: Infinity</span>.</p>
+      <div class="code-solo">
+<pre><span class="hl-c">// inside interactions[]</span>
+{
+  <span class="hl-k">key</span>: <span class="hl-s">'notification-bell'</span>, <span class="hl-c">// SOURCE</span>
+  <span class="hl-k">trigger</span>: <span class="hl-s">'hover'</span>,
+  <span class="hl-k">effects</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'notification-bell'</span>,
+      <span class="hl-k">selector</span>: <span class="hl-s">'.bell-icon'</span>, <span class="hl-c">// TARGET — keep the hover source stationary</span>
+      <span class="hl-k">triggerType</span>: <span class="hl-s">'repeat'</span>,
+      <span class="hl-k">namedEffect</span>: { <span class="hl-k">type</span>: <span class="hl-s">'Wiggle'</span> },
+      <span class="hl-k">duration</span>: <span class="hl-n">500</span>,
+      <span class="hl-k">easing</span>: <span class="hl-s">'ease-in-out'</span>,
+      <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+    },
+  ],
+}</pre>
+      </div>
+      <p class="body">The entrance presets (<span class="ic">FadeIn</span>, <span class="ic">SlideIn</span>, <span class="ic">ExpandIn</span>, …) work here too: after registering them with <span class="ic">Interact.registerEffects(...)</span>, combine them with <span class="ic">triggerType: 'alternate'</span> and <span class="ic">fill: 'both'</span> to create reveal toggles for tooltips, menus, and overlays. Remember to match the target's stylesheet state to the hidden first keyframe, as covered above.</p>
+
+      <!-- footer nav -->
+      <div class="footer-nav">
+        <div class="seealso">
+          <a href="what-is-a-trigger.html">↗ What is a trigger?</a>
+          <a href="transition-effects.html">↗ Transition effects</a>
+          <a href="source-target.html">↗ Source and target resolving</a>
+          <a href="viewenter.html">↗ Entrance animations (viewEnter)</a>
+          <a href="understanding-conditions.html">↗ Understanding conditions</a>
+        </div>
+        <nav class="chapter-nav">
+          <a class="chnav prev" href="viewenter.html"><span class="arw">←</span> Previous chapter</a>
+          <a class="chnav next" href="viewprogress.html">Next chapter <span class="arw">→</span></a>
+        </nav>
+      </div>
+
+      <footer class="pg">@wix/interact · Click and hover</footer>
+    </div><!-- /.wrap -->
+  </div><!-- /.doc-shell -->
+
+  <!-- shared chapter behavior: code tabs + sub-nav sliding indicators -->
+  <script src="../design-system/docs/docs-chapter.js?v=54"></script>
+
+  <!-- host chrome for visual-examples/ previews: injects Full screen · Code · Replay over each iframe.
+       It lazy-loads its own CodeMirror for the Code panel, so nothing is linked in the head. -->
+  <script src="../design-system/docs/docs-example-controls.js?v=54"></script>
+
+  <!-- left navigation menu. Hrefs are pointed at the current version of each chapter by
+       docs-v2-canonical.js, loaded in <head>. -->
+  <!-- deterministic touch scrolling for nested scrollers (the nav card, and every
+       example iframe). Must load BEFORE docs-nav-v2.js and docs-example-controls.js,
+       which are its two consumers. -->
+  <script src="../design-system/docs/docs-touch-scroll.js?v=54"></script>
+  <script src="../design-system/docs/docs-nav-v2.js?v=54"></script>
+  <script>
+    mountDocsNavV2(document.getElementById('docsNav'), {
+      activeSection: 'triggers',
+      activeChapter: 'click-hover'
+    });
+  </script>
+
+  <!-- ═══ CHAPTER HEADER — variation A: shrink + sticky ═══════════════════════════════════════
+       One shared rig, one shared height law. Read the header block of docs-chapter-header.js for
+       the contract and for why there is no per-page copy of this any more: there used to be ten,
+       and the one line that drifted (config-object's banner height, which scaled with the article
+       column instead of holding) is exactly the bug that produced this file.
+
+       NOTHING about the motion or the responsive behaviour is chapter-specific. The single
+       editorial choice is #chRelease — the block the square releases top-aligned to, i.e. where
+       the prose takes over from the demo. -->
+  <script src="../design-system/docs/docs-chapter-header.js?v=54"></script>
+  <script>
+    mountChapterHeader({
+      preview: 'chPreview', home: 'chHome', section: 'chSection',
+      runway:  'chRunway',  release: 'chRelease'
+    });
+  </script>
+</body>
+</html>

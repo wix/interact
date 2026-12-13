@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- version routing: chapters-v2/ is the current documentation. This must be the first
+       script on the page — it redirects a stale chapters/ page to its v2 twin and points
+       the sidebar at the current version of every chapter. -->
+  <script src="../design-system/docs/docs-v2-canonical.js?v=54"></script>
+  <title>Scroll-driven animations (viewProgress) — @wix/interact docs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
+  <!-- shared design system: tokens → nav → chapter styles → v2 additions (order matters) -->
+  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=54" />
+  <style>
+    /* ===== chapter hero: full-width banner that shrinks into the 1:1 left-column square =====
+       Ported from chapters/viewprogress.html. A HERO RUNWAY (an empty scroll zone at the top of the
+       chapter) followed by the normal article section. The banner is FIXED and drawn over the runway;
+       scrolling through it shrinks the banner (right → left, around a static top-left corner) into a
+       1:1 square. The article lives BELOW the runway, so the banner never covers it — the article
+       rises into view and the square docks beside it. The square stays pinned until the END of this
+       example's code block.
+
+       The bespoke .tg-modal rules the v1 page carried are NOT ported: docs-example-controls.js
+       injects its own modal, and v1's markup had already stopped using them (0 uses). */
+
+    /* the hero scroll zone — empty; the fixed banner is drawn over it. Height set once by JS.
+       margin-top clears the sticky sub-nav's fade tail so the banner starts below the gradient. */
+
+
+    /* The sticky-lists section's left-rail demo — also a 1:1 square, unlike the 8:5 the shared
+       .tg-preview assumes. */
+    /* Align the demo's top with the section's heading rather than the section's top edge: the flow
+       column's first child is that <h2>, which carries a --doc-flow-section top margin, while the
+       sticky-demo cell has none. */
+    .sticky-demo:has(#vpScrollyPreview) { margin-top: var(--doc-flow-section); }
+    /* FIXED banner: constant top-left corner (only width/height animate) → no vertical lag */
+
+  </style>
+</head>
+<body>
+
+  <div class="doc-shell">
+    <aside class="doc-sidebar"><div id="docsNav"></div></aside>
+
+    <div class="wrap has-prev">
+      <!-- chapter sub-nav -->
+      <div class="subnav">
+        <a class="nav-prev" href="click-hover.html"><span class="arw">←</span> Previous chapter</a>
+        <div class="pillbar">
+          <div class="pill-track">
+            <a class="pill active" href="#overview">Overview</a>
+            <a class="pill" href="#how">How it works</a>
+            <a class="pill" href="#options">Effect options</a>
+            <a class="pill" href="#caveats">Caveats</a>
+            <a class="pill" href="#examples">Example</a>
+            <a class="pill" href="#scrolly">Sticky lists</a>
+          </div>
+        </div>
+        <a class="pill-next" href="pointermove.html">Next chapter <span class="arw">→</span></a>
+      </div>
+
+      <!-- HERO RUNWAY — an empty scroll zone the fixed banner is drawn over. The article lives
+           BELOW it, so it is never covered; it rises into place and the square docks beside it. -->
+      <div class="ch-runway" id="chRunway" aria-hidden="true"></div>
+
+      <!-- article section: left-rail demo slot (the square docks here) + the article flow.
+           The square stays pinned for as long as this section lasts — it releases at the TOP of the
+           example's code block, which carries #chRelease. -->
+      <div class="sticky-section" id="chSection">
+        <div class="sticky-demo" id="chHome">
+          <div class="tg-preview" id="chPreview">
+            <!-- Full screen · Code · Replay are injected as host chrome by docs-example-controls.js
+                 (this is a visual-examples/ iframe), so no controls are hand-authored here. -->
+            <iframe id="vpFrame" class="tg-frame" src="../visual-examples/viewprogress-reading-bar.html?v=54" data-vx-name="viewProgress" title="Reading-progress bar with a live percentage, driven by scroll" loading="eager"></iframe>
+          </div>
+        </div>
+        <div class="flow">
+
+      <!-- title -->
+      <div id="overview" class="breadcrumb">Triggers <span>›</span> <b>viewProgress</b></div>
+      <h1>Scroll-driven animations (viewProgress)</h1>
+
+      <p class="lead">Scroll-driven animations tie an animation's progress directly to the scroll position, rather than to elapsed time. As you scroll, the animation advances; as you scroll back, it rewinds; when you stop, it holds. This is the technique behind parallax layers, reading-progress bars, reveal-on-scroll galleries, pinned "sticky" sections, and full scrolly-telling experiences.</p>
+      <p class="body">Once the domain of heavy JavaScript scroll listeners, this class of effect has become a first-class web platform feature and a growing design trend. The browser can now drive these animations natively — off the main thread, without a single scroll event handler. For the wider platform picture, see <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_scroll-driven_animations">MDN: CSS scroll-driven animations</a>.</p>
+
+      <!-- ═══ How it works ═══ -->
+      <h2 id="how">How it works: ViewTimeline</h2>
+      <p class="body">Interact's <span class="ic">viewProgress</span> trigger is built on the native <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/view-timeline">ViewTimeline</a> — a timeline whose progress is defined by a subject element's position as it passes through its scroll container. ViewTimeline is supported across most modern browsers; where it isn't available natively, Interact ships a built-in polyfill, so you can author the same configuration everywhere and let the library pick the native path when it can.</p>
+
+      <h3>A continuous trigger, not an event trigger</h3>
+      <p class="body">This is the key mental shift from the time-based triggers (<span class="ic">hover</span>, <span class="ic">click</span>, <span class="ic">viewEnter</span>). Those are <b>event triggers</b>: something happens, and an animation plays over a fixed duration. <span class="ic">viewProgress</span> is a <b>continuous trigger</b>: there is no duration and nothing "plays." Instead, the scroll position continuously drives — <i>scrubs</i> — the effect's progress from 0 to 1.</p>
+      <ul class="prose-list">
+        <li>When the user isn't scrolling, the effect is <b>static</b> — frozen at whatever progress the current scroll position maps to.</li>
+        <li>Scrolling forward advances the effect; scrolling back reverses it.</li>
+      </ul>
+      <p class="body">Because the progress is scrubbed rather than played, <span class="ic">viewProgress</span> works with the animation payloads that expose a progress timeline — <span class="ic">keyframeEffect</span>, <span class="ic">namedEffect</span>, and <span class="ic">customEffect</span> — but it <b>cannot</b> be used with state effects (<span class="ic">transition</span> / <span class="ic">transitionProperties</span>). Those describe a discrete state change over a time-based transition, which has no meaning on a scrubbed timeline.</p>
+
+      <!-- ═══ Trigger parameters ═══ -->
+      <h2 id="params">Trigger parameters</h2>
+      <p class="body"><span class="ic">viewProgress</span> takes no <span class="ic">params</span>. There is no threshold, hit area, or event to configure — the interaction is just a key and the trigger name, and everything tunable lives on the effects.</p>
+      <div class="code-solo">
+<pre><span class="hl-c">// inside interactions[]</span>
+{
+  <span class="hl-k">key</span>: <span class="hl-s">'article'</span>,
+  <span class="hl-k">trigger</span>: <span class="hl-s">'viewProgress'</span>,
+  <span class="hl-k">effects</span>: [
+    <span class="hl-c">/* … */</span>
+  ],
+}</pre>
+      </div>
+
+      <!-- ═══ Effect options ═══ -->
+      <h2 id="options">Effect options</h2>
+      <p class="body">The scroll window that maps to progress 0 → 1 is defined <b>per effect</b> with <span class="ic">rangeStart</span> and <span class="ic">rangeEnd</span>. Each is a named range plus an offset:</p>
+      <div class="code-solo">
+<pre><span class="hl-c">// inside an effect</span>
+<span class="hl-k">rangeStart</span>: { <span class="hl-k">name</span>: <span class="hl-s">'cover'</span>, <span class="hl-k">offset</span>: { <span class="hl-k">unit</span>: <span class="hl-s">'percentage'</span>, <span class="hl-k">value</span>: <span class="hl-n">0</span> } },
+<span class="hl-k">rangeEnd</span>: { <span class="hl-k">name</span>: <span class="hl-s">'cover'</span>, <span class="hl-k">offset</span>: { <span class="hl-k">unit</span>: <span class="hl-s">'percentage'</span>, <span class="hl-k">value</span>: <span class="hl-n">100</span> } },</pre>
+      </div>
+      <p class="body">Every effect also carries exactly one animation payload — <span class="ic">keyframeEffect</span>, <span class="ic">namedEffect</span>, or <span class="ic">customEffect</span> — plus the options below.</p>
+      <div class="ptable">
+        <table>
+          <thead><tr><th class="p-name">Option</th><th class="p-type">Type</th><th class="p-default">Default</th><th class="p-desc">Description</th></tr></thead>
+          <tbody>
+            <tr><td class="p-name"><code class="t">rangeStart</code></td><td class="p-type" data-label="Type"><code class="t">RangeOffset</code></td><td class="p-default" data-label="Default">cover 0%</td><td class="p-desc">The scroll position that maps to progress 0.</td></tr>
+            <tr><td class="p-name"><code class="t">rangeEnd</code></td><td class="p-type" data-label="Type"><code class="t">RangeOffset</code></td><td class="p-default" data-label="Default">same name, 100%</td><td class="p-desc">The scroll position that maps to progress 1.</td></tr>
+            <tr><td class="p-name"><code class="t">easing</code></td><td class="p-type" data-label="Type"><code class="t">string</code></td><td class="p-default" data-label="Default">'linear'</td><td class="p-desc">Easing applied across the range. Keep <span class="ic">'linear'</span> unless you want the motion to lag or lead the scroll.</td></tr>
+            <tr><td class="p-name"><code class="t">fill</code></td><td class="p-type" data-label="Type"><code class="t">'none'&nbsp;| 'forwards'&nbsp;| 'backwards'&nbsp;| 'both'</code></td><td class="p-default" data-label="Default">'none'</td><td class="p-desc">How the target looks outside the range. Use <span class="ic">'both'</span> — see below.</td></tr>
+            <tr><td class="p-name"><code class="t">iterations</code></td><td class="p-type" data-label="Type"><code class="t">number</code></td><td class="p-default" data-label="Default">1</td><td class="p-desc">How many times the effect repeats across the range. Must be finite; <span class="ic">Infinity</span> is rejected on a scrubbed effect.</td></tr>
+            <tr><td class="p-name"><code class="t">alternate</code></td><td class="p-type" data-label="Type"><code class="t">boolean</code></td><td class="p-default" data-label="Default">false</td><td class="p-desc">With <span class="ic">iterations</span> above 1, every other pass runs backwards.</td></tr>
+            <tr><td class="p-name"><code class="t">reversed</code></td><td class="p-type" data-label="Type"><code class="t">boolean</code></td><td class="p-default" data-label="Default">false</td><td class="p-desc">Runs the keyframes from last to first.</td></tr>
+            <tr><td class="p-name"><code class="t">composite</code></td><td class="p-type" data-label="Type"><code class="t">'replace'&nbsp;| 'add'&nbsp;| 'accumulate'</code></td><td class="p-default" data-label="Default">'replace'</td><td class="p-desc">How this effect's values combine with the target's underlying values.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Range names</h3>
+      <p class="body">The <span class="ic">name</span> selects a phase of the subject's pass through the scroll container:</p>
+      <div class="ptable">
+        <table>
+          <thead><tr><th class="p-name">Range name</th><th class="p-desc">Meaning</th></tr></thead>
+          <tbody>
+            <tr><td class="p-name"><code class="t">cover</code></td><td class="p-desc">The full pass, from the first pixel entering the viewport to the last pixel leaving.</td></tr>
+            <tr><td class="p-name"><code class="t">entry</code></td><td class="p-desc">While the element is entering the viewport — from its first pixel appearing until it is fully in view, or, for elements taller than the viewport, until it fully covers the viewport.</td></tr>
+            <tr><td class="p-name"><code class="t">contain</code></td><td class="p-desc">While the element is fully inside the viewport — or, for elements taller than the viewport, while it fully covers it. This is the phase a <span class="ic">position: sticky</span> child stays pinned, which is why it pairs with scrolly-telling.</td></tr>
+            <tr><td class="p-name"><code class="t">exit</code></td><td class="p-desc">While the element is leaving the viewport — from the moment it stops being fully in view (or stops fully covering it) until its last pixel disappears.</td></tr>
+            <tr><td class="p-name"><code class="t">entry-crossing</code></td><td class="p-desc">Extends <span class="ic">entry</span> for elements taller than the viewport, running on until the element's trailing edge has entered the viewport.</td></tr>
+            <tr><td class="p-name"><code class="t">exit-crossing</code></td><td class="p-desc">Extends <span class="ic">exit</span> for elements taller than the viewport, starting from where the element's leading edge left the viewport.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="body">The offset shifts a boundary within that phase — <span class="ic">{ unit: 'percentage', value: 0–100 }</span> for relative positions, or absolute lengths like <span class="ic">{ unit: 'px', value: 200 }</span> (<span class="ic">px</span>, <span class="ic">em</span>, <span class="ic">rem</span>, <span class="ic">vh</span>, <span class="ic">vw</span>, <span class="ic">vmin</span>, and <span class="ic">vmax</span> are all accepted). These compile down to the CSS <span class="ic">animation-range</span> property; see <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/animation-range">MDN: animation-range</a> for the platform-level reference.</p>
+      <p class="note-line"><b>Note:</b> <span class="ic">rangeEnd.name</span> falls back to <span class="ic">rangeStart.name</span> when you omit it, so setting <span class="ic">rangeStart: { name: 'entry', … }</span> and giving <span class="ic">rangeEnd</span> only an offset keeps both boundaries inside the <span class="ic">entry</span> phase.</p>
+      <p class="note-line"><b>Note:</b> On <span class="ic">rangeEnd</span>, an absolute-length offset is measured from the <b>end</b> of the named range rather than from its start as plain CSS <span class="ic">animation-range</span> would. Percentage offsets behave identically in both models.</p>
+
+      <h3>triggerType and stateAction do not apply</h3>
+      <p class="body"><span class="ic">triggerType</span> belongs to time effects and <span class="ic">stateAction</span> to state effects. A <span class="ic">viewProgress</span> effect is a scrub effect and has neither: scroll position is the only thing that advances it, so there is no playback to start once, repeat, alternate, or toggle, and no state to add, remove, or clear. <span class="ic">duration</span> and <span class="ic">delay</span> are likewise unavailable — the range replaces them.</p>
+
+      <h3>Hold the effect in place with fill: 'both'</h3>
+      <p class="body">Notice that every scroll-driven effect in this chapter sets <span class="ic">fill: 'both'</span> — and as a rule, you should too. <span class="ic">fill</span> maps to the CSS <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/animation-fill-mode">animation-fill-mode</a>, which decides how the target looks <i>outside</i> the active range: before <span class="ic">rangeStart</span> and after <span class="ic">rangeEnd</span>.</p>
+      <p class="body">With the default, <span class="ic">fill: 'none'</span>, the effect only applies while the scroll position is inside the range; on either side the target snaps back to its un-animated state. For a scrubbed animation that almost always looks wrong — the element would pop into its start value as the range begins and pop back out once it ends. <span class="ic">fill: 'both'</span> instead pins the first keyframe before the range starts and holds the last keyframe after it finishes, so the target stays exactly where the scroll left it at either boundary. That continuity is what you want in virtually every <span class="ic">viewProgress</span> effect, so reach for <span class="ic">fill: 'both'</span> by default.</p>
+
+      <!-- ═══ Caveats ═══ -->
+      <h2 id="caveats">Caveats</h2>
+      <h3 id="caveat">overflow: hidden breaks the timeline</h3>
+
+      <div class="note-wrap">
+        <div class="note note--critical">
+          <div class="note-head">
+            <svg class="note-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.1732 12.3C1.06603 12.1144 1.06603 11.8856 1.17321 11.7L6.3268 2.77372C6.43397 2.58808 6.63205 2.47372 6.84641 2.47372H17.1536C17.3679 2.47372 17.566 2.58808 17.6732 2.77372L22.8268 11.7C22.934 11.8856 22.934 12.1144 22.8268 12.3L17.6732 21.2263C17.566 21.4119 17.3679 21.5263 17.1536 21.5263H6.84641C6.63205 21.5263 6.43397 21.4119 6.32679 21.2263L1.1732 12.3Z"/><path d="M12 8L12 12"/><path d="M12 16.01L12.01 15.9989"/></svg>
+            <span class="lbl">CRITICAL</span>
+          </div>
+          <p><span class="ic">overflow: hidden</span> on <b>any</b> element between the source and its scroll container silently breaks the timeline.</p>
+        </div>
+      </div>
+
+      <p class="body"><span class="ic">overflow: hidden</span> establishes a new scroll container. When one appears between your source element and the scroll container the timeline expected, the ViewTimeline no longer resolves the way you intended and the animation won't track scroll correctly. Nothing throws and nothing warns — the effect simply sits at a fixed progress, which is why this is the first thing to check when a scroll-driven animation "does nothing."</p>
+      <p class="body">The fix is to use <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/overflow">overflow: clip</a> instead. It clips overflowing content visually — just like <span class="ic">hidden</span> — but does <b>not</b> create a new scroll container, so the scroll ancestry the timeline depends on stays intact.</p>
+      <div class="code-solo">
+<pre><span class="hl-c">/* Breaks the ViewTimeline */</span>
+<span class="hl-t">.wrapper</span> {
+  overflow: hidden;
+}
+
+<span class="hl-c">/* Clips visually without affecting scroll ancestry */</span>
+<span class="hl-t">.wrapper</span> {
+  overflow: clip;
+}</pre>
+      </div>
+      <p class="body">Audit every ancestor between your <span class="ic">viewProgress</span> source and its scroll container.</p>
+      <p class="note-line"><b>Tip:</b> Using Tailwind? Replace every <span class="ic">overflow-hidden</span> class with <span class="ic">overflow-clip</span>.</p>
+
+      <h3>Sequences have no meaning on a scrubbed timeline</h3>
+      <p class="body">A sequence distributes <i>time-based</i> delay offsets across its effects, so it has nothing to work with on a scroll-scrubbed timeline — a <span class="ic">viewProgress</span> interaction accepts an <span class="ic">effects</span> array but no <span class="ic">sequences</span>. To stagger or coordinate multiple items, give each effect its own <span class="ic">rangeStart</span> / <span class="ic">rangeEnd</span> window, or drive a whole collection at once with <span class="ic">listContainer</span>.</p>
+
+      <!-- ═══ The worked example ═══ ported from chapters/viewprogress.html. The designer, 17 Aug 2026:
+           keep every built visual example, take only content from the rewrite — so the demo pinned
+           beside this article and its own code block are the example, and the rewrite's article /
+           progress-bar config is not carried. The intro keeps the doc's opening sentence and then
+           describes THIS demo. -->
+      <h2 id="examples">Example: a reading-progress bar with a live percentage</h2>
+      <p class="body">A single <span class="ic">viewProgress</span> interaction can drive several effects from the same scroll position. The demo pinned beside this chapter is exactly that: one interaction on the scrolling rail scrubs two <span class="ic">customEffect</span>s — the reading meter (a knob riding the track, plus the live percentage) and the deck of circles that park on the centre line and fan out.</p>
+      <!-- the example's code — the pinned square releases at the TOP of this block (the morph
+           script measures it), handing off as the code arrives rather than riding its full height -->
+      <div class="codeblock" id="chRelease">
+        <div class="codetabs"><div class="codetabs-track">
+          <button class="codetab active" data-lang="config">Config</button>
+          <button class="codetab" data-lang="web">Markup</button>
+          <button class="codetab" data-lang="css">CSS</button>
+        </div></div>
+        <div class="codebody">
+<pre data-lang="config"><span class="hl-k">const</span> range = (value) =&gt; ({ name: <span class="hl-s">'cover'</span>, offset: { unit: <span class="hl-s">'percentage'</span>, value } });
+
+<span class="hl-k">const</span> config = {
+  <span class="hl-k">interactions</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'reading-rail'</span>, <span class="hl-c">// SOURCE — the rail's pass through the scroll container</span>
+      <span class="hl-k">trigger</span>: <span class="hl-s">'viewProgress'</span>,
+      <span class="hl-k">effects</span>: [
+        { effectId: <span class="hl-s">'reading-meter'</span> }, <span class="hl-c">// the knob + the live percentage</span>
+        { effectId: <span class="hl-s">'disc-deck'</span> },     <span class="hl-c">// the circles parking and fanning out</span>
+      ],
+    },
+  ],
+  <span class="hl-k">effects</span>: {
+    <span class="hl-s">'reading-meter'</span>: {
+      <span class="hl-k">rangeStart</span>: range(<span class="hl-n">0</span>),
+      <span class="hl-k">rangeEnd</span>: range(<span class="hl-n">100</span>),
+      <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+      <span class="hl-k">customEffect</span>: (element, progress) =&gt; {
+        <span class="hl-c">// --p drives the knob's position in CSS; the label is written directly</span>
+        document.body.style.setProperty(<span class="hl-s">'--p'</span>, progress);
+        pct.textContent = <span class="hl-s">`${Math.round(progress * 100)}%`</span>;
+      },
+    },
+    <span class="hl-s">'disc-deck'</span>: {
+      <span class="hl-k">rangeStart</span>: range(<span class="hl-n">0</span>),
+      <span class="hl-k">rangeEnd</span>: range(<span class="hl-n">100</span>),
+      <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+      <span class="hl-k">customEffect</span>: (element, progress) =&gt; drawDeck(progress),
+    },
+  },
+};</pre>
+<pre data-lang="web" hidden>&lt;<span class="hl-t">div</span> class=<span class="hl-s">"viewport"</span>&gt;              <span class="hl-c">&lt;!-- the scroll container --&gt;</span>
+  &lt;<span class="hl-t">div</span> class=<span class="hl-s">"rail"</span>&gt;
+    <span class="hl-c">&lt;!-- the ViewTimeline subject: inset from both ends of the rail by one
+         scrollport height, so `cover 0% → 100%` lines up exactly with
+         scrollTop 0 → max — i.e. "how far through the content am I" --&gt;</span>
+    &lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"reading-rail"</span>&gt;
+      &lt;<span class="hl-t">div</span> class=<span class="hl-s">"span"</span>&gt;&lt;/<span class="hl-t">div</span>&gt;
+    &lt;/<span class="hl-t">interact-element</span>&gt;
+
+    &lt;<span class="hl-t">div</span> class=<span class="hl-s">"disc"</span>&gt;&lt;<span class="hl-t">span</span>&gt;A&lt;/<span class="hl-t">span</span>&gt;&lt;/<span class="hl-t">div</span>&gt;   <span class="hl-c">&lt;!-- … B through J --&gt;</span>
+  &lt;/<span class="hl-t">div</span>&gt;
+&lt;/<span class="hl-t">div</span>&gt;
+
+&lt;<span class="hl-t">div</span> class=<span class="hl-s">"meter"</span>&gt;                 <span class="hl-c">&lt;!-- fixed above the scrolling content --&gt;</span>
+  &lt;<span class="hl-t">div</span> class=<span class="hl-s">"meter-track"</span>&gt;
+    &lt;<span class="hl-t">div</span> class=<span class="hl-s">"meter-knob"</span>&gt;&lt;<span class="hl-t">span</span> id=<span class="hl-s">"pct"</span>&gt;0%&lt;/<span class="hl-t">span</span>&gt;&lt;/<span class="hl-t">div</span>&gt;
+  &lt;/<span class="hl-t">div</span>&gt;
+&lt;/<span class="hl-t">div</span>&gt;</pre>
+<pre data-lang="css" hidden><span class="hl-c">/* overflow-x is `clip`, never `hidden` — `hidden` would establish a second
+   scroll container and silently kill the ViewTimeline */</span>
+<span class="hl-t">.viewport</span> {
+  overflow-y: auto;
+  overflow-x: clip;
+}
+
+<span class="hl-c">/* the subject, inset one scrollport height at each end of the rail */</span>
+<span class="hl-t">.span</span> {
+  position: absolute;
+  top: 100vh;
+  bottom: 100vh;
+}
+
+<span class="hl-c">/* the effect only writes --p; CSS turns it into the knob's position */</span>
+<span class="hl-t">.meter-knob</span> {
+  top: calc((1 - <span class="hl-k">var</span>(--p)) * (100% - <span class="hl-k">var</span>(--knob-h)));
+}</pre>
+        </div>
+      </div>
+        </div><!-- /.flow -->
+      </div><!-- /.sticky-section -->
+
+      <!-- ═══ Working with scroll presets ═══ -->
+      <h2 id="presets">Working with scroll presets</h2>
+      <p class="body"><span class="ic">@wix/motion-presets</span> ships ready-made scroll effects — every preset whose name ends in <span class="ic">Scroll</span> (<span class="ic">FadeScroll</span>, <span class="ic">ParallaxScroll</span>, <span class="ic">RevealScroll</span>, <span class="ic">GrowScroll</span>, <span class="ic">SlideScroll</span>, <span class="ic">BlurScroll</span>, and more). Use them via <span class="ic">namedEffect</span>, just like any other named effect.</p>
+
+      <h3>Scroll presets require range</h3>
+      <p class="body">Scroll presets have one required option: <b>range</b>, which declares how the animation relates to the element's <b>idle state</b> — its natural, at-rest layout and styling:</p>
+      <ul class="prose-list">
+        <li><b>'in'</b> — the animation <b>ends</b> at the idle state. The element animates <i>into</i> its natural look as it enters.</li>
+        <li><b>'out'</b> — the animation <b>starts</b> from the idle state. The element animates <i>away</i> from its natural look as it exits.</li>
+        <li><b>'continuous'</b> — the animation <b>passes through</b> the idle state, animating from one side, through the natural look, and out the other.</li>
+      </ul>
+      <p class="body">Omit <span class="ic">range</span> and the preset falls back to its own default rather than the one you meant; supply a value outside these three and it is invalid. <span class="ic">@wix/interact-validate</span> flags both cases, and prefers <span class="ic">'continuous'</span> when you are unsure.</p>
+      <p class="body">The same preset produces different behaviour depending on <span class="ic">range</span>. Fading in on entry:</p>
+      <div class="code-solo">
+<pre><span class="hl-c">// inside interactions[] — 'in': fades in as the panel enters, settling at its natural state</span>
+{
+  <span class="hl-k">key</span>: <span class="hl-s">'panel'</span>,
+  <span class="hl-k">trigger</span>: <span class="hl-s">'viewProgress'</span>,
+  <span class="hl-k">effects</span>: [
+    {
+      <span class="hl-k">namedEffect</span>: { <span class="hl-k">type</span>: <span class="hl-s">'FadeScroll'</span>, <span class="hl-k">range</span>: <span class="hl-s">'in'</span> },
+      <span class="hl-k">rangeStart</span>: { <span class="hl-k">name</span>: <span class="hl-s">'entry'</span>, <span class="hl-k">offset</span>: { <span class="hl-k">unit</span>: <span class="hl-s">'percentage'</span>, <span class="hl-k">value</span>: <span class="hl-n">0</span> } },
+      <span class="hl-k">rangeEnd</span>: { <span class="hl-k">name</span>: <span class="hl-s">'entry'</span>, <span class="hl-k">offset</span>: { <span class="hl-k">unit</span>: <span class="hl-s">'percentage'</span>, <span class="hl-k">value</span>: <span class="hl-n">100</span> } },
+      <span class="hl-k">easing</span>: <span class="hl-s">'linear'</span>,
+      <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+    },
+  ],
+}</pre>
+      </div>
+      <p class="body">…versus the same preset fading out on exit:</p>
+      <div class="code-solo">
+<pre><span class="hl-c">// inside interactions[] — 'out': starts at the natural state and fades away as the panel leaves</span>
+{
+  <span class="hl-k">key</span>: <span class="hl-s">'panel'</span>,
+  <span class="hl-k">trigger</span>: <span class="hl-s">'viewProgress'</span>,
+  <span class="hl-k">effects</span>: [
+    {
+      <span class="hl-k">namedEffect</span>: { <span class="hl-k">type</span>: <span class="hl-s">'FadeScroll'</span>, <span class="hl-k">range</span>: <span class="hl-s">'out'</span> },
+      <span class="hl-k">rangeStart</span>: { <span class="hl-k">name</span>: <span class="hl-s">'exit'</span>, <span class="hl-k">offset</span>: { <span class="hl-k">unit</span>: <span class="hl-s">'percentage'</span>, <span class="hl-k">value</span>: <span class="hl-n">0</span> } },
+      <span class="hl-k">rangeEnd</span>: { <span class="hl-k">name</span>: <span class="hl-s">'exit'</span>, <span class="hl-k">offset</span>: { <span class="hl-k">unit</span>: <span class="hl-s">'percentage'</span>, <span class="hl-k">value</span>: <span class="hl-n">100</span> } },
+      <span class="hl-k">easing</span>: <span class="hl-s">'linear'</span>,
+      <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+    },
+  ],
+}</pre>
+      </div>
+      <p class="result"><b>Result:</b> Scrolling the first panel into view fades it up from transparent to its normal appearance, and it then stays put. The second panel is fully visible while it sits in the viewport and only fades away as it scrolls off the top. Same preset, same scroll, opposite halves of the pass.</p>
+      <p class="note-line"><b>Warning:</b> Don't guess a preset's other options — omit anything you aren't sure of and rely on its defaults. See <a href="named-effects.html">named effects</a>.</p>
+
+      <!-- ═══ Sticky lists and position: sticky ═══
+           RENAMED, per the brief: "scrolly telling - change name to sticky lists and position."
+           The rewrite still heads this "Advanced pattern: scrolly-telling with lists and position:
+           sticky"; the designer's 17 Aug call is to lead with the mechanism. The word scrolly-telling stays
+           in the opening, as the thing the pattern produces.
+
+           The rewrite's own worked build for this section is a HORIZONTAL-SCROLL GALLERY — a config,
+           five-card markup and ~40 lines of CSS. It is not carried: the demo here is the spiral, and
+           shipping a detailed build for a gallery the reader cannot see would describe the wrong
+           thing. What survives is the pattern, and the walkthrough below already states it for the
+           demo that IS on screen — the tall rail as the scroll distance and timeline source, the
+           pinned scene, and why `overflow: clip` rather than `hidden`. The `contain` phase the
+           gallery leaned on is documented in the Range names table above. -->
+      <div class="sticky-section">
+        <div class="flow">
+      <h2 id="scrolly">Sticky lists and position: sticky</h2>
+      <p class="body">Scrolly-telling puts the story on the scrollbar. Rather than the page merely revealing content as it moves past, the scroll position itself becomes the timeline of a narrative — copy, imagery, and motion are choreographed to advance exactly as fast as the reader scrolls. Because the reader is in control, the result feels physical and responsive: stop scrolling and the scene holds; scroll back and it plays in reverse. This is where scroll-driven animation is at its most expressive, and it shines brightest when <span class="ic">viewProgress</span> is paired with two companions — <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/position">position: sticky</a>, which pins a scene in place while the surrounding page keeps scrolling, and <a href="what-is-a-list.html">lists</a>, which let a single interaction animate a whole collection of items in sync.</p>
+      <p class="body">The demo beside this text is a worked example: nine circles that stay <b>pinned in the middle of the frame</b> while the scroll walks them through ten designed poses — spiralling outwards, resolving into a single straight row, then scattering again. Stop scrolling and the scene holds exactly where you left it; scroll back and it runs in reverse. It combines three ingredients: a <b>tall rail</b> that provides the scroll distance and acts as the ViewTimeline source, a <b>pinned scene</b> that stays put while that rail scrolls past, and one scroll-driven effect that places every circle from a single progress value.</p>
+      <p class="body">The layout works like this:</p>
+      <ul class="prose-list">
+        <li><b>.viewport</b> — the scroll container, and the ViewTimeline source. It uses <b>overflow: clip</b> (never hidden) on the cross axis, because <span class="ic">hidden</span> would establish a second scroll context and silently kill the timeline.</li>
+        <li><b>.rail</b> — a tall child (here <span class="ic">200vh + 340vh</span>). Its height <i>is</i> the scroll distance.</li>
+        <li><b>.span</b> — the timeline subject, inset <b>one scrollport height at each end</b> of the rail. That inset is what makes the default <span class="ic">cover 0% → 100%</span> line up precisely with <span class="ic">scrollTop 0 → max</span>, which is why the <a href="#caveat">range caveat</a> above never bites here.</li>
+        <li><b>.deck</b> — the scene itself, <span class="ic">position: fixed</span> and dead-centre. Being fixed is what pins it: the rail scrolls underneath while the deck does not move.</li>
+      </ul>
+      <p class="body">A single <b>viewProgress</b> interaction on <span class="ic">.rail</span> drives everything, through one <span class="ic">customEffect</span>. A keyframe effect could not do this job: the circles are interpolated in <b>polar coordinates</b> about the one circle that never moves, so each of them arcs along the designed spiral rather than cutting a straight line between poses. Angles and radii are not CSS properties, so the arithmetic has to happen in JavaScript — which is exactly what <a href="custom-effects.html">custom effects</a> are for.</p>
+      <p class="body">Note that <b>one</b> effect covers all nine circles rather than nine effects covering one each. Every circle's position falls out of the same progress value, so there is nothing to coordinate — the effect simply loops over the set. Reach for <span class="ic">listContainer</span> when each item needs its <i>own</i> trigger; see <a href="what-is-a-list.html">lists</a>.</p>
+      <p class="body">There are deliberately <b>no sequences</b> here: a sequence distributes <i>time-based</i> delay offsets across its effects, which has no meaning on a scroll-scrubbed timeline. On a <span class="ic">viewProgress</span> interaction, coordinate multiple items with <span class="ic">listContainer</span> and ranges rather than with a sequence.</p>
+        </div><!-- /.flow -->
+
+        <!-- The code block is no longer inside .flow, so the sticky square is pinned by
+             `grid-row: 1 / -1` instead of by being beside .flow's last child. Same result —
+             pinned through the whole explanation, released as the code ends — stated once in
+             docs-chapter.css rather than depending on where a tag happens to sit. -->
+
+        <!-- ORDER, AND IT IS NOT THE DESKTOP ORDER. The designer, 23 Aug 2026: "the location of the
+             scrollytelling example on mobile is wrong. it should sit above its code block."
+
+             On one column the demo used to come first, because it was first in the source — so a
+             phone reader met the spiral, then a heading, then five paragraphs, then the code it
+             belongs to. So the source order is now prose -> demo -> code, which IS the phone
+             reading order, and the desktop two-column layout is rebuilt from it by explicit grid
+             placement (docs-chapter.css: .sticky-demo takes column 1-5 and spans every row,
+             .sticky-section > .codeblock takes 5-12). Explicit placement ignores source order,
+             which is what lets one source serve both.
+
+             THE CODE BLOCK IS DELIBERATELY OUTSIDE .flow. It has to be a grid sibling of the demo
+             for either of them to be placed, and nothing styles it through .flow — the only
+             `.flow >` rule in the system is the breadcrumb/h1 one. -->
+        <div class="sticky-demo">
+          <div class="tg-preview" id="vpScrollyPreview">
+            <!-- Full screen · Code · Replay are injected as host chrome by
+                 docs-example-controls.js, so no controls are hand-authored here. -->
+            <iframe class="tg-frame" src="../visual-examples/viewprogress-scrollytelling.html?v=54" data-vx-name="viewProgress"
+                    title="Nine circles spiralling outwards, pinned while the scroll drives them through ten designed poses"
+                    loading="lazy"></iframe>
+          </div>
+        </div>
+
+      <div class="codeblock">
+        <div class="codetabs"><div class="codetabs-track">
+          <button class="codetab active" data-lang="config">Config</button>
+          <button class="codetab" data-lang="effect">Effect</button>
+          <button class="codetab" data-lang="web">Markup</button>
+          <button class="codetab" data-lang="css">CSS</button>
+        </div></div>
+        <div class="codebody">
+<pre data-lang="config"><span class="hl-k">const</span> config = {
+  <span class="hl-k">interactions</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'scrolly-rail'</span>, <span class="hl-c">// the tall rail — the single ViewTimeline source</span>
+      <span class="hl-k">trigger</span>: <span class="hl-s">'viewProgress'</span>,
+      <span class="hl-k">effects</span>: [{ effectId: <span class="hl-s">'disc-spiral'</span> }],
+    },
+  ],
+  <span class="hl-k">effects</span>: {
+    <span class="hl-s">'disc-spiral'</span>: {
+      <span class="hl-c">// `cover` rather than `contain`: the subject is inset one scrollport height</span>
+      <span class="hl-c">// at each end, so cover 0 → 100% already maps onto scrollTop 0 → max.</span>
+      <span class="hl-k">rangeStart</span>: { name: <span class="hl-s">'cover'</span>, offset: { unit: <span class="hl-s">'percentage'</span>, value: <span class="hl-n">0</span> } },
+      <span class="hl-k">rangeEnd</span>:   { name: <span class="hl-s">'cover'</span>, offset: { unit: <span class="hl-s">'percentage'</span>, value: <span class="hl-n">100</span> } },
+      <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+      <span class="hl-c">// one effect places all nine circles — see the Effect tab</span>
+      <span class="hl-k">customEffect</span>: (element, progress) =&gt; draw(progress),
+    },
+  },
+};</pre>
+<pre data-lang="effect" hidden><span class="hl-c">// Ten designed poses, each the nine circles' top-left in design pixels.</span>
+<span class="hl-c">// Circle 0 never moves: it is the origin the others orbit.</span>
+<span class="hl-k">const</span> LAYOUTS = [ <span class="hl-c">/* … ten rows of nine … */</span> ];
+<span class="hl-k">const</span> AX = <span class="hl-n">251.5</span>, AY = <span class="hl-n">223.5</span>;   <span class="hl-c">// circle 0's centre</span>
+<span class="hl-k">const</span> TAU = Math.PI * <span class="hl-n">2</span>;
+<span class="hl-k">const</span> discs = [...document.querySelectorAll(<span class="hl-s">'.disc'</span>)];
+
+<span class="hl-c">// Pre-convert every pose to polar about that origin, unwrapping each angle along the</span>
+<span class="hl-c">// SHORTEST path from the previous pose. Shortest-path is correct here, not merely</span>
+<span class="hl-c">// convenient: the fastest circle advances ~161° per pose, still under half a turn.</span>
+<span class="hl-k">const</span> POLAR = LAYOUTS.map(() =&gt; []);
+<span class="hl-k">for</span> (<span class="hl-k">let</span> c = <span class="hl-n">0</span>; c &lt; <span class="hl-n">9</span>; c++) {
+  <span class="hl-k">let</span> prev = <span class="hl-k">null</span>;
+  LAYOUTS.forEach((pose, n) =&gt; {
+    <span class="hl-k">const</span> [x, y] = pose[c];
+    <span class="hl-k">const</span> dx = x + <span class="hl-n">73.5</span> - AX, dy = y + <span class="hl-n">73.5</span> - AY;
+    <span class="hl-k">const</span> r = Math.hypot(dx, dy);
+    <span class="hl-k">let</span> a = r &lt; <span class="hl-n">0.5</span> ? (prev ? prev.a : Math.PI) : Math.atan2(dy, dx);
+    <span class="hl-k">if</span> (prev) a = prev.a + (((a - prev.a) % TAU) + TAU * <span class="hl-n">1.5</span>) % TAU - Math.PI;
+    POLAR[n][c] = { r, a };
+    prev = POLAR[n][c];
+  });
+}
+
+<span class="hl-c">// Smoothstep across each segment, so every designed pose is a moment of rest the eye</span>
+<span class="hl-c">// can read while the motion between them stays continuous and reversible.</span>
+<span class="hl-k">const</span> smooth = (f) =&gt; f * f * (<span class="hl-n">3</span> - <span class="hl-n">2</span> * f);
+
+<span class="hl-c">// The whole scene is a pure function of progress — nothing here reads scrollTop, which</span>
+<span class="hl-c">// is what makes resize and replay fall out for free.</span>
+<span class="hl-k">function</span> draw(progress) {
+  <span class="hl-k">const</span> t = progress * (LAYOUTS.length - <span class="hl-n">1</span>);
+  <span class="hl-k">const</span> i = Math.min(LAYOUTS.length - <span class="hl-n">2</span>, Math.floor(t));
+  <span class="hl-k">const</span> f = smooth(t - i);
+  discs.forEach((disc, c) =&gt; {
+    <span class="hl-k">const</span> A = POLAR[i][c], B = POLAR[i + <span class="hl-n">1</span>][c];
+    <span class="hl-k">const</span> r = A.r + (B.r - A.r) * f;
+    <span class="hl-k">const</span> a = A.a + (B.a - A.a) * f;      <span class="hl-c">// interpolating the ANGLE is what arcs</span>
+    disc.style.setProperty(<span class="hl-s">'--dx'</span>, (AX + r * Math.cos(a) - <span class="hl-n">73.5</span>) / <span class="hl-n">4.93</span>);
+    disc.style.setProperty(<span class="hl-s">'--dy'</span>, (AY + r * Math.sin(a) - <span class="hl-n">73.5</span>) / <span class="hl-n">4.93</span>);
+  });
+}</pre>
+<pre data-lang="web" hidden><span class="hl-c">&lt;!-- the pinned scene: nine circles, DOM order is their identity --&gt;</span>
+&lt;<span class="hl-t">div</span> class=<span class="hl-s">"deck"</span>&gt;
+  &lt;<span class="hl-t">div</span> class=<span class="hl-s">"disc"</span>&gt;&lt;/<span class="hl-t">div</span>&gt;
+  <span class="hl-c">&lt;!-- … seven more … --&gt;</span>
+  &lt;<span class="hl-t">div</span> class=<span class="hl-s">"disc disc--lead"</span>&gt;&lt;/<span class="hl-t">div</span>&gt;
+&lt;/<span class="hl-t">div</span>&gt;
+
+<span class="hl-c">&lt;!-- the scroll container, above the deck so the wheel reaches it --&gt;</span>
+&lt;<span class="hl-t">div</span> class=<span class="hl-s">"viewport"</span>&gt;
+  &lt;<span class="hl-t">div</span> class=<span class="hl-s">"rail"</span>&gt;
+    &lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"scrolly-rail"</span>&gt;
+      &lt;<span class="hl-t">div</span> class=<span class="hl-s">"span"</span>&gt;&lt;/<span class="hl-t">div</span>&gt;
+    &lt;/<span class="hl-t">interact-element</span>&gt;
+  &lt;/<span class="hl-t">div</span>&gt;
+&lt;/<span class="hl-t">div</span>&gt;</pre>
+<pre data-lang="css" hidden><span class="hl-t">:root</span> { --u: min(<span class="hl-n">1</span>vw, <span class="hl-n">1</span>vh); }  <span class="hl-c">/* 1 unit = 1% of the design's square */</span>
+
+<span class="hl-t">.viewport</span> {              <span class="hl-c">/* the scroll container = the ViewTimeline source */</span>
+  position: fixed;
+  inset: <span class="hl-n">0</span>;
+  overflow-y: auto;
+  overflow-x: clip;         <span class="hl-c">/* NOT hidden — see the ViewTimeline caveat above */</span>
+  <span class="hl-c">/* and NOT overscroll-behavior: contain, or the demo traps the reader's wheel */</span>
+}
+<span class="hl-t">.rail</span> { height: calc(<span class="hl-n">200</span>vh + <span class="hl-n">340</span>vh); }  <span class="hl-c">/* 200vh pays for the two insets below */</span>
+
+<span class="hl-c">/* the timeline subject, inset one scrollport height at each end, so the default</span>
+<span class="hl-c">   cover 0% → 100% lands exactly on scrollTop 0 → max */</span>
+<span class="hl-t">.span</span> { position: absolute; left: <span class="hl-n">0</span>; right: <span class="hl-n">0</span>; top: <span class="hl-n">100</span>vh; bottom: <span class="hl-n">100</span>vh; }
+
+<span class="hl-c">/* the pinned scene — `fixed` is what holds it while the rail scrolls past */</span>
+<span class="hl-t">.deck</span> {
+  position: fixed;
+  top: <span class="hl-n">50</span>%; left: <span class="hl-n">50</span>%;
+  translate: <span class="hl-n">-50</span>% <span class="hl-n">-50</span>%;
+  width: calc(var(--u) * <span class="hl-n">100</span>); height: calc(var(--u) * <span class="hl-n">100</span>);
+  pointer-events: none;     <span class="hl-c">/* let the wheel through to .viewport */</span>
+}
+<span class="hl-t">.disc</span> {
+  position: absolute;
+  width: calc(var(--u) * <span class="hl-n">29.8174</span>);   <span class="hl-c">/* 147 in the design */</span>
+  height: calc(var(--u) * <span class="hl-n">29.8174</span>);
+  border-radius: <span class="hl-n">50</span>%;
+  background: #<span class="hl-n">111</span>;            <span class="hl-c">/* opaque: a circle in front hides the one behind */</span>
+  border: <span class="hl-n">1</span>px solid #ffd882;
+  <span class="hl-c">/* --dx / --dy are written by the scrub; multiplying by --u in CSS means a</span>
+<span class="hl-c">     resize rescales the scene without JavaScript touching it */</span>
+  translate: calc(var(--dx) * var(--u)) calc(var(--dy) * var(--u));
+}
+<span class="hl-t">.disc--lead</span> { background: #ffd882; }   <span class="hl-c">/* the leading circle */</span></pre>
+        </div>
+      </div>
+      </div><!-- /.sticky-section -->
+
+      <!-- footer nav -->
+      <div class="footer-nav">
+        <div class="seealso">
+          <a href="what-is-a-trigger.html">↗ What is a trigger?</a>
+          <a href="pointermove.html">↗ pointerMove</a>
+          <a href="keyframe-effects.html">↗ Time and scrub effects</a>
+          <a href="named-effects.html">↗ Named effects</a>
+          <a href="using-lists.html">↗ Using lists</a>
+        </div>
+        <nav class="chapter-nav">
+          <a class="chnav prev" href="click-hover.html"><span class="arw">←</span> Previous chapter</a>
+          <a class="chnav next" href="pointermove.html">Next chapter <span class="arw">→</span></a>
+        </nav>
+      </div>
+
+      <footer class="pg">@wix/interact · Scroll-driven animations (viewProgress)</footer>
+    </div><!-- /.wrap -->
+  </div><!-- /.doc-shell -->
+
+  <!-- shared chapter behavior: code tabs + sub-nav sliding indicators -->
+  <script src="../design-system/docs/docs-chapter.js?v=54"></script>
+
+  <!-- host chrome for visual-examples/ previews: injects Full screen · Code · Replay over each iframe -->
+  <script src="../design-system/docs/docs-example-controls.js?v=54"></script>
+
+  <!-- left navigation menu. Hrefs are pointed at the current version of each chapter by
+       docs-v2-canonical.js, loaded in <head>. -->
+  <!-- deterministic touch scrolling for nested scrollers (the nav card, and every
+       example iframe). Must load BEFORE docs-nav-v2.js and docs-example-controls.js,
+       which are its two consumers. -->
+  <script src="../design-system/docs/docs-touch-scroll.js?v=54"></script>
+  <script src="../design-system/docs/docs-nav-v2.js?v=54"></script>
+  <script>
+    mountDocsNavV2(document.getElementById('docsNav'), {
+      activeSection: 'triggers',
+      activeChapter: 'viewprogress'
+    });
+  </script>
+
+  <!-- ═══ CHAPTER HEADER — variation A: shrink + sticky ═══════════════════════════════════════
+       One shared rig, one shared height law. Read the header block of docs-chapter-header.js for
+       the contract and for why there is no per-page copy of this any more: there used to be ten,
+       and the one line that drifted (config-object's banner height, which scaled with the article
+       column instead of holding) is exactly the bug that produced this file.
+
+       NOTHING about the motion or the responsive behaviour is chapter-specific. The single
+       editorial choice is #chRelease — the block the square releases top-aligned to, i.e. where
+       the prose takes over from the demo. -->
+  <script src="../design-system/docs/docs-chapter-header.js?v=54"></script>
+  <script>
+    mountChapterHeader({
+      preview: 'chPreview', home: 'chHome', section: 'chSection',
+      runway:  'chRunway',  release: 'chRelease'
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,893 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>pointerMove — smiley mobile — @wix/interact</title>
+  <style>html{background:#111111}</style>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&display=swap" rel="stylesheet" />
+  <!-- shared design system for visual-examples/ — units, dot field, type plate, colour -->
+  <link rel="stylesheet" href="visual-example.css?v=54" />
+  <style>
+    /* ── The smiley mobile ─────────────────────────────────────────────────────────────────────
+       Figma frames "pointer move mobile 1" (1997:88603) and "pointer move mobile 2" (1997:92263),
+       both 493 x 493, are two moments of ONE interaction, the storyboard convention this docs set
+       is drawn in:
+
+         mobile 1   thirteen line-art smileys hanging at rest from a gold bar, each on its own
+                    string, each string a different length. Every face carries its own twist —
+                    they are not upright, and no two neighbours agree.
+         mobile 2   the same rig with ONE smiley pulled aside: its string is no longer vertical, it
+                    hangs off the end of a slanted line, and the face has gone SOLID gold with #111
+                    features. Every other smiley is untouched.
+
+       So this is a hanging mobile — a crib mobile — not a phone. Read together, the two frames say
+       three things:
+
+         swing    a smiley pulled aside stays on its string. The string is rigid and the pivot on
+                  the bar never moves, so the only freedom is an angle: this is a pendulum.
+         twist    the faces are tilted at rest, which means twist is a second, independent freedom.
+                  A disc on a string keeps whatever spin it was left with and untwists slowly.
+         grab     the displaced one is filled solid. That is the held state — the frame is drawn
+                  mid-drag, which is what makes the drag part of the design rather than an extra.
+
+       Thirteen pendulums of thirteen different lengths is the whole reason this reads as organic
+       rather than as an animation: period goes as sqrt(L), so the short strings run at ~1.2s and
+       the long ones at ~2.3s, and one push scatters them permanently out of phase. Nothing here
+       staggers a delay or offsets a keyframe — the drift is the physics.
+
+       Palette measured off both renders: canvas #111111, lattice and every line #FFD882 — exactly
+       the set's tokens (--vx-bg / --vx-gold, and the lattice #FFD882 @ 50% = --vx-dot). This file
+       takes all of that, and the lattice itself, from visual-example.css; see the note below. */
+    /* Colour, the two units, the dot lattice, the type plate, the reset and the page all come from
+       visual-example.css and are never restated here. The frames' palette measured back to the
+       set's tokens exactly — canvas #111 = --vx-bg, every line and fill #FFD882 = --vx-gold, the
+       lattice #FFD882 @ 50% = --vx-dot — so this file drops its own --sm-bg/gold/dot, its own
+       --sm-u (100cqw/493) and its hand-rolled dot field, and takes the .vx-* system instead. Three
+       things changed on the way onto the stylesheet, the same cost the ellipse-stack example paid:
+       the caption is now a .vx-tag plate on the set's anchor (--vx-edge in, .vx-row-1) rather than
+       the frame's own 25 / 29; the lattice is .vx-field, FIXED to the frame on the set's square
+       1.72u0 pitch, so a wide frame fills with dots instead of showing bare panel; and the hairlines
+       are non-scaling (vx-stroke), a flat device px at every scale, where the viewBox unit used to
+       thicken every line as the rig grew. */
+
+    /* The board: the design's own 493 square, dead-centre (.vx-stage), and the SOURCE of the
+       interaction. Locking it to the square is not only layout — it is what lets the script do all
+       its geometry in DESIGN units: pivots, string lengths, disc radii and the pointer all live in
+       the same 493 box, so hitArea 'self' reports progress across THIS square and ×493 lands the
+       pointer in those units with nothing measured in between. K = 1, forced: the rig is drawn
+       edge-to-edge (bar at y 70, the longest string's disc bottom near 416), so there is no headroom
+       to scale into and --vx-u stays equal to --vx-u0; a wide frame simply gains dot field either
+       side while the rig holds its designed square. */
+    .sm-board {
+      width:  calc(var(--vx-u) * 100);
+      height: calc(var(--vx-u) * 100);
+        /* pan-y, NOT none. This board is 100u wide, which on a phone is the full width of the
+           frame and most of its height, so `touch-action: none` here meant a finger dragged
+           anywhere over the example scrolled NOTHING — the reader was trapped and had to find the
+           thin strip of field around it to get past. pan-y hands vertical drags back to the page
+           and keeps horizontal ones driving the effect. The trade is deliberate: on touch a
+           vertical drag no longer moves the pointer, because being able to leave the page beats
+           driving an effect on the axis the page needs. */
+      touch-action: pan-y;
+    }
+
+    /* ── The rig ───────────────────────────────────────────────────────────────────────────────
+       One SVG on the frame's own 493 viewBox, so every number in the script is a number off the
+       design and the drawing needs no unit conversion anywhere.
+
+       The bar: a gold pill from x 107 to 392 at y 70..85, and a #111 hole at its left end. The
+       hole is measured, not invented — at the pill's vertical middle the render has gold at x=107
+       and then twelve dark pixels before the fill resumes, and three rows up the gold does not
+       start until x=120. That is a disc of r≈7 centred at (113.96, 77.5) eating the pill's whole
+       left cap and leaving a one-pixel rim: an eyelet, the thing you hang a mobile from. */
+    .sm-mobile {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      overflow: visible;
+      cursor: grab;
+    }
+    .sm-mobile.is-held { cursor: grabbing; }
+
+    .sm-bar   { fill: var(--vx-gold); }
+    .sm-eyelet { fill: var(--vx-bg); }      /* the hole in the bar, not a face's eye */
+
+    /* The strings. Every disc occludes every string, including strings that are not its own — the
+       render is unambiguous about this: string 3 (x=164) runs behind the disc at (184, 309) and
+       picks up again below it. So the strings are ONE group painted before ALL the discs, rather
+       than each string living with the smiley it carries. That is also why a string needs no gap,
+       mask or z-index of its own: paint order and an opaque disc fill do the whole job.
+
+       stroke-width is in viewBox units, so the hairline is exactly 1px when the tile is at its
+       designed 493 and grows with it from there — the same behaviour as the hairlines in the hover
+       and click sets. */
+    .sm-string { stroke: var(--vx-gold); stroke-width: 1; fill: none; }
+
+    /* Ø42 disc — measured by fitting circles to the render, and all thirteen come back at 42.0 to
+       within the half-pixel the fit resolves. (get_metadata reports these groups between 43.7 and
+       60.1: those numbers are in a scaled parent space that also puts one smiley at x=412, off the
+       right of a 493 frame. For nested groups under a scaled parent the render is the reliable
+       source.)
+
+       The disc is NEVER transparent, and that is measured rather than assumed: inside every ring
+       the render is flat #111 — the lattice does not show through and strings stop dead at the
+       edge. So a lit face is a fill moving between two OPAQUE colours, not a gold alpha coming up.
+       An alpha fade looks identical at the two ends and wrong everywhere in between, because it
+       would leave dots and strings running across the face.
+
+       --lit is per smiley and written by the script: 0 is frame 1's line art, 1 is frame 2's solid
+       gold. The ring stays gold at full strength throughout; at --lit 1 it is invisible only
+       because the fill has caught up with it, which is exactly what this produces.
+
+       There is no second, more saturated yellow to reach for at the top of that range, and this was
+       checked rather than assumed: a colour census of both renders returns exactly one yellow,
+       #FFD882, with no variable bound to any of it. Frame 2's filled disc samples the same
+       (255, 216, 130) as frame 1's hairlines and as the bar. "Fully saturated" here is the gold
+       going solid — the fill catching the ring — not a change of hue. */
+    .sm-ring {
+      fill: color-mix(in srgb, var(--vx-gold) calc(var(--lit, 0) * 100%), var(--vx-bg));
+      stroke: var(--vx-gold);
+      stroke-width: 1.2;
+    }
+
+    /* The features invert as the disc lights: gold on the unlit face, canvas #111 on the lit one.
+       One mix off the same --lit that drives the fill, so the two can never disagree about how lit
+       a face is — at --lit 0.5 the features are half way to #111 exactly as the disc is half way to
+       solid, and the contrast holds at every point in between.
+
+       Geometry is the set's canonical face, scaled from the 79-unit face in the mood slider by
+       21/38.9 (ring centreline to ring centreline). It survives the trip: that face puts the eyes
+       11.66 apart and gives the mouth a 21.05 chord, and measuring the render's own faces back off
+       their tilts gives 11.5 and 21.5. One drawing, thirteen twists. */
+    .sm-face {
+      fill: color-mix(in srgb, var(--vx-bg) calc(var(--lit, 0) * 100%), var(--vx-gold));
+      stroke: color-mix(in srgb, var(--vx-bg) calc(var(--lit, 0) * 100%), var(--vx-gold));
+      stroke-width: 1.2;
+      stroke-linecap: round;                /* the mouth's ends are visibly rounded in the render */
+    }
+    .sm-mouth { fill: none; }
+
+    /* The eyes are filled dots, Ø3 as measured — and they blink at the top of the swing, which is
+       the one thing here that is not in either frame. Both frames draw the eyes open, so this is an
+       addition, kept to the design's own vocabulary: no new shape, no new colour, just the dot
+       closing to the lid line and back.
+
+       Two shapes cross-faded on --lid rather than one shape deformed, because a dot and a closed lid
+       are genuinely different drawings: a dot squashed flat is a 3-wide sliver that thins as it goes
+       and vanishes, where an eyelid holds its weight all the way shut. Cross-fading is safe here in
+       a way it was not for the disc — both shapes are the same colour on an opaque face, so the
+       half-way frame reads as a half-closed eye instead of as something showing through.
+
+       The dot is squashed as well as faded, so the lid reads as coming DOWN over it rather than the
+       two swapping places. transform-box: fill-box puts the scale's origin at the dot's own centre;
+       without it the origin would be the SVG's, and the eyes would slide off the face. */
+    .sm-pupil {
+      stroke: none;
+      transform-box: fill-box;
+      transform-origin: center;
+      transform: scaleY(calc(1 - var(--lid, 0)));
+    }
+    .sm-lid {
+      fill: none;
+      stroke-width: 1.2;
+      stroke-linecap: round;
+      opacity: var(--lid, 0);
+    }
+
+    /* Reduced motion is handled in the script rather than here, because what has to go is not a
+       transition — there are none — but the SWING: the part that keeps moving after the pointer has
+       stopped. See STILL. The rig still answers the pointer and is still draggable, which is the
+       example; it just arrives instead of oscillating. */
+  </style>
+  <!-- IN <head>, AND THAT POSITION IS THE WHOLE POINT. This sets `vx-mobile` on <html>, which the
+       mobile CSS below hangs off. Loaded from <body>, as it was, the browser had already parsed and
+       painted markup under the DESKTOP rules before the class arrived, so the example visibly
+       switched layout a beat after appearing. The designer, 23 Aug 2026: "when opening what is trigger page,
+       the header is loading and i can see th desktop version of this example for a second."
+       Here it runs before the first element of <body> is parsed, so the first paint is already the
+       right layout. It touches only document.documentElement, which exists this early. -->
+  <script src="vx-host.js?v=54"></script>
+</head>
+<body>
+
+  <div class="vx-frame">
+    <div class="vx-panel">
+      <div class="vx-field"></div>
+
+      <!-- The SOURCE is the board (first child → interact-element). hitArea 'self' reports pointer
+           progress across this 493 square; the customEffect targets the SVG via `selector`, a
+           descendant, so the source's own box never moves out from under the pointer. -->
+      <interact-element data-interact-key="sm-mobile">
+        <div class="vx-stage sm-board" data-vx-object>
+          <!-- viewBox is the frame, 1:1, so script and stylesheet share one coordinate system.
+               The two groups are the paint order described above: every string, then every disc. -->
+          <svg class="sm-mobile" viewBox="0 0 493 493" aria-hidden="true">
+            <rect class="sm-bar" x="107" y="70" width="285" height="15" rx="7.5" />
+            <circle class="sm-eyelet" cx="113.96" cy="77.5" r="6.98" />
+            <g class="sm-strings"></g>
+            <g class="sm-discs"></g>
+          </svg>
+        </div>
+      </interact-element>
+
+      <!-- Chrome last, so the plate paints over the rig. -->
+      <span class="vx-tag vx-tag--left vx-row-1">POINTER MOVE</span>
+    </div>
+  </div>
+
+
+  <!-- Shown ONLY when the SITE is in its phone layout. vx-host.js reads the HOST page's width
+       and sets `vx-mobile` on <html>, because this iframe's own width is the DEMO's and cannot
+       tell a desktop chapter header from a phone frame — the two ranges overlap. The shared
+       message plate is .vx-hint in visual-example.css, the same one the viewEnter header uses
+       for "Scroll to see behaviour".
+
+       IT IS THE SAME PLATE AND THE SAME WORDS AS THE TWO HOVER EXAMPLES, on purpose. The designer, 23 Aug
+       2026: "i dont want the pointermove examples to work on mobile. lets give them the same
+       treatment as hover, with the same message." It read "Drag across the board to see behaviour"
+       for three days, while the interaction was ungated and a drag genuinely drove it — that was
+       measured, not guessed, and it is recorded in the config below so nobody removes the gate
+       thinking they have found a bug. The gate is a decision about what the example should teach,
+       and the message has to match the decision rather than the capability.
+
+       The composition stays fully visible behind it, resting on a complete drawing. -->
+  <p class="vx-hint vx-hint--mobile">This trigger type is not supported on mobile</p>
+
+  <!-- @wix/interact — one pointerMove interaction sweeps the whole rig ------------------------->
+  <script type="module">
+    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.5.2/web';
+    import * as presets from 'https://esm.sh/@wix/motion-presets';
+    Interact.registerEffects(presets);   // required before a pointerMove customEffect can run
+
+    const board   = document.querySelector('.sm-board');   // the 493 square: interaction source + drag surface
+    const svg     = document.querySelector('.sm-mobile');
+    const strings = document.querySelector('.sm-strings');
+    const discs   = document.querySelector('.sm-discs');
+
+    // ── The rig, measured ────────────────────────────────────────────────────────────────────
+    // Thirteen entries: [pivot x, rod length, resting twist].
+    //
+    //   pivot x   read straight off frame 1's string vectors. Spacing averages 20.92 but is not
+    //             uniform to the pixel — 20.00 at the tightest, 21.99 at the loosest — so these are
+    //             the drawn positions rather than a computed comb.
+    //   rod       pivot to disc CENTRE. The pivot is the bar's underside, y=85, where the render
+    //             has every string starting; the centres come from the circle fit. Lengths run
+    //             85.5 to 310, which is the 3.6x spread in period that scatters the rig.
+    //   twist     the face's own rotation at rest, recovered by scoring the canonical face's eye
+    //             and mouth positions against the render at every whole degree. Several repeat
+    //             (16 four times, 138 four times) — the designer duplicated groups — and the near
+    //             misses, 22 against 16 and 144 against 138, are those duplicates nudged.
+    const RIG = [
+      [122.00, 157.0,  144],
+      [143.20, 236.0,   16],
+      [164.00, 300.5,  138],
+      [184.18, 224.0,   16],
+      [205.99, 236.5,   22],
+      [227.00, 287.0,   16],
+      [247.00, 187.5,  -42],
+      [267.00, 310.0,   16],
+      [288.00, 269.5,  138],
+      [308.01, 175.5,  138],
+      [330.00, 155.5,  -86],
+      [351.03, 269.5,  138],
+      [373.00,  85.5,  -42]
+    ];
+
+    const PIVOT_Y = 85;      // the bar's underside
+    const R       = 21;      // disc radius — the ring's centreline
+    const VIEW    = 493;     // the frame, and the unit of every number in this script
+
+    // ── Pace ────────────────────────────────────────────────────────────────────────────────
+    // G is gravity in design units/s^2, and it is the only thing setting the rig's tempo: a
+    // pendulum's period is 2*pi*sqrt(L/G), so one number gives all thirteen. At 2400 the shortest
+    // rod (85.5) runs at 1.19s and the longest (310) at 2.26s — near enough two octaves apart that
+    // a single sweep leaves them visibly out of phase for a good ten seconds.
+    //
+    // SWING_TAU is air: the rod's angular velocity decays by 1/e every 2400ms. A real mobile keeps
+    // going for a surprisingly long time and that patience is most of what makes it read as a
+    // physical object rather than an animation, so this is deliberately long.
+    //
+    // The twist is a genuinely separate freedom from the swing — frame 1 proves it exists by drawing
+    // thirteen faces at thirteen angles while every string hangs straight — so it gets its own state,
+    // its own drive and its own damping. SPIN_LAG is how quickly the spin rate answers a change in
+    // speed: long enough that a face keeps turning for a moment after its string has settled, which
+    // is the disc's inertia, and short enough that a shove turns it at once.
+    //
+    // SPIN is the rotation about the disc's OWN axis, and it is the second thing a mobile does that
+    // nothing about a pendulum predicts: a hanging disc that is travelling turns as it goes. So the
+    // face's spin RATE follows its own speed — SPIN deg/s per unit/s of travel — rather than being a
+    // pose it springs back to. At 0.45 a disc crossing at 250 units/s turns about 105 deg/s, so it
+    // comes round most of a half turn per swing: plainly rotating, still readable as a face.
+    //
+    // Which WAY it turns is p.dir, seeded alternating so neighbours counter-rotate and flipped by any
+    // off-centre pointer impulse big enough to mean it (see push()). Speed alone cannot decide this —
+    // |w| has no sign — and taking the sign of w instead would reverse the spin at the end of every
+    // arc, which is a wobble rather than a rotation, and is what this used to do.
+    //
+    // SPIN_SPEED and UNWIND_TAU return a stopped face to its drawn twist, and do it modulo a whole
+    // turn: a disc that has come round two and a bit times unwinds the remaining bit rather than
+    // rewinding everything it did. So the rig always settles back to frame 1 exactly, however long it
+    // has been spinning, and never visibly hunts for it.
+    //
+    // KICK is the sweep. The impulse is applied per unit of pointer PATH, not per pointer event
+    // (see push()), so it has to be read against a path length: a straight sweep through a disc
+    // counts about REACH*sqrt(pi) ≈ 46 units of travel after falloff, which at KICK 6 hands a
+    // 200-long rod about 1.4 rad/s, or a 23 degree swing. Brisker sweeps give more, a slow drift
+    // gives almost nothing, and that proportionality is the point: the rig answers how you move
+    // through it, not merely that you did.
+    //
+    // TWIST_KICK is the same sweep's off-centre component — the lever arm from the disc's centre to
+    // where the pointer actually passed, crossed into the direction it was going. Brush a face
+    // across its middle and it swings; clip its edge and it spins.
+    const G          = 2400;
+    const SWING_TAU  = 2400;
+    const SPIN        = 0.45;   // deg/s of own-axis rotation per unit/s the disc is travelling
+    const SPIN_LAG    = 260;    // ms for the spin rate to answer a change of speed
+    const SPIN_SPEED  = 60;     // travel, units/s, below which a face starts unwinding to its pose
+    const UNWIND_TAU  = 900;    // ms constant of that unwind
+    const SPIN_FLIP   = 6;      // deg/s of off-centre impulse that re-decides which way it turns
+    const REACH      = 26;      // Gaussian sigma, in design units, on distance to the pointer path
+    const KICK       = 6.0;
+    const TWIST_KICK = 40;
+    const GRAB_LAG   = 70;      // ms for a held disc to close on the finger
+    const OMEGA_MAX  = 8;       // rad/s ceiling on release, so a flick cannot launch the rig
+    const SWING_MAX  = 2.36;    // 135 degrees — a held disc stops short of going over the bar
+    const LIT_ANGLE  = 0.42;    // swing amplitude, in rad (24 deg), at which a face fills solid
+    const LIT_RISE   = 40;      // light arrives on the frame it is earned...
+    const LIT_FALL   = 320;     // ...and drains slower, so a settling swing reads as cooling off
+
+    // The blink is an EVENT, and the event is contact: the pointer crossed this face. One blink per
+    // touch, fired on the way in, so brushing a hand through the rig sets faces blinking as it
+    // reaches them. See push(), which already knows the distance from every disc to the pointer's
+    // path and so can answer this for nothing.
+    //
+    // Nothing about the swing triggers it. Two earlier versions did and both were wrong in the same
+    // way: mapping the lid off |a| leaves the eyes shut most of every period, because a face swinging
+    // to 1.5x LIT_ANGLE spends about three quarters of its time above any fixed fraction of that; and
+    // firing at the turning point makes the rig blink at itself long after anyone has stopped
+    // touching it. A blink is a response to being touched, so it is triggered by being touched.
+    // 260ms rather than the 180 this started at, and shaped rather than a plain sine. A sine reaches
+    // full closure for exactly one instant, so at eye scale — a Ø3 dot on a Ø42 face — the blink read
+    // as a flicker you were not quite sure you saw. The shape below snaps the lid down over the first
+    // third, HOLDS it shut for a quarter of the blink, then opens more slowly than it closed, which is
+    // both what an eyelid does and what gives the reader a frame to actually register.
+    const BLINK_MS   = 260;
+    const BLINK_SHUT = 0.35;    // fraction of the blink spent closing
+    const BLINK_HOLD = 0.60;    // ...and the point it starts opening again
+
+    // STILL. Reduced motion keeps the whole interaction — sweep, drag, twist, light — and drops
+    // only the oscillation, by collapsing both time constants to a fraction of a swing. The rig
+    // then goes where the pointer puts it and stops there. Nothing withheld, nothing left moving.
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    const tau   = () => (still.matches ? { swing: 90, spin: 60 } : { swing: SWING_TAU, spin: SPIN_LAG });
+
+    // ── Build ───────────────────────────────────────────────────────────────────────────────
+    // Written from RIG rather than typed out, because RIG *is* the design: thirteen near-identical
+    // blocks in markup would put the measured numbers in two places and let them disagree.
+    //
+    // Each smiley is drawn twice into the DOM — once as a string, once as a disc — because of the
+    // paint order above. Both halves carry the SAME rod transform, so a pivot and an angle are all
+    // that connect them: translate to the pivot, rotate by the swing, and the string is a fixed
+    // line down the rod while the disc is a fixed step down it. Expressing the rod as a transform
+    // rather than as endpoints is what keeps the per-frame work to one attribute each and puts the
+    // string's angle beyond the reach of a rounding disagreement.
+    //
+    // The face is drawn UPRIGHT in the disc's own frame and the twist is applied as a rotation on
+    // top. Drawing it upright is what lets the twist be a single number all the way through, with
+    // no baked-in offset to add back.
+    // Each eye is a pair — the dot and the lid that closes over it — wrapped in a group translated
+    // to the eye's measured position, so both shapes are stated once about their own centre and the
+    // blink needs no per-eye arithmetic anywhere.
+    const EYE = (cx) =>
+      '<g transform="translate(' + cx + ',-2.11)">' +
+        '<circle class="sm-pupil" r="1.5"/>' +
+        '<line class="sm-lid vx-stroke" x1="-2.4" x2="2.4"/>' +
+      '</g>';
+
+    const FACE =
+      '<circle class="sm-ring vx-stroke" r="' + R + '"/>' +
+      '<g class="sm-face">' +
+        '<path class="sm-mouth vx-stroke" d="M-10.53 1.89A14.25 14.25 0 0 0 10.53 1.89"/>' +
+        EYE(-5.83) + EYE(5.83) +
+      '</g>';
+
+    strings.innerHTML = RIG.map(([x, L]) =>
+      '<g transform="translate(' + x + ',' + PIVOT_Y + ')">' +
+        // to the disc's TOP, not its centre: the rest is behind an opaque fill either way, and
+        // stopping short keeps the hairline out from under the ring's own antialiasing
+        '<line class="sm-string vx-stroke" y2="' + (L - R) + '"/>' +
+      '</g>'
+    ).join('');
+
+    discs.innerHTML = RIG.map(([x, L, twist]) =>
+      '<g transform="translate(' + x + ',' + PIVOT_Y + ')">' +
+        '<g transform="translate(0,' + L + ') rotate(' + twist + ')">' + FACE + '</g>' +
+      '</g>'
+    ).join('');
+
+    // ── State ───────────────────────────────────────────────────────────────────────────────
+    // One record per smiley. `a` is the rod's angle from straight down in radians, positive to the
+    // right; `w` its angular velocity. `t` is the face's twist in DEGREES — it is a linear spring,
+    // so its units are free, and degrees is what the transform wants. `lit` is 0..1.
+    //
+    // The two DOM nodes each smiley owns are held here rather than queried per frame, and so is
+    // the resting twist: the loop touches these thirteen times a frame and has no business in the
+    // document while it does.
+    const parts = RIG.map(([x, L, twist], i) => ({
+      x, L, rest: twist,
+      a: 0, w: 0, t: twist, tw: 0, lit: 0,
+      dir: i % 2 ? 1 : -1,     // which way this face spins, so neighbours counter-rotate. See SPIN.
+      blink: 0, lid: 0,        // ms left in the current blink, and the lid position it resolves to
+      touch: false,            // was the pointer inside this face on the last sample? See push().
+      px: x, py: PIVOT_Y + L,
+      rod:  strings.children[i],
+      hang: discs.children[i],
+      face: discs.children[i].firstElementChild,
+      held: false
+    }));
+
+    // A disc's centre, in design units. Cheap, exact at every display size, and the reason none of
+    // this needs a layout read: the board is ratio-locked, so design units never go stale.
+    const centre = (p) => ({ x: p.x + p.L * Math.sin(p.a), y: PIVOT_Y + p.L * Math.cos(p.a) });
+
+    const paint = () => {
+      for (const p of parts) {
+        const rod = 'translate(' + p.x + ',' + PIVOT_Y + ') rotate(' + (p.a * 180 / Math.PI).toFixed(3) + ')';
+        p.rod.setAttribute('transform', rod);
+        p.hang.setAttribute('transform', rod);
+        p.face.setAttribute('transform', 'translate(0,' + p.L + ') rotate(' + p.t.toFixed(2) + ')');
+        p.face.style.setProperty('--lit', p.lit.toFixed(4));
+        p.face.style.setProperty('--lid', p.lid.toFixed(4));
+      }
+    };
+
+    // ── The push ────────────────────────────────────────────────────────────────────────────
+    // Called with a segment of the pointer's path: where it was, where it now is. Every impulse
+    // below is proportional to that segment's LENGTH, not to the fact that an event fired, which is
+    // what makes the rig answer the same to a slow mouse reporting 30 samples and a fast one
+    // reporting 300 over the same stroke. pointerMove can fire several times in a painted frame or
+    // not at all; neither should change how hard the mobile gets hit.
+    //
+    // Long segments are split before they get here (see sweep()): the falloff is measured to the
+    // segment as a whole, so a single 200-unit jump through a disc would count all 200 units at
+    // full strength instead of only the part that passed nearby. Sub-stepping at 8 units keeps the
+    // sum a path integral rather than a function of how choppy the input was.
+    const push = (x0, y0, x1, y1) => {
+      const sx = x1 - x0, sy = y1 - y0;
+      const len2 = sx * sx + sy * sy;
+      if (!len2) return;
+
+      for (const p of parts) {
+        const c = centre(p);
+
+        // closest point on the segment to the disc's centre, and the distance to it
+        let u = ((c.x - x0) * sx + (c.y - y0) * sy) / len2;
+        u = u < 0 ? 0 : u > 1 ? 1 : u;
+        const hx = x0 + sx * u, hy = y0 + sy * u;
+        const d = Math.hypot(c.x - hx, c.y - hy);
+
+        // Contact, and the blink that answers it. `inside` is the pointer actually over the face
+        // rather than merely near it, so it is the disc's own radius and not REACH. Fired on the
+        // TRANSITION in, which is what makes it one blink per touch: a pointer resting on a face has
+        // already blinked it, and a pointer sweeping through the rig blinks each face as it arrives.
+        const inside = d <= R;
+        if (inside && !p.touch && p.blink <= 0) p.blink = BLINK_MS;
+        p.touch = inside;
+
+        if (p.held) continue;               // the finger already owns this one; see pointerdown
+
+        // Gaussian rather than linear: a linear falloff still moves the far end of the bar a
+        // little, which reads as the whole rig sliding instead of as a hand passing through part
+        // of it. At the disc's own edge this is 0.52; two diameters out it is 0.07.
+        const near = Math.exp(-(d / REACH) * (d / REACH));
+        if (near < 0.002) continue;
+
+        // Swing: only the component of the sweep along the disc's direction of travel can move it.
+        // The rod is rigid, so a push straight down it does nothing — which is why a vertical
+        // stroke through a hanging smiley barely disturbs it and a horizontal one sends it off.
+        const tx = Math.cos(p.a), ty = -Math.sin(p.a);   // tangent, at 90 degrees to the rod
+        p.w += KICK * ((sx * tx + sy * ty) / p.L) * near;
+
+        // Twist: the lever arm from the centre to where the pointer passed, crossed into where it
+        // was going. Positive cross is clockwise with y down, which is also the sign `rotate` wants.
+        const ox = hx - c.x, oy = hy - c.y;
+        const torque = TWIST_KICK * ((ox * sy - oy * sx) / (R * R)) * near;
+        p.tw += torque;
+        // A clear off-centre hit also re-decides which way this face spins from here on. Thresholded,
+        // because a stroke straight through the middle produces a torque of near enough zero and its
+        // sign is then noise — letting that flip p.dir would make the spin direction chatter.
+        if (Math.abs(torque) > SPIN_FLIP) p.dir = torque > 0 ? 1 : -1;
+      }
+    };
+
+    // ── The loop ────────────────────────────────────────────────────────────────────────────
+    // Runs only while something is still moving, and stops itself once the rig has settled. An
+    // always-on rAF here would be ambient motion nobody asked for, and would keep a docs iframe
+    // painting for as long as the page was open.
+    //
+    // The integration is sub-stepped at 20ms. The shortest rod has a natural frequency of 5.3
+    // rad/s, and a plain Euler step is only well behaved while w0*dt stays small — one dropped
+    // frame at 64ms would put it at 0.34 and let the short strings gain energy they were never
+    // given. Sub-stepping also means a 30Hz display and a 120Hz display see the same physics
+    // instead of the same number of steps.
+    let raf = 0, last = 0;
+
+    const frame = (now) => {
+      raf = 0;
+      const dt = last ? Math.min(64, now - last) : 16.7;   // a hidden tab can hand back a huge dt
+      last = now;
+
+      const T = tau();
+      const steps = Math.max(1, Math.ceil(dt / 20));
+      const ms = dt / steps;                                // sub-step, in ms
+      const h = ms / 1000;                                  // sub-step, in seconds
+      const dSwing  = Math.exp(-ms / T.swing);
+      const dSpin   = 1 - Math.exp(-ms / T.spin);
+      const dUnwind = 1 - Math.exp(-ms / UNWIND_TAU);
+      const dGrab   = 1 - Math.exp(-ms / GRAB_LAG);
+
+      for (let s = 0; s < steps; s++) {
+        for (const p of parts) {
+          let acc;
+
+          if (p.held) {
+            // A held disc is not integrated, it is DRIVEN: the pointer states an angle and the rod
+            // closes on it. Closing over GRAB_LAG rather than snapping is what gives the drag its
+            // weight — the disc trails the finger by a few degrees, the way something on a string
+            // does — and it also means the velocity below is a real measurement of how fast the
+            // disc is actually travelling, which is exactly what it must carry into the swing when
+            // the finger lets go.
+            const before = p.a;
+            const want = Math.atan2(p.px - p.x, p.py - PIVOT_Y);
+            const target = Math.max(-SWING_MAX, Math.min(SWING_MAX, want));
+            p.a += (target - p.a) * dGrab;
+            const w = (p.a - before) / h;
+            p.w = Math.max(-OMEGA_MAX, Math.min(OMEGA_MAX, w));
+            acc = 0;                                        // no rod acceleration to couple in
+          } else {
+            // Pendulum, in full: sin, not the small-angle approximation. The rig is meant to be
+            // draggable up to 135 degrees, and past about 30 the two stop agreeing — a linearised
+            // pendulum keeps the same period however far you pull it, which is precisely the
+            // giveaway that would make this read as an animation.
+            acc = -(G / p.L) * Math.sin(p.a);
+            p.w = p.w * dSwing + acc * h;
+            p.a += p.w * h;
+          }
+
+          // ── Spin, about the disc's own axis ────────────────────────────────────────────────
+          // The rate the face WANTS is proportional to how fast it is travelling, in the direction
+          // p.dir says. So a moving smiley turns and a still one does not, which is the whole of the
+          // brief; and because the drive reads |w| rather than w, the rotation carries straight
+          // through the bottom of each arc instead of reversing with it.
+          //
+          // Eased toward rather than assigned, so the disc has inertia: it keeps turning for a
+          // moment after the string has stopped, and a kick from push() lands as a spike on top of
+          // p.tw that then relaxes back to whatever the current speed sustains.
+          const speed = Math.abs(p.w) * p.L;                  // the disc's own travel, units/s
+          p.tw += (SPIN * speed * p.dir - p.tw) * dSpin;
+          p.t += p.tw * h;
+
+          // And once it is barely travelling, it settles onto its drawn twist — modulo a whole turn,
+          // so a face that has come round three times unwinds the leftover fraction rather than
+          // rewinding all three. Frame 1 is the rest pose, and this is what guarantees the rig lands
+          // back on it exactly, however far it has spun.
+          const home = p.rest + 360 * Math.round((p.t - p.rest) / 360);
+          p.t += (home - p.t) * (1 - Math.min(1, speed / SPIN_SPEED)) * dUnwind;
+
+          // ── Light ─────────────────────────────────────────────────────────────────────────
+          // Read off the swing's AMPLITUDE: frame 2 draws its lit smiley at the far end of its
+          // travel, pulled aside and momentarily going nowhere, so the fill answers how far this
+          // face has been thrown and reaches solid at LIT_ANGLE.
+          //
+          // Amplitude, not the live angle, and this is the third attempt at that distinction. |a|
+          // passes through zero at the bottom of every arc, so lighting it directly drains the gold
+          // and brings it back twice a period — the fill flashes, and flashing is the eyes' job. A
+          // decaying peak-follower was closer but still rippled, because it sags between one turning
+          // point and the next.
+          //
+          // So take the amplitude from the pendulum's ENERGY, which is the honest way to ask "how
+          // big is this swing" and has no ripple in it at all: energy is constant over an arc and
+          // only falls as damping removes it. Equating the energy here with the energy at a turning
+          // point, where all of it is potential, gives cos A = cos a - L*w^2/2G, and A is exactly the
+          // angle this face will reach. Zero state, one line, and it is dead smooth through the
+          // bottom of the swing.
+          //
+          // Speed would have been wrong twice over: brightest at the bottom, where the design draws
+          // nothing, and it would never light the one moment frame 2 actually chose.
+          //
+          // A grab still pins this at 1 regardless of angle. Frame 2 is a drag, and it is drawn solid
+          // at only 5.7 degrees off vertical, so the held state is stated rather than earned.
+          //
+          // #FFD882 is the whole palette here: both frames contain exactly one yellow, and "solid"
+          // is that same gold as a fill instead of a hairline. See .sm-ring.
+          const amp = Math.acos(Math.max(-1, Math.min(1,
+                        Math.cos(p.a) - p.L * p.w * p.w / (2 * G))));
+          const lit = p.held ? 1 : Math.min(1, amp / LIT_ANGLE);
+          p.lit += (lit - p.lit) * (1 - Math.exp(-ms / (lit > p.lit ? LIT_RISE : LIT_FALL)));
+
+          // The blink itself: down, held shut, then back up over BLINK_MS. Fired by contact, in
+          // push(). Both ramps are quarter sines, so the lid arrives at full closure and at full open
+          // with no corner at either end, and the hold in the middle is what makes it legible.
+          if (p.blink > 0) p.blink = Math.max(0, p.blink - ms);
+          if (p.blink <= 0) p.lid = 0;
+          else {
+            const q = 1 - p.blink / BLINK_MS;
+            p.lid = q < BLINK_SHUT ? Math.sin((q / BLINK_SHUT) * Math.PI / 2)
+                  : q < BLINK_HOLD ? 1
+                  : Math.sin(((1 - q) / (1 - BLINK_HOLD)) * Math.PI / 2);
+          }
+        }
+      }
+
+      paint();
+
+      // Settled: nothing swinging, nothing spinning, every face back on its drawn angle and dark,
+      // and nothing held. All of it, or the loop keeps running.
+      //
+      // The twist is compared MODULO a turn, because a face that has spun is at its drawn angle plus
+      // some whole number of revolutions and that is the same drawing. Comparing raw would leave this
+      // loop running forever after any real spin, repainting a rig that had visibly stopped.
+      const turn = (x) => Math.abs(((x % 360) + 540) % 360 - 180);
+      const done = parts.every((p) => !p.held
+        && Math.abs(p.w) < 0.002 && Math.abs(p.a) < 0.0005
+        && Math.abs(p.tw) < 0.05 && turn(p.t - p.rest) < 0.05
+        && p.lit < 0.002 && p.blink <= 0);
+      if (done) {
+        for (const p of parts) { p.w = 0; p.a = 0; p.tw = 0; p.t = p.rest; p.lit = 0; p.blink = 0; p.lid = 0; p.touch = false; }
+        paint();                                            // land exactly on frame 1
+        last = 0;
+        return;
+      }
+      raf = requestAnimationFrame(frame);
+    };
+
+    const run = () => { if (!raf) raf = requestAnimationFrame(frame); };
+
+    // ── The interaction ─────────────────────────────────────────────────────────────────────
+    // One interaction, one customEffect. pointerMove reports progress.x / progress.y as 0..1 of the
+    // hit area, which `hitArea: 'self'` makes the board — so multiplying by 493 lands the pointer
+    // in the same design units as every pivot and every rod, with nothing measured in between.
+    //
+    // The callback does the push here rather than recording a position for the loop to read,
+    // because an impulse is a path integral: consecutive samples ARE the path, and a loop that only
+    // ever saw the newest one would quietly discard however much of the stroke happened between two
+    // frames. Physics stays in the loop; the pointer's path stays with the pointer.
+    const ptr = { x: 0, y: 0, on: false };
+
+    // Contact is remembered per face so a blink fires once per touch, which means it has to be
+    // forgotten when the pointer goes away — otherwise a face the pointer happened to be resting on
+    // when it left the board would never blink again on the way back in.
+    const forget = () => { for (const p of parts) p.touch = false; };
+    const STEP = 8;                          // sub-step, in design units. See push().
+
+    const sweep = (x, y) => {
+      if (!ptr.on) { ptr.x = x; ptr.y = y; ptr.on = true; return; }   // arriving is not a stroke
+
+      const dx = x - ptr.x, dy = y - ptr.y;
+      const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / STEP));
+      for (let i = 0; i < n; i++) {
+        push(ptr.x + dx * i / n, ptr.y + dy * i / n,
+             ptr.x + dx * (i + 1) / n, ptr.y + dy * (i + 1) / n);
+      }
+      ptr.x = x; ptr.y = y;
+      run();
+    };
+
+    const config = {
+      // GATED OFF ON TOUCH, AND THAT IS A DESIGN DECISION RATHER THAN A CAPABILITY LIMIT — do not
+      // "fix" it by removing this. The library binds plain `pointermove`, which a touch drag DOES
+      // emit: driven over CDP on an emulated phone, a drag walked this composition across both axes
+      // to the same coordinates a mouse reaches. So it could work, and the designer's call is that it should
+      // not — pointerMove reads a pointer roaming a field, and a finger that must be pressed down to
+      // be anywhere is a different gesture teaching a different thing.
+      //
+      // The designer, 23 Aug 2026: "i dont want the pointermove examples to work on mobile. lets give them
+      // the same treatment as hover, with the same message." Same predicate as the two hover
+      // examples, same .vx-hint--mobile plate, so a phone reader gets one consistent answer.
+      conditions: {
+        'has-pointer': { type: 'media', predicate: '(hover: hover)' },
+      },
+      interactions: [
+        {
+          key: 'sm-mobile',
+          trigger: 'pointerMove',
+          conditions: ['has-pointer'],
+          params: { hitArea: 'self' },       // 'self' = the board, so progress.x/y are 0..1 of it
+          effects: [
+            {
+              selector: '.sm-mobile', fill: 'both',
+              customEffect: (_el, progress) => {
+                if (!progress || progress.active === false) { ptr.on = false; forget(); return; }
+                sweep(progress.x * VIEW, progress.y * VIEW);
+              }
+            }
+          ]
+        }
+      ]
+    };
+
+    const style = document.createElement('style');
+    /* A SECOND, INDEPENDENT GUARD ON THE SAME SIGNAL THE MESSAGE USES — belt and braces, and the
+       braces exist because the belt can lie. The `conditions` block above rests this example via
+       `(hover: hover)`, which is a claim about the DEVICE, while the "not supported on mobile" plate
+       appears via `vx-mobile`, which is the HOST PAGE's width. visual-example.css used to describe
+       that divergence as deliberate; in practice it is the one way this can go wrong on a real
+       phone, because a device that reports `hover: hover` — some Android browsers, a tablet with a
+       stylus, iPadOS in places — would show the plate and still animate. The designer has now asked twice
+       for these to rest, so the two are welded together: whichever signal says "phone", nothing is
+       created.
+
+       `Interact.create` is what is skipped, not the config or any generate() call, so the at-rest
+       paint and the pre-rendered rules are untouched — the composition still renders exactly as it
+       does with a mouse, it simply has no listeners bound. */
+    const REST_ON_MOBILE = document.documentElement.classList.contains('vx-mobile')
+                        || !matchMedia('(hover: hover)').matches;
+    style.textContent = generate(config, /* useFirstChild: web / interact-element */ true);
+    document.head.appendChild(style);
+    if (!REST_ON_MOBILE) Interact.create(config);
+
+    // The web component stamps tabindex="0" on itself, which would leave the board focusable and
+    // sitting as document.activeElement after a click. Nothing here answers a key, so take it back
+    // off. Verified in this set not to affect pointer handling.
+    const untab = () => {
+      for (const el of document.querySelectorAll('interact-element[tabindex]')) el.removeAttribute('tabindex');
+    };
+    untab();
+
+    paint();
+
+    // ── The drag ────────────────────────────────────────────────────────────────────────────
+    // Frame 2 draws a smiley pulled aside and lit, which is a grab — and a grab is a press, a move
+    // and a release. pointerMove is a position channel; it has no down or up, so this part is
+    // native pointer events rather than a second interaction. Pointer events, not mouse events, so
+    // one path serves the trackpad, the mouse and a finger: the frames are a mobile you can push
+    // around, and on a touch screen pushing it around IS the interaction.
+    //
+    // RECT. This is the one place that needs a layout read. A native event arrives in client px, and
+    // getting it into the design units everything else uses takes the board's box. Read on press and
+    // on resize rather than per move: the layout cannot change between two moves of the same drag,
+    // and 60 forced layouts a second to learn a number that did not change is 60 too many.
+    let rect = board.getBoundingClientRect();
+    const measure = () => { rect = board.getBoundingClientRect(); };
+    new ResizeObserver(measure).observe(board);
+
+    const toDesign = (e) => ({
+      x: (e.clientX - rect.left) / rect.width * VIEW,
+      y: (e.clientY - rect.top) / rect.height * VIEW
+    });
+
+    let grabbed = null;
+
+    // Nearest disc whose face is actually under the point. Nearest rather than first, because at
+    // rest four of the thirteen overlap a neighbour and the reader means the one they aimed at.
+    const pick = (x, y) => {
+      let best = null, bd = R;
+      for (const p of parts) {
+        const c = centre(p);
+        const d = Math.hypot(c.x - x, c.y - y);
+        if (d <= bd) { bd = d; best = p; }
+      }
+      return best;
+    };
+
+    board.addEventListener('pointerdown', (e) => {
+      measure();
+      const at = toDesign(e);
+      const p = pick(at.x, at.y);
+      if (!p) return;                        // pressed the canvas, not a face — leave it to sweep()
+
+      grabbed = p;
+      p.held = true;
+      p.px = at.x; p.py = at.y;
+      p.w = 0;
+      p.blink = BLINK_MS;                     // a press is a touch, so it blinks
+      p.touch = true;
+
+      // A held disc comes to the front. Four pairs overlap at rest and more will while the rig is
+      // moving, and something being dragged reading as behind something it is passing is the kind
+      // of wrongness that is hard to name and impossible to unsee. Reordering the group is the
+      // whole of it: SVG has no z-index, and here that is a simplification rather than a limit.
+      discs.appendChild(p.hang);
+
+      svg.classList.add('is-held');
+      // Capture, so the drag survives the pointer leaving the board — or the window. Without it a
+      // smiley pulled off the right edge would be dropped mid-air by a pointerup nobody heard.
+      if (e.pointerId != null && board.setPointerCapture) board.setPointerCapture(e.pointerId);
+      e.preventDefault();
+      run();
+    });
+
+    board.addEventListener('pointermove', (e) => {
+      if (!grabbed) return;                  // otherwise this is pointerMove's business, not ours
+      const at = toDesign(e);
+      grabbed.px = at.x; grabbed.py = at.y;
+      run();
+    });
+
+    const release = () => {
+      if (!grabbed) return;
+      // The rod keeps the velocity it had while held, so letting go mid-pull throws the smiley and
+      // letting go at rest simply hands it back to gravity. Nothing needs to be transferred: the
+      // drag was integrating a real angular velocity all along, which is why it was worth closing
+      // on the finger over GRAB_LAG instead of snapping to it.
+      grabbed.held = false;
+      grabbed = null;
+      svg.classList.remove('is-held');
+      run();
+    };
+    board.addEventListener('pointerup', release);
+    board.addEventListener('pointercancel', release);
+    board.addEventListener('lostpointercapture', release);
+
+    // pointerMove reports active: false when the pointer leaves the hit area, but a pointer that
+    // leaves the WINDOW outright — out of the top of the tab, or of the iframe this is embedded in
+    // — can exit without ever crossing the board's edge. Both are the same intent: nobody is
+    // pointing at the rig. It keeps swinging either way, because a mobile does; what stops is the
+    // pushing, and the next arrival starts a fresh stroke rather than a jump from wherever the
+    // pointer was last seen.
+    document.addEventListener('mouseleave', () => { ptr.on = false; forget(); });
+    window.addEventListener('blur', () => { ptr.on = false; forget(); release(); });
+
+    // ── Replay ──────────────────────────────────────────────────────────────────────────────
+    // The chapter's Replay button, for a demo that otherwise only exists under a live pointer — a
+    // thumbnail, or anyone reading the page without one.
+    //
+    // It drives push() through the same sub-stepped path the pointer does rather than animating
+    // anything itself, so the sweep gets the identical impulses, falloff and settling and cannot
+    // drift out of agreement with the real thing. The path is a hand drawn across the rig at the
+    // height of the crowded middle, dipping as it goes so it catches the long strings on the way
+    // through and the short ones on the way out.
+    //
+    // Under reduced motion there is nothing to replay: with the swing collapsed a scripted sweep is
+    // just thirteen discs stepping sideways and back, so the button returns the rig to rest instead.
+    let brush = 0;
+    const replay = () => {
+      cancelAnimationFrame(brush);
+      release();
+
+      if (still.matches) {
+        for (const p of parts) { p.w = 0; p.a = 0; p.tw = 0; p.t = p.rest; p.lit = 0; p.blink = 0; p.lid = 0; p.touch = false; }
+        paint();
+        return;
+      }
+
+      const DUR = 1500, start = performance.now();
+      ptr.on = false;
+      const step = (now) => {
+        const q = Math.min(1, (now - start) / DUR);
+        // ease-in-out across, so the hand starts and finishes at rest and the rig is disturbed
+        // progressively rather than struck
+        const e = q < 0.5 ? 2 * q * q : 1 - 2 * (1 - q) * (1 - q);
+        sweep(90 + e * 320, 250 + 90 * Math.sin(e * Math.PI));
+        if (q < 1) brush = requestAnimationFrame(step);
+        else ptr.on = false;                 // hand lifted; the rig carries on by itself
+      };
+      brush = requestAnimationFrame(step);
+    };
+
+    window.addEventListener('message', (e) => {
+      if ((e.data || {}).type === 'replay') replay();
+    });
+
+    // ── Keeping the rig alive across the ways a page can be interrupted ──────────────────────
+    // The loop is deliberately not the only thing keeping state true, because rAF only runs while
+    // the page is producing frames. Switch tabs, minimise, or scroll the iframe out of view
+    // mid-swing and the loop stops with the rig part way through a stroke; come back and it must
+    // not be stuck there. Each of these re-arms it.
+    addEventListener('pageshow', (e) => {
+      if (e.persisted) last = 0;             // restored, not re-run: the old timestamp means nothing
+      untab();                               // the component can re-stamp tabindex on a restored tree
+      measure();
+      run();
+    });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = 0; run(); } });
+    // Last line of defence, and the one that cannot miss: the rig only has to be right by the time
+    // anyone is looking at it. Capture phase, so this lands before the library's own handler.
+    board.addEventListener('pointerover', () => { measure(); run(); }, { capture: true, passive: true });
+    // A change of motion preference changes the pace mid-flight; pick it up without a reload.
+    still.addEventListener('change', () => { last = 0; run(); });
+  </script>
+</body>
+</html>

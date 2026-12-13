@@ -1,0 +1,712 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- version routing: chapters-v2/ is the current documentation. This must be the first
+       script on the page — it redirects a stale chapters/ page to its v2 twin and points
+       the sidebar at the current version of every chapter. -->
+  <script src="../design-system/docs/docs-v2-canonical.js?v=54"></script>
+  <title>What are effects? — @wix/interact docs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
+  <!-- shared design system: tokens → nav → chapter styles → v2 additions (order matters) -->
+  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=54" />
+</head>
+<body>
+
+  <div class="doc-shell">
+    <aside class="doc-sidebar"><div id="docsNav"></div></aside>
+
+    <div class="wrap has-prev">
+      <!-- chapter sub-nav -->
+      <div class="subnav">
+        <a class="nav-prev" href="animationend.html"><span class="arw">←</span> Previous chapter</a>
+        <div class="pillbar">
+          <div class="pill-track">
+            <a class="pill active" href="#overview">Overview</a>
+            <a class="pill" href="#classify">Two axes</a>
+            <a class="pill" href="#time">Time</a>
+            <a class="pill" href="#scrub">Scrub</a>
+            <a class="pill" href="#state">State</a>
+            <a class="pill" href="#reference">Reference</a>
+          </div>
+        </div>
+        <a class="pill-next" href="named-effects.html">Next chapter <span class="arw">→</span></a>
+      </div>
+
+      <!-- No visual example on this chapter. Nothing has been designed for the Effects section in
+           the new visual-examples/ system (all five chapters read "not started" in the brief), and
+           the legacy examples/ embeds are not carried into v2. The code blocks are the content
+           until an example is built; when one lands, this page takes the morph-header rig the way
+           viewenter/viewprogress/pointermove do. -->
+
+      <!-- title -->
+      <div id="overview" class="breadcrumb">Effects <span>›</span> <b>What are effects?</b></div>
+      <h1>What are effects?</h1>
+
+      <p class="lead">An effect is the visual change an interaction produces — what actually animates, and how. Every interaction connects a trigger to one or more effects; the trigger decides the <i>when</i>, the effect decides the <i>what</i>.</p>
+
+      <!-- ═══ Two ways to classify ═══ -->
+      <h2 id="classify">Two ways to classify an effect</h2>
+      <p class="body">Effects vary along two independent axes. Keep them separate in your head — they answer different questions.</p>
+
+      <h3>1. What drives the effect (its timing model)</h3>
+      <div class="ptable">
+        <table>
+          <thead><tr><th class="p-name">Kind</th><th>Driven by</th><th class="p-desc">Used with triggers</th></tr></thead>
+          <tbody>
+            <tr>
+              <td class="p-name"><b>time&nbsp;effect</b></td>
+              <td data-label="Driven by">A fixed duration — it plays from start to finish.</td>
+              <td class="p-desc" data-label="Used with triggers"><span class="ic">hover</span>, <span class="ic">click</span>, <span class="ic">interest</span>, <span class="ic">activate</span>, <span class="ic">viewEnter</span>, <span class="ic">animationEnd</span></td>
+            </tr>
+            <tr>
+              <td class="p-name"><b>scrub&nbsp;effect</b></td>
+              <td data-label="Driven by">Continuous progress, from scroll position or pointer movement.</td>
+              <td class="p-desc" data-label="Used with triggers"><span class="ic">viewProgress</span>, <span class="ic">pointerMove</span></td>
+            </tr>
+            <tr>
+              <td class="p-name"><b>state&nbsp;effect</b></td>
+              <td data-label="Driven by">A CSS state toggle, transitioned over time.</td>
+              <td class="p-desc" data-label="Used with triggers"><span class="ic">hover</span>, <span class="ic">click</span>, <span class="ic">interest</span>, <span class="ic">activate</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="body"><span class="ic">viewProgress</span> and <span class="ic">pointerMove</span> are the <b>continuous triggers</b>; everything else is an <b>event trigger</b>.</p>
+      <p class="note-line"><b>Note:</b> <span class="ic">hover</span>, <span class="ic">click</span>, <span class="ic">interest</span> and <span class="ic">activate</span> can drive <b>either</b> a time effect or a state effect — you choose by which fields you set (see <span class="ic">triggerType</span> vs <span class="ic">stateAction</span> below). Scrub effects are the only kind bound to specific triggers. <span class="ic">interest</span> and <span class="ic">activate</span> are the accessibility-upgraded forms of <span class="ic">hover</span> and <span class="ic">click</span> (focus as well as pointer, keyboard Enter/Space as well as click); they take the same effects.</p>
+
+      <h3>2. How you describe the change (its payload)</h3>
+      <p class="body">Every effect carries <b>exactly one</b>:</p>
+      <ul class="prose-list">
+        <li><b>namedEffect</b> — a ready-made named effect from <span class="ic">@wix/motion-presets</span> (e.g. <span class="ic">FadeIn</span>, <span class="ic">Pulse</span>, <span class="ic">ParallaxScroll</span>). Tuned and GPU-friendly. See <a href="named-effects.html">named effects</a>.</li>
+        <li><b>keyframeEffect</b> — your own WAAPI keyframes (<span class="ic">{ name, keyframes }</span>).</li>
+        <li><b>customEffect</b> — an imperative callback run every frame; for things CSS can't express (canvas, SVG attributes, text).</li>
+        <li><b>transition</b> / <b>transitionProperties</b> — CSS style toggles; these <i>are</i> what makes an effect a state effect.</li>
+      </ul>
+      <p class="body">Time and scrub effects animate using <span class="ic">@wix/motion</span> under the hood and can pull in presets from <span class="ic">@wix/motion-presets</span>. State effects use plain CSS transitions.</p>
+
+      <!-- ═══ Common fields ═══ -->
+      <h2 id="common">Common fields</h2>
+      <p class="body">These fields apply to any effect:</p>
+      <div class="code-solo">
+<pre>{
+  <span class="hl-c">// target element key; omit to target the source element</span>
+  <span class="hl-k">key</span>?: <span class="hl-t">string</span>;
+  <span class="hl-c">// reference an entry in the top-level effects registry (EffectRef)</span>
+  <span class="hl-k">effectId</span>?: <span class="hl-t">string</span>;
+  <span class="hl-c">// ids from the conditions map; all must pass or the effect is skipped</span>
+  <span class="hl-k">conditions</span>?: <span class="hl-t">string</span>[];
+  <span class="hl-c">// CSS selector to refine the target to a child element</span>
+  <span class="hl-k">selector</span>?: <span class="hl-t">string</span>;
+  <span class="hl-c">// CSS selector for a list container (stagger across its children)</span>
+  <span class="hl-k">listContainer</span>?: <span class="hl-t">string</span>;
+  <span class="hl-c">// filter which children of listContainer are targeted</span>
+  <span class="hl-k">listItemSelector</span>?: <span class="hl-t">string</span>;
+  <span class="hl-c">// animation effects only</span>
+  <span class="hl-k">composite</span>?: <span class="hl-s">'replace'</span> | <span class="hl-s">'add'</span> | <span class="hl-s">'accumulate'</span>;
+  <span class="hl-k">fill</span>?: <span class="hl-s">'none'</span> | <span class="hl-s">'forwards'</span> | <span class="hl-s">'backwards'</span> | <span class="hl-s">'both'</span>;
+}</pre>
+      </div>
+      <p class="body"><span class="ic">composite</span> and <span class="ic">fill</span> apply to <b>animation</b> effects (time and scrub), not to state effects.</p>
+
+      <h3>fill guidance</h3>
+      <ul class="prose-list">
+        <li><b>'both'</b> — for scroll-driven (<span class="ic">viewProgress</span>), pointer-driven (<span class="ic">pointerMove</span>), and any toggling effect (<span class="ic">triggerType</span> of <span class="ic">alternate</span>, <span class="ic">repeat</span>, or <span class="ic">state</span>). Keeps the effect applied while finished and prevents it from being garbage-collected.</li>
+        <li><b>'backwards'</b> — for one-shot entrances (<span class="ic">triggerType: 'once'</span>) when the element's own resting CSS already matches the final keyframe.</li>
+      </ul>
+
+      <h3>composite</h3>
+      <p class="body">Controls how this effect combines with other animations on the same property: <span class="ic">'replace'</span> (the default) overrides the value beneath it, while <span class="ic">'add'</span> and <span class="ic">'accumulate'</span> stack onto it. It maps to the CSS <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/animation-composition">animation-composition</a> property — see <a href="multi-interaction.html">multi-interaction compositions</a> for the full treatment.</p>
+
+      <!-- ═══ Time effects ═══ -->
+      <h2 id="time">Time effects</h2>
+      <p class="body">Play over a fixed duration. Used with <span class="ic">hover</span>, <span class="ic">click</span>, <span class="ic">interest</span>, <span class="ic">activate</span>, <span class="ic">viewEnter</span>, and <span class="ic">animationEnd</span>.</p>
+      <div class="code-solo">
+<pre>{
+  <span class="hl-k">duration</span>: <span class="hl-t">number</span>;     <span class="hl-c">// REQUIRED, ms</span>
+  <span class="hl-c">// CSS easing or a named easing from @wix/motion; default 'linear'</span>
+  <span class="hl-k">easing</span>?: <span class="hl-t">string</span>;
+  <span class="hl-k">delay</span>?: <span class="hl-t">number</span>;       <span class="hl-c">// ms; default 0</span>
+  <span class="hl-k">iterations</span>?: <span class="hl-t">number</span>;  <span class="hl-c">// default 1; Infinity for a perpetual loop</span>
+  <span class="hl-c">// default false — reverse direction every other iteration (within one playback)</span>
+  <span class="hl-k">alternate</span>?: <span class="hl-t">boolean</span>;
+  <span class="hl-k">reversed</span>?: <span class="hl-t">boolean</span>;   <span class="hl-c">// default false — start in the finished state</span>
+  <span class="hl-k">fill</span>?: <span class="hl-s">'none'</span> | <span class="hl-s">'forwards'</span> | <span class="hl-s">'backwards'</span> | <span class="hl-s">'both'</span>;  <span class="hl-c">// default 'none'</span>
+  <span class="hl-k">composite</span>?: <span class="hl-s">'replace'</span> | <span class="hl-s">'add'</span> | <span class="hl-s">'accumulate'</span>;       <span class="hl-c">// default 'replace'</span>
+  <span class="hl-k">triggerType</span>?: <span class="hl-s">'once'</span> | <span class="hl-s">'repeat'</span> | <span class="hl-s">'alternate'</span> | <span class="hl-s">'state'</span>;
+  <span class="hl-c">// + exactly one payload (namedEffect | keyframeEffect | customEffect)</span>
+}</pre>
+      </div>
+
+      <div class="note-wrap">
+        <div class="note note--warning">
+          <div class="note-head">
+            <svg class="note-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.1732 12.3C1.06603 12.1144 1.06603 11.8856 1.17321 11.7L6.3268 2.77372C6.43397 2.58808 6.63205 2.47372 6.84641 2.47372H17.1536C17.3679 2.47372 17.566 2.58808 17.6732 2.77372L22.8268 11.7C22.934 11.8856 22.934 12.1144 22.8268 12.3L17.6732 21.2263C17.566 21.4119 17.3679 21.5263 17.1536 21.5263H6.84641C6.63205 21.5263 6.43397 21.4119 6.32679 21.2263L1.1732 12.3Z"/><path d="M12 8L12 12"/><path d="M12 16.01L12.01 15.9989"/></svg>
+            <span class="lbl">WARNING</span>
+          </div>
+          <p><span class="ic">iterations: 0</span> is treated as <span class="ic">Infinity</span>, not as "don't play". If you want a perpetual loop, write <span class="ic">Infinity</span> and mean it; if you want the effect skipped, remove it or gate it with a condition.</p>
+        </div>
+      </div>
+
+      <h3>triggerType — playback behaviour</h3>
+      <p class="body"><span class="ic">triggerType</span> decides what repeated firings of the trigger mean. It defaults to <span class="ic">'alternate'</span> for <span class="ic">hover</span>, <span class="ic">click</span>, <span class="ic">interest</span> and <span class="ic">activate</span>, and to <span class="ic">'once'</span> for <span class="ic">viewEnter</span> and <span class="ic">animationEnd</span>.</p>
+      <div class="ptable">
+        <table>
+          <thead><tr><th class="p-name">triggerType</th><th>hover / interest</th><th>click / activate</th><th>viewEnter</th></tr></thead>
+          <tbody>
+            <tr>
+              <td class="p-name"><code class="t">'alternate'</code></td>
+              <td data-label="hover / interest">Plays forward on enter, in reverse on leave.</td>
+              <td data-label="click / activate">First click plays; every further click reverses direction.</td>
+              <td data-label="viewEnter">Plays forward on entry, in reverse on exit.</td>
+            </tr>
+            <tr>
+              <td class="p-name"><code class="t">'repeat'</code></td>
+              <td data-label="hover / interest">Restarts from the beginning on enter; cancels on leave.</td>
+              <td data-label="click / activate">Restarts from the beginning.</td>
+              <td data-label="viewEnter">Restarts on each entry; resets once the element is fully out of view.</td>
+            </tr>
+            <tr>
+              <td class="p-name"><code class="t">'once'</code></td>
+              <td data-label="hover / interest">Plays once per input method.</td>
+              <td data-label="click / activate">Plays once per input method.</td>
+              <td data-label="viewEnter">Plays once; the trigger is then removed.</td>
+            </tr>
+            <tr>
+              <td class="p-name"><code class="t">'state'</code></td>
+              <td data-label="hover / interest">Plays or resumes on enter (unless finished); pauses on leave, keeping its progress.</td>
+              <td data-label="click / activate">Plays or toggles play/pause while the animation is unfinished.</td>
+              <td data-label="viewEnter">Plays or resumes on entry; pauses once fully out of view, keeping its progress.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="body">For details of each trigger's behaviour, see <a href="click-hover.html">click and hover</a> and <a href="viewenter.html">entrance animations</a>.</p>
+
+      <div class="note-wrap">
+        <div class="note note--warning">
+          <div class="note-head">
+            <svg class="note-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.1732 12.3C1.06603 12.1144 1.06603 11.8856 1.17321 11.7L6.3268 2.77372C6.43397 2.58808 6.63205 2.47372 6.84641 2.47372H17.1536C17.3679 2.47372 17.566 2.58808 17.6732 2.77372L22.8268 11.7C22.934 11.8856 22.934 12.1144 22.8268 12.3L17.6732 21.2263C17.566 21.4119 17.3679 21.5263 17.1536 21.5263H6.84641C6.63205 21.5263 6.43397 21.4119 6.32679 21.2263L1.1732 12.3Z"/><path d="M12 8L12 12"/><path d="M12 16.01L12.01 15.9989"/></svg>
+            <span class="lbl">WARNING</span>
+          </div>
+          <p>For <span class="ic">viewEnter</span>, <span class="ic">repeat</span> / <span class="ic">alternate</span> / <span class="ic">state</span> require <b>separate</b> source and target elements. Animating the observed element itself can make it leave and re-enter the viewport and re-trigger. Same source and target is safe only with <span class="ic">once</span>.</p>
+        </div>
+      </div>
+
+      <!-- ═══ Scrub effects ═══ -->
+      <h2 id="scrub">Scrub effects</h2>
+      <p class="body">Driven continuously by progress rather than time. Used with <span class="ic">viewProgress</span> (scroll) and <span class="ic">pointerMove</span>.</p>
+      <div class="code-solo">
+<pre>{
+  <span class="hl-k">rangeStart</span>?: <span class="hl-t">RangeOffset</span>; <span class="hl-c">// REQUIRED for viewProgress</span>
+  <span class="hl-k">rangeEnd</span>?: <span class="hl-t">RangeOffset</span>;   <span class="hl-c">// REQUIRED for viewProgress</span>
+  <span class="hl-c">// default 'linear', which is what you usually want for scroll</span>
+  <span class="hl-k">easing</span>?: <span class="hl-t">string</span>;
+  <span class="hl-c">// default 1; do not use Infinity on a scrub effect</span>
+  <span class="hl-k">iterations</span>?: <span class="hl-t">number</span>;
+  <span class="hl-c">// default false — reverse direction every other iteration</span>
+  <span class="hl-k">alternate</span>?: <span class="hl-t">boolean</span>;
+  <span class="hl-c">// default false — start from the finished state</span>
+  <span class="hl-k">reversed</span>?: <span class="hl-t">boolean</span>;
+  <span class="hl-c">// default 'none'; usually 'both'</span>
+  <span class="hl-k">fill</span>?: <span class="hl-s">'none'</span> | <span class="hl-s">'forwards'</span> | <span class="hl-s">'backwards'</span> | <span class="hl-s">'both'</span>;
+  <span class="hl-c">// default 'replace'</span>
+  <span class="hl-k">composite</span>?: <span class="hl-s">'replace'</span> | <span class="hl-s">'add'</span> | <span class="hl-s">'accumulate'</span>;
+  <span class="hl-c">// pointerMove: 0.5 progress = target center; default false</span>
+  <span class="hl-k">centeredToTarget</span>?: <span class="hl-t">boolean</span>;
+  <span class="hl-c">// ms, smoothing on progress jumps (pointerMove inertia)</span>
+  <span class="hl-k">transitionDuration</span>?: <span class="hl-t">number</span>;
+  <span class="hl-c">// ms, delay on that smoothing (pointerMove)</span>
+  <span class="hl-k">transitionDelay</span>?: <span class="hl-t">number</span>;
+  <span class="hl-k">transitionEasing</span>?: <span class="hl-s">'linear'</span> | <span class="hl-s">'hardBackOut'</span> | <span class="hl-s">'easeOut'</span> | <span class="hl-s">'elastic'</span> | <span class="hl-s">'bounce'</span>;
+  <span class="hl-c">// + exactly one payload</span>
+}</pre>
+      </div>
+      <p class="body">A scrub effect has no <span class="ic">duration</span> or <span class="ic">delay</span> — progress comes from the timeline, not the clock. <span class="ic">RangeOffset</span> mirrors the CSS <span class="ic">animation-range</span> model:</p>
+      <div class="code-solo">
+<pre><span class="hl-k">type</span> <span class="hl-t">RangeOffset</span> = {
+  <span class="hl-k">name</span>?: <span class="hl-s">'entry'</span> | <span class="hl-s">'exit'</span> | <span class="hl-s">'contain'</span> | <span class="hl-s">'cover'</span> | <span class="hl-s">'entry-crossing'</span> | <span class="hl-s">'exit-crossing'</span>;
+  <span class="hl-k">offset</span>?: {
+    <span class="hl-k">value</span>: <span class="hl-t">number</span>;
+    <span class="hl-k">unit</span>: <span class="hl-s">'percentage'</span> | <span class="hl-s">'px'</span> | <span class="hl-s">'em'</span> | <span class="hl-s">'rem'</span> | <span class="hl-s">'vh'</span> | <span class="hl-s">'vw'</span> | <span class="hl-s">'vmin'</span> | <span class="hl-s">'vmax'</span>;
+  };
+};</pre>
+      </div>
+
+      <h3>Example: parallax on a hero background</h3>
+      <div class="code-solo">
+<pre><span class="hl-c">// inside interactions[]</span>
+{
+  <span class="hl-k">key</span>: <span class="hl-s">'hero-bg'</span>,
+  <span class="hl-k">trigger</span>: <span class="hl-s">'viewProgress'</span>,
+  <span class="hl-k">effects</span>: [
+    {
+      <span class="hl-k">keyframeEffect</span>: {
+        <span class="hl-k">name</span>: <span class="hl-s">'parallax'</span>,
+        <span class="hl-k">keyframes</span>: [{ transform: <span class="hl-s">'translateY(-40px)'</span> }, { transform: <span class="hl-s">'translateY(40px)'</span> }],
+      },
+      <span class="hl-k">rangeStart</span>: { name: <span class="hl-s">'cover'</span>, offset: { unit: <span class="hl-s">'percentage'</span>, value: <span class="hl-n">0</span> } },
+      <span class="hl-k">rangeEnd</span>: { name: <span class="hl-s">'cover'</span>, offset: { unit: <span class="hl-s">'percentage'</span>, value: <span class="hl-n">100</span> } },
+      <span class="hl-k">easing</span>: <span class="hl-s">'linear'</span>,
+      <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+    },
+  ],
+}</pre>
+      </div>
+      <p class="result"><b>Result:</b> The hero background drifts from 40px above its resting position to 40px below it, exactly in step with the section's travel across the viewport — scroll back up and it rewinds.</p>
+
+      <div class="note-wrap">
+        <div class="note note--warning">
+          <div class="note-head">
+            <svg class="note-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.1732 12.3C1.06603 12.1144 1.06603 11.8856 1.17321 11.7L6.3268 2.77372C6.43397 2.58808 6.63205 2.47372 6.84641 2.47372H17.1536C17.3679 2.47372 17.566 2.58808 17.6732 2.77372L22.8268 11.7C22.934 11.8856 22.934 12.1144 22.8268 12.3L17.6732 21.2263C17.566 21.4119 17.3679 21.5263 17.1536 21.5263H6.84641C6.63205 21.5263 6.43397 21.4119 6.32679 21.2263L1.1732 12.3Z"/><path d="M12 8L12 12"/><path d="M12 16.01L12.01 15.9989"/></svg>
+            <span class="lbl">WARNING</span>
+          </div>
+          <p><span class="ic">overflow: hidden</span> on any ancestor between the source and its scroll container silently breaks <span class="ic">viewProgress</span> — it establishes a new scroll container that the timeline does not expect. Use <span class="ic">overflow: clip</span> instead. See <a href="viewprogress.html">scroll-driven animations</a>.</p>
+        </div>
+      </div>
+
+      <!-- ═══ State effects ═══ -->
+      <h2 id="state">State effects</h2>
+      <p class="body">State effects — also called transition effects, after the <span class="ic">transition</span> field — toggle CSS styles instead of running keyframes. Used with <span class="ic">hover</span>, <span class="ic">click</span>, <span class="ic">interest</span> and <span class="ic">activate</span>.</p>
+      <p class="body">Use <span class="ic">transition</span> when all properties share timing; use <span class="ic">transitionProperties</span> when each property needs its own duration, delay, or easing. Control behaviour with <b>stateAction</b>.</p>
+      <div class="code-solo">
+<pre>{
+  <span class="hl-k">key</span>?: <span class="hl-t">string</span>;
+  <span class="hl-k">stateAction</span>?: <span class="hl-s">'toggle'</span> | <span class="hl-s">'add'</span> | <span class="hl-s">'remove'</span> | <span class="hl-s">'clear'</span>; <span class="hl-c">// default 'toggle'</span>
+  <span class="hl-k">transition</span>?: {
+    <span class="hl-c">// optional in the type, required in practice — see below</span>
+    <span class="hl-k">duration</span>?: <span class="hl-t">number</span>;
+    <span class="hl-k">delay</span>?: <span class="hl-t">number</span>;
+    <span class="hl-k">easing</span>?: <span class="hl-t">string</span>;
+    <span class="hl-k">styleProperties</span>: { name: <span class="hl-t">string</span>; value: <span class="hl-t">string</span> }[];
+  };
+  <span class="hl-c">// OR</span>
+  <span class="hl-k">transitionProperties</span>?: {
+    <span class="hl-k">name</span>: <span class="hl-t">string</span>;
+    <span class="hl-k">value</span>: <span class="hl-t">string</span>;
+    <span class="hl-c">// same: an entry with no duration produces no transition</span>
+    <span class="hl-k">duration</span>?: <span class="hl-t">number</span>;
+    <span class="hl-k">delay</span>?: <span class="hl-t">number</span>;
+    <span class="hl-k">easing</span>?: <span class="hl-t">string</span>;
+  }[];
+}</pre>
+      </div>
+
+      <div class="note-wrap">
+        <div class="note note--warning">
+          <div class="note-head">
+            <svg class="note-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.1732 12.3C1.06603 12.1144 1.06603 11.8856 1.17321 11.7L6.3268 2.77372C6.43397 2.58808 6.63205 2.47372 6.84641 2.47372H17.1536C17.3679 2.47372 17.566 2.58808 17.6732 2.77372L22.8268 11.7C22.934 11.8856 22.934 12.1144 22.8268 12.3L17.6732 21.2263C17.566 21.4119 17.3679 21.5263 17.1536 21.5263H6.84641C6.63205 21.5263 6.43397 21.4119 6.32679 21.2263L1.1732 12.3Z"/><path d="M12 8L12 12"/><path d="M12 16.01L12.01 15.9989"/></svg>
+            <span class="lbl">WARNING</span>
+          </div>
+          <p>Set one or the other. If both are present, <span class="ic">transition</span> wins and <span class="ic">transitionProperties</span> is ignored.</p>
+        </div>
+      </div>
+
+      <div class="note-wrap">
+        <div class="note note--warning">
+          <div class="note-head">
+            <svg class="note-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.1732 12.3C1.06603 12.1144 1.06603 11.8856 1.17321 11.7L6.3268 2.77372C6.43397 2.58808 6.63205 2.47372 6.84641 2.47372H17.1536C17.3679 2.47372 17.566 2.58808 17.6732 2.77372L22.8268 11.7C22.934 11.8856 22.934 12.1144 22.8268 12.3L17.6732 21.2263C17.566 21.4119 17.3679 21.5263 17.1536 21.5263H6.84641C6.63205 21.5263 6.43397 21.4119 6.32679 21.2263L1.1732 12.3Z"/><path d="M12 8L12 12"/><path d="M12 16.01L12.01 15.9989"/></svg>
+            <span class="lbl">WARNING</span>
+          </div>
+          <p><span class="ic">duration</span> is optional in the type, but required in practice — without it the state change is applied with no transition. The styles still land; they just land instantly. With <span class="ic">transitionProperties</span>, each entry needs its own <span class="ic">duration</span>, and entries without one are dropped.</p>
+        </div>
+      </div>
+
+      <div class="ptable">
+        <table>
+          <thead><tr><th class="p-name">stateAction</th><th>hover</th><th class="p-desc">click</th></tr></thead>
+          <tbody>
+            <tr><td class="p-name"><code class="t">'toggle'</code> <i>(default)</i></td><td data-label="hover">Add state on enter, remove on leave.</td><td class="p-desc" data-label="click">Toggle per click.</td></tr>
+            <tr><td class="p-name"><code class="t">'add'</code></td><td data-label="hover">Add on enter; leave does not remove.</td><td class="p-desc" data-label="click">Add on click.</td></tr>
+            <tr><td class="p-name"><code class="t">'remove'</code></td><td data-label="hover">Remove on enter.</td><td class="p-desc" data-label="click">Remove on click.</td></tr>
+            <tr><td class="p-name"><code class="t">'clear'</code></td><td data-label="hover">Reset all states on enter.</td><td class="p-desc" data-label="click">Reset all states.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Property names</h3>
+      <p class="body">State-effect property names end up in CSS, so write them as standard <b>kebab-case</b> CSS properties (<span class="ic">background-color</span>, <span class="ic">border-radius</span>). camelCase (<span class="ic">backgroundColor</span>) is accepted too — Interact normalises either form. <span class="ic">keyframeEffect</span> keyframes are the mirror image: <b>camelCase</b> is idiomatic there (it is what WAAPI uses), and kebab-case is likewise accepted.</p>
+      <p class="body">CSS custom properties (<span class="ic">--*</span>) are the exception on both surfaces: they are used verbatim and are case-sensitive, so <span class="ic">--accent-color</span> and <span class="ic">--accentColor</span> are two different properties.</p>
+      <p class="note-line"><b>Note:</b> The two surfaces have opposite idiomatic forms — kebab-case for state effects, camelCase for <span class="ic">keyframeEffect</span> keyframes — and both accept either. Nothing breaks if you pick the other one. <a href="click-hover.html">Click and hover</a> holds the reference state-effect example.</p>
+      <div class="code-solo">
+<pre><span class="hl-c">// inside interactions[]</span>
+{
+  <span class="hl-k">key</span>: <span class="hl-s">'menu-button'</span>,
+  <span class="hl-k">trigger</span>: <span class="hl-s">'click'</span>,
+  <span class="hl-k">effects</span>: [
+    {
+      <span class="hl-k">transition</span>: {
+        <span class="hl-k">duration</span>: <span class="hl-n">200</span>,
+        <span class="hl-k">easing</span>: <span class="hl-s">'ease-out'</span>,
+        <span class="hl-k">styleProperties</span>: [
+          { name: <span class="hl-s">'background-color'</span>, value: <span class="hl-s">'#2563eb'</span> },
+          { name: <span class="hl-s">'color'</span>, value: <span class="hl-s">'#ffffff'</span> },
+        ],
+      },
+    },
+  ],
+}</pre>
+      </div>
+      <p class="result"><b>Result:</b> Clicking the button eases it to blue with white text over 200 ms; clicking again eases it back to its stylesheet look.</p>
+
+      <!-- ═══ Keyframe property names ═══ -->
+      <h2 id="keyframes">Keyframe property names and reserved keys</h2>
+      <p class="body"><span class="ic">keyframeEffect.keyframes</span> uses the WAAPI keyframe format, so property names are idiomatically camelCase (<span class="ic">backgroundColor</span>, <span class="ic">borderRadius</span>). Kebab-case is accepted and normalised, so <span class="ic">background-color</span> works too.</p>
+      <p class="body">Three keys inside a keyframe are <b>not</b> CSS property names — they keep their WAAPI meaning:</p>
+      <div class="ptable">
+        <table>
+          <thead><tr><th class="p-name">Key</th><th>WAAPI meaning</th><th class="p-desc">Generated CSS</th></tr></thead>
+          <tbody>
+            <tr><td class="p-name"><code class="t">offset</code></td><td data-label="WAAPI meaning">This keyframe's position along the timeline, 0–1.</td><td class="p-desc" data-label="Generated CSS">The <span class="ic">@keyframes</span> percentage.</td></tr>
+            <tr><td class="p-name"><code class="t">easing</code></td><td data-label="WAAPI meaning">The easing for the segment starting at this keyframe.</td><td class="p-desc" data-label="Generated CSS"><span class="ic">animation-timing-function</span></td></tr>
+            <tr><td class="p-name"><code class="t">composite</code></td><td data-label="WAAPI meaning">How this keyframe composites with the value beneath it.</td><td class="p-desc" data-label="Generated CSS"><span class="ic">animation-composition</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="body">Because <span class="ic">offset</span> is taken, the CSS <span class="ic">offset</span> shorthand has to be written <b>cssOffset</b>. Writing <span class="ic">offset: '10px 20px'</span> and expecting the CSS shorthand will not work — it is read as a (malformed) timeline position instead. The CSS <span class="ic">float</span> property follows the same convention and is written <span class="ic">cssFloat</span>.</p>
+      <div class="code-solo">
+<pre><span class="hl-c">// inside interactions[].effects[]</span>
+{
+  <span class="hl-k">keyframeEffect</span>: {
+    <span class="hl-k">name</span>: <span class="hl-s">'blink'</span>,
+    <span class="hl-k">keyframes</span>: [
+      { opacity: <span class="hl-n">0</span>, easing: <span class="hl-s">'ease-out'</span> }, <span class="hl-c">// per-keyframe easing, not a CSS property</span>
+      { opacity: <span class="hl-n">1</span>, offset: <span class="hl-n">0.6</span> },        <span class="hl-c">// timeline position, not the CSS `offset` shorthand</span>
+      { opacity: <span class="hl-n">0</span> },
+    ],
+  },
+  <span class="hl-k">duration</span>: <span class="hl-n">900</span>,
+}</pre>
+      </div>
+
+      <!-- ═══ Targeting ═══ -->
+      <h2 id="targeting">Targeting</h2>
+      <p class="body">By default an effect animates its interaction's <b>source</b> element. Override the target with <span class="ic">key</span> (another keyed element) or narrow it with <span class="ic">selector</span> (a child).</p>
+      <p class="body"><b>Same element (most common)</b> — omit <span class="ic">key</span>:</p>
+      <div class="code-solo">
+<pre><span class="hl-c">// inside interactions[]</span>
+{
+  <span class="hl-k">key</span>: <span class="hl-s">'cta'</span>,
+  <span class="hl-k">trigger</span>: <span class="hl-s">'hover'</span>,
+  <span class="hl-k">effects</span>: [
+    {
+      <span class="hl-k">keyframeEffect</span>: { name: <span class="hl-s">'grow'</span>, keyframes: [{ transform: <span class="hl-s">'scale(1)'</span> }, { transform: <span class="hl-s">'scale(1.05)'</span> }] },
+      <span class="hl-k">triggerType</span>: <span class="hl-s">'alternate'</span>,
+      <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+      <span class="hl-k">duration</span>: <span class="hl-n">200</span>,
+      <span class="hl-k">easing</span>: <span class="hl-s">'ease-out'</span>,
+    },
+  ],
+}</pre>
+      </div>
+      <p class="body"><b>A different element</b> — set <span class="ic">key</span>:</p>
+      <div class="code-solo">
+<pre><span class="hl-c">// inside interactions[]</span>
+{
+  <span class="hl-k">key</span>: <span class="hl-s">'menu-trigger'</span>, <span class="hl-c">// SOURCE</span>
+  <span class="hl-k">trigger</span>: <span class="hl-s">'click'</span>,
+  <span class="hl-k">effects</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'mobile-menu'</span>, <span class="hl-c">// TARGET</span>
+      <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'SlideIn'</span>, direction: <span class="hl-s">'bottom'</span> }, <span class="hl-c">// top | right | bottom | left</span>
+      <span class="hl-k">triggerType</span>: <span class="hl-s">'alternate'</span>,
+      <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+      <span class="hl-k">duration</span>: <span class="hl-n">300</span>,
+    },
+  ],
+}</pre>
+      </div>
+
+      <!-- ═══ Combining multiple effects ═══ -->
+      <h2 id="combining">Combining multiple effects</h2>
+      <p class="body">A single interaction's <span class="ic">effects</span> array can hold several effects on different targets. They share the trigger and fire together:</p>
+      <div class="code-solo">
+<pre><span class="hl-c">// inside interactions[]</span>
+{
+  <span class="hl-k">key</span>: <span class="hl-s">'card'</span>, <span class="hl-c">// SOURCE</span>
+  <span class="hl-k">trigger</span>: <span class="hl-s">'hover'</span>,
+  <span class="hl-k">effects</span>: [
+    {
+      <span class="hl-c">// the card lifts (animate a child so the hovered card's hit-area doesn't shift)</span>
+      <span class="hl-k">selector</span>: <span class="hl-s">'.card-body'</span>, <span class="hl-c">// TARGET</span>
+      <span class="hl-k">keyframeEffect</span>: {
+        <span class="hl-k">name</span>: <span class="hl-s">'card-lift'</span>,
+        <span class="hl-k">keyframes</span>: [
+          { transform: <span class="hl-s">'translateY(0)'</span>, boxShadow: <span class="hl-s">'0 4px 6px rgba(0,0,0,0.1)'</span> },
+          { transform: <span class="hl-s">'translateY(-8px)'</span>, boxShadow: <span class="hl-s">'0 20px 25px rgba(0,0,0,0.15)'</span> },
+        ],
+      },
+      <span class="hl-k">triggerType</span>: <span class="hl-s">'alternate'</span>,
+      <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+      <span class="hl-k">duration</span>: <span class="hl-n">200</span>,
+      <span class="hl-k">easing</span>: <span class="hl-s">'ease-out'</span>,
+    },
+    {
+      <span class="hl-c">// the title changes color</span>
+      <span class="hl-k">key</span>: <span class="hl-s">'card-title'</span>, <span class="hl-c">// TARGET</span>
+      <span class="hl-k">keyframeEffect</span>: { name: <span class="hl-s">'title-color'</span>, keyframes: [{ color: <span class="hl-s">'#374151'</span> }, { color: <span class="hl-s">'#2563eb'</span> }] },
+      <span class="hl-k">triggerType</span>: <span class="hl-s">'alternate'</span>,
+      <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+      <span class="hl-k">duration</span>: <span class="hl-n">150</span>,
+    },
+  ],
+}</pre>
+      </div>
+      <p class="result"><b>Result:</b> Hovering the card lifts its body and deepens its shadow while the title shifts to blue slightly faster; moving away runs both in reverse.</p>
+
+      <div class="note-wrap">
+        <div class="note note--warning">
+          <div class="note-head">
+            <svg class="note-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.1732 12.3C1.06603 12.1144 1.06603 11.8856 1.17321 11.7L6.3268 2.77372C6.43397 2.58808 6.63205 2.47372 6.84641 2.47372H17.1536C17.3679 2.47372 17.566 2.58808 17.6732 2.77372L22.8268 11.7C22.934 11.8856 22.934 12.1144 22.8268 12.3L17.6732 21.2263C17.566 21.4119 17.3679 21.5263 17.1536 21.5263H6.84641C6.63205 21.5263 6.43397 21.4119 6.32679 21.2263L1.1732 12.3Z"/><path d="M12 8L12 12"/><path d="M12 16.01L12.01 15.9989"/></svg>
+            <span class="lbl">WARNING</span>
+          </div>
+          <p>Hover and click effects that change an element's <b>size or position</b> should target a <b>child</b> (<span class="ic">selector</span>) rather than the hovered element itself — otherwise the hit-area shifts and the pointer rapidly re-enters and leaves, causing jitter.</p>
+        </div>
+      </div>
+
+      <!-- ═══ Inline vs registry ═══ -->
+      <h2 id="registry">Inline vs. the effects registry</h2>
+      <p class="body">Write an effect inline, or define it once in the top-level <span class="ic">effects</span> registry and reference it by <span class="ic">effectId</span> (an <span class="ic">EffectRef</span>). A reference can override any field from the registry entry (target key, duration, and so on).</p>
+      <div class="code-solo">
+<pre><span class="hl-k">const</span> config: <span class="hl-t">InteractConfig</span> = {
+  <span class="hl-k">effects</span>: {
+    <span class="hl-s">'fade-in'</span>: {
+      <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'FadeIn'</span> },
+      <span class="hl-k">duration</span>: <span class="hl-n">600</span>,
+      <span class="hl-k">easing</span>: <span class="hl-s">'ease-out'</span>,
+      <span class="hl-k">fill</span>: <span class="hl-s">'backwards'</span>,
+    },
+  },
+  <span class="hl-k">interactions</span>: [
+    { key: <span class="hl-s">'item-1'</span>, trigger: <span class="hl-s">'viewEnter'</span>, effects: [{ effectId: <span class="hl-s">'fade-in'</span> }] },
+    <span class="hl-c">// overrides duration to 800</span>
+    { key: <span class="hl-s">'item-2'</span>, trigger: <span class="hl-s">'viewEnter'</span>, effects: [{ effectId: <span class="hl-s">'fade-in'</span>, duration: <span class="hl-n">800</span> }] },
+  ],
+};</pre>
+      </div>
+      <p class="result"><b>Result:</b> Both items fade in as they scroll into view, from one shared definition — the second one just takes 200 ms longer.</p>
+
+      <!-- ═══ Chaining ═══ -->
+      <h2 id="chaining">Chaining with animationEnd</h2>
+      <p class="body">Start one effect when another finishes. Give the first effect an <span class="ic">effectId</span>, then reference it from an <a href="animationend.html">animationEnd</a> trigger.</p>
+      <div class="code-solo">
+<pre><span class="hl-k">const</span> config: <span class="hl-t">InteractConfig</span> = {
+  <span class="hl-k">interactions</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'logo'</span>,
+      <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>,
+      <span class="hl-k">effects</span>: [
+        {
+          <span class="hl-k">keyframeEffect</span>: {
+            <span class="hl-k">name</span>: <span class="hl-s">'logo-in'</span>,
+            <span class="hl-k">keyframes</span>: [
+              { opacity: <span class="hl-n">0</span>, transform: <span class="hl-s">'scale(0.8)'</span> },
+              { opacity: <span class="hl-n">1</span>, transform: <span class="hl-s">'scale(1)'</span> },
+            ],
+          },
+          <span class="hl-k">duration</span>: <span class="hl-n">600</span>,
+          <span class="hl-k">easing</span>: <span class="hl-s">'cubic-bezier(0.34, 1.56, 0.64, 1)'</span>,
+          <span class="hl-k">fill</span>: <span class="hl-s">'backwards'</span>,
+          <span class="hl-k">effectId</span>: <span class="hl-s">'logo-entrance'</span>,
+        },
+      ],
+    },
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'logo'</span>, <span class="hl-c">// SOURCE</span>
+      <span class="hl-k">trigger</span>: <span class="hl-s">'animationEnd'</span>,
+      <span class="hl-k">params</span>: { effectId: <span class="hl-s">'logo-entrance'</span> }, <span class="hl-c">// wait for the effect above</span>
+      <span class="hl-k">effects</span>: [
+        {
+          <span class="hl-k">key</span>: <span class="hl-s">'tagline'</span>, <span class="hl-c">// TARGET</span>
+          <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'SlideIn'</span>, direction: <span class="hl-s">'top'</span> },
+          <span class="hl-k">duration</span>: <span class="hl-n">400</span>,
+          <span class="hl-k">fill</span>: <span class="hl-s">'backwards'</span>,
+        },
+      ],
+    },
+  ],
+};</pre>
+      </div>
+      <p class="result"><b>Result:</b> The logo scales up as it enters the viewport; the moment it settles, the tagline slides down into place beneath it.</p>
+
+      <!-- ═══ customEffect ═══ -->
+      <h2 id="custom">customEffect for non-CSS animation</h2>
+      <p class="body">Use a <span class="ic">customEffect</span> callback when CSS can't express the change. It receives the target and a progress value (0–1 for time and scroll triggers; a <span class="ic">{ x, y, … }</span> object for <a href="pointermove.html">pointerMove</a>).</p>
+      <div class="code-solo">
+<pre><span class="hl-c">// inside interactions[]</span>
+{
+  <span class="hl-k">key</span>: <span class="hl-s">'stats'</span>, <span class="hl-c">// SOURCE</span>
+  <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>,
+  <span class="hl-k">params</span>: { threshold: <span class="hl-n">0.5</span> }, <span class="hl-c">// playback type goes on the effect, not here</span>
+  <span class="hl-k">effects</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'counter'</span>, <span class="hl-c">// TARGET</span>
+      <span class="hl-k">customEffect</span>: (element, progress) =&gt; {
+        element.textContent = <span class="hl-k">Math</span>.floor(<span class="hl-n">1000</span> * progress).<span class="hl-k">toLocaleString</span>();
+      },
+      <span class="hl-k">triggerType</span>: <span class="hl-s">'once'</span>,
+      <span class="hl-k">duration</span>: <span class="hl-n">2000</span>,
+      <span class="hl-k">easing</span>: <span class="hl-s">'ease-out'</span>,
+    },
+  ],
+}</pre>
+      </div>
+      <p class="result"><b>Result:</b> When the stats block is half visible, the counter element ticks from 0 to 1,000 over two seconds and stops there.</p>
+
+      <!-- ═══ Performance ═══ -->
+      <h2 id="performance">Performance</h2>
+      <p class="body">Animate properties the browser can composite cheaply — <span class="ic">transform</span> (translate, scale, rotate), <span class="ic">opacity</span> and <span class="ic">filter</span>. Avoid layout- and paint-triggering properties such as <span class="ic">width</span>, <span class="ic">height</span>, <span class="ic">margin</span>, <span class="ic">padding</span>, <span class="ic">top</span> and <span class="ic">left</span>: they force a reflow on every frame.</p>
+      <p class="body">For 3D, prefer <span class="ic">transform: perspective(…)</span> inside your keyframes. Reach for the CSS <span class="ic">perspective</span> property only when several children need to share one perspective-origin.</p>
+      <p class="body">Prefer a <span class="ic">namedEffect</span> over hand-written keyframes where one fits — they're tuned by <span class="ic">@wix/motion</span>:</p>
+      <div class="code-solo">
+<pre><span class="hl-c">// inside interactions[].effects[] — preferred, when a named effect fits</span>
+{ <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'FadeIn'</span> }, <span class="hl-k">duration</span>: <span class="hl-n">300</span> }
+
+<span class="hl-c">// inside interactions[].effects[] — when you need motion no named effect covers</span>
+{ <span class="hl-k">keyframeEffect</span>: { name: <span class="hl-s">'fade'</span>, keyframes: [{ opacity: <span class="hl-n">0</span> }, { opacity: <span class="hl-n">1</span> }] }, <span class="hl-k">duration</span>: <span class="hl-n">300</span> }</pre>
+      </div>
+
+      <div class="note-wrap">
+        <div class="note note--warning">
+          <div class="note-head">
+            <svg class="note-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.1732 12.3C1.06603 12.1144 1.06603 11.8856 1.17321 11.7L6.3268 2.77372C6.43397 2.58808 6.63205 2.47372 6.84641 2.47372H17.1536C17.3679 2.47372 17.566 2.58808 17.6732 2.77372L22.8268 11.7C22.934 11.8856 22.934 12.1144 22.8268 12.3L17.6732 21.2263C17.566 21.4119 17.3679 21.5263 17.1536 21.5263H6.84641C6.63205 21.5263 6.43397 21.4119 6.32679 21.2263L1.1732 12.3Z"/><path d="M12 8L12 12"/><path d="M12 16.01L12.01 15.9989"/></svg>
+            <span class="lbl">WARNING</span>
+          </div>
+          <p>Don't guess preset options. If you're unsure of a named effect's option names or accepted values, omit them and rely on defaults rather than inventing keys.</p>
+        </div>
+      </div>
+
+      <!-- ═══ Reduced motion ═══ -->
+      <h2 id="reduced">Reduced motion</h2>
+      <p class="body">Provide a gentler alternative for users who prefer reduced motion: gate the full animation behind <span class="ic">(prefers-reduced-motion: no-preference)</span> and offer a calmer fallback for <span class="ic">reduce</span>. <a href="understanding-conditions.html">Conditions</a> on an effect skip just that effect when they don't pass.</p>
+      <div class="code-solo">
+<pre><span class="hl-k">const</span> config: <span class="hl-t">InteractConfig</span> = {
+  <span class="hl-k">conditions</span>: {
+    <span class="hl-s">'motion-ok'</span>: { type: <span class="hl-s">'media'</span>, predicate: <span class="hl-s">'(prefers-reduced-motion: no-preference)'</span> },
+    <span class="hl-s">'reduced-motion'</span>: { type: <span class="hl-s">'media'</span>, predicate: <span class="hl-s">'(prefers-reduced-motion: reduce)'</span> },
+  },
+  <span class="hl-k">interactions</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'panel'</span>,
+      <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>,
+      <span class="hl-k">effects</span>: [
+        {
+          <span class="hl-c">// full motion — only when the user has NOT requested reduced motion</span>
+          <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'SlideIn'</span>, direction: <span class="hl-s">'bottom'</span> },
+          <span class="hl-k">duration</span>: <span class="hl-n">600</span>,
+          <span class="hl-k">fill</span>: <span class="hl-s">'backwards'</span>,
+          <span class="hl-k">conditions</span>: [<span class="hl-s">'motion-ok'</span>],
+        },
+        {
+          <span class="hl-c">// gentle fallback — only when the user prefers reduced motion</span>
+          <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'FadeIn'</span> },
+          <span class="hl-k">duration</span>: <span class="hl-n">400</span>,
+          <span class="hl-k">fill</span>: <span class="hl-s">'backwards'</span>,
+          <span class="hl-k">conditions</span>: [<span class="hl-s">'reduced-motion'</span>],
+        },
+      ],
+    },
+  ],
+};</pre>
+      </div>
+      <p class="body">You can also force this globally:</p>
+      <div class="code-solo">
+<pre><span class="hl-t">Interact</span>.forceReducedMotion = <span class="hl-k">matchMedia</span>(<span class="hl-s">'(prefers-reduced-motion: reduce)'</span>).matches;</pre>
+      </div>
+
+      <!-- ═══ Timing and easing reference ═══ -->
+      <h2 id="reference">Timing and easing reference</h2>
+      <p class="body">Rough starting points (tune to taste):</p>
+      <div class="ptable">
+        <table>
+          <thead><tr><th class="p-name">Use</th><th class="p-desc">Duration</th></tr></thead>
+          <tbody>
+            <tr><td class="p-name">Micro-interactions (hover, click)</td><td class="p-desc" data-label="Duration">100–300 ms</td></tr>
+            <tr><td class="p-name">Page transitions</td><td class="p-desc" data-label="Duration">300–500 ms</td></tr>
+            <tr><td class="p-name">Entrance animations</td><td class="p-desc" data-label="Duration">500–800 ms</td></tr>
+            <tr><td class="p-name">Complex sequences</td><td class="p-desc" data-label="Duration">800–1200 ms</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="ptable">
+        <table>
+          <thead><tr><th class="p-name">Use</th><th class="p-desc">Easing</th></tr></thead>
+          <tbody>
+            <tr><td class="p-name">Entrances</td><td class="p-desc" data-label="Easing"><code class="t">ease-out</code>, <code class="t">cubic-bezier(0.16, 1, 0.3, 1)</code></td></tr>
+            <tr><td class="p-name">Exits</td><td class="p-desc" data-label="Easing"><code class="t">ease-in</code>, <code class="t">cubic-bezier(0.4, 0, 1, 1)</code></td></tr>
+            <tr><td class="p-name">Interactions</td><td class="p-desc" data-label="Easing"><code class="t">ease-in-out</code></td></tr>
+            <tr><td class="p-name">Elastic / overshoot</td><td class="p-desc" data-label="Easing"><code class="t">cubic-bezier(0.34, 1.56, 0.64, 1)</code>, or a named easing like <code class="t">backOut</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Named easings</h3>
+      <p class="body"><span class="ic">easing</span> accepts any CSS easing value — the keywords, <span class="ic">cubic-bezier(…)</span>, <span class="ic">steps(…)</span> and <span class="ic">linear(…)</span> — and passes anything it doesn't recognise straight through to CSS. On top of that, <span class="ic">@wix/motion</span> resolves a catalogue of named easings, most of them to a tuned <span class="ic">cubic-bezier()</span>:</p>
+      <div class="ptable">
+        <table>
+          <thead><tr><th class="p-name">Family</th><th class="p-desc">Names</th></tr></thead>
+          <tbody>
+            <tr><td class="p-name">Linear</td><td class="p-desc" data-label="Names"><code class="t">linear</code></td></tr>
+            <tr><td class="p-name">CSS keyword</td><td class="p-desc" data-label="Names"><code class="t">ease</code>, <code class="t">easeIn</code>, <code class="t">easeOut</code>, <code class="t">easeInOut</code></td></tr>
+            <tr><td class="p-name">Sine</td><td class="p-desc" data-label="Names"><code class="t">sineIn</code>, <code class="t">sineOut</code>, <code class="t">sineInOut</code></td></tr>
+            <tr><td class="p-name">Quadratic</td><td class="p-desc" data-label="Names"><code class="t">quadIn</code>, <code class="t">quadOut</code>, <code class="t">quadInOut</code></td></tr>
+            <tr><td class="p-name">Cubic</td><td class="p-desc" data-label="Names"><code class="t">cubicIn</code>, <code class="t">cubicOut</code>, <code class="t">cubicInOut</code></td></tr>
+            <tr><td class="p-name">Quartic</td><td class="p-desc" data-label="Names"><code class="t">quartIn</code>, <code class="t">quartOut</code>, <code class="t">quartInOut</code></td></tr>
+            <tr><td class="p-name">Quintic</td><td class="p-desc" data-label="Names"><code class="t">quintIn</code>, <code class="t">quintOut</code>, <code class="t">quintInOut</code></td></tr>
+            <tr><td class="p-name">Exponential</td><td class="p-desc" data-label="Names"><code class="t">expoIn</code>, <code class="t">expoOut</code>, <code class="t">expoInOut</code></td></tr>
+            <tr><td class="p-name">Circular</td><td class="p-desc" data-label="Names"><code class="t">circIn</code>, <code class="t">circOut</code>, <code class="t">circInOut</code></td></tr>
+            <tr><td class="p-name">Back</td><td class="p-desc" data-label="Names"><code class="t">backIn</code>, <code class="t">backOut</code>, <code class="t">backInOut</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="body">The <span class="ic">easeIn</span> / <span class="ic">easeOut</span> / <span class="ic">easeInOut</span> names are camelCase aliases for the CSS <span class="ic">ease-in</span> / <span class="ic">ease-out</span> / <span class="ic">ease-in-out</span> keywords; both spellings work. <span class="ic">backIn</span>, <span class="ic">backOut</span> and <span class="ic">backInOut</span> overshoot, which is what makes <span class="ic">backOut</span> the go-to for a bit of bounce at the end of an entrance.</p>
+      <p class="note-line"><b>Note:</b> On time and scrub effects, <span class="ic">easing</span> defaults to <span class="ic">linear</span> when you leave it out. That is right for scroll, but mechanical-looking for a time effect, so set one explicitly on anything a visitor watches. State effects default to <span class="ic">ease</span> instead.</p>
+      <p class="body">The separate <span class="ic">transitionEasing</span> field on scrub effects is a different, much shorter list — <span class="ic">'linear'</span>, <span class="ic">'hardBackOut'</span>, <span class="ic">'easeOut'</span>, <span class="ic">'elastic'</span>, <span class="ic">'bounce'</span> — and it eases the smoothing between progress values, not the animation itself.</p>
+
+      <!-- footer nav -->
+      <div class="footer-nav">
+        <div class="seealso">
+          <a href="named-effects.html">↗ Named effects</a>
+          <a href="keyframe-effects.html">↗ Time and scrub effects</a>
+          <a href="transition-effects.html">↗ Transition effects</a>
+          <a href="custom-effects.html">↗ Custom effects</a>
+          <a href="effects-array.html">↗ Effects array and cascading logic</a>
+        </div>
+        <nav class="chapter-nav">
+          <a class="chnav prev" href="animationend.html"><span class="arw">←</span> Previous chapter</a>
+          <a class="chnav next" href="named-effects.html">Next chapter <span class="arw">→</span></a>
+        </nav>
+      </div>
+
+      <footer class="pg">@wix/interact · What are effects?</footer>
+    </div><!-- /.wrap -->
+  </div><!-- /.doc-shell -->
+
+  <!-- shared chapter behavior: code tabs + sub-nav sliding indicators -->
+  <script src="../design-system/docs/docs-chapter.js?v=54"></script>
+
+  <!-- left navigation menu. Hrefs are pointed at the current version of each chapter by
+       docs-v2-canonical.js, loaded in <head>. -->
+  <!-- deterministic touch scrolling for nested scrollers (the nav card, and every
+       example iframe). Must load BEFORE docs-nav-v2.js and docs-example-controls.js,
+       which are its two consumers. -->
+  <script src="../design-system/docs/docs-touch-scroll.js?v=54"></script>
+  <script src="../design-system/docs/docs-nav-v2.js?v=54"></script>
+  <script>
+    mountDocsNavV2(document.getElementById('docsNav'), {
+      activeSection: 'effects',
+      activeChapter: 'what-are-effects'
+    });
+  </script>
+
+  <!-- host chrome for visual-examples/ iframes (Full screen · Code · Replay).
+       Harmless on a page with no example yet — it early-returns. -->
+  <script src="../design-system/docs/docs-example-controls.js?v=54"></script>
+</body>
+</html>

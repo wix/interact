@@ -1,0 +1,423 @@
+/* =========================================================================
+   @wix/interact docs — CHAPTER COMPONENTS, v2 ADDITIONS
+   Loaded AFTER docs-chapter.css, by the chapters-v2/ pages only.
+
+   The rewritten documentation ("FIXED VERSION" tab) introduces three patterns
+   the v1 pages never needed:
+
+     1. reference tables with a Name / Type / Default / Description shape
+     2. typed callouts — Note, Tip, Warning, Critical
+     3. a bold "Result:" paragraph after nearly every worked example (59 of them)
+
+   Everything here is ADDITIVE — new class names only, no overrides of anything
+   in docs-chapter.css — so the 29 chapters in chapters/ are unaffected even
+   though they share the same tokens and base sheet.
+   ========================================================================= */
+
+/* ===== 1. parameter / reference table =====================================
+   docs-chapter.css already styles bare <table> well (uppercase muted th, top-
+   aligned cells, gold mono code.t, the a.trig hover glyph). What it has no
+   answer for is WIDTH: a 4-column Name/Type/Default/Description table simply
+   squeezes on a narrow viewport, and the responsive block never mentions
+   tables. .ptable is that missing wrapper — the table scrolls inside its own
+   box instead of crushing its columns, and the page never scrolls sideways. */
+.ptable { margin: var(--doc-flow-block) 0 0; overflow-x: auto; overscroll-behavior-x: contain; }
+.ptable > table { margin-top: 0; }
+
+/* ⚠ THERE WAS A `min-width: 520px` HERE, captioned "below this the columns start
+   to crush". It never did that job. docs-chapter.css:291 sets `table { width:
+   100% }`, so the used width already equals the box: whenever the box is 520px or
+   wider the floor is inert, and the only widths where it BINDS are the ones where
+   the box is narrower — where all it can do is push the table past its container
+   and scroll. It was pure overflow generator: at a 481px measure it produced
+   exactly 39px of it on eight separate tables, and at 390px, 194px. Measured, not
+   reasoned: 520 − box, every time.
+   Crushing is now prevented by stacking (§1c) instead, which is a floor that can
+   actually be met. */
+
+/* Column headings are SENTENCE CASE, not all caps — the designer, 16 Aug 2026: "i dont
+   want the table to have all caps in the column name." docs-chapter.css:293
+   uppercases every `th`; this overrides it for .ptable only, so the v1 chapters
+   keep the look they were designed with.
+   Dropping the caps means dropping the +.05em tracking with them: that letter
+   spacing exists to open up capitals and reads as loose on lower case. Size goes
+   12 → 14px for the same reason — at 12px, sentence case has none of the
+   presence the capitals were carrying against 16.4px body copy. */
+.ptable th { text-transform: none; letter-spacing: 0; font-size: var(--doc-fs-sm); }
+
+/* More air in the cells, on the system's spacing steps rather than the hardcoded
+   12/16 in docs-chapter.css — the designer: "i think the tables could be more spacious,
+   use the padding styles for that." --doc-space-5 both ways = 20px.
+   Horizontal padding is width the columns do not get: at --doc-space-6 (24px)
+   the four cells spend 192px of the article's 723, which squeezed the Type
+   column badly enough to shred a union type into one-word lines. 20px keeps the
+   vertical air — which is what actually reads as spacious in a table — at a cost
+   of 32px rather than 64px. */
+.ptable th, .ptable td { padding: var(--doc-space-5); }
+
+/* The a.trig hover affordance parks its link glyph 1.55em to the LEFT of the
+   anchor (docs-chapter.css:296 — `.lk { left: -1.55em }`), i.e. outside the
+   cell's own padding. That was fine for a bare table, which can paint past its
+   edge; .ptable is an overflow container and clips it. At --doc-fs-body 1.55em
+   is ~25.4px, so the first column needs more than that in padding — 32px gives
+   the 15px glyph room to slide in without touching the table's edge. */
+.ptable:has(a.trig) th:first-child,
+.ptable:has(a.trig) td:first-child { padding-left: var(--doc-space-8); }
+
+/* ⚠ CONVENTION for a union type: bind each `|` to the literal BEFORE it with a
+   non-breaking space —  'linear'&nbsp;| 'easeOut'&nbsp;| 'elastic'  — so the
+   column wraps after a pipe and never leaves one stranded on a line of its own.
+   Long unions are common in this doc (pointerMove's transitionEasing has five
+   members), and this is the difference between a tidy narrow column and one that
+   looks broken. */
+
+/* Name and Default hold single tokens and must not be broken MID-TOKEN. Type is
+   NOT in that group on purpose: a union like 'linear' | 'easeOut' | 'elastic'
+   held on one line is what pushes a 4-column table past the article's measure
+   and scrolls the Description out of sight. It wraps at the spaces around each
+   |, so every literal stays whole and the table still fits.
+
+   These two used to be `white-space: nowrap`, and that is what remained of the
+   clipping once the Description floor came off: `Interact.registerEffects(effects)`
+   is 338.6px the table cannot reclaim, so at a 724px measure the widest signature
+   table still overflowed 18px AND squeezed Description to 130px — scrolling and
+   crushed at once, the worst of the two.
+
+   `normal` + `overflow-wrap: normal` is strictly better than nowrap here, and
+   the distinction is worth being precise about: it means "break only where the
+   content itself offers a break". An identifier with no space in it —
+   useCustomElement, 'section' — has no break opportunity, so it behaves exactly
+   as it did under nowrap. A SIGNATURE does have one: the space in
+   `create(config, options?)` becomes a wrap point the layout can use when it is
+   short of room, and ignores when it is not. Nothing breaks mid-word, because
+   overflow-wrap stays `normal` — that is the half doing the protecting. */
+.ptable td.p-name, .ptable td.p-default,
+.ptable th.p-name, .ptable th.p-default { white-space: normal; overflow-wrap: normal; }
+
+/* ⚠ CONVENTION, and the other half of the fix: where an identifier offers the
+   layout NO break of its own, give it one with <wbr>. Three places earn one:
+
+     before an argument list   Interact.registerEffects<wbr>(effects)
+     after the object dot      Interact.<wbr>forceReducedMotion
+     after a package slash     @wix/<wbr>interact/<wbr>web
+
+   Interact.registerEffects(effects) has no space anywhere in it, which is why the
+   white-space change above did not move it on its own: 338.6px of demand and
+   nothing to spend. With the two breaks it asks 202.9px. Same for a generic in
+   the Type column, which breaks after its opening bracket —
+   Partial&lt;<wbr>ViewEnterParams&gt; — worth 257.2 → 184.8px.
+
+   ⚠ A <wbr> IS NOT FREE, and it is worth knowing exactly what it costs before
+   adding one. It would be reasonable to assume a break opportunity is only spent
+   under pressure — it is not. In Chrome a <wbr> lowers the cell's MAX-content, not
+   just its min-content, so the column's natural width becomes its widest segment
+   BETWEEN breaks (203px = "forceReducedMotion") rather than its widest whole
+   identifier (338.6px). The column is then permanently that narrow, and the names
+   in it wrap at every width, including ones with room to spare.
+
+   Verified, so nobody re-tries it: `min-width: max-content` on the name column
+   does NOT win the width back, because max-content is itself already the broken
+   measurement. Neither does removing Description's `width`, nor `width:
+   max-content` — measured across 1280–1920, all three leave the same 8 of 10
+   names in the API table wrapping.
+
+   So the trade is: two-line signatures in the widest tables, in exchange for whole
+   descriptions and a real grid down to 1280. Broken before its argument list a
+   signature still reads correctly, which is what makes that the right way round —
+   but if the single-line name matters more, the lever is to remove the after-dot
+   <wbr> and raise §1c's breakpoint to 1439 (measured: the name column then wants
+   285px, which a 1366 window's 669px measure cannot seat). Do not remove a <wbr>
+   without moving that breakpoint — that is what puts the clipping back. */
+.ptable td.p-type, .ptable th.p-type { white-space: normal; }
+
+/* ⚠ THE DESCRIPTION COLUMN GETS A PREFERENCE, NEVER A FLOOR. The designer, 17 Aug 2026:
+   "the new content is not sitting well in the tables. it looks clipped."
+
+   It used to be `min-width: 20em`, which is a HARD floor — 328px at
+   --doc-fs-body, and measurably the same 328px in every table that overflowed.
+   A td's min-width cannot yield, so the table grows past 100% of its box and
+   .ptable scrolls; the reader sees a description sliced off mid-word with no
+   sign that anything moved. Nothing was ever truly lost (every cell's own
+   scrollWidth fitted its clientWidth) — the CONTAINER was doing the cutting,
+   which is the worst kind of clipping because it looks like a bug.
+
+   `width` on a table cell is a *preference* the auto layout honours when there
+   is room and abandons when there is not, so Description still takes the lion's
+   share of the slack and the table still collapses to 100% of the article.
+   45% rather than 40%: at 40% the widest signature table left Description on
+   ~5 words a line.
+
+   RULE for anything added here later: a reference column may express what it
+   WANTS with `width`, and only a column holding one unbreakable token may state
+   a floor. A `min-width` in em on a prose column is how this recurs. */
+.ptable td.p-desc, .ptable th.p-desc { width: 45%; white-space: normal; }
+
+/* Long identifiers are the reason a reference table blows past its column: an
+   import line or a data-attribute chip is ONE unbreakable token, so the table
+   cannot shrink to the article's 723px no matter what min-width says. Inside a
+   cell they are allowed to break — everywhere else code stays unbroken. Only
+   .p-name / .p-type / .p-default opt back out below, and that is what makes the
+   first column still read as a single identifier. */
+.ptable td code.t, .ptable td .ic { white-space: normal; overflow-wrap: anywhere; }
+/* …but the cell's own protection has to reach the inner code element too, or the
+   rule above re-breaks the identifier it was meant to protect. `overflow-wrap:
+   normal` is the whole point — it undoes the `anywhere` inherited from the rule
+   above, so a name or a default never splits mid-token. It must NOT re-add
+   `white-space: nowrap`: that lives on the cell as `normal` now, and restating
+   nowrap on the code element is what would silently bring the clipping back. */
+.ptable td.p-name code.t, .ptable td.p-default code.t { white-space: normal; overflow-wrap: normal; }
+/* a type union wraps between its members, never inside a literal */
+.ptable td.p-type code.t { white-space: normal; overflow-wrap: normal; }
+
+/* the Default cell: muted mono, and a dim em-dash when there is no default */
+.ptable td.p-default { font-family: var(--font-mono); font-size: .9em; color: var(--doc-text-muted); }
+.ptable td.p-default .none, .ptable td .none { color: var(--doc-text-dim); }
+/* "Required." reads as the absence of a default, not as a value. White, not
+   gold — same call as the callouts: no invented gold accents. */
+.ptable td.p-default .req { font-family: var(--font-sans); font-size: var(--doc-fs-xs);
+  letter-spacing: var(--doc-tracking-wide); text-transform: uppercase; color: var(--doc-text); }
+
+/* a scrolling table needs its own follow-on rhythm — docs-chapter.css:122 only
+   knows about a bare `table` sibling, and .ptable is now the sibling */
+.ptable + p.body, .ptable + p.note-line, .ptable + p.result,
+.ptable + .prose-list, .ptable + .code-solo, .ptable + .codeblock { margin-top: var(--doc-flow-block); }
+
+/* ===== 1c. below its measure, a reference table becomes a LIST ==============
+   This is the rule that makes the clipping structurally impossible rather than
+   merely fixed, and it is the answer to the question the old `min-width: 520px`
+   was asking badly. Four columns of identifier, type, default and prose need
+   about 520px of measure. Under that, the honest options are crush, scroll, or
+   stop being a grid — and the first two are what the designer was looking at.
+
+   1279px, not the site's usual 820: the number is derived from the ARTICLE, not
+   the viewport, and then from the widest table rather than from a round figure.
+   The measure runs ~0.49 of the window, and the widest 4-column table in the set
+   (setup's Name/Type/Default/Description) asks for 616.4px once every identifier
+   has its break points — so the last width that fits is 1280 (measure 630) and
+   the first that does not is 1200 (measure 584, overflowing 32px). Anything
+   keyed to the viewport, or to a tidy 1090, lands in the wrong place: 1090 was
+   my first guess and it left five tables scrolling at 1200.
+
+   Re-derive it if the measure or the type sizes change: it is
+   max(table min-content) / 0.49, not a preference.
+
+   Only 4-column tables stack: `:has(td.p-type)` is the test. The
+   Feature/Behavior and Value/Set-when/Consequence tables read perfectly well as
+   grids at 481px and are left alone — stacking them would cost a column of
+   comparison for nothing. Below 700px (§1d) every table stacks including those.
+
+   ⚠ 18 Aug 2026 — 1279 BECAME 1439, and it is worth knowing why it is not simply
+   the grid-collapse number from docs-chapter.css. It is the WIDEST 4-COLUMN TABLE
+   IN THE DOCS, measured: transition-effects §1 has a min-content of 712px, driven
+   by two 178px identifiers it cannot break (`transitionProperties` in Name and
+   `TransitionProperty[]` in Type — verified per column, so this is not a guess
+   about which cell is at fault). A <wbr> is the usual answer and is the wrong one
+   here: as the ⚠ above records, in Chrome it lowers MAX-content too, so buying
+   the 82px would leave both columns permanently broken at every width.
+
+   712px of demand puts the fit at a 1440px window and nowhere narrower — the
+   two-column article is 630px at 1280 and 724px at 1440. So the grid survives at
+   1440 with 12px to spare and stacks from 1439 down, and because the ONE-column
+   band caps the article at --doc-prose-max = 720 — still 8px short of 712 once
+   the cell padding is counted — that same rule covers the whole of it. One
+   threshold, monotonic: a 4-column table is a grid above it and stacked below it,
+   with no band where it stacks, un-stacks, then stacks again on the way down.
+
+   1440 is also the most common laptop measure on the site, which is why the rule
+   is written 1439 and not 1440: the knife edge falls on the side that keeps the
+   grid. Verified by the overflow sweep — zero horizontal scroll on any .ptable at
+   any width from 1920 to 360.
+
+   The row becomes the unit: the identifier is the heading, and each remaining
+   cell is a labelled line taking its label from the data-label the chapter
+   markup carries. A cell with nothing in it prints nothing at all — an empty
+   "Default —" line is noise, and in stacked form there is no column to keep
+   alignment with. */
+@media (max-width: 1439px) {
+  .ptable:has(td.p-type) > table,
+  .ptable:has(td.p-type) > table tbody { display: block; }
+  .ptable:has(td.p-type) thead { display: none; }     /* the labels move into the rows */
+
+  .ptable:has(td.p-type) tbody tr {
+    display: block; padding: var(--doc-space-5) 0;
+    border-bottom: 1px solid var(--doc-border);
+  }
+  .ptable:has(td.p-type) tbody td {
+    display: block; border-bottom: 0; padding: 0;
+    width: auto;                    /* the 45% preference is meaningless in a block */
+  }
+  /* the name leads the row, and gets the air a heading needs beneath it */
+  .ptable:has(td.p-type) tbody td.p-name { margin-bottom: var(--doc-space-3); }
+  /* every other cell prints its column name in front of its value */
+  .ptable:has(td.p-type) tbody td:not(.p-name):not(:empty) { margin-top: var(--doc-space-2); }
+  /* Type and Default earn a label; Description does not. In a grid the heading
+     row says which column is which, and stacked, that job passes to these. But
+     the prose cell identifies itself — it is the only sentence in the row — and
+     an uppercase DESCRIPTION in front of every one of them is four labels a row
+     where three will do. */
+  .ptable:has(td.p-type) tbody td:not(.p-name):not(.p-desc):not(:empty)[data-label]::before {
+    content: attr(data-label) " ";
+    color: var(--doc-text-muted); font-family: var(--font-sans);
+    font-size: var(--doc-fs-xs); letter-spacing: var(--doc-tracking-wide);
+    text-transform: uppercase; margin-right: .5em;
+  }
+  /* "no default" is a column-alignment device: the em-dash exists so the grid has
+     something in the cell. Stacked there is no column to align, so a DEFAULT —
+     line states nothing and costs a row of height on 18 cells in this chapter
+     alone. :has(> .none:only-child) is exactly "this cell holds only the dash". */
+  .ptable:has(td.p-type) tbody td.p-default:has(> .none:only-child) { display: none; }
+  /* the a.trig glyph gutter was buying room for an overhanging hover icon in a
+     table cell; stacked, the first cell starts at the article's own left edge */
+  .ptable:has(a.trig):has(td.p-type) th:first-child,
+  .ptable:has(a.trig):has(td.p-type) td:first-child { padding-left: 0; }
+}
+
+/* ===== 1d. EVERY table stacks ============================================
+   Two- and three-column ones included, and a name may finally split mid-token: a
+   338px signature cannot be shown any other way on a 326px measure, and an ugly
+   break beats an invisible one.
+
+   700px, MEASURED. The widest table that is not 4-column is what-is-a-trigger's
+   3-column one at a 500px min-content; the runners-up are what-is-a-list at 453
+   and plugins at 403. Min-content is the crush, not the comfort, so the rule wants
+   a measure meaningfully above 500. In the one-column band the measure is
+   vw − 64, so a 700px window gives 636px — 136px of slack on the worst table in
+   the docs — and everything below it stacks.
+
+   ⚠ THIS USED TO BE 899, and the 199px of difference is the whole point of the
+   18 Aug 2026 layout change. The old note here explained that the article's
+   measure did not shrink smoothly into 820: with the icon rail still beside a
+   two-column grid it bottomed out at 422px at vw 821, then jumped back to 704 at
+   768 once .wrap collapsed. 899 existed to cover that trough. The trough is gone
+   — the grid now collapses at 1280 and the one-column article is capped at 720,
+   so the measure falls monotonically — and with it goes the reason for 899. This
+   number is now derived from the tables themselves, which is what it should
+   always have been measuring. */
+@media (max-width: 700px) {
+  .ptable > table, .ptable > table tbody { display: block; }
+  .ptable thead { display: none; }
+  .ptable tbody tr {
+    display: block; padding: var(--doc-space-5) 0;
+    border-bottom: 1px solid var(--doc-border);
+  }
+  .ptable tbody td { display: block; border-bottom: 0; padding: 0; width: auto; }
+  .ptable tbody td.p-name { margin-bottom: var(--doc-space-3); }
+  .ptable tbody td:not(.p-name):not(:empty) { margin-top: var(--doc-space-2); }
+  .ptable tbody td:not(.p-name):not(.p-desc):not(:empty)[data-label]::before {
+    content: attr(data-label) " ";
+    color: var(--doc-text-muted); font-family: var(--font-sans);
+    font-size: var(--doc-fs-xs); letter-spacing: var(--doc-tracking-wide);
+    text-transform: uppercase; margin-right: .5em;
+  }
+  .ptable tbody td.p-default:has(> .none:only-child) { display: none; }
+  .ptable:has(a.trig) th:first-child,
+  .ptable:has(a.trig) td:first-child { padding-left: 0; }
+  .ptable td.p-name, .ptable td.p-name code.t { overflow-wrap: anywhere; }
+}
+
+/* thin scrollbar, only where it is needed */
+.ptable { scrollbar-width: thin; scrollbar-color: var(--doc-surface-raised) transparent; }
+.ptable::-webkit-scrollbar { height: 8px; }
+.ptable::-webkit-scrollbar-thumb { background: var(--doc-surface-raised); border-radius: 999px; }
+.ptable::-webkit-scrollbar-track { background: transparent; }
+
+/* ===== 1b. an identifier inside a heading =================================
+   The designer, 16 Aug 2026, on "Vanilla JavaScript (@wix/interact)": "the heading
+   should be all white. the jetbrains here is fine but needs a regular weight.
+   the brackets should have the same style as the word inside."
+
+   So a heading is one colour — white — and the identifier in it is set in the
+   mono face at REGULAR weight rather than inheriting the heading's 600. It is
+   the face that marks it as code, not colour or weight.
+
+   `code.t` normally paints --doc-gold (docs-chapter.css:294), which is right in
+   a table cell and wrong in a heading; this is scoped to headings only, so the
+   table treatment is untouched.
+
+   The brackets belong INSIDE the <code> in the markup — <h2>Vanilla JavaScript
+   <code class="t">(@wix/interact)</code></h2> — which is what makes them match
+   the word they wrap. Do not write them outside it. */
+h1 code.t, h2 code.t, h3 code.t { color: var(--doc-text); font-weight: 400; }
+
+/* ===== 2. callouts =======================================================
+   ONE BOX. THE HEADING IS THE ONLY DIFFERENCE.
+
+   The designer, 16 Aug 2026: "i dont want the gold at all. all these boxes should look
+   the same, the heading is what changes."
+
+   So there are deliberately NO visual modifiers here. Note, Tip, Warning and
+   Critical are all the .note card exactly as docs-chapter.css:314-320 defines
+   it — --doc-surface, a --doc-hairline border, --doc-r-card, 32px padding, a
+   white icon and a white mono label. What tells them apart is the word in
+   .note-head .lbl, nothing else: no tint, no edge, no coloured icon, no gold.
+
+   The .note--tip / --warning / --critical class names stay in the markup as
+   semantic markers of the callout type, and they are intentionally inert. If a
+   variant ever needs to look different, that is a design decision to take with
+   the designer and a token to add in docs-tokens.css — do not reintroduce an accent
+   here. (--doc-gold-05 is declared in the tokens as "NOTE callout bg" and is
+   still unused; that is the deliberate state, not an oversight.)
+
+   The icon is the same glyph in every card — the design system's hexagon-alert,
+   as _TEMPLATE.html uses it. A per-type glyph would be a visual difference in
+   the box, which is what this rule rules out.
+
+   POLICY, because the rewrite carries 101 callouts: Note and Tip stay INLINE as
+   the existing `p.note-line` (a leading <b>Note:</b> and no card). Only Warning
+   and Critical become cards. Turning all 101 into cards would make the pages
+   unreadable — the card is the interruption, so it has to stay rare. */
+
+/* NO SPACING RULES FOR .note-wrap HERE ANY MORE.
+   Four used to live here — `.code-solo + .note-wrap`, `.codeblock + .note-wrap`,
+   `table + .note-wrap`, `.ptable + .note-wrap` and `.note-wrap + .note-wrap` — every one of them
+   clawing the base 96px section break back down to --doc-flow-block for a case where a card
+   followed a block. On 19 Aug 2026 the base itself became --doc-flow-block (docs-chapter.css, see
+   the note block there for the measurements), which made all four identical to it. They are gone:
+   a note is 48px below whatever precedes it, stated once, with no exceptions to keep in sync. */
+
+/* ===== 3. the Result paragraph ===========================================
+   In v1 this is `p.body` with a <b> that does not brighten, so the single most
+   repeated element in the rewrite reads as ordinary prose. A rule down its left
+   edge makes it scannable: on a long reference page you can find the outcome of
+   every example without reading the prose around it.
+
+   The rule is the card border's own --doc-hairline, NOT gold — the accent is
+   the brightened "Result:" label and the rule alone. Same call as the callouts:
+   no invented gold. */
+p.result { font-weight: 400; font-size: var(--doc-fs-body); letter-spacing: 0;
+  line-height: var(--doc-lh-prose-body); color: var(--doc-text-body);
+  margin: var(--doc-flow-para) 0 0; padding-left: 18px;
+  border-left: 1px solid var(--doc-hairline); }
+p.result b { color: var(--doc-text); font-weight: 600; }
+p.result .ic { color: #fff; }
+p.result a { color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+p.result a:hover { color: var(--doc-text); }
+/* it almost always follows a code block, a table or an example row */
+.code-solo + p.result, .codeblock + p.result,
+table + p.result, .example-block + p.result { margin-top: var(--doc-flow-block); }
+/* and prose continuing after it returns to the normal paragraph step */
+p.result + p.body, p.result + .prose-list { margin-top: var(--doc-flow-para); }
+
+/* ===== 4. example placeholder slot =======================================
+   A visual example that is briefed but not yet built. Sits inside a normal
+   .tg-preview so the real iframe is a one-line swap later, and so the slot is
+   already the right size and radius. Was inline in chapters/introduction.html;
+   two v2 pages need it, so it moves here. */
+.ph-slot { position: absolute; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 12px; text-align: center;
+  padding: 0 clamp(16px, 6%, 40px);
+  font-family: var(--font-mono); font-size: var(--doc-fs-sm); line-height: 1.6;
+  color: var(--doc-text-muted); }
+.ph-slot .todo-tag { flex: none; }
+.ph-slot .ph-note { font-size: var(--doc-fs-xs); color: var(--doc-text-dim); max-width: 46ch; }
+
+/* ≤820 A HEADER IS 3:4 PORTRAIT — the rule the designer set on 16 Aug 2026 ("in mobile … the header ratio
+   on mobile should be square, no scroll animation. lets fix it for all headers and mark this change
+   going forward every time we design a header") and changed from square to portrait on 18 Aug 2026
+   ("change the rule to 3:4"), implemented at the end of docs-chapter.css. A placeholder slot is a
+   header that has not been built yet, so it obeys the rule from the start rather than being fixed
+   later, and it reads the SAME token so it can never drift from the built headers. The 8:5 default
+   only ever made sense as the WIDE form of a morphing banner. */
+@media (max-width: 820px) {
+  .tg-preview:has(> .ph-slot) { aspect-ratio: var(--doc-hero-mobile-ar); }
+}

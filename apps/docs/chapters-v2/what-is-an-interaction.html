@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- version routing: chapters-v2/ is the current documentation. This must be the first
+       script on the page — it redirects a stale chapters/ page to its v2 twin and points
+       the sidebar at the current version of every chapter. -->
+  <script src="../design-system/docs/docs-v2-canonical.js?v=54"></script>
+  <title>What is an interaction? — @wix/interact docs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
+  <!-- shared design system: tokens → nav → chapter styles → v2 additions (order matters) -->
+  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=54" />
+</head>
+<body>
+
+  <div class="doc-shell">
+    <aside class="doc-sidebar"><div id="docsNav"></div></aside>
+
+    <div class="wrap has-prev">
+      <!-- chapter sub-nav -->
+      <div class="subnav">
+        <a class="nav-prev" href="plugins.html"><span class="arw">←</span> Previous chapter</a>
+        <div class="pillbar">
+          <div class="pill-track">
+            <a class="pill active" href="#overview">Overview</a>
+            <a class="pill" href="#how">How it works</a>
+            <a class="pill" href="#anatomy">Anatomy</a>
+            <a class="pill" href="#complete">Example</a>
+            <a class="pill" href="#multiple">Multiple effects</a>
+          </div>
+        </div>
+        <a class="pill-next" href="source-target.html">Next chapter <span class="arw">→</span></a>
+      </div>
+
+      <!-- No visual example on this chapter yet. The designer's brief: "WHAT IS INTERACTION: EXAMPLE — CHOOSE
+           ONE TYPE OF INTERACTION SHOW IT IN A COOL WAY (COULD BE MORE THAN ONE TARGET)" — free
+           choice of trigger, its job being to make the SHAPE of an interaction legible
+           (source + trigger + effects), so probably not a trigger that already has a strong example.
+           Not built; the code blocks are the content. -->
+
+      <!-- title -->
+      <div id="overview" class="breadcrumb">Interactions <span>›</span> <b>What is an interaction?</b></div>
+      <h1>What is an interaction?</h1>
+
+      <p class="lead">An interaction is the connection between a trigger and the effects it runs. It is the unit you configure in Interact: you declare <i>when</i> something should happen — a section scrolls into view, a button is clicked, the pointer moves across a card — and <i>what</i> should happen in response. Interact keeps the two wired together.</p>
+      <p class="body">Concretely, an interaction names one keyed element, one trigger, and a list of effects or sequences. There is no timeline to build by hand and no listener to attach: the configuration describes the behaviour, and the runtime produces it.</p>
+
+      <!-- ═══ How it works ═══ -->
+      <h2 id="how">How it works</h2>
+      <p class="body">An interaction is plain data — an object in the config's <span class="ic">interactions</span> array. At runtime Interact resolves its <span class="ic">key</span> to a DOM element, sets up whatever the trigger needs (an event listener for <span class="ic">click</span> and <span class="ic">hover</span>, an <span class="ic">IntersectionObserver</span> for <span class="ic">viewEnter</span>, a scroll-driven timeline for <span class="ic">viewProgress</span>), and hands each effect to <span class="ic">@wix/motion</span>, which plays it through the Web Animations API.</p>
+      <p class="body">Because the trigger is described on the interaction and the animation is described on the effect, the element that listens does not have to be the element that animates. <a href="source-target.html">Source and target resolving</a> explains how each one is located.</p>
+
+      <!-- ═══ Anatomy ═══ -->
+      <h2 id="anatomy">Anatomy of an interaction</h2>
+      <div class="ptable">
+        <table>
+          <thead><tr><th class="p-name">Field</th><th class="p-type">Required</th><th class="p-desc">What it does</th></tr></thead>
+          <tbody>
+            <tr><td class="p-name"><code class="t">key</code></td><td class="p-type" data-label="Required">yes</td><td class="p-desc">Identifies the element the trigger attaches to.</td></tr>
+            <tr><td class="p-name"><code class="t">trigger</code></td><td class="p-type" data-label="Required">yes</td><td class="p-desc">What starts the interaction: <span class="ic">viewEnter</span>, <span class="ic">click</span>, <span class="ic">hover</span>, <span class="ic">viewProgress</span>, <span class="ic">pointerMove</span>, <span class="ic">animationEnd</span>, <span class="ic">activate</span>, <span class="ic">interest</span>.</td></tr>
+            <tr><td class="p-name"><code class="t">params</code></td><td class="p-type" data-label="Required">no</td><td class="p-desc">Trigger-specific options, such as the <span class="ic">threshold</span> of a <span class="ic">viewEnter</span> observer.</td></tr>
+            <tr><td class="p-name"><code class="t">conditions</code></td><td class="p-type" data-label="Required">no</td><td class="p-desc">Names of conditions declared elsewhere in the config that must hold for the interaction to run.</td></tr>
+            <tr><td class="p-name"><code class="t">effects</code></td><td class="p-type" data-label="Required">no</td><td class="p-desc">The animations to run when the trigger fires.</td></tr>
+            <tr><td class="p-name"><code class="t">sequences</code></td><td class="p-type" data-label="Required">no</td><td class="p-desc">Groups of effects that run together with a shared offset, for staggered motion.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="body">An interaction with neither <span class="ic">effects</span> nor <span class="ic">sequences</span> does nothing, so in practice at least one of the two is always present.</p>
+
+      <!-- ═══ A complete interaction ═══ -->
+      <h2 id="complete">A complete interaction</h2>
+      <h3 id="ex-headline">Example: fading a headline in when it enters the viewport</h3>
+      <p class="body">The smallest useful interaction: one keyed element, one trigger, one effect, and the same element on both ends.</p>
+      <div class="codeblock">
+        <div class="codetabs"><div class="codetabs-track">
+          <button class="codetab active" data-lang="config">Config</button>
+          <button class="codetab" data-lang="web">Markup</button>
+        </div></div>
+        <div class="codebody">
+<pre data-lang="config"><span class="hl-k">const</span> config: <span class="hl-t">InteractConfig</span> = {
+  <span class="hl-k">interactions</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'hero-headline'</span>,
+      <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>,
+      <span class="hl-k">effects</span>: [
+        {
+          <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'FadeIn'</span> },
+          <span class="hl-k">duration</span>: <span class="hl-n">600</span>,
+          <span class="hl-k">triggerType</span>: <span class="hl-s">'once'</span>,
+        },
+      ],
+    },
+  ],
+};</pre>
+<pre data-lang="web" hidden>&lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"hero-headline"</span>&gt;
+  &lt;<span class="hl-t">h1</span>&gt;Welcome&lt;/<span class="hl-t">h1</span>&gt;
+&lt;/<span class="hl-t">interact-element</span>&gt;</pre>
+        </div>
+      </div>
+      <p class="body">The effect carries no <span class="ic">key</span> of its own, so it targets the same element the trigger is attached to.</p>
+      <p class="result"><b>Result:</b> The headline is invisible until the visitor scrolls it into view, then fades up to full opacity over 600 ms. <span class="ic">triggerType: 'once'</span> means it plays on the first entry only — scrolling away and back does not replay it.</p>
+      <p class="note-line"><b>Note:</b> An entrance-animated element is styled in its final, visible state, so it can flash at full opacity before the runtime applies the first keyframe. See <a href="html-integration.html#fouc">preventing FOUC</a> for the CSS to emit alongside this config.</p>
+
+      <!-- ═══ One trigger, multiple effects ═══ -->
+      <h2 id="multiple">One trigger, multiple effects</h2>
+      <p class="body">A single trigger can drive several effects at once, across several elements. A section entering the viewport is one trigger; revealing the headline, animating the image, staggering the cards, and transitioning the background are four effects. They all live in the same interaction's <span class="ic">effects</span> array.</p>
+      <p class="body">That grouping is the point. Instead of four independent pieces of logic that each have to work out when to run, you describe one behaviour — when this section arrives, this is what happens — in one place.</p>
+      <p class="body">Every effect in the array names its own target and its own animation, so the four can land on four different elements. <a href="effects-array.html">Effects array and cascading logic</a> covers how a longer array behaves; when the effects should also be offset from one another, promote them to a <a href="what-is-a-sequence.html">sequence</a>.</p>
+
+      <!-- footer nav -->
+      <div class="footer-nav">
+        <div class="seealso">
+          <a href="what-is-a-trigger.html">↗ What is a trigger?</a>
+          <a href="what-are-effects.html">↗ What are effects?</a>
+          <a href="source-target.html">↗ Source and target resolving</a>
+          <a href="effects-array.html">↗ Effects array and cascading logic</a>
+          <a href="what-is-a-sequence.html">↗ What is a sequence?</a>
+        </div>
+        <nav class="chapter-nav">
+          <a class="chnav prev" href="plugins.html"><span class="arw">←</span> Previous chapter</a>
+          <a class="chnav next" href="source-target.html">Next chapter <span class="arw">→</span></a>
+        </nav>
+      </div>
+
+      <footer class="pg">@wix/interact · What is an interaction?</footer>
+    </div><!-- /.wrap -->
+  </div><!-- /.doc-shell -->
+
+  <!-- shared chapter behavior: code tabs + sub-nav sliding indicators -->
+  <script src="../design-system/docs/docs-chapter.js?v=54"></script>
+
+  <!-- left navigation menu. Hrefs are pointed at the current version of each chapter by
+       docs-v2-canonical.js, loaded in <head>. -->
+  <!-- deterministic touch scrolling for nested scrollers (the nav card, and every
+       example iframe). Must load BEFORE docs-nav-v2.js and docs-example-controls.js,
+       which are its two consumers. -->
+  <script src="../design-system/docs/docs-touch-scroll.js?v=54"></script>
+  <script src="../design-system/docs/docs-nav-v2.js?v=54"></script>
+  <script>
+    mountDocsNavV2(document.getElementById('docsNav'), {
+      activeSection: 'interactions',
+      activeChapter: 'what-is-an-interaction'
+    });
+  </script>
+
+  <!-- host chrome for visual-examples/ iframes (Full screen · Code · Replay).
+       Harmless on a page with no example yet — it early-returns. -->
+  <script src="../design-system/docs/docs-example-controls.js?v=54"></script>
+</body>
+</html>

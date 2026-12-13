@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>viewProgress — reading-progress bar with a live percentage — @wix/interact</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <!-- Geist for the chrome type, matching the click examples; Inter as a variable font
+       because the giant A–J letters need a hairline weight (150) that Geist doesn't ship. -->
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@100..700&display=swap" rel="stylesheet" />
+  <!-- shared design system for visual-examples/ — units, dot field, type plates, colour -->
+  <link rel="stylesheet" href="visual-example.css?v=54" />
+  <style>
+    /* ---------------------------------------------------------------------
+       Designed in Figma (Interact-LP, frames 632 / 633 / 634) as a 1:1 square.
+       Every measurement below is the Figma value in a 493px frame divided by
+       4.93 — so 1 unit is 1% of the design's side. See visual-example.css for
+       the --vx-u0 / --vx-u split this builds on.
+
+       Layering, bottom to top:
+         -  .vx-field  dotted ground (shared)
+         2  .frame     the rectangle (opaque fill + hairline border)
+         3  .viewport  the scroll container — discs pass OVER the rectangle
+         4  .meter     progress track + percentage knob
+         4  .eyebrow   "Scroll down", on a shared .vx-tag plate
+       --------------------------------------------------------------------- */
+    body {
+      /* --vx-u0 (chrome) and the palette come from visual-example.css. This example scales
+         its OBJECT up on a wide frame: the rectangle is 40.84u tall and also widens, so 1.28
+         lands it at ~52% of the frame height with the label still clear above it. On a square
+         or taller frame --vx-u equals --vx-u0 and nothing scales. */
+      --vx-u: min(1vw, 1.28vh);
+      --win-h: calc(var(--vx-u) * 40.84);        /* 201.32 — rectangle height */
+      /* the rectangle also gets WIDER when there is width to spare: it keeps the
+         Figma's 5.14u side margins, capped at 3.6:1 so a very wide canvas stops
+         growing the design and simply centres it in more dotted field. At 1:1
+         `100vw - 10.28u` is exactly 89.72u — the Figma width. */
+      --win-w: min(calc(100vw - var(--vx-u) * 10.28), calc(var(--win-h) * 3.6));
+      --disc: calc(var(--vx-u) * 37.73);         /* 186 — circle diameter     */
+      --step: calc(var(--vx-u) * 44.42);         /* 219 — gap between circles */
+      --lead: 102vh;                          /* run-in: square is empty at 0% */
+      --tail: max(calc(var(--vx-u) * 40), calc(100vh - var(--vx-u) * 55));  /* run-out */
+      --knob-h: calc(var(--vx-u) * 5.06);        /* 24.96 — % pill height     */
+      --p: 0;                                 /* scroll progress, 0 → 1    */
+    }
+
+    /* the rectangle's box, shared by the frame and the meter that overlays it.
+       Always dead-centre in the canvas, at every shape and size. */
+    .win-box {
+      position: fixed; top: 50%; left: 50%; translate: -50% -50%;
+      width: var(--win-w); height: var(--win-h);
+    }
+
+    /* the rectangle: an opaque plate that masks the dots, plus a hairline border */
+    .frame {
+      z-index: 2; pointer-events: none;
+      background: var(--vx-bg);
+      border: 1px solid var(--vx-hairline);
+      border-radius: calc(var(--vx-u) * .6);
+    }
+
+    /* the scroll container = the ViewTimeline source, and it fills the whole
+       square: the circles are NOT clipped to the rectangle, they scroll up
+       across the full frame and simply come to rest inside it. overflow-x is
+       `clip`, never `hidden` — `hidden` would create a second scroll context
+       and kill the timeline. */
+    .viewport {
+      position: fixed; inset: 0; z-index: 3;
+      overflow-y: auto; overflow-x: clip;
+      /* NOT overscroll-behavior: contain — once the demo reaches either end the
+         wheel must chain out to the host page, or the hero traps the reader */
+      scrollbar-width: none; -ms-overflow-style: none;
+    }
+    .viewport::-webkit-scrollbar { display: none; }
+
+    .rail { position: relative; height: calc(var(--lead) + 9 * var(--step) + var(--disc) + var(--tail)); }
+
+    /* the ViewTimeline subject, inset from both ends of the rail by exactly one
+       scrollport height. That inset is what makes the default `cover 0% → 100%`
+       range line up precisely with scrollTop 0 → max, i.e. "how far through the
+       content am I" — no bespoke range maths needed. */
+    .span { position: absolute; left: 0; right: 0; top: 100vh; bottom: 100vh; }
+
+    /* --zigf is the circle's wandering x as a FRACTION of the rectangle's width,
+       taken from the Figma frame — so the meander spreads with a wider rectangle
+       instead of bunching up on its left. The circle's own size stays tied to --u. */
+    .disc {
+      position: absolute;
+      top: calc(var(--lead) + var(--i) * var(--step));
+      left: calc((100vw - var(--win-w)) / 2 + var(--win-w) * var(--zigf));
+      width: var(--disc); height: var(--disc);
+      display: flex; align-items: center; justify-content: center;
+      background: var(--vx-gold); border: 1px solid var(--vx-bg); border-radius: 50%;
+      will-change: transform;
+    }
+    .disc span {
+      font-family: 'Inter', system-ui, sans-serif;   /* hairline weight — Geist has none */
+      font-size: calc(var(--vx-u) * 29.82); font-weight: 150; line-height: 1;
+      color: var(--vx-bg); user-select: none;
+    }
+
+    /* reading meter — a fixed track with a percentage knob riding the progress */
+    .meter { z-index: 4; pointer-events: none; background: none; border: 0; }
+    /* the meter is chrome, not content: it stays a fixed 6.34u in from the
+       rectangle's left edge rather than drifting right as the rectangle widens */
+    .meter-track {
+      position: absolute; left: calc(var(--vx-u) * 6.34); top: 6.19%; height: 88.15%;
+      width: 1px; background: var(--vx-hairline);
+    }
+    .meter-knob {
+      position: absolute; left: 50%; top: calc((1 - var(--p)) * (100% - var(--knob-h)));
+      translate: -50% 0;
+      width: calc(var(--vx-u) * 8.59); height: var(--knob-h);
+      display: flex; align-items: center; justify-content: center;
+      background: var(--vx-bg);                 /* opaque — masks the track */
+      border: 1px solid var(--vx-gold); border-radius: calc(var(--vx-u) * 1.22);
+      font-size: calc(var(--vx-u) * 2.43); font-weight: 700; line-height: 1.08;
+      letter-spacing: -0.03em;                   /* same type treatment as the label */
+      font-variant-numeric: tabular-nums; color: var(--vx-gold);
+    }
+
+    /* Placement only — the plate, its type and its 8-either-side hug are shared (.vx-tag).
+       This one is centred on the frame rather than pinned to an edge. */
+    .eyebrow { z-index: 4; pointer-events: none; }
+    /* the −0.03em tracking closes the gap before the arrow — give it its own space back */
+    .eyebrow span { margin-left: .3em; letter-spacing: 0; }
+  </style>
+</head>
+<body>
+  <div class="vx-field"></div>
+  <!-- data-vx-object marks the object for vx-verify's centring check, since it is not .vx-stage -->
+  <div class="win-box frame" data-vx-object></div>
+
+  <div class="viewport" id="viewport">
+    <div class="rail" id="rail">
+      <interact-element data-interact-key="reading-rail"><div class="span"></div></interact-element>
+      <div class="disc" style="--i:0; --zigf:.14991"><span>A</span></div>
+      <div class="disc" style="--i:1; --zigf:.44362"><span>B</span></div>
+      <div class="disc" style="--i:2; --zigf:.74042"><span>C</span></div>
+      <div class="disc" style="--i:3; --zigf:.51471"><span>D</span></div>
+      <div class="disc" style="--i:4; --zigf:.29303"><span>E</span></div>
+      <div class="disc" style="--i:5; --zigf:-.01226"><span>F</span></div>
+      <div class="disc" style="--i:6; --zigf:.28266"><span>G</span></div>
+      <div class="disc" style="--i:7; --zigf:.57912"><span>H</span></div>
+      <div class="disc" style="--i:8; --zigf:.35617"><span>I</span></div>
+      <div class="disc" style="--i:9; --zigf:.05528"><span>J</span></div>
+    </div>
+  </div>
+
+  <div class="win-box meter">
+    <div class="meter-track">
+      <div class="meter-knob" id="knob"><span id="pct">0%</span></div>
+    </div>
+  </div>
+
+  <p class="vx-tag vx-tag--centre vx-row-1 eyebrow">Scroll down <span aria-hidden="true">↓</span></p>
+
+  <!-- @wix/interact — ONE viewProgress range scrubs two effects:
+       the reading meter (knob + live percentage) and the circle deck. -->
+  <script type="module">
+    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.5.2/web';
+
+    const viewport = document.getElementById('viewport');
+    const rail     = document.getElementById('rail');
+    const frame    = document.querySelector('.frame');
+    const pct      = document.getElementById('pct');
+    const discs    = Array.from(document.querySelectorAll('.disc'));
+
+    // The resting fan is expressed as FRACTIONS of the rectangle's width, straight
+    // off the Figma end-state frame: it starts 14.991% in and spans 74.297% of the
+    // width. Since the circles' own size is tied to --u, a wider rectangle opens the
+    // GAPS between them rather than leaving dead space either side — the fan keeps
+    // filling the same share of the width at every canvas shape.
+    const FAN_L = 0.14991, FAN_SPAN = 0.74297;
+    const easeOut = (q) => 1 - Math.pow(1 - q, 3);
+
+    const range = () => Math.max(0, rail.offsetHeight - viewport.clientHeight);
+
+    // Where the reader is, as a fraction. Kept only so a resize can put them back —
+    // see the resize handler at the bottom. The effects themselves never read it.
+    let anchor = 0;
+    viewport.addEventListener('scroll', () => {
+      const max = range();
+      anchor = max > 0 ? viewport.scrollTop / max : 0;
+    }, { passive: true });
+
+    // knob position + readout
+    function drawMeter(progress) {
+      document.body.style.setProperty('--p', progress);
+      pct.textContent = Math.round(progress * 100) + '%';
+    }
+
+    // Circles scroll up the whole square, then park on the rectangle's centre
+    // line and fan out to the right. Both the park and the sideways glide come
+    // off the same scrubbed progress, so nothing listens to `scroll`.
+    function drawDeck(progress) {
+      const box = frame.getBoundingClientRect();
+      const scrolled = progress * (rail.offsetHeight - viewport.clientHeight);
+      const discH = discs[0].offsetHeight;
+      const park = box.top + (box.height - discH) / 2;   // centred in the rectangle
+      const glide = box.height;                          // sideways travel distance
+      const fanLeft = box.left + FAN_L * box.width;
+      const fanStep = (FAN_SPAN * box.width - discs[0].offsetWidth) / 9;
+
+      discs.forEach((disc, i) => {
+        const natural = disc.offsetTop - scrolled;             // where it would sit untouched
+        const ty = Math.min(0, natural - park) * -1;           // hold it once it reaches the park
+        const q = Math.min(1, Math.max(0, 1 - (natural - park) / glide));
+        const dx = (fanLeft + i * fanStep - disc.offsetLeft) * easeOut(q);
+        disc.style.transform = `translate(${dx.toFixed(2)}px, ${ty.toFixed(2)}px)`;
+      });
+    }
+
+    const config = {
+      interactions: [
+        { key: 'reading-rail', trigger: 'viewProgress',
+          effects: [{ effectId: 'reading-meter' }, { effectId: 'disc-deck' }] }
+      ],
+      effects: {
+        'reading-meter': {
+          rangeStart: { name: 'cover', offset: { value: 0, unit: 'percentage' } },
+          rangeEnd:   { name: 'cover', offset: { value: 100, unit: 'percentage' } },
+          fill: 'both',
+          customEffect: (element, progress) => { drawMeter(progress); }
+        },
+        'disc-deck': {
+          rangeStart: { name: 'cover', offset: { value: 0, unit: 'percentage' } },
+          rangeEnd:   { name: 'cover', offset: { value: 100, unit: 'percentage' } },
+          fill: 'both',
+          customEffect: (element, progress) => { drawDeck(progress); }
+        }
+      }
+    };
+
+    const style = document.createElement('style');
+    style.textContent = generate(config, /* useFirstChild: web / interact-element */ true);
+    document.head.appendChild(style);
+    Interact.create(config);
+
+    // First paint (the scrub only fires on scroll).
+    requestAnimationFrame(() => { drawMeter(anchor); drawDeck(anchor); });
+
+    // --lead, --step and --tail are all viewport-relative, so a resize makes the rail
+    // taller or shorter while the browser holds the pixel scroll offset. That silently
+    // moves the reading position — 45% in a 493-square landed on 34% once widened to
+    // 1435×511 — and each circle's offsetTop shifts by a different amount, so they slide
+    // apart. Restoring the POSITION rather than the pixels keeps the scene still while
+    // only the box changes. `anchor` has to come from the scroll listener, not from the
+    // last progress the scrub reported: by the time `resize` fires the timeline has
+    // already re-reported progress against the NEW geometry, so that value is the number
+    // we are trying to correct. Coalesced into one frame so a drag can't thrash layout.
+    let pending = 0;
+    window.addEventListener('resize', () => {
+      if (pending) return;
+      const held = anchor;
+      pending = requestAnimationFrame(() => {
+        pending = 0;
+        const max = range();
+        if (max > 0) viewport.scrollTop = held * max;
+        drawMeter(held);
+        drawDeck(held);
+      });
+    });
+
+    // the chapter's Replay control rewinds the reading position
+    window.addEventListener('message', (e) => {
+      if ((e.data || {}).type === 'replay') viewport.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  </script>
+</body>
+</html>

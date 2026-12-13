@@ -75,7 +75,7 @@ yarn format
 # Start the demo app (hot-reload)
 yarn dev:demo
 
-# Start the documentation app (hot-reload)
+# Serve the documentation site (static, reload to see edits)
 yarn dev:docs
 ```
 
@@ -85,7 +85,6 @@ yarn dev:docs
 # Run a script in a specific workspace
 yarn workspace @wix/interact test
 yarn workspace @wix/motion test
-yarn workspace @wix/interact-docs dev
 yarn workspace @wix/interact-demo dev
 ```
 
@@ -97,7 +96,7 @@ yarn workspace @wix/interact-demo dev
 | ------------------------ | ------------------------------------------ |
 | `packages/interact/src/` | Core interaction library (`@wix/interact`) |
 | `packages/motion/src/`   | Motion/animation toolkit (`@wix/motion`)   |
-| `apps/docs/src/`         | Documentation app (`@wix/interact-docs`)   |
+| `apps/docs/`             | Documentation site (static HTML, no build) |
 | `apps/demo/src/`         | Demo app (`@wix/interact-demo`)            |
 | `packages/*/test/`       | Test suites (Vitest)                       |
 | `packages/*/docs/`       | Package-specific markdown documentation    |
@@ -212,7 +211,7 @@ chore: upgrade Vite to v7.2
 ### Where Docs Live
 
 - **Package docs:** `packages/interact/docs/` and `packages/motion/docs/`
-- **Docs app:** `apps/docs/src/`
+- **Docs site:** `apps/docs/` — chapters in `chapters-v2/`, live examples in `visual-examples/`. See `apps/docs/README.md`
 
 ### Adding Examples
 

@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- version routing: chapters-v2/ is the current documentation. This must be the first
+       script on the page — it redirects a stale chapters/ page to its v2 twin and points
+       the sidebar at the current version of every chapter. -->
+  <script src="../design-system/docs/docs-v2-canonical.js?v=54"></script>
+  <title>Using lists — @wix/interact docs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
+  <!-- shared design system: tokens → nav → chapter styles → v2 additions (order matters) -->
+  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=54" />
+</head>
+<body>
+
+  <div class="doc-shell">
+    <aside class="doc-sidebar"><div id="docsNav"></div></aside>
+
+    <div class="wrap has-prev">
+      <!-- chapter sub-nav -->
+      <div class="subnav">
+        <a class="nav-prev" href="what-is-a-list.html"><span class="arw">←</span> Previous chapter</a>
+        <div class="pillbar">
+          <div class="pill-track">
+            <a class="pill active" href="#overview">Overview</a>
+            <a class="pill" href="#properties">Three properties</a>
+            <a class="pill" href="#points">Key points</a>
+            <a class="pill" href="#entrance">List entrance</a>
+            <a class="pill" href="#inside">Inside each item</a>
+            <a class="pill" href="#dynamic">Dynamic lists</a>
+          </div>
+        </div>
+        <a class="pill-next" href="what-is-a-sequence.html">Next chapter <span class="arw">→</span></a>
+      </div>
+
+      <!-- No visual example on this chapter. Nothing designed for it in the new visual-examples/
+           system; the code blocks are the content. -->
+
+      <!-- title -->
+      <div id="overview" class="breadcrumb">Sequences and lists <span>›</span> <b>Using lists</b></div>
+      <h1>Using lists</h1>
+
+      <p class="lead">Most real interfaces repeat a shape many times: product grids, feeds, galleries, navigation menus, search results. Wiring an interaction to each item by hand is tedious and breaks the moment the data changes. Interact solves this with <b>lists</b> — you point one interaction at a <i>container</i>, and Interact applies the behavior to every child, keeps it in sync as items are added or removed, and can stagger them into a sequence.</p>
+
+      <!-- ═══ Three properties ═══ -->
+      <h2 id="properties">The three properties that define a list</h2>
+      <p class="body">A list is described by up to three properties, which appear <b>both</b> on the interaction (the trigger side) and on the effect (the target side):</p>
+      <div class="ptable">
+        <table>
+          <thead><tr><th class="p-name">Property</th><th class="p-desc">What it does</th></tr></thead>
+          <tbody>
+            <tr><td class="p-name"><code class="t">listContainer</code></td><td class="p-desc" data-label="What it does">A CSS selector, resolved <b>within the interaction's root element</b>, that finds the container holding the items. This is what turns an interaction into a list.</td></tr>
+            <tr><td class="p-name"><code class="t">selector</code></td><td class="p-desc" data-label="What it does">Optional. With <span class="ic">listContainer</span>, Interact runs <span class="ic">querySelectorAll(selector)</span> <b>inside the container</b> and treats each match as the target. Without it, every <b>direct child</b> of the container is a target.</td></tr>
+            <tr><td class="p-name"><code class="t">listItemSelector</code></td><td class="p-desc" data-label="What it does">Optional. Narrows which direct children count as list items when Interact generates CSS (for transition / state effects). Use it when the container also holds elements that are not items.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ═══ Key points ═══ -->
+      <h2 id="points">Key points</h2>
+      <ol class="prose-list">
+        <li><b><span class="ic">listContainer</span> is not inherited from the interaction to its effects.</b> If the trigger uses <span class="ic">listContainer</span>, each effect that should also operate per item must repeat it (and <span class="ic">selector</span>, if used). An effect without <span class="ic">listContainer</span> falls back to normal single-element selection.</li>
+        <li>The container selector is resolved <b>relative to the interaction's root element</b> (the element identified by <span class="ic">key</span>), not the whole document. With the Web Components entry that root is the <span class="ic">&lt;interact-element&gt;</span>; the container must live inside it.</li>
+      </ol>
+
+      <!-- ═══ A basic list entrance ═══ -->
+      <h2 id="entrance">A basic list entrance</h2>
+      <p class="body">The most common list interaction is a <a href="viewenter.html">viewEnter</a> entrance applied to each item. Note how <span class="ic">listContainer</span> appears on the interaction <b>and</b> on the effect.</p>
+
+      <h3 id="ex-features">Example: a feature list that fades up as it scrolls into view</h3>
+      <div class="codeblock">
+        <div class="codetabs"><div class="codetabs-track">
+          <button class="codetab active" data-lang="config">Config</button>
+          <button class="codetab" data-lang="web">Markup</button>
+        </div></div>
+        <div class="codebody">
+<pre data-lang="config"><span class="hl-k">const</span> config = {
+  <span class="hl-k">interactions</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'feature-list'</span>,
+      <span class="hl-k">listContainer</span>: <span class="hl-s">'.features'</span>, <span class="hl-c">// turns this into a list</span>
+      <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>,
+      <span class="hl-k">params</span>: { threshold: <span class="hl-n">0.15</span> },
+      <span class="hl-k">effects</span>: [
+        {
+          <span class="hl-k">key</span>: <span class="hl-s">'feature-list'</span>,
+          <span class="hl-k">listContainer</span>: <span class="hl-s">'.features'</span>, <span class="hl-c">// repeat on the effect</span>
+          <span class="hl-k">keyframeEffect</span>: {
+            <span class="hl-k">name</span>: <span class="hl-s">'fade-up'</span>,
+            <span class="hl-k">keyframes</span>: [
+              { opacity: <span class="hl-s">'0'</span>, transform: <span class="hl-s">'translateY(24px)'</span> },
+              { opacity: <span class="hl-s">'1'</span>, transform: <span class="hl-s">'translateY(0)'</span> },
+            ],
+          },
+          <span class="hl-k">duration</span>: <span class="hl-n">600</span>,
+          <span class="hl-k">easing</span>: <span class="hl-s">'ease-out'</span>,
+          <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+        },
+      ],
+    },
+  ],
+};
+
+Interact.<span class="hl-k">create</span>(config);</pre>
+<pre data-lang="web" hidden>&lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"feature-list"</span>&gt;
+  &lt;<span class="hl-t">ul</span> class=<span class="hl-s">"features"</span>&gt;
+    &lt;<span class="hl-t">li</span>&gt;Fast&lt;/<span class="hl-t">li</span>&gt;
+    &lt;<span class="hl-t">li</span>&gt;Declarative&lt;/<span class="hl-t">li</span>&gt;
+    &lt;<span class="hl-t">li</span>&gt;Framework-agnostic&lt;/<span class="hl-t">li</span>&gt;
+    &lt;<span class="hl-t">li</span>&gt;Accessible&lt;/<span class="hl-t">li</span>&gt;
+  &lt;/<span class="hl-t">ul</span>&gt;
+&lt;/<span class="hl-t">interact-element</span>&gt;</pre>
+        </div>
+      </div>
+      <p class="result"><b>Result:</b> Each <span class="ic">&lt;li&gt;</span> now fades and slides up independently as the list scrolls into view. Add a fifth <span class="ic">&lt;li&gt;</span> to the markup and it animates too — no config change required.</p>
+      <p class="note-line"><b>Tip:</b> Avoid a flash of unstyled content (FOUC). For entrance effects, pass the config through <span class="ic">generate(config, { useFirstChild: true })</span> and inject the returned CSS into <span class="ic">&lt;head&gt;</span> so items start hidden before JavaScript runs. <span class="ic">useFirstChild</span> defaults to <span class="ic">true</span>, which is the mode that matches the <span class="ic">&lt;interact-element&gt;</span> markup used here; pass <span class="ic">false</span> when the keyed element itself is the animation target (vanilla JS or React). See <a href="html-integration.html#fouc">preventing FOUC</a>.</p>
+
+      <!-- ═══ Inside each item ═══ -->
+      <h2 id="inside">Targeting elements inside each item</h2>
+      <p class="body">Combine <span class="ic">listContainer</span> with <span class="ic">selector</span> to reach a specific descendant of every item. Here the hover trigger listens on each card, and the effect zooms only the image inside that card:</p>
+
+      <h3 id="ex-gallery">Example: zooming the image inside each gallery card</h3>
+      <div class="codeblock">
+        <div class="codetabs"><div class="codetabs-track">
+          <button class="codetab active" data-lang="config">Config</button>
+          <button class="codetab" data-lang="web">Markup</button>
+        </div></div>
+        <div class="codebody">
+<pre data-lang="config"><span class="hl-c">// inside interactions[]</span>
+{
+  <span class="hl-k">key</span>: <span class="hl-s">'gallery'</span>,
+  <span class="hl-k">listContainer</span>: <span class="hl-s">'.gallery-grid'</span>,
+  <span class="hl-k">selector</span>: <span class="hl-s">'.gallery-item'</span>, <span class="hl-c">// trigger on each item</span>
+  <span class="hl-k">trigger</span>: <span class="hl-s">'interest'</span>, <span class="hl-c">// accessible hover (pointer + keyboard)</span>
+  <span class="hl-k">effects</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'gallery'</span>,
+      <span class="hl-k">listContainer</span>: <span class="hl-s">'.gallery-grid'</span>,
+      <span class="hl-c">// effect on the image within the item</span>
+      <span class="hl-k">selector</span>: <span class="hl-s">'.gallery-item img'</span>,
+      <span class="hl-k">keyframeEffect</span>: {
+        <span class="hl-k">name</span>: <span class="hl-s">'zoom'</span>,
+        <span class="hl-k">keyframes</span>: [
+          { transform: <span class="hl-s">'scale(1)'</span> },
+          { transform: <span class="hl-s">'scale(1.08)'</span> },
+        ],
+      },
+      <span class="hl-k">duration</span>: <span class="hl-n">300</span>,
+      <span class="hl-k">easing</span>: <span class="hl-s">'ease-out'</span>,
+      <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+    },
+  ],
+}</pre>
+<pre data-lang="web" hidden>&lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"gallery"</span>&gt;
+  &lt;<span class="hl-t">div</span> class=<span class="hl-s">"gallery-grid"</span>&gt;
+    &lt;<span class="hl-t">figure</span> class=<span class="hl-s">"gallery-item"</span>&gt;
+      &lt;<span class="hl-t">img</span> src=<span class="hl-s">"1.jpg"</span> alt=<span class="hl-s">""</span> /&gt;
+      &lt;<span class="hl-t">figcaption</span> class=<span class="hl-s">"overlay"</span>&gt;View&lt;/<span class="hl-t">figcaption</span>&gt;
+    &lt;/<span class="hl-t">figure</span>&gt;
+    &lt;<span class="hl-t">figure</span> class=<span class="hl-s">"gallery-item"</span>&gt;
+      &lt;<span class="hl-t">img</span> src=<span class="hl-s">"2.jpg"</span> alt=<span class="hl-s">""</span> /&gt;
+      &lt;<span class="hl-t">figcaption</span> class=<span class="hl-s">"overlay"</span>&gt;View&lt;/<span class="hl-t">figcaption</span>&gt;
+    &lt;/<span class="hl-t">figure</span>&gt;
+  &lt;/<span class="hl-t">div</span>&gt;
+&lt;/<span class="hl-t">interact-element</span>&gt;</pre>
+        </div>
+      </div>
+      <p class="result"><b>Result:</b> Pointing at a gallery card — or reaching it with the keyboard — scales that card's image from 1 to 1.08 over 300 ms, easing out. The caption and the rest of the card stay put.</p>
+      <p class="body">The interaction's <span class="ic">selector</span> and the effect's <span class="ic">selector</span> are independent — the trigger element and the animated element can differ within the same item.</p>
+
+      <!-- ═══ Dynamic lists ═══ -->
+      <h2 id="dynamic">Dynamic lists: additions and removals are automatic</h2>
+      <p class="body">This is the part that makes lists worth using. When an interaction (or effect) declares a <span class="ic">listContainer</span>, Interact attaches a <span class="ic">MutationObserver</span> to that container. From then on:</p>
+      <ul class="prose-list">
+        <li><b>Appending</b> a direct child to the container applies the list's interactions and effects to the new item automatically.</li>
+        <li><b>Removing</b> a direct child cleans up its listeners and removes it from any sequences.</li>
+      </ul>
+      <p class="body">You do <b>not</b> need to call any imperative "add item" API — mutating the DOM is enough.</p>
+
+      <h3 id="ex-feed">Example: a feed that animates posts appended after load</h3>
+      <div class="code-solo">
+<pre><span class="hl-k">const</span> config = {
+  <span class="hl-k">interactions</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'feed'</span>,
+      <span class="hl-k">listContainer</span>: <span class="hl-s">'.feed-items'</span>,
+      <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>,
+      <span class="hl-k">effects</span>: [
+        {
+          <span class="hl-k">key</span>: <span class="hl-s">'feed'</span>,
+          <span class="hl-k">listContainer</span>: <span class="hl-s">'.feed-items'</span>,
+          <span class="hl-c">// re-arm so late arrivals animate too</span>
+          <span class="hl-k">triggerType</span>: <span class="hl-s">'repeat'</span>,
+          <span class="hl-k">keyframeEffect</span>: {
+            <span class="hl-k">name</span>: <span class="hl-s">'slide-in'</span>,
+            <span class="hl-k">keyframes</span>: [
+              { opacity: <span class="hl-n">0</span>, transform: <span class="hl-s">'translateY(16px)'</span> },
+              { opacity: <span class="hl-n">1</span>, transform: <span class="hl-s">'translateY(0)'</span> },
+            ],
+          },
+        },
+      ],
+    },
+  ],
+};
+
+Interact.<span class="hl-k">create</span>(config);
+
+<span class="hl-c">// Later — the new node animates automatically:</span>
+document.<span class="hl-k">querySelector</span>(<span class="hl-s">'.feed-items'</span>).<span class="hl-k">appendChild</span>(<span class="hl-k">makeItem</span>(<span class="hl-s">'New post'</span>));</pre>
+      </div>
+      <p class="result"><b>Result:</b> The posts already in <span class="ic">.feed-items</span> slide up into place as the feed scrolls into view. A post appended afterwards plays the same entrance when it appears — the <span class="ic">appendChild</span> call is the only code you write for it.</p>
+      <p class="note-line"><b>Note:</b> Only <b>direct children</b> of the container are tracked. Wrapping items in an extra layer moves them out of view of the observer.</p>
+      <p class="note-line"><b>Tip:</b> Use <span class="ic">triggerType: 'repeat'</span> on the effect when items arrive after the initial trigger fired (infinite scroll, "load more", live feeds), so the animation is armed to run again rather than only once.</p>
+
+      <!-- footer nav -->
+      <div class="footer-nav">
+        <div class="seealso">
+          <a href="what-is-a-list.html">↗ What is a list?</a>
+          <a href="what-is-a-sequence.html">↗ What is a sequence?</a>
+          <a href="using-sequences.html">↗ Using sequences</a>
+          <a href="viewenter.html">↗ Entrance animations (viewEnter)</a>
+          <a href="html-integration.html">↗ HTML integration</a>
+        </div>
+        <nav class="chapter-nav">
+          <a class="chnav prev" href="what-is-a-list.html"><span class="arw">←</span> Previous chapter</a>
+          <a class="chnav next" href="what-is-a-sequence.html">Next chapter <span class="arw">→</span></a>
+        </nav>
+      </div>
+
+      <footer class="pg">@wix/interact · Using lists</footer>
+    </div><!-- /.wrap -->
+  </div><!-- /.doc-shell -->
+
+  <!-- shared chapter behavior: code tabs + sub-nav sliding indicators -->
+  <script src="../design-system/docs/docs-chapter.js?v=54"></script>
+
+  <!-- left navigation menu. Hrefs are pointed at the current version of each chapter by
+       docs-v2-canonical.js, loaded in <head>. -->
+  <!-- deterministic touch scrolling for nested scrollers (the nav card, and every
+       example iframe). Must load BEFORE docs-nav-v2.js and docs-example-controls.js,
+       which are its two consumers. -->
+  <script src="../design-system/docs/docs-touch-scroll.js?v=54"></script>
+  <script src="../design-system/docs/docs-nav-v2.js?v=54"></script>
+  <script>
+    mountDocsNavV2(document.getElementById('docsNav'), {
+      activeSection: 'sequences-lists',
+      activeChapter: 'using-lists'
+    });
+  </script>
+
+  <!-- host chrome for visual-examples/ iframes (Full screen · Code · Replay).
+       Harmless on a page with no example yet — it early-returns. -->
+  <script src="../design-system/docs/docs-example-controls.js?v=54"></script>
+</body>
+</html>

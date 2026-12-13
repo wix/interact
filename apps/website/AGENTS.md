@@ -78,15 +78,14 @@ For local work, run the build script once so `assets/lib/` is populated; otherwi
 The `interactdocs.yml` workflow:
 
 1. Builds packages via `./scripts/build-landing.sh`
-2. Builds the docs app (`apps/docs`)
-3. Builds the playground app (`apps/playground`)
-4. Assembles `_site/`:
+2. Builds the playground app (`apps/playground`)
+3. Assembles `_site/`:
    - `/` — `index.html` and `examples.html`
    - `/assets/` — all website assets under `apps/website/assets/` (including `lib/`, examples, etc.)
-   - `/docs/` — docs app
+   - `/docs/` — docs site, copied as-is from `apps/docs`
    - `/playground/` — playground app
    - `/rules/` — interact rules markdown
-5. Deploys to GitHub Pages
+4. Deploys to GitHub Pages
 
 ## Adding a new example
 

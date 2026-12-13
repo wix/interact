@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- version routing: chapters-v2/ is the current documentation. This must be the first
+       script on the page — it redirects a stale chapters/ page to its v2 twin and points
+       the sidebar at the current version of every chapter. -->
+  <script src="../design-system/docs/docs-v2-canonical.js?v=54"></script>
+  <title>About Interact — @wix/interact docs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <!-- Geist is needed by .vx-controls-label — the Full screen · Code · Replay labels that
+       docs-example-controls.js injects over any visual-examples/ iframe. Every v2 page carries it
+       so an example can be dropped into any page without touching the head. -->
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
+  <!-- shared design system: tokens → nav → chapter styles → v2 additions (order matters) -->
+  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=54" />
+  <!-- No page CSS. The hero is variation B of the two shared chapter headers — a static wide banner
+       — so its height, its 8:5 override and its mobile shape all come from `.ch-banner` in the header
+       section of docs-chapter.css. See docs-chapter-header.js for the contract. -->
+</head>
+<body>
+
+  <div class="doc-shell">
+    <aside class="doc-sidebar"><div id="docsNav"></div></aside>
+
+    <div class="wrap">
+      <!-- chapter sub-nav -->
+      <div class="subnav">
+        <a class="nav-prev"><span class="arw">←</span> Previous chapter</a>
+        <div class="pillbar">
+          <div class="pill-track">
+            <a class="pill active" href="#overview">Overview</a>
+            <a class="pill" href="#what">What is Interact?</a>
+            <a class="pill" href="#intelligence">Motion intelligence</a>
+            <a class="pill" href="#modern">Built for motion</a>
+          </div>
+        </div>
+        <a class="pill-next" href="installation.html">Next chapter <span class="arw">→</span></a>
+      </div>
+
+      <!-- ═══ CHAPTER HEADER — variation B: static wide banner, NOT sticky ═══════════════════════
+           The designer, 17 Aug 2026: "lets insert the intro hero. it should not be sticky." So this is the
+           second page in the set to take variation B, and for a different reason than the first:
+           what-is-a-trigger uses it because its board has no square form to shrink to, this one
+           because a hero belongs at the top of the page and then gets out of the way.
+
+           No script and no page CSS — `.ch-banner` carries the height (--doc-hero-h, the same law
+           the morph headers use), the 8:5 override and the mobile shape. The banner is correct on
+           first paint with nothing having run.
+
+           The unfold inside it is driven by the iframe's OWN scroll, not by the chapter's: the
+           example is a 180vh scroller with a sticky stage. See the note in the chapter body. -->
+      <div class="ch-banner">
+        <div class="tg-preview">
+          <!-- Full screen · Code · Replay are injected as host chrome by docs-example-controls.js -->
+          <iframe class="tg-frame" src="../visual-examples/index-mobile.html?v=54" data-vx-name="ABOUT INTERACT"
+                  title="Four sheets numbered 1 to 4 unfolding into a ring of faces as the hero is scrolled"
+                  loading="eager"></iframe>
+        </div>
+      </div>
+
+      <!-- title -->
+      <div id="overview" class="breadcrumb">Introduction <span>›</span> <b>About Interact</b></div>
+      <h1>About Interact</h1>
+
+      <p class="lead">Interact is a web animation and interaction library for building interactive experiences with motion. It helps developers, designers, and anyone building websites or apps create responsive, high-performance motion experiences.</p>
+
+      <p class="note-line"><b>Note:</b> The hero above is scrolled on its own: put the pointer over it and the four sheets unfold into the ring, then the page carries on scrolling normally. It is the one visual on this site the reader drives rather than watches.</p>
+
+      <!-- ═══ What is Interact? ═══ -->
+      <h2 id="what">What is Interact?</h2>
+      <p class="body">Interact provides a structured way to connect user actions with visual changes — from simple UI animations to complex, coordinated page experiences.</p>
+      <p class="body">Interact uses a declarative JavaScript API that describes interactions as structured configuration rather than imperative animation code. This makes interactions easier to write, review, and maintain as projects grow.</p>
+      <p class="body">The same structure is also easy for large language models (LLMs) to understand and generate. Because interactions are expressed as intent rather than low-level animation instructions, AI can reliably create, modify, and extend them while keeping the configuration predictable and readable. Interact ships <a href="https://github.com/wix/interact/tree/master/packages/interact/rules">agent rules</a> that teach a coding agent the configuration format and the available triggers and effects.</p>
+      <p class="body">An <span class="ic">InteractConfig</span> is plain data and fully JSON-serializable, with one exception: a <span class="ic">customEffect</span> holds a JavaScript function, so any configuration that uses one cannot round-trip through JSON. The same applies to <span class="ic">offsetEasing</span> when you pass a function instead of an easing name.</p>
+      <p class="body">With Interact, you define the relationship between:</p>
+      <ul class="prose-list">
+        <li><b>Triggers</b> — what starts the interaction</li>
+        <li><b>Effects</b> — what animation should happen</li>
+        <li><b>Elements</b> — what should respond</li>
+      </ul>
+      <p class="body">Instead of implementing each animation and coordinating it with triggers in imperative code, you describe the relationship between triggers, effects, and elements in a structured configuration.</p>
+
+      <h3>Example: a hero section that animates on entry</h3>
+      <p class="body">Start from the intent. When a visitor scrolls the hero section into view:</p>
+      <ul class="prose-list">
+        <li>Reveal the headline</li>
+        <li>Animate the image</li>
+        <li>Stagger the cards</li>
+      </ul>
+      <p class="body">Interact translates that behavior into a structured configuration:</p>
+      <div class="code-solo">
+<pre><span class="hl-k">const</span> config: <span class="hl-t">InteractConfig</span> = {
+  <span class="hl-k">interactions</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'hero'</span>,
+      <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>,
+      <span class="hl-k">effects</span>: [
+        { <span class="hl-k">key</span>: <span class="hl-s">'hero-headline'</span>, <span class="hl-k">effectId</span>: <span class="hl-s">'headline-reveal'</span> },
+        { <span class="hl-k">key</span>: <span class="hl-s">'hero-image'</span>, <span class="hl-k">effectId</span>: <span class="hl-s">'hero-image-animate'</span> },
+      ],
+      <span class="hl-k">sequences</span>: [
+        {
+          <span class="hl-k">effects</span>: [
+            {
+              <span class="hl-k">key</span>: <span class="hl-s">'hero-cards'</span>,
+              <span class="hl-k">listContainer</span>: <span class="hl-s">'.cards-list'</span>,
+              <span class="hl-k">listItemSelector</span>: <span class="hl-s">'.card'</span>,
+              <span class="hl-k">effectId</span>: <span class="hl-s">'card-reveal'</span>,
+            },
+          ],
+          <span class="hl-k">offset</span>: <span class="hl-n">120</span>,
+        },
+      ],
+    },
+  ],
+  <span class="hl-k">effects</span>: {
+    <span class="hl-s">'headline-reveal'</span>: {
+      <span class="hl-k">namedEffect</span>: { <span class="hl-k">type</span>: <span class="hl-s">'RevealIn'</span>, <span class="hl-k">direction</span>: <span class="hl-s">'bottom'</span> },
+      <span class="hl-k">duration</span>: <span class="hl-n">600</span>,
+      <span class="hl-k">triggerType</span>: <span class="hl-s">'once'</span>,
+    },
+    <span class="hl-s">'hero-image-animate'</span>: {
+      <span class="hl-k">namedEffect</span>: { <span class="hl-k">type</span>: <span class="hl-s">'FadeIn'</span> },
+      <span class="hl-k">duration</span>: <span class="hl-n">800</span>,
+      <span class="hl-k">easing</span>: <span class="hl-s">'ease-out'</span>,
+      <span class="hl-k">triggerType</span>: <span class="hl-s">'once'</span>,
+    },
+    <span class="hl-s">'card-reveal'</span>: {
+      <span class="hl-k">namedEffect</span>: { <span class="hl-k">type</span>: <span class="hl-s">'FloatIn'</span>, <span class="hl-k">direction</span>: <span class="hl-s">'bottom'</span> },
+      <span class="hl-k">duration</span>: <span class="hl-n">500</span>,
+      <span class="hl-k">triggerType</span>: <span class="hl-s">'once'</span>,
+    },
+  },
+};</pre>
+      </div>
+      <p class="body">Every <span class="ic">effectId</span> in <span class="ic">interactions</span> points at an entry in the top-level <span class="ic">effects</span> registry, which is where the animation itself is defined once and reused. The <span class="ic">namedEffect</span> values above come from <span class="ic">@wix/motion-presets</span>.</p>
+      <p class="result"><b>Result:</b> When the hero section scrolls into view, the headline reveals upward, the image fades in over 800&nbsp;ms, and each card floats up in turn, 120&nbsp;ms apart.</p>
+      <p class="body">This is an <b>interaction</b>: a reusable definition of behavior that describes when something happens, what should happen, and which elements should respond.</p>
+
+      <!-- ═══ From motion infrastructure to motion intelligence ═══ -->
+      <h2 id="intelligence">From motion infrastructure to motion intelligence</h2>
+      <p class="body">Animation libraries gave developers powerful tools to create motion. Interact introduces a structured interaction model that makes motion easier to create, understand, and scale.</p>
+      <p class="body">The same structure that makes Interact easier for developers also makes it easier for AI systems to work with. Interact configurations are predictable, semantic, and based on intent. This allows large language models to generate, modify, and reason about interactions without having to reconstruct complex imperative animation code.</p>
+      <p class="body">This predictable, declarative structure gives developers and AI a shared way to describe interactive behavior. Given a plain-language prompt:</p>
+      <div class="code-solo">
+<pre><span class="hl-c">Create a hero animation. When the section enters the viewport, reveal the
+headline, animate the image, and stagger the feature cards.</span></pre>
+      </div>
+      <p class="body">An agent produces the same configuration shape you would write by hand:</p>
+      <div class="code-solo">
+<pre><span class="hl-k">const</span> config: <span class="hl-t">InteractConfig</span> = {
+  <span class="hl-k">interactions</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'hero'</span>,
+      <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>,
+      <span class="hl-k">effects</span>: [
+        { <span class="hl-k">key</span>: <span class="hl-s">'hero-headline'</span>, <span class="hl-k">effectId</span>: <span class="hl-s">'headline-reveal'</span> },
+        { <span class="hl-k">key</span>: <span class="hl-s">'hero-image'</span>, <span class="hl-k">effectId</span>: <span class="hl-s">'hero-image-animate'</span> },
+      ],
+      <span class="hl-k">sequences</span>: [
+        {
+          <span class="hl-k">effects</span>: [{ <span class="hl-k">key</span>: <span class="hl-s">'hero-cards'</span>, <span class="hl-k">effectId</span>: <span class="hl-s">'card-reveal'</span> }],
+          <span class="hl-k">offset</span>: <span class="hl-n">120</span>,
+        },
+      ],
+    },
+  ],
+  <span class="hl-k">effects</span>: {
+    <span class="hl-s">'headline-reveal'</span>: {
+      <span class="hl-k">namedEffect</span>: { <span class="hl-k">type</span>: <span class="hl-s">'RevealIn'</span>, <span class="hl-k">direction</span>: <span class="hl-s">'bottom'</span> },
+      <span class="hl-k">duration</span>: <span class="hl-n">600</span>,
+      <span class="hl-k">triggerType</span>: <span class="hl-s">'once'</span>,
+    },
+    <span class="hl-s">'hero-image-animate'</span>: {
+      <span class="hl-k">namedEffect</span>: { <span class="hl-k">type</span>: <span class="hl-s">'FadeIn'</span> },
+      <span class="hl-k">duration</span>: <span class="hl-n">800</span>,
+      <span class="hl-k">easing</span>: <span class="hl-s">'ease-out'</span>,
+      <span class="hl-k">triggerType</span>: <span class="hl-s">'once'</span>,
+    },
+    <span class="hl-s">'card-reveal'</span>: {
+      <span class="hl-k">namedEffect</span>: { <span class="hl-k">type</span>: <span class="hl-s">'FloatIn'</span>, <span class="hl-k">direction</span>: <span class="hl-s">'bottom'</span> },
+      <span class="hl-k">duration</span>: <span class="hl-n">500</span>,
+      <span class="hl-k">triggerType</span>: <span class="hl-s">'once'</span>,
+    },
+  },
+};</pre>
+      </div>
+
+      <!-- ═══ Built for modern web motion ═══ -->
+      <h2 id="modern">Built for modern web motion</h2>
+      <p class="body">Interact combines:</p>
+      <ul class="prose-list">
+        <li>Powerful animation capabilities</li>
+        <li>A declarative way to define interactions</li>
+        <li>Reusable effects and sequences</li>
+        <li>Responsive behavior across devices</li>
+        <li>High-performance execution through <span class="ic">@wix/motion</span></li>
+      </ul>
+      <p class="body">Interact describes the interaction; <span class="ic">@wix/motion</span> executes the animation. Together, they provide a foundation for building the next generation of motion experiences.</p>
+      <p class="body">Ready to build? <a href="first-interaction.html">Create your first interaction.</a></p>
+
+      <!-- footer nav -->
+      <div class="footer-nav">
+        <div class="seealso">
+          <a href="installation.html">↗ Installation and entry points</a>
+          <a href="first-interaction.html">↗ My first interaction</a>
+          <a href="config-object.html">↗ The config object</a>
+          <a href="named-effects.html">↗ Named effects</a>
+        </div>
+        <nav class="chapter-nav">
+          <a class="chnav prev"><span class="arw">←</span> Previous chapter</a>
+          <a class="chnav next" href="installation.html">Next chapter <span class="arw">→</span></a>
+        </nav>
+      </div>
+
+      <footer class="pg">@wix/interact · About Interact</footer>
+    </div><!-- /.wrap -->
+  </div><!-- /.doc-shell -->
+
+  <!-- shared chapter behavior: code tabs + sub-nav sliding indicators -->
+  <script src="../design-system/docs/docs-chapter.js?v=54"></script>
+
+  <!-- left navigation menu. Hrefs are pointed at the current version of each chapter by
+       docs-v2-canonical.js, loaded in <head>. -->
+  <!-- deterministic touch scrolling for nested scrollers (the nav card, and every
+       example iframe). Must load BEFORE docs-nav-v2.js and docs-example-controls.js,
+       which are its two consumers. -->
+  <script src="../design-system/docs/docs-touch-scroll.js?v=54"></script>
+  <script src="../design-system/docs/docs-nav-v2.js?v=54"></script>
+  <script>
+    mountDocsNavV2(document.getElementById('docsNav'), {
+      activeSection: 'introduction',
+      activeChapter: 'introduction'
+    });
+  </script>
+
+  <!-- host chrome for visual-examples/ iframes (Full screen · Code · Replay).
+       Harmless on a page with no example yet — it early-returns. -->
+  <script src="../design-system/docs/docs-example-controls.js?v=54"></script>
+</body>
+</html>

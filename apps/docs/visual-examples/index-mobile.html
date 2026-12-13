@@ -1,0 +1,1654 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>About Interact — Unfold (responsive)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@100;400;700&display=swap" rel="stylesheet">
+<!-- The set's shared design system: palette, reset, and THE DOT LATTICE. Linked first so everything
+     below is either an override of it or this hero's own artwork. -->
+<link rel="stylesheet" href="visual-example.css?v=54">
+<style>
+  /* ── THE SCROLLER IS AN INNER ELEMENT, NOT THE DOCUMENT ─────────────────────────────────────
+     The designer, 18–19 Aug 2026: faint light rectangles at the top and bottom of the hero, "only inside the
+     iframe on about interact page… it does not happen when the html of the header is opened on its
+     own… but it does happen in the modal as well."
+
+     That is a compositing signature, and the cause was structural. This file used to scroll ITS OWN
+     DOCUMENT — a 180vh body with a sticky stage — which forced two overrides of the shared sheet
+     (`html, body { height: auto; overflow: visible }`) and, much worse, left every piece of chrome
+     here (.vx-field and both marquees, all `position: fixed`) sitting as a fixed layer ABOVE A
+     SCROLLING DOCUMENT, nested inside a scrolling iframe. Fixed-over-scrolling is where a compositor
+     shows its layer bounds as a faint band, and nesting it in a subframe is what made it appear only
+     when embedded — in the chapter and in the modal, never standalone.
+
+     So the scroll moved off the document and into `.viewport`, which is itself `position: fixed`.
+     Nothing about the document scrolls any more, so `html, body` keep the shared sheet's
+     `height: 100%; overflow: clip` and there is no override left to explain. This is the structure
+     `viewprogress-scrollytelling` already uses, for the same reason.
+
+     NOT `overscroll-behavior: contain`: at the end of the unfold the wheel must chain out to the host
+     page, or the hero traps the reader at the top of the chapter. */
+  .viewport{
+    position:fixed; inset:0;
+    z-index:2;                       /* above .vx-field (0), below the marquees (6) */
+    overflow-y:auto;
+    overflow-x:clip;                 /* `clip`, never `hidden` — hidden would add a second scrollport */
+    /* no scrollbar: no other example shows one, so one here reads as a broken tile rather than as an
+       affordance. The artwork says SCROLL DOWN, which is the affordance. */
+    scrollbar-width:none; -ms-overflow-style:none;
+  }
+  .viewport::-webkit-scrollbar{ display:none; }
+
+  html{scroll-behavior:auto}
+  body{
+    /* NO `overflow-x` HERE. It used to be `hidden` (and briefly `clip`), and it was doing two things,
+       neither of them wanted:
+
+       · nothing. Measured at 1536x515, 1275x513, 2400x500 and 493x642 — scrollWidth equals clientWidth
+         at every one, so there has never been horizontal overflow to clip.
+       · harm. Per the overflow spec, when one axis is `visible` and the other is not, the `visible`
+         axis computes to `auto` — so declaring overflow-x made BODY A SCROLL CONTAINER. This file's
+         chrome (.vx-field and both marquees) is `position: fixed`, so that put a fixed layer over a
+         scrolling body, nested inside a scrolling iframe. That is the classic shape for a fixed layer
+         showing its own tile bounds as a faint band, and it explains why the designer only ever saw it
+         embedded — in the chapter and in the modal, never on the file opened on its own.
+
+       Without it, the document is the only scroller and the fixed chrome composites against one
+       scrollport instead of two. */
+    /* touch: no double-tap zoom, no grey flash on tap */
+    touch-action:manipulation;
+    -webkit-tap-highlight-color:transparent;
+  }
+
+  /* ── The dot lattice is `.vx-field` from the shared sheet, and nothing else ─────────────────
+     This file used to re-implement it, aligned to the stage and SCALED WITH IT — pitch
+     `D.dot.px * scale`. That is what made the hero read as a different tile from the rest of the
+     set: at the chapter banner its pitch came out ~7.7px and at a 1200-wide window ~6.2px, against
+     the set's fixed 8.82px, so the ground got visibly finer as the frame narrowed while every other
+     example held its density. The lattice is a TEXTURE, not part of the artwork: it keeps one
+     density at every frame shape and simply gains more dots. The frames' own pitches (8.76 square
+     wide, 8.7925 x 7.5556 narrow) are within 3% of the set's 8.48 on the square axis anyway — and
+     the narrow one is not even square, which the set's ground never is.
+
+     `.vx-field` is `position: fixed`, so it stays put while the 180vh scroller moves beneath it,
+     which is what a ground should do. z-index 0 keeps it under the stage. */
+  .vx-field { z-index: 0; }
+
+  /* ---------- side marquees (wide layout only) ---------- */
+  /* ── NO MASK ON THIS ELEMENT. The fade is painted, not masked. ────────────────────────────────
+     The designer, 18 Aug 2026: "when reaching the limit of the scroll in this header there are light
+     rectangles showing on the top and bottom. it does not happen in the other example and i prefer it
+     without."
+
+     It used to carry `mask-image: linear-gradient(...)` to fade the lettering out at both ends. That
+     is a compositing instruction: a mask promotes the element to its own layer, and this one is
+     `position: fixed` with a `will-change: transform` child inside it, in the only example in the set
+     that owns a scroller. Re-composited at an overscroll boundary, a masked fixed layer can leave its
+     own bounds visible as a faint rectangle — which is what she was seeing, at the top and bottom
+     where the mask's alpha is changing. The other example has neither a mask nor an inner scroll,
+     hence only this one.
+
+     ⚠ NOT REPRODUCIBLE HEADLESSLY, so this is a fix by mechanism rather than by observed pixel.
+     Sampled down the whole column in a CDP screenshot, every pixel measured exactly 17,17,17 — the
+     artifact needs the real compositor. Do not "verify" this by screenshotting and finding nothing.
+
+     The replacement fades the same 6% at each end with a plain gradient in ::after, which paints
+     inside the element's existing layer and asks nothing of the compositor. One visible difference,
+     and it is the better of the two: the mask made the column translucent at its ends, so the dot
+     field showed through the fade; the gradient paints over it, so the column stays an opaque plate
+     for its whole height — which is what every other piece of chrome in this set does (see the
+     opaque-plate note on .vx-tag). */
+  .marquee{
+    position:fixed;
+    top:0;
+    height:100vh;
+    z-index:6;
+    overflow:clip;                  /* `clip`, not `hidden` — the set's rule; nothing scrolls here */
+    pointer-events:none;
+    /* solid ground so the dot field doesn't read through the lettering. The horizontal padding bleeds
+       it past the glyphs; layout() sets the track's own `left` to the same amount so the type sits
+       where it is meant to (see the note in layout()). */
+    background:var(--vx-bg);
+  }
+  /* The fade, painted over the type. A REAL element and not `.marquee::after`, which was tried first
+     and did not paint in testing while reporting content, position, inset and z-index exactly as
+     authored — I did not establish why, and stopped trying, because a real element can be measured
+     and a pseudo cannot. That distinction earned its keep: this one is verified in the browser at
+     29.4 x 500 covering the column, painting ABOVE the track (checked by forcing it opaque green and
+     counting pixels), and producing a clean ramp at both ends — the column's brightest pixel runs
+     18 -> 58 -> 97 -> 177 -> 255 down the top 30px and 254 -> 135 -> 24 through the bottom 30. */
+  .mq-fade{
+    position:absolute; inset:0;
+    z-index:2;
+    pointer-events:none;
+    background:linear-gradient(to bottom,
+      var(--vx-bg) 0%, transparent 6%, transparent 94%, var(--vx-bg) 100%);
+  }
+  .marquee .track{
+    position:absolute;
+    top:0; left:0;
+    writing-mode:vertical-rl;
+    text-orientation:mixed;
+    white-space:nowrap;
+    font-weight:700;
+    text-transform:uppercase;
+    color:var(--vx-gold);
+    /* NO `will-change: transform` HERE, deliberately. It bought nothing — Chrome composites a
+       transform animation on its own, so the hint only made the promotion permanent — and a promoted
+       layer is half of the mechanism behind the faint rectangles this file was changed to remove (see
+       the note on .marquee). Removed on that reasoning rather than on a measurement: the artifact does
+       not reproduce headlessly, so there is nothing here to measure it against. The fade overlay is
+       verified to paint above this element either way. */
+  }
+  .marquee .track span{display:block}
+  #mqL .track{animation:mqDown 32s linear infinite}
+  #mqR .track{animation:mqUp   32s linear infinite}
+  @keyframes mqDown{from{transform:translateY(-50%)} to{transform:translateY(0)}}
+  @keyframes mqUp  {from{transform:translateY(0)}    to{transform:translateY(-50%)}}
+
+  /* ---------- top marquee (narrow layout only) ---------- */
+  /* Flush to the top of the viewport, the same way the side columns are flush to
+     its sides — the marquee is page chrome, not part of the artwork frame, so it
+     is pinned to the screen rather than to the centred stage. Solid ground so the
+     dot field cannot read through the lettering. */
+  #mqH{
+    position:fixed;
+    left:0; top:0;
+    width:100%;
+    z-index:6;
+    overflow:hidden;
+    pointer-events:none;
+    background:var(--vx-bg);
+    display:none;
+  }
+  #mqH .track{
+    white-space:nowrap;
+    font-weight:700;
+    color:var(--vx-gold);
+    will-change:transform;
+  }
+
+  /* ---------- scroll rig ---------- */
+  #scroller{position:relative;z-index:2}
+  /* sticky inside .viewport's scrollport rather than the document's. 100svh is the viewport's own
+     height in every case that matters here, and .viewport is inset 0, so the two agree. */
+  #pin{position:sticky;top:0;height:100svh;display:flex;align-items:center;justify-content:center}
+  #stage{
+    position:relative;
+    transform-origin:center center;
+    will-change:transform;
+  }
+  svg{display:block;overflow:visible}
+  /* Sheets and labels stay out of the way; the faces need the pointer for their
+     own tap/hover, and the plate is hit-tested against its own rect in script, so
+     nothing can steal the pointer away from it. */
+  #deck,#scrollLabel,#panelHit{pointer-events:none}
+
+  /* ── HAIRLINES ARE 1 DEVICE PX AT EVERY FRAME SHAPE ───────────────────────────────────────
+     design.md: "Hairlines are 1 device px, always, however far the object scales." #stage carries a
+     CSS `transform: scale(k)`, and everything inside a scaled ancestor is multiplied — so `1` renders
+     as k. `.vx-stroke` / non-scaling-stroke CANNOT fix this: it neutralises the SVG's own viewBox
+     mapping, not a CSS transform on an ancestor outside the SVG. What works is dividing the authored
+     width by the ancestor scale, which stroke-width (unlike border-width) allows because it has no
+     1px floor.
+
+     Measured before this rule, the ink was 0.875px in the chapter's banner, 0.710px at a 1200-wide
+     window and 0.420px at the mobile square — greying out exactly where the frame is smallest. It
+     read as 1.000px only at 493 x 642, the design's own size, which is the one case design.md warns
+     cannot fail.
+
+     The faces are divided TWICE because they sit under two scales: their own inner
+     `transform: scale(s)` and the stage's k. This replaces the JS that used to write 1/s onto them —
+     CSS re-evaluates on every change of either variable, where the JS had to be sequenced after both
+     were known. */
+  #rays, #deck path, #deck rect, #deckFront path, #deckFront rect {
+    stroke-width: calc(1 / var(--k, 1));
+  }
+  .face .disc, .face .mouth {
+    stroke-width: calc(1 / (var(--s, 1) * var(--k, 1)));
+  }
+
+  .face{cursor:pointer}
+  .face .disc {fill:#111111;stroke:#FFD882;transition:fill .30s ease,stroke .30s ease}
+  .face .eye  {fill:#FFD882;transition:fill .30s ease}
+  .face .mouth{fill:none;stroke:#FFD882;transition:stroke .30s ease}
+  /* One rule for both input models: a fine pointer sets .on while it hovers, a
+     touch sets it for a moment on tap. Same colours, same .30s transition. */
+  .face.on .disc {fill:#FFD882;stroke:#111111}
+  .face.on .eye  {fill:#111111}
+  .face.on .mouth{stroke:#111111}
+
+  /* Composite the label on its own layer. Its breath is a sub-pixel-per-frame
+     drift, and SVG text re-rasterised every frame snaps to the pixel grid, which
+     is what made it look stepped. Promoted, it moves at subpixel precision. */
+  #scrollLabel{will-change:transform}
+
+  @media (prefers-reduced-motion: reduce){
+    #mqL .track,#mqR .track{animation:none}
+  }
+</style>
+</head>
+<body>
+
+<div class="vx-field"></div>
+
+<!-- ONE span per track, not two. `writing-mode: vertical-rl` makes block children stack in the BLOCK
+     direction, which is horizontal here — so a second span sat SIDE BY SIDE with the first, and any
+     column wider than its own content box let a slice of it show as a stripe of clipped letters beside
+     the sentence. It was never doing the seam either: the loop is seamless because the phrase repeats
+     an even number of times (14) so a 50% shift lands on a whole-phrase boundary, and that is a
+     property of one span. -->
+<div class="marquee" id="mqL"><div class="track"><span></span></div><i class="mq-fade"></i></div>
+<div class="marquee" id="mqR"><div class="track"><span></span></div><i class="mq-fade"></i></div>
+<div id="mqH"><div class="track"><span id="mqHText"></span></div></div>
+
+<!-- .viewport is the scroll container AND therefore the ViewTimeline's source: the timeline resolves
+     against the subject's nearest scrolling ancestor, which is this element rather than the document.
+     The scroll rail inside it IS the subject, so it is what carries the interact key. `generate()`
+     runs with useFirstChild, which makes #scroller itself the target rather than the wrapper, and
+     `interact-element { display: contents }` in visual-example.css keeps the wrapper out of the
+     layout so the percentage/vh heights below resolve against .viewport. -->
+<div class="viewport" id="viewport">
+<interact-element data-interact-key="unfold-rail">
+<div id="scroller">
+  <div id="pin">
+    <!-- data-vx-object marks this as the composition for vx-verify, which otherwise looks for
+         `.vx-stage`. This file cannot use that class: `.vx-stage` centres absolutely and scales on
+         --vx-u, whereas this hero is flex-centred inside the sticky #pin and scaled by layout() to
+         `min(vw/D.W, vh/D.H)` of a design whose OWN aspect is blended between the wide 1457x547 and
+         the narrow 493x642 frames. A single --vx-u cannot express a moving target ratio, so the
+         harness is pointed at the object instead of the object being bent to the harness. -->
+    <div id="stage" data-vx-object>
+      <svg id="art" viewBox="0 0 493 642" width="493" height="642" aria-hidden="true">
+        <defs>
+          <clipPath id="panelClip"><rect id="panelClipRect" x="0" y="0" width="1" height="1"/></clipPath>
+          <!-- one per sheet: the numeral is confined to its own sheet, so no
+               amount of spring overshoot or breathing can push it past the frame -->
+          <clipPath id="numClip0"><rect width="1" height="1"/></clipPath>
+          <clipPath id="numClip1"><rect width="1" height="1"/></clipPath>
+          <clipPath id="numClip2"><rect width="1" height="1"/></clipPath>
+          <clipPath id="numClip3"><rect width="1" height="1"/></clipPath>
+        </defs>
+
+        <!-- yellow panel -->
+        <g id="panel">
+          <rect id="panelRect" x="0" y="0" width="1" height="1" rx="3" fill="#FFD882"/>
+          <g clip-path="url(#panelClip)">
+            <g id="rays" stroke="#111111" stroke-width="1" fill="none" shape-rendering="geometricPrecision"></g>
+          </g>
+          <rect id="panelHit" x="0" y="0" width="1" height="1" fill="transparent"/>
+        </g>
+
+        <!-- sheets "4" and "3": never occlude a face, so they sit below the
+             behind-layer and the faces pass in front of them -->
+        <g id="deck"></g>
+
+        <!-- far side of the ring: behind sheets "2" and "1" only -->
+        <g id="smileysUnder"></g>
+
+        <!-- sheets "2" and "1" + their fold gussets: the only occluders -->
+        <g id="deckFront"></g>
+
+        <!-- sheets that have driven INTO the ring, so the accordion reads as
+             passing through it -->
+        <g id="deckOver"></g>
+
+        <!-- near side of the ring: always in front, above even the sheets
+             that have driven through it -->
+        <g id="smileysFront"></g>
+
+        <!-- scroll label -->
+        <g id="scrollLabel">
+          <rect id="labelRect" x="0" y="0" width="1" height="1" rx="3" fill="#111111"/>
+          <text id="labelText" x="0" y="0" fill="#FFD882" font-size="18.16" font-weight="700"
+                letter-spacing="-0.5448" text-anchor="middle" dominant-baseline="central">SCROLL DOWN ↓</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+</div>
+</interact-element>
+</div><!-- /.viewport -->
+
+<script type="module">
+import { Interact, generate } from 'https://esm.sh/@wix/interact@2.5.2/web';
+
+(function(){
+"use strict";
+
+const GOLD = "#FFD882", INK = "#111111";
+const SVGNS = "http://www.w3.org/2000/svg";
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// The brief's reason for swapping hover out was the device, not the window: a
+// touch screen has no hover and no pointermove. So the capability is what is
+// tested, and a wide window driven by a mouse gets the pointer behaviour back.
+// Tap works either way, so a hybrid laptop is never left without a way in.
+const finePointer = matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+/* ============================================================
+   1. The two measured designs
+   ============================================================
+   Two Figma frames per design — the folded end and the unfolded end of one
+   scroll — and the page carries BOTH designs, blended by viewport shape (see
+   §2). Every number below is in its own design's frame units.
+   ------------------------------------------------------------
+   WIDE  — "ABOUT INTERACT 1 / 2", 1457 x 547.
+   NARROW— "ABOUT INTERACT mobile 1 / 2", 493 x 642.
+
+   The two differ by more than scale: the wide sheets skew and foreshorten as
+   they unfold (k, sy) while the narrow ones stay axis-aligned and simply
+   translate, the ring swings the other way, and the sheets are 0.796 of the
+   wide ones while the faces are 0.917 — not one uniform reduction. */
+
+const WIDE = {
+  W:1457, H:547,
+  cardW:205, cardH:208,
+  A:{ card:[[72,42],[145.996,81],[219.488,120.671],[293.477,160.672]],
+      k:0, sy:1, kn:0, syn:1,
+      // the resting wide plate is the one frame 1 actually draws: it grows left
+      // from a fixed right edge (1358), and the focus keeps its place inside the
+      // rect, so the fan is the same artwork stretched 1.6699x horizontally —
+      // which tilts every ray. Angles measured off the frame 1 render.
+      panel:{x:987, y:40.76, w:371, h:458.24, fx:1227.60, fy:207.40,
+             ang:[28.2, 66.2, 129.6, 159.3, 189.1, 215.0, 265.9, 319.2, 350.5]} },
+  B:{ card:[[69,42],[299.148,134.326],[529.863,226.020],[760.613,318]],
+      k:0.7643, sy:0.80255, kn:0.622, syn:0.948,
+      panel:{x:460, y:41, w:899.46, h:472.0, fx:1186.5, fy:403.5,
+             ang:[327.7, 34.4, 169.5, 185.3, 195.3, 206.3, 244.3, 297.1, 309.8]} },
+  ringA:{cx:717.27, cy:281.56, rx:188.39, ry:358.66, rot:69.87},
+  // drawn in well past the fitted 122.99 x 256.93 so the contraction really
+  // reads as the sheets unfolding into the ring
+  ringB:{cx:633.22, cy:279.71, rx:77.48,  ry:161.87, rot:58.94},
+  // evenly spaced by arc, from a measured offset
+  arc: Array.from({length:12}, (_,i) => 0.04969 + i/12),
+  tilt:[-11.2, 13.0, 13.9, 13.5, 13.5, 26.9, 14.2, 41.2, 184.8, 54.1, 30.6, -11.4],
+  smiley:1,
+  numPad:10, hatch:8.4,
+  dot:{px:8.76, py:8.76, ox:23.38, oy:23.38, inset:19},
+  label:{x:646, y:260, w:165.621, h:28, fs:18.16, lift:-150},
+  mqV:{x1:22, x2:1400, fs:18.16}
+};
+
+const NARROW = {
+  W:493, H:642,
+  cardW:163.203, cardH:165.591,
+  A:{ card:[[37,82],[55,106],[73,130],[92,154]],
+      k:0, sy:1, kn:0, syn:1,
+      panel:{x:218.184, y:208.178, w:244.980, h:338.822, fx:390.00, fy:480.00,
+             ang:[306.7, 42.4, 103.9, 159.9, 206.4, 227.2, 265.7, 283.9, 293.7]} },
+  B:{ card:[[37,82],[118,176],[199,270],[279,365]],
+      k:0, sy:1, kn:0, syn:1,
+      panel:{x:161.227, y:54.259, w:301.936, h:492.741, fx:356.93, fy:233.30,
+             ang:[35.3, 58.1, 71.4, 153.45, 192.0, 222.8, 266.8, 311.0, 347.4]} },
+  ringA:{cx:245.53, cy:316.25, rx:227.91, ry:135.33, rot:145.17},
+  ringB:{cx:215.72, cy:303.17, rx:135.33, ry:107.64, rot:135.92},
+  // the frame-1 centres are within 0.026 rev of even spacing, but their own
+  // measured fractions cost nothing and land every face exactly
+  arc:[0.0713, 0.1616, 0.2479, 0.3353, 0.4305, 0.5081,
+       0.5814, 0.6379, 0.7277, 0.8062, 0.8862, 0.9794],
+  tilt:[13.45, 13.45, 13.45, 13.45, 40.33, 45.18, 52.04, 30.48, -12.04, -12.04, -12.04, 13.45],
+  smiley:0.91726,                        // 40.577 / 44.2372
+  numPad:15.3, hatch:8.33,
+  // the narrow frames run an anisotropic grid: 54 x 82 dots, (13,16)..(479,628)
+  dot:{px:8.7925, py:7.5556, ox:13, oy:16, inset:13},
+  /* MOVED OFF THE BOTTOM EDGE, WHERE THE HOST CHROME SITS. The designer, 23 Aug 2026: "it seems like the
+     scroll down text is sitting at the bottom of the iframe and is getting blocke by the ui. lets
+     move it to the top, under the marquee." The frame drew it at y 580 of 642, and the Full screen ·
+     Code · Replay cluster the CHAPTER injects is centred on that same bottom edge — a collision the
+     Figma frame could not have shown, because the cluster is not in it.
+
+     y 65 keeps the design's own clearance rather than inventing one: the label sat 40 units off the
+     edge it was against (602 → 642), so against the marquee band it sits 40 below the band's
+     underside (25 + 40). x is unchanged and still centres it on 246.5 = 493/2.
+
+     lift NEGATIVE now, because the label must leave past the edge it is nearest. It slides up and
+     vanishes BEHIND the band, which is a DOM element at z-index 6 over this SVG's 2 — so the exit
+     is occluded rather than fading in open space. Magnitude kept at 120. */
+  label:{x:180.6, y:65, w:131.8, h:22, fs:14.46, lift:-120},
+  mqV:{x1:22, x2:1400, fs:18.16}         // unused at this end; it is faded out
+};
+
+const NUMERALS = ["4","3","2","1"];
+const SMILEY_R0 = 21.6186;               // ring radius of the wide artwork
+const SMILEY_EYE_R = 1.35816;
+const SMILEY_EYE = [[-6.0202, -2.1398], [6.0111, -2.1402]];
+const SMILEY_MOUTH =
+  "M -10.8639 1.9379 C -10.8639 1.9379 -7.9536 6.4004 -0.0957 6.4004 " +
+  "C 7.7622 6.4004 10.6726 1.9379 10.6726 1.9379";
+
+// One shared travel value for the whole ring, in revolutions. Screen-y points
+// down, so advancing it runs clockwise.
+const RING_TURN  = 1/44;       // rev/s at rest — deliberately slow, so the
+const RING_BOOST = 140;        // scrolling surge reads as a huge jump against it
+const RING_VREF  = 110;        // px/s of scroll that counts as "one boost"
+const RING_CURVE = 1.35;       // >1: drifting barely stirs it, flicking whips it
+let ringTurn = 0;
+
+// Tapping (or clicking) a face sends the whole ring round once. The impulse is
+// additive and eased, so it rides on top of whatever the ring is already doing
+// rather than replacing it — no seam going in or coming out.
+let spinWant = 0, spinGot = 0;
+const SPIN_RATE = 5.2;         // ~1s to land a full turn, front-loaded
+function kickRing(){ spinWant += 1; }
+
+// The breath runs off its own accumulator, never off the ring. Scroll speed
+// cannot reach it, so the pulse stays identical whether the ring is drifting or
+// whipping round, and a tab-away resumes it exactly where it stopped.
+let breathClock = 0;
+
+// Idle breathing, one rate per family and all three mutually incommensurate, so
+// the composition never falls into step with itself and visibly restarts.
+const CARD_BREATH_W   = 0.88;  // rad/s — a ~7.1s breath
+const SMILEY_BREATH_W = 1.45;  // ~4.3s per breath
+// The plate is the largest shape on the page, so its breath is the slowest and
+// by far the shallowest: a ~10s swell about its own centre plus a slight drift,
+// together a little over a pixel on each edge. The fan is carried along with it —
+// the rays are struck to the breathing frame from a focus that breathes with it,
+// so the whole surface flexes as one thing rather than a rectangle changing size.
+// That is what keeps it from reading as dead backdrop while leaving the accordion
+// and the ring the only things actually asking for attention.
+const PLATE_BREATH_W = 0.62;   // rad/s — a ~10.1s breath
+const PLATE_BREATH_S = 0.012;  // fractional swell about the centre
+const PLATE_BREATH_T = 1.4;    // and a drift, in WIDE design units
+
+/* ============================================================
+   2. Small math helpers
+   ============================================================ */
+const lerp   = (a,b,t) => a + (b-a)*t;
+const clamp  = (v,lo,hi) => v < lo ? lo : v > hi ? hi : v;
+const smooth = (e0,e1,x) => { const t = clamp((x-e0)/(e1-e0),0,1); return t*t*(3-2*t); };
+const TAU = Math.PI * 2;
+// angles blend the short way round, so a pair that straddles 0° never unwinds
+function shortDelta(a,b){ let d = b - a; while (d > 180) d -= 360; while (d < -180) d += 360; return d; }
+const alerp = (a,b,t) => a + shortDelta(a,b) * t;
+
+/* ============================================================
+   3. Blending the two designs
+   ============================================================
+   The blend is chosen so the FRAME'S OWN ASPECT tracks the viewport's: solve
+   lerp(1457,493,m) / lerp(547,642,m) = vw/vh for m, which is a one-line rational
+   because both edges are linear in m. That means the composition always reaches
+   for the shape of the screen it is on instead of letterboxing, and it does it
+   continuously — there is no breakpoint anywhere.
+
+   The raw solution hits 0 only at the wide frame's own 2.66:1, which would leave
+   a 16:10 laptop halfway to the narrow design. So it is re-based on the blend the
+   solution gives at 16:10: at that ratio and anything wider the page is the wide
+   design exactly, as index.html draws it; at 493:642 and anything taller it is the
+   narrow design exactly; in between it travels.                                */
+const M0 = (WIDE.W - WIDE.H * 1.6) / ((WIDE.W - NARROW.W) + (NARROW.H - WIDE.H) * 1.6);
+function blendFor(vw, vh){
+  const r = vw / Math.max(vh, 1);
+  const raw = (WIDE.W - WIDE.H * r) / ((WIDE.W - NARROW.W) + (NARROW.H - WIDE.H) * r);
+  return clamp((raw - M0) / (1 - M0), 0, 1);
+}
+
+// The live design: every constant above, blended. Rebuilt only on resize.
+const D = {A:{panel:{}}, B:{panel:{}}, ringA:{}, ringB:{}, dot:{}, label:{}, mqV:{}};
+let blend = -1;
+
+function blendPanel(out, a, b, m){
+  out.x = lerp(a.x,b.x,m); out.y = lerp(a.y,b.y,m);
+  out.w = lerp(a.w,b.w,m); out.h = lerp(a.h,b.h,m);
+  out.fx = lerp(a.fx,b.fx,m); out.fy = lerp(a.fy,b.fy,m);
+  out.ang = a.ang.map((v,i) => alerp(v, b.ang[i], m));
+}
+function blendRing(out, a, b, m){
+  out.cx = lerp(a.cx,b.cx,m); out.cy = lerp(a.cy,b.cy,m);
+  out.rx = lerp(a.rx,b.rx,m); out.ry = lerp(a.ry,b.ry,m);
+  out.rot = lerp(a.rot,b.rot,m) * Math.PI/180;
+}
+function blendState(out, a, b, m){
+  out.card = a.card.map((c,i) => [lerp(c[0], b.card[i][0], m), lerp(c[1], b.card[i][1], m)]);
+  out.k  = lerp(a.k, b.k, m);   out.sy  = lerp(a.sy,  b.sy,  m);
+  out.kn = lerp(a.kn,b.kn,m);   out.syn = lerp(a.syn, b.syn, m);
+  blendPanel(out.panel, a.panel, b.panel, m);
+}
+
+/* ============================================================
+   4. Build the DOM once, then only mutate attributes
+   ============================================================ */
+const art   = document.getElementById("art");
+const deck  = document.getElementById("deck");
+const raysG = document.getElementById("rays");
+
+// Only sheets "2" and "1" ever pass in front of a face. NUMERALS runs 4,3,2,1, so
+// those are the last two of the four — a suffix, same shape the pass-through split
+// already uses, which is what lets a sheet and its fold gusset stay together.
+const deckFront = document.getElementById("deckFront");
+const OCCLUDER_FROM = 2;                       // deckOrder owner index of sheet "2"
+const restLayer = owner => owner >= OCCLUDER_FROM ? deckFront : deck;
+const panelRect     = document.getElementById("panelRect");
+const panelClipRect = document.getElementById("panelClipRect");
+const panelHit      = document.getElementById("panelHit");
+const scrollLabel   = document.getElementById("scrollLabel");
+const labelRect     = document.getElementById("labelRect");
+const labelText     = document.getElementById("labelText");
+
+function el(tag, attrs){
+  const n = document.createElementNS(SVGNS, tag);
+  for (const key in attrs) n.setAttribute(key, attrs[key]);
+  return n;
+}
+
+// --- fan rays -------------------------------------------------
+const rayNodes = WIDE.A.panel.ang.map(() => {
+  const l = el("line",{x1:0,y1:0,x2:0,y2:0});
+  raysG.appendChild(l);
+  return l;
+});
+
+// --- cards + gussets ------------------------------------------
+// draw order per the source frames: sheet N, then the gusset that
+// links N to N+1, then sheet N+1 on top of it.
+const cardNodes = [];
+const gussetNodes = [];
+const deckOrder = [];
+for (let i = 0; i < 4; i++){
+  if (i > 0){
+    const g = el("g",{});
+    // The fold is opaque: it hides the numeral of the sheet it hangs off and the
+    // dot field behind it, which is what sells one sheet lying over another.
+    const outline = el("path",{fill:INK,stroke:GOLD,"stroke-width":1});
+    const hatch   = el("path",{fill:"none",stroke:GOLD,"stroke-width":1});
+    g.appendChild(outline); g.appendChild(hatch);
+    restLayer(i).appendChild(g);
+    gussetNodes.push({outline, hatch});
+    // the fold belongs to the sheet it disappears under, so it travels with it
+    deckOrder.push({node:g, owner:i});
+  }
+  const g = el("g",{});
+  // square corners: the sheets are hard-cornered in every source frame
+  const sheet = el("rect",{x:0,y:0,width:1,height:1,fill:INK,stroke:GOLD,"stroke-width":1});
+  g.appendChild(sheet);
+  restLayer(i).appendChild(g);
+  deckOrder.push({node:g, owner:i});
+
+  // the clip lives on an UNtransformed wrapper, so it is unambiguously in root
+  // user space and the clip rect can simply carry the sheet's own matrix
+  const numWrap = el("g",{"clip-path":`url(#numClip${i})`});
+  const ng = el("g",{});
+  const num = el("text",{
+    x:0, y:0, fill:GOLD, "font-size":230, "font-weight":100,
+    "text-anchor":"middle"   // baseline stays alphabetic: measureNumerals centres the ink
+  });
+  num.textContent = NUMERALS[i];
+  ng.appendChild(num);
+  numWrap.appendChild(ng);
+  restLayer(i).appendChild(numWrap);
+  deckOrder.push({node:numWrap, owner:i});
+
+  cardNodes.push({sheetG:g, sheet, numG:ng, num, clip:art.querySelector(`#numClip${i} rect`)});
+}
+const numQuad = [null, null, null, null];   // ink box in root space, per sheet
+
+// The glyph's real inked box, measured once in its own untransformed space.
+// Everything downstream centres and fits against THIS box, not the text anchor —
+// a digit's anchor box is not its ink, so anchoring alone never reads as centred.
+// It has to be the INK box, not getBBox: getBBox reports the font's layout box,
+// which at 230px stands ~300px tall for a glyph whose ink is ~165. Canvas
+// actualBoundingBox* gives the ink directly, in the same frame the SVG text uses
+// once the baseline is alphabetic and the anchor is middle.
+const numBox = cardNodes.map(() => ({cx:0, cy:0, hw:0, hh:0}));
+const numCtx = (() => { try { return document.createElement("canvas").getContext("2d"); }
+                        catch(e){ return null; } })();
+function measureNumerals(){
+  for (let i = 0; i < 4; i++){
+    const t = cardNodes[i].num;
+    if (numCtx){
+      const cs = getComputedStyle(t);
+      numCtx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      numCtx.textAlign = "center";
+      numCtx.textBaseline = "alphabetic";
+      const m = numCtx.measureText(NUMERALS[i]);
+      const l = m.actualBoundingBoxLeft, r = m.actualBoundingBoxRight;
+      const a = m.actualBoundingBoxAscent, d = m.actualBoundingBoxDescent;
+      if ([l,r,a,d].every(Number.isFinite) && (l + r) > 0 && (a + d) > 0){
+        numBox[i] = {cx:(r - l)/2, cy:(d - a)/2, hw:(l + r)/2, hh:(a + d)/2};
+        continue;
+      }
+    }
+    // fallback: layout box. Conservative — fits, just smaller than it needs to be.
+    let b; try { b = t.getBBox(); } catch(e){ continue; }
+    if (!b || !b.width || !b.height) continue;
+    numBox[i] = {cx:b.x + b.width/2, cy:b.y + b.height/2, hw:b.width/2, hh:b.height/2};
+  }
+}
+
+// --- smileys --------------------------------------------------
+// A fine pointer sets .on while it hovers. Touch has no hover, so the same
+// invert is played back on tap and dropped on a timer rather than on pointerup,
+// so a quick tap still gets the whole .30s transition in both directions.
+const FACE_FLASH = 320;
+function flashFace(node){
+  node.classList.add("on");
+  clearTimeout(node._flash);
+  node._flash = setTimeout(() => node.classList.remove("on"), FACE_FLASH);
+}
+function buildSmiley(){
+  const g = el("g",{class:"face"});
+  const inner = el("g",{});
+  const disc  = el("circle",{class:"disc", cx:0, cy:0, r:SMILEY_R0, "stroke-width":1});
+  const mouth = el("path",{class:"mouth", d:SMILEY_MOUTH, "stroke-width":1});
+  inner.appendChild(disc); inner.appendChild(mouth);
+  for (const [ex, ey] of SMILEY_EYE)
+    inner.appendChild(el("circle",{class:"eye", cx:ex, cy:ey, r:SMILEY_EYE_R}));
+  g.appendChild(inner);
+  g.addEventListener("click", () => { kickRing(); if (!finePointer) flashFace(g); });
+  if (finePointer){
+    g.addEventListener("pointerenter", () => g.classList.add("on"));
+    g.addEventListener("pointerleave", () => g.classList.remove("on"));
+  }
+  return {node:g, inner, disc, mouth};
+}
+// One node per face, so a face is always wholly in front or wholly behind — it
+// can never be sliced by a sheet edge. Depth is expressed by moving the node
+// between two layers: the far side of the ring lives under sheets "2" and "1"
+// (the only two that occlude anything), the near side lives above the whole deck,
+// including the sheets that have driven through it.
+const underLayer = document.getElementById("smileysUnder");
+const frontLayer = document.getElementById("smileysFront");
+// how far past the ring's centre line a face must come before it may be let in
+// front again. It exists only to outlast numeric jitter in the line itself, so it
+// is small: a face crosses at the top or bottom of the ring, where its x is moving
+// at its fastest, and a wide band would just be a strip of "past but behind".
+const FRONT_HYST = 3;
+const smileyNodes = WIDE.tilt.map(() => {
+  const s = buildSmiley();
+  underLayer.appendChild(s.node);
+  s.layer = underLayer;
+  return s;
+});
+
+/* ============================================================
+   5. Marquees
+   ============================================================
+   Two sets, and the blend picks one or the other outright — no fade, no moment
+   where either is half-there. The wide design's pair of vertical columns, and the
+   narrow design's single band flush across the top of the viewport.
+   The band is Geist Bold 20 / -0.6 straight off the frame, in design units scaled
+   with the stage. Its scroll shift is the MEASURED width of one repeat rather
+   than the designed 206.3, so a fallback face still loops without a jump. */
+const MQ_UNIT   = "BUILT WITH INTERACT ";
+const MQ_N      = 24;                 // enough to cover the widest viewport twice
+const MQ_SPEED  = 22;                 // design units/s of drift, leftward
+const MQ_FS     = 20;                 // design font-size / tracking, off the frame
+const MQ_LS     = -0.6;
+const MQ_BAND_H = 25;                 // design height of the black band
+
+/* Two dials for the wide side columns. MQ_GROW is the designer's "10% bigger", applied to the design's 18.16
+   (-> 19.98) and therefore still scaling with the artwork. MQ_EDGE_U0 is the columns' inset from the
+   FRAME's edges in --vx-u0 — chrome units, not design units, because the columns are pinned to the
+   frame and the stage inside it is letterboxed. 2.5 is the horizontal inset `.vx-field` uses, so the
+   columns sit exactly on the dot lattice's outer edge. Neither touches the narrow layout's top band:
+   that has its own MQ_FS and a fixed band height, and enlarging the type without the band would clip
+   it. */
+const MQ_GROW    = 1.10;
+const MQ_EDGE_U0 = 2.5;
+const mqH     = document.getElementById("mqH");
+const mqTrack = mqH.firstElementChild;
+const mqHText = document.getElementById("mqHText");
+const mqL = document.getElementById("mqL"), mqR = document.getElementById("mqR");
+mqHText.textContent = MQ_UNIT.repeat(MQ_N);
+document.querySelectorAll(".marquee .track span")
+        .forEach(s => s.textContent = "Built With Interact ".repeat(14));
+let mqRepeat = 0, mqShift = 0;        // both in CSS px
+function measureMarquee(){
+  const w = mqHText.getBoundingClientRect().width;
+  if (w > 0) mqRepeat = w / MQ_N;
+}
+
+// Geist arriving swaps the metrics for the numerals and the marquee alike.
+function remeasureType(){ measureNumerals(); measureMarquee(); }
+remeasureType();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(remeasureType);
+window.addEventListener("load", remeasureType);
+
+/* ============================================================
+   6. Applying a blend
+   ============================================================ */
+function applyBlend(m){
+  if (Math.abs(m - blend) < 1e-4) return;
+  blend = m;
+
+  D.W = lerp(WIDE.W, NARROW.W, m);   D.H = lerp(WIDE.H, NARROW.H, m);
+  D.cardW = lerp(WIDE.cardW, NARROW.cardW, m);
+  D.cardH = lerp(WIDE.cardH, NARROW.cardH, m);
+  blendState(D.A, WIDE.A, NARROW.A, m);
+  blendState(D.B, WIDE.B, NARROW.B, m);
+  blendRing(D.ringA, WIDE.ringA, NARROW.ringA, m);
+  blendRing(D.ringB, WIDE.ringB, NARROW.ringB, m);
+  D.arc  = WIDE.arc.map((v,i) => lerp(v, NARROW.arc[i], m));
+  D.tilt = WIDE.tilt.map((v,i) => alerp(v, NARROW.tilt[i], m));
+  D.smiley = lerp(WIDE.smiley, NARROW.smiley, m);
+  D.numPad = lerp(WIDE.numPad, NARROW.numPad, m);
+  D.hatch  = lerp(WIDE.hatch,  NARROW.hatch,  m);
+  for (const key of ["px","py","ox","oy","inset"])
+    D.dot[key] = lerp(WIDE.dot[key], NARROW.dot[key], m);
+  for (const key of ["x","y","w","h","fs","lift"])
+    D.label[key] = lerp(WIDE.label[key], NARROW.label[key], m);
+  D.cardScale = D.cardW / WIDE.cardW;
+  D.smileyR   = SMILEY_R0 * D.smiley;
+
+  // rays: resolve the shortest angular route from this blend's A to its B, once
+  D.rayPath = D.A.panel.ang.map((a0,i) => ({from:a0, delta:shortDelta(a0, D.B.panel.ang[i])}));
+
+  // --- geometry that only the blend can change -----------------
+  art.setAttribute("viewBox", `0 0 ${D.W.toFixed(2)} ${D.H.toFixed(2)}`);
+  art.setAttribute("width",  D.W.toFixed(2));
+  art.setAttribute("height", D.H.toFixed(2));
+
+  for (let i = 0; i < 4; i++){
+    cardNodes[i].sheet.setAttribute("width",  D.cardW.toFixed(3));
+    cardNodes[i].sheet.setAttribute("height", D.cardH.toFixed(3));
+    cardNodes[i].clip.setAttribute("width",   D.cardW.toFixed(3));
+    cardNodes[i].clip.setAttribute("height",  D.cardH.toFixed(3));
+  }
+
+  // The faces carry their own scale. Their stroke widths are NOT set here any more: they are
+  // authored in CSS as 1 / (s * k), which is the only place that knows both scales at once.
+  const s = D.smiley;
+  for (const n of smileyNodes){
+    n.inner.setAttribute("transform", `scale(${s.toFixed(5)})`);
+  }
+
+  const L = D.label;
+  labelRect.setAttribute("x", L.x.toFixed(2)); labelRect.setAttribute("y", L.y.toFixed(2));
+  labelRect.setAttribute("width", L.w.toFixed(2)); labelRect.setAttribute("height", L.h.toFixed(2));
+  labelText.setAttribute("x", (L.x + L.w/2).toFixed(2));
+  labelText.setAttribute("y", (L.y + L.h/2).toFixed(2));
+  labelText.setAttribute("font-size", L.fs.toFixed(3));
+  labelText.setAttribute("letter-spacing", (-0.03 * L.fs).toFixed(4));
+}
+
+/* ============================================================
+   7. Geometry writers
+   ============================================================ */
+
+// sheet matrix: local (x,y) -> (tx + x + k*sy*y , ty + sy*y)
+function sheetMatrix(tx, ty, k, sy){
+  return `matrix(1,0,${(k*sy).toFixed(5)},${sy.toFixed(5)},${tx.toFixed(3)},${ty.toFixed(3)})`;
+}
+
+function writeDeck(cardState){
+  const CARD_W = D.cardW, CARD_H = D.cardH;
+  const corner = [];
+  for (let i = 0; i < 4; i++){
+    const c = cardState[i];
+    const m = sheetMatrix(c.tx, c.ty, c.k, c.sy);
+    cardNodes[i].sheetG.setAttribute("transform", m);
+    cardNodes[i].clip.setAttribute("transform", m);   // numeral confined to it
+
+    // numeral rides the sheet but flattens less (matches the source frames).
+    // Its anchor is the image of the sheet's own centre under the sheet matrix,
+    // so the glyph is centred in the sheet in every state, folded or open.
+    const cx = c.tx + CARD_W/2 + (CARD_H/2) * c.sy * c.k;
+    const cy = c.ty + (CARD_H/2) * c.sy;
+
+    // Fit. The numeral carries its own skew (kn,syn) while the sheet carries
+    // (k,sy), so map the glyph box back into SHEET-LOCAL units before testing it:
+    //   x = W/2 + u + syn*(kn-k)*v     y = H/2 + (syn/sy)*v
+    // — the sheet's own translation and skew drop out entirely. Half-extents
+    // therefore reach ±(hw + |syn*(kn-k)|*hh) and ±(syn/sy)*hh, and the scale is
+    // whatever makes the tighter of the two exactly fill the sheet less numPad.
+    // Uncapped, so the numeral is always as large as the sheet allows — which is
+    // what keeps it readable in the sliver of sheet the next one leaves showing.
+    const nb = numBox[i];
+    const reachX = nb.hw + Math.abs(c.syn * (c.kn - c.k)) * nb.hh;
+    const reachY = Math.abs(c.syn / c.sy) * nb.hh;
+    const sc = Math.min(
+      reachX > 0 ? (CARD_W/2 - D.numPad) / reachX : 1,
+      reachY > 0 ? (CARD_H/2 - D.numPad) / reachY : 1);
+
+    cardNodes[i].numG.setAttribute("transform",
+      `translate(${cx.toFixed(3)},${cy.toFixed(3)})`
+      + ` matrix(1,0,${(c.kn*c.syn).toFixed(5)},${c.syn.toFixed(5)},0,0)`
+      + ` scale(${sc.toFixed(5)})`
+      + ` translate(${(-nb.cx).toFixed(3)},${(-nb.cy).toFixed(3)})`);
+
+    // The glyph's ink box in ROOT space, as a parallelogram. This is the shape the
+    // ring is tested against, so the pass-through triggers off the number itself
+    // rather than off the sheet it sits on.
+    const hu = sc * nb.hw, hv = sc * nb.hh, sh = c.kn * c.syn;
+    numQuad[i] = [[-hu,-hv],[hu,-hv],[hu,hv],[-hu,hv]]
+      .map(([du,dv]) => [cx + du + sh*dv, cy + c.syn*dv]);
+
+    corner.push({
+      TL:[c.tx, c.ty],
+      BL:[c.tx + CARD_H*c.sy*c.k, c.ty + CARD_H*c.sy],
+      bottomY: c.ty + CARD_H*c.sy,
+      k: c.k
+    });
+  }
+
+  // fold gussets: apex = next sheet's top-left, base = this sheet's bottom edge.
+  // As k goes to 0 the closing edge turns vertical and the outline and the hatch
+  // collapse onto one triangle tucked inside the sheet it hangs off — which is
+  // exactly what the narrow frames show.
+  for (let i = 0; i < 3; i++){
+    const cur = corner[i], nxt = corner[i+1];
+    const B  = cur.BL;                       // bottom-left of the folded sheet
+    const T  = nxt.TL;                       // where the next sheet hinges
+    const by = cur.bottomY;
+    // where the next sheet's own left edge crosses this sheet's bottom line
+    const P  = [T[0] + nxt.k * (by - T[1]), by];
+
+    const gn = gussetNodes[i];
+    gn.outline.setAttribute("d",
+      `M ${B[0].toFixed(2)} ${B[1].toFixed(2)} L ${T[0].toFixed(2)} ${T[1].toFixed(2)} L ${P[0].toFixed(2)} ${P[1].toFixed(2)} Z`);
+
+    // Hatch the WHOLE gusset. Both bounding edges radiate from the hinge T, so
+    // each row runs from the hypotenuse (T->B) across to the next sheet's own
+    // left edge (T->P) — which is what pins the hatch to the corners at both
+    // ends instead of stopping it on an invented vertical.
+    const span = by - T[1];
+    let d = "";
+    if (span > 2){
+      const n = Math.max(2, Math.round(span / D.hatch));
+      for (let j = 1; j < n; j++){
+        const t  = j / n;
+        const y  = T[1] + span * t;
+        const x0 = T[0] + (B[0] - T[0]) * t;
+        const x1 = T[0] + (P[0] - T[0]) * t;
+        d += `M ${x0.toFixed(2)} ${y.toFixed(2)} L ${x1.toFixed(2)} ${y.toFixed(2)} `;
+      }
+    }
+    gn.hatch.setAttribute("d", d);
+  }
+}
+
+// Cumulative arc length around the current ellipse, rebuilt each frame (the ring
+// changes shape as you scroll). 256 samples puts the spacing error well under a
+// pixel, and it costs one pass — not one per face.
+const ARC_N = 256;
+const arcCum = new Float64Array(ARC_N + 1);
+let arcTotal = 1;
+function buildArcTable(rx, ry){
+  const step = TAU / ARC_N;
+  arcCum[0] = 0;
+  for (let i = 1; i <= ARC_N; i++){
+    const tm = (i - 0.5) * step;
+    arcCum[i] = arcCum[i-1] + Math.hypot(rx * Math.sin(tm), ry * Math.cos(tm)) * step;
+  }
+  arcTotal = arcCum[ARC_N];
+}
+// invert it: which parametric angle sits `f` revolutions along the perimeter
+function tAtArc(f){
+  const target = (((f % 1) + 1) % 1) * arcTotal;
+  let lo = 0, hi = ARC_N;
+  while (hi - lo > 1){
+    const mid = (lo + hi) >> 1;
+    if (arcCum[mid] <= target) lo = mid; else hi = mid;
+  }
+  const seg = arcCum[hi] - arcCum[lo];
+  return (lo + (seg > 0 ? (target - arcCum[lo]) / seg : 0)) * (TAU / ARC_N);
+}
+
+function ringPoint(R, t){
+  const u = Math.cos(t) * R.rx, v = Math.sin(t) * R.ry;
+  const c = Math.cos(R.rot), s = Math.sin(R.rot);
+  return [R.cx + u*c - v*s, R.cy + u*s + v*c];
+}
+
+// Depth is read straight off where a face sits relative to the ring's own centre,
+// not off which arc of the ellipse it is riding. The ring turns, contracts and
+// swings across the scroll, so an arc-based rule drifts with it; a positional one
+// holds at every scroll offset, every blend, and every sheet position underneath.
+// The split is the ring's VERTICAL centre line, the same rule from the first
+// painted frame to the last:
+//   left of centre  -> in front of the accordion, always
+//   right of centre -> behind it, always
+// So the loop reads as one ring standing around the accordion: a face travels
+// down the left in front, crosses at the bottom, and comes up the right behind.
+//
+// "Behind" is behind sheets "2" and "1". They are the sheets that reach the
+// right-hand side at all; "4" and "3" stay left of the ring centre for the whole
+// scroll, so a face is in front of them either way.
+
+/* ---- the accordion driving through the ring -------------------------------
+   The near-side faces normally cover every sheet. That is right while the
+   accordion is still approaching, and wrong the moment a sheet reaches the ring:
+   held back, the sheet slides UNDER the near faces and the ring reads as a wall.
+   So once the numeral's own ink meets a face, that sheet — and every sheet after
+   it — is repainted in front of all twelve. Monotone by construction (the front
+   set is always a suffix), which keeps a fold from ever being separated from the
+   sheet that covers it. */
+const deckOver  = document.getElementById("deckOver");
+const PASS_BACKOFF = 0.02;  // scroll you must give back before the deck drops behind
+let deckAhead = false, passP = -1, frontFromApplied = -1;
+
+// distance from a point to a convex quad, 0 inside
+function distToQuad(px, py, q){
+  let sign = 0, inside = true;
+  for (let i = 0; i < 4; i++){
+    const a = q[i], b = q[(i+1) & 3];
+    const cr = (b[0]-a[0])*(py-a[1]) - (b[1]-a[1])*(px-a[0]);
+    if (cr === 0) continue;
+    const s = cr > 0 ? 1 : -1;
+    if (sign === 0) sign = s; else if (s !== sign){ inside = false; break; }
+  }
+  if (inside) return 0;
+  let best = Infinity;
+  for (let i = 0; i < 4; i++){
+    const a = q[i], b = q[(i+1) & 3];
+    const dx = b[0]-a[0], dy = b[1]-a[1];
+    const len2 = dx*dx + dy*dy;
+    const t = len2 > 0 ? clamp(((px-a[0])*dx + (py-a[1])*dy) / len2, 0, 1) : 0;
+    best = Math.min(best, Math.hypot(px - (a[0] + t*dx), py - (a[1] + t*dy)));
+  }
+  return best;
+}
+
+function updatePassThrough(faces, ring, p){
+  const q = numQuad[3];                      // sheet 3 carries the "1"
+  if (!q) return;
+
+  // Only the faces low on the ring's right count. The resting ring is wide enough
+  // that the folded stack already sits inside it, so testing the whole ring would
+  // put the deck in front before a single pixel has been scrolled — the wrap at
+  // rest is the thing this example opens on, and it has to survive untouched.
+  let gap = Infinity;
+  for (let f = 0; f < faces.length; f++){
+    const [fx, fy] = faces[f];
+    if (fx <= ring.cx || fy <= ring.cy) continue;
+    gap = Math.min(gap, distToQuad(fx, fy, q) - D.smileyR);
+  }
+
+  // Contact opens the gate; SCROLL closes it, never contact. The ring is turning
+  // the whole time, so a face that triggered the pass slides away a moment later
+  // and a gap-based release would strobe the deck between layers on a stationary
+  // page.
+  if (!deckAhead){
+    if (gap <= 0){ deckAhead = true; passP = p; }
+  } else if (p < passP - PASS_BACKOFF){
+    deckAhead = false; passP = -1;
+  }
+
+  // The whole accordion travels, not just the sheet that made contact — that is
+  // what reads as one object driving through the ring. The flip itself is
+  // invisible: it commits at the frame the ink is tangent to a disc, when the
+  // overlap it changes is still zero.
+  const want = deckAhead ? OCCLUDER_FROM : 4;
+  if (want === frontFromApplied) return;
+  frontFromApplied = want;
+  for (const it of deckOrder)
+    (it.owner >= want ? deckOver : restLayer(it.owner)).appendChild(it.node);
+}
+
+// ray from focal F at angle a, clipped to the panel rect
+function rayEnd(x,y,w,h,fx,fy,a){
+  const dx = Math.cos(a), dy = Math.sin(a);
+  let t = Infinity;
+  if (Math.abs(dx) > 1e-6) t = Math.min(t, ((dx > 0 ? x + w : x) - fx) / dx);
+  if (Math.abs(dy) > 1e-6) t = Math.min(t, ((dy > 0 ? y + h : y) - fy) / dy);
+  if (!isFinite(t) || t < 0) t = 0;
+  return [fx + dx*t, fy + dy*t];
+}
+
+function panelRectAt(h){
+  const A = D.A.panel, B = D.B.panel;
+  return {
+    x: lerp(A.x, B.x, h), y: lerp(A.y, B.y, h),
+    w: lerp(A.w, B.w, h), h: lerp(A.h, B.h, h),
+    fx: lerp(A.fx, B.fx, h), fy: lerp(A.fy, B.fy, h)
+  };
+}
+
+// The breath, applied to the plate as a whole: a swell about its own centre plus
+// a drift. The resting focus rides the same transform, so the fan stays welded to
+// the surface it is drawn on — nothing here changes where the plate *is* for the
+// purpose of a tap, which is still tested against the un-breathed rect.
+function breatheRect(R, sx, sy, dx, dy){
+  const cx = R.x + R.w/2, cy = R.y + R.h/2;
+  return {
+    x: cx - R.w*sx/2 + dx, y: cy - R.h*sy/2 + dy,
+    w: R.w*sx, h: R.h*sy,
+    fx: cx + (R.fx - cx)*sx + dx,
+    fy: cy + (R.fy - cy)*sy + dy
+  };
+}
+
+function writePanel(R, h, fx, fy){
+  const x = R.x, y = R.y, w = R.w, ht = R.h;
+
+  for (const node of [panelRect, panelClipRect, panelHit]){
+    node.setAttribute("x", x.toFixed(2));
+    node.setAttribute("y", y.toFixed(2));
+    node.setAttribute("width",  w.toFixed(2));
+    node.setAttribute("height", ht.toFixed(2));
+  }
+
+  for (let i = 0; i < rayNodes.length; i++){
+    const a = (D.rayPath[i].from + D.rayPath[i].delta * h) * Math.PI / 180;
+    // Where a ray meets the frame is fixed by the design state alone — it is
+    // struck from the RESTING focus, not the driven one. So the focus drags the
+    // intersection around while the outer ends stay pinned to the frame.
+    const [ex,ey] = rayEnd(x, y, w, ht, R.fx, R.fy, a);
+    const n = rayNodes[i];
+    n.setAttribute("x1", fx.toFixed(2)); n.setAttribute("y1", fy.toFixed(2));
+    n.setAttribute("x2", ex.toFixed(2)); n.setAttribute("y2", ey.toFixed(2));
+  }
+}
+
+/* ============================================================
+   8. Springs
+   ============================================================ */
+function Spring(value, freq, zeta, lo, hi){
+  this.v = value; this.vel = 0;
+  this.w = Math.PI * 2 * freq; this.z = zeta;
+  this.lo = lo; this.hi = hi;
+}
+Spring.prototype.step = function(target, dt){
+  // sub-step so a dropped frame can never blow the integrator up
+  let remaining = Math.min(dt, 0.1);
+  while (remaining > 0){
+    const h = Math.min(remaining, 1/120);
+    const a = this.w*this.w*(target - this.v) - 2*this.z*this.w*this.vel;
+    this.vel += a * h;
+    this.v   += this.vel * h;
+    remaining -= h;
+  }
+  if (this.lo !== undefined && this.v < this.lo){ this.v = this.lo; this.vel = Math.max(0, this.vel); }
+  if (this.hi !== undefined && this.v > this.hi){ this.v = this.hi; this.vel = Math.min(0, this.vel); }
+  return this.v;
+};
+
+// one spring per sheet — the fold propagates outward from sheet "4"
+const cardSprings = [
+  new Spring(0, 1.95, 0.68, -0.14, 1.18),
+  new Spring(0, 1.85, 0.66, -0.14, 1.20),
+  new Spring(0, 1.75, 0.64, -0.14, 1.22),
+  new Spring(0, 1.65, 0.62, -0.14, 1.24)
+];
+const openSpring = new Spring(0, 0.58, 1.00, 0, 1);   // critically damped: no bounce
+
+// per-sheet hover response (fine pointers only), and the click latch
+const cardHoverSprings = [0,0,0,0].map(() => new Spring(0, 2.4, 1.0, 0, 1));
+const cardOpen = [false, false, false, false];
+const HOVER_PEEK = 0.055;    // how far a hovered sheet leans into its own fold
+const HOVER_LIFT = 4.5;      // and how far it lifts, in WIDE design units
+let hoveredCard = -1;
+let lastCards = null;        // previous frame's sheet geometry, for hit-testing
+
+// which sheet is under this point? front-most wins, same inverse as the clip.
+function cardAt(X, Y, cs){
+  if (!cs) return -1;
+  for (let i = cs.length - 1; i >= 0; i--){
+    const c = cs[i];
+    const yl = (Y - c.ty) / c.sy;
+    const xl = X - c.tx - c.k * (Y - c.ty);
+    if (xl >= 0 && xl <= D.cardW && yl >= 0 && yl <= D.cardH) return i;
+  }
+  return -1;
+}
+
+// the fan's focal point, once the plate is open, is drawn toward the driver
+const focalXS = new Spring(WIDE.A.panel.fx, 1.25, 0.86);
+const focalYS = new Spring(WIDE.A.panel.fy, 1.25, 0.86);
+const MAGNET  = 0.80;   // how far of the way to the driver the focus is pulled
+const FOCAL_INSET = 0.07;
+
+/* ---- the pointer stand-in --------------------------------------------------
+   A touch screen has no pointermove, so the plate's second half — the magnetised
+   focus chasing the cursor — has nothing to chase. Rather than drop it, the plate
+   drives itself: while it is open with no pointer on the page, a virtual pointer
+   walks a closed Lissajous loop across its interior and is fed into exactly the
+   same magnet and the same focal springs the cursor feeds. The rays therefore
+   sweep with the identical lag and overshoot, and because the path closes on
+   itself the demonstration loops without a seam.
+   Three incommensurate terms per axis keep it from reading as a plain figure of
+   eight, and the amplitudes stop just inside FOCAL_INSET so the fan never
+   collapses onto its own boundary. */
+const LOOP_T = 7.2;             // seconds per lap
+let loopClock = 0;
+function loopPoint(t, R){
+  const a = TAU * t / LOOP_T;
+  const u = 0.5 + 0.34*Math.sin(a)         + 0.10*Math.sin(3*a + 0.7);
+  const v = 0.5 + 0.32*Math.cos(2*a + 0.4) + 0.09*Math.cos(3*a - 0.9);
+  return [R.x + u*R.w, R.y + v*R.h];
+}
+
+/* ============================================================
+   9. Layout / scaling
+   ============================================================ */
+const stage = document.getElementById("stage");
+let scale = 1;
+
+function layout(){
+  const vw = window.innerWidth;
+  const vh = document.documentElement.clientHeight;
+
+  applyBlend(blendFor(vw, vh));
+  const m = blend;
+
+  stage.style.width  = D.W + "px";
+  stage.style.height = D.H + "px";
+  scale = Math.min(vw / D.W, vh / D.H);
+  stage.style.transform = `scale(${scale})`;
+  /* Publish the two scales a hairline has to survive, so the stroke widths can be authored against
+     them in CSS and recompute themselves whenever either changes — see the stroke-width rule in the
+     stylesheet. --s is read after applyBlend() above, so it is the current blend's face scale. */
+  stage.style.setProperty("--k", scale.toFixed(5));
+  stage.style.setProperty("--s", D.smiley.toFixed(5));
+
+  const stageLeft = (vw - D.W*scale) / 2;   // the marquee columns are placed off this
+
+  // No dot-field code any more: the lattice is `.vx-field`, whose density is fixed by --vx-u0 and
+  // must NOT follow the stage. See the note beside the class in the stylesheet. D.dot is left in the
+  // two design tables as measured data rather than deleted — it records what the frames drew.
+
+  // Marquees: one set or the other, swapped outright at the midpoint of the
+  // travel. Neither is ever faded — the lettering is at full strength in both
+  // layouts and at every step between them.
+  const wide = m < 0.5;
+  // set explicitly rather than cleared: the band's own rule is display:none, so
+  // an empty inline value would fall straight back through to hidden
+  mqL.style.display = mqR.style.display = wide ? "block" : "none";
+  mqH.style.display = wide ? "none" : "block";
+
+  if (!wide){
+    // Flush to the very top of the screen. The band carries the frame's own type
+    // and its own height, both scaled with the stage, and the line box is the
+    // band, so the caps sit just under the top edge exactly as the frame has them
+    // sitting just under the frame's.
+    const fs = MQ_FS * scale;
+    mqH.style.height = `${MQ_BAND_H * scale}px`;
+    mqTrack.style.fontSize = `${fs}px`;
+    mqTrack.style.letterSpacing = `${MQ_LS * scale}px`;
+    mqTrack.style.lineHeight = `${MQ_BAND_H * scale}px`;
+    measureMarquee();
+  }
+
+  if (wide){
+    /* ── The side columns ───────────────────────────────────────────────────────────────────────
+       The designer, 18 Aug 2026: "the marquee has a weird bug in which i can see a bit of clipped text above
+       the sentence... the text marquee shoulb be a lot closer to the edges of the composition of the
+       header. there is too much 'padding'... the text can be a bit bigger, 10% bigger."
+
+       All three come out of this block, and the first two have the same cause. The column used to be
+       given the DESIGN's width — 22 units — while the type was sized independently; at the chapter's
+       banner the rendered glyph column measured 21px against a 19.25px content box, so it overflowed,
+       and the overflow was a slice of the neighbouring span (see the markup note). The width is now
+       MEASURED off the type instead of assumed, which fixes the stripe and cannot come undone the
+       next time the size changes — including the 10% below.
+
+       AND THE COLUMNS ARE PINNED TO THE FRAME'S EDGES, NOT THE STAGE'S. This is the second pass at
+       it. The design's own x1/x2 are 22 and 1400 of 1457, which leaves 22 units of margin on the left
+       but 35 on the right, so the columns were both inset and asymmetric; measuring from the stage
+       instead fixed the asymmetry and still left a lot of margin, because THE STAGE IS LETTERBOXED.
+       `scale` is `min(vw/D.W, vh/D.H)`, and in a banner the height binds — so at a 1487 x 500 frame
+       the artwork box is only 1332 wide and sits 77px in from each side. Anything measured from
+       stageLeft inherits those 77px. The designer, 18 Aug 2026: "there is still a lot of padding for the
+       marquees. i want them to always be at the edges of the composition."
+
+       So the inset is from the FRAME now, and in --vx-u0 rather than design units. That is also what
+       the set already does with chrome — `.vx-tag--left` is `left: var(--vx-edge)` off the frame, not
+       off the object — and what this file's own note about the top band says: "the marquee is page
+       chrome, not part of the artwork frame, so it is pinned to the screen rather than to the centred
+       stage." 2.5u0 is the horizontal inset `.vx-field` uses, so the columns now line up with the dot
+       lattice's own outer edge instead of sitting at an arbitrary distance.
+
+       The TYPE still scales with the stage (`f * scale`), which is deliberate and not an oversight:
+       the size is the design's, and the designer asked for exactly 10% on top of it. Position is chrome,
+       size is artwork.
+
+       ⚠ THE PADDING NEVER MOVED THE TYPE, WHICH IS WHY THE TRACK'S `left` IS SET HERE. The padding
+       exists to bleed the black plate past the glyphs so the dot field cannot read through the
+       lettering, and the old comment said layout() "pulls `left` back by the same amount so the type
+       itself doesn't move". It did not: `.track` is absolutely positioned, and an absolute child is
+       placed against the PADDING BOX, so `left: 0` put the glyphs on the container's outer edge and
+       the pull-back moved them out by a whole pad. Setting the track's own `left` to the pad puts the
+       glyph column exactly on MQ_EDGE and leaves an equal bleed on both sides of it. */
+    const f = D.W / WIDE.W;
+    const fs   = WIDE.mqV.fs * MQ_GROW * f * scale;
+    const pad  = Math.max(2, 3.5 * scale);
+    const inset = MQ_EDGE_U0 * Math.min(vw, vh) / 100;    // --vx-u0, off the FRAME's edge
+
+    // type first — the column cannot be measured before it knows its own size
+    for (const t of document.querySelectorAll(".marquee .track")) {
+      t.style.fontSize = `${fs}px`;
+      t.style.letterSpacing = `${-0.03 * fs}px`;
+      t.style.left = `${pad}px`;          // see the padding note above
+    }
+    /* Measured, then rounded UP: a fractional content box against a fractional glyph column is what
+       let a sliver through in the first place, and a spare half pixel of black costs nothing because
+       the plate is the same colour as the ground. */
+    const colW = Math.ceil(mqL.querySelector(".track").getBoundingClientRect().width);
+    mqL.style.padding = mqR.style.padding = `0 ${pad}px`;
+    mqL.style.width = mqR.style.width = `${colW + pad*2}px`;
+    mqL.style.left = `${inset - pad}px`;
+    mqR.style.left = `${vw - inset - colW - pad}px`;
+  }
+}
+window.addEventListener("resize", layout, {passive:true});
+window.addEventListener("orientationchange", layout, {passive:true});
+layout();
+
+/* The side columns are SIZED FROM MEASURED TYPE, so they are font-dependent in exactly the way the
+   numerals and the top band already were — and those two are re-measured on `fonts.ready` for the
+   same reason. Measured before Geist arrives, a column comes out on the fallback face and lands a
+   couple of pixels narrow; the symptom is the left and right margins disagreeing, which is subtle
+   enough to ship. Hooked HERE rather than into remeasureType(), which runs long before the blend
+   state layout() reads has been built. */
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
+
+/* ============================================================
+   10. Scroll state + velocity
+   ============================================================ */
+const scroller = document.getElementById("scroller");
+/* The scroll container. Everything that used to read `window.scrollY` reads this instead — the
+   document no longer scrolls at all (see the .viewport note in the stylesheet). */
+const viewport = document.getElementById("viewport");
+
+/* The rail, and the two numbers the scrub range is derived from. PORT is the scrollport — this file
+   scrolls the document, so that is the frame itself, 100vh. RAIL - PORT = 80vh of travel: the author's
+   "under one screen of scrolling from stacked to fully open", and the reason the range below is not
+   the usual inset-subject trick. */
+const RAIL_VH = 180, PORT_VH = 100;
+scroller.style.height = RAIL_VH + "vh";
+
+let progress = 0;          // 0..1 scroll progress — WRITTEN BY THE SCRUB, see below
+let lastProgress = 0;      // previous frame's raw progress, for scroll direction
+let smoothedP = 0;         // eased scroll progress that everything reads
+let lastScrollY = viewport.scrollTop;
+let velRaw = 0;            // px/s
+let velBoost = 0;          // 0..~3, decays back to 0
+
+/* ── The scroll drive is @wix/interact ──────────────────────────────────────────────────────────
+   `viewProgress` on the rail, scrubbing a `customEffect` whose whole job is to publish progress for
+   the frame loop below. This used to be a `scroll` listener doing `scrollY / (railH - portH)`.
+
+   WHY THE RANGE IS OFFSET COVER RATHER THAN THE INSET-SUBJECT TRICK. interact.md's recipe — inset the
+   subject one scrollport from each end of the rail, then take the default `cover 0% -> 100%` — maps a
+   travel of exactly one scrollport, because a zero-height subject's cover range IS the port height.
+   This hero deliberately travels 80vh, LESS than a port, so that recipe cannot express it: it would
+   need a subject of -20vh. The rail itself is therefore the subject and the range is offset instead.
+
+   ⚠ AND THE RANGE IS REMAPPED HERE, NOT DECLARED. @wix/interact 2.5.2 IGNORES `offset` on
+   rangeStart/rangeEnd exactly as interact.md records it ignoring `name: 'contain'` — measured on this
+   file in real Chrome over CDP: with both offsets declared, progress still arrived as raw
+   `cover 0% -> 100%`, running 0.3571 -> 0.6426 across the travel instead of 0 -> 1. The unfold played
+   only its middle third and never reached the ring. So the offsets are gone (declaring values the
+   runtime discards is worse than not declaring them — the next reader would trust them) and the
+   window is applied inside the effect.
+
+   The two constants are where scrollTop 0 and scrollTop max fall inside the rail's own cover range.
+   For a subject of height S at the top of the document in a port of height P, cover runs from
+   y = -P (subject about to enter) to y = S (subject fully gone), i.e. S + P of scroll. So:
+
+       scrollTop 0    ->  P / (S + P)   = 100/280 = 0.35714
+       scrollTop max  ->  S / (S + P)   = 180/280 = 0.64286      (max = S - P)
+
+   Both are RATIOS OF vh, so they hold at every viewport size and need no recomputing on resize.
+   Derived from RAIL_VH / PORT_VH rather than written as literals so the two cannot drift apart. */
+const COVER_VH = RAIL_VH + PORT_VH;
+const P0 = PORT_VH / COVER_VH;      // raw cover progress at scrollTop 0
+const P1 = RAIL_VH / COVER_VH;      // raw cover progress at scrollTop max
+const config = {
+  interactions: [
+    { key: 'unfold-rail', trigger: 'viewProgress', effects: [{ effectId: 'unfold' }] }
+  ],
+  effects: {
+    unfold: {
+      fill: 'both',
+      /* Publishes progress and nothing else — every pose, spring and boost stays in the frame loop.
+         A scrub effect hands over position, not time, and this animation is position PLUS time: the
+         sheets settle on springs after the scroll stops, the ring surges with scroll speed and the
+         breath never stops. So the loop stays, and this is the one value it no longer computes.
+         A null progress means the scrub is inactive; hold the last value rather than snapping to 0,
+         which would drop the stack open-to-shut if it ever fired past the end of the range. */
+      customEffect: (element, p) => {
+        if (p === null) return;
+        progress = clamp((p - P0) / (P1 - P0), 0, 1);
+      }
+    }
+  }
+};
+
+const style = document.createElement('style');
+style.textContent = generate(config, /* useFirstChild: web / interact-element */ true);
+document.head.appendChild(style);
+Interact.create(config);
+
+/* ============================================================
+   11. Input
+   ============================================================ */
+let pointerLive = false;
+let pointerX = 0, pointerY = 0;
+let panelLatched = false;
+let panelOpen = 0;             // last frame's expansion, used to hit-test
+
+// client px -> stage units. The svg's box is exactly D.W x D.H under a uniform
+// scale, so the ratio is all we need and it survives resize without a cached rect.
+function readPoint(e){
+  const r = art.getBoundingClientRect();
+  if (!r.width || !r.height) return false;
+  pointerX = (e.clientX - r.left) / r.width  * D.W;
+  pointerY = (e.clientY - r.top)  / r.height * D.H;
+  return true;
+}
+function readPointer(e){ if (readPoint(e)) pointerLive = true; }
+
+// A click on a sheet latches it open, a second click releases it. Both run
+// through the same spring the scroll drives, so opening and closing are the
+// identical motion — just triggered by hand instead of by scrolling. The latch
+// only ever holds a sheet *more* open than the scroll wants, and scrolling back
+// up drops it (see the frame loop), so the stack can always be closed by scroll.
+//
+// A click on the yellow surface latches the plate open and, with no pointer to
+// follow, starts the looping fan. Priority is z-order: a face owns its own click,
+// then the sheets, then the plate underneath them.
+window.addEventListener("click", e => {
+  if (e.target.closest && e.target.closest(".face")) return;   // faces spin the ring
+  if (!readPoint(e)) return;
+
+  const i = cardAt(pointerX, pointerY, lastCards);
+  if (i >= 0){ cardOpen[i] = !cardOpen[i]; return; }
+
+  const pr = panelRectAt(panelOpen);
+  if (pointerX >= pr.x && pointerX <= pr.x + pr.w &&
+      pointerY >= pr.y && pointerY <= pr.y + pr.h){
+    panelLatched = !panelLatched;
+    // Restart the lap on every open so the demonstration always begins from the
+    // same place, and the fan's first move is the same one every time.
+    if (panelLatched) loopClock = 0;
+
+    /* RE-PHASE THE IDLE CYCLE ONTO WHAT THE READER JUST DID, rather than suppressing it. Now
+       that the cycle is a live condition on scroll position and no longer latches off, a tap and
+       the timer both write `panelLatched` — so a tap that closed the plate while the timer wanted
+       it open would be undone on the very next frame, which reads as the tap not working.
+       Moving the clock to the start of the phase the tap just chose means the timer already
+       agrees, and the reader gets their full 3.4s or 1.5s before it moves on. */
+    idleClock = panelLatched ? 0 : IDLE_OPEN;
+  }
+});
+
+if (finePointer){
+  window.addEventListener("pointermove", readPointer, {passive:true});
+  window.addEventListener("pointerdown", readPointer, {passive:true});
+  window.addEventListener("blur", () => pointerLive = false);
+  document.addEventListener("pointerleave", () => pointerLive = false);
+}
+
+/* ---- idle self-play, where there is no pointer to open the plate ------------
+   The designer, 23 Aug 2026: "lets make this frame do its enlarge and shrink animation every few
+   seconds also in a loop", having chosen self-play that yields to the reader rather than a
+   permanent loop.
+
+   THE PLATE OPENS ON A TAP, NOT ON SCROLL — worth stating because it is easy to assume
+   otherwise: `panelLatched` is toggled by the click handler above, and the scroll drives the
+   SHEETS, which is a different thing entirely. So on a phone the plate stayed shut until
+   somebody guessed to tap it, and because the looping fan only runs once the plate is open
+   (see `grip` below), the whole second half of the design was invisible by default.
+
+   This drives the same `panelLatched` a tap drives, so there is one open/close path and the
+   spring, the magnet and the lap restart all behave identically whether a timer or a finger
+   started it.
+
+   ONLY WHERE A POINTER CANNOT DO THE JOB. With a fine pointer, hovering opens the plate and an
+   uninvited cycle would fight the reader's own hand. And never under reduced motion, which is
+   the one request this file must not talk over. */
+const IDLE_OPEN = 3.4, IDLE_SHUT = 1.5;    // seconds held open / held shut
+const idleAllowed = !finePointer && !reduced;
+let idleClock = 0;
+
+/* IT IS A LIVE CONDITION ON SCROLL POSITION, NOT A ONE-WAY SWITCH. The designer, 23 Aug 2026: "once i
+   scroll back up the looping animation should play again. it should only stop once i scrolled
+   down." The first version latched off on the reader's first move and never came back, so a
+   reader who scrolled down and returned to the top found a dead header.
+
+   Position rather than movement is also the honest test here, because the folded state IS the
+   top of the scroll: the unfold is scrubbed from this same scrollTop, so "at the top" and
+   "folded, with nothing else to show" are the same fact. The loop therefore fills exactly the
+   stretch where the scroll has nothing to say.
+
+   IDLE_TOP is a few px rather than 0 because a phone reports a pixel or two of settling at rest,
+   and a zero test would flicker the cycle on and off while the reader is not touching anything. */
+const IDLE_TOP = 8;
+
+/* ============================================================
+   12. Frame loop
+   ============================================================ */
+let last = performance.now();
+let t0 = last;
+
+function frame(now){
+  const dt = Math.min((now - last) / 1000, 0.05);
+  last = now;
+  const elapsed = (now - t0) / 1000;
+  if (!reduced) breathClock += dt;   // never scaled by anything — it just breathes
+
+  // --- scroll velocity -> smiley boost ---------------------------
+  const y = viewport.scrollTop;      // the scroller is .viewport, not the document
+  const inst = Math.abs(y - lastScrollY) / Math.max(dt, 1/240);
+  lastScrollY = y;
+
+  // --- idle self-play: open, hold, shut, repeat, whenever the scroll is at the top ------
+  // Runs while parked and resumes on the way back up — see IDLE_TOP. The clock keeps its phase
+  // across a trip down the page, so returning to the top rejoins the cycle rather than restarting
+  // it, which is what stops a scroll-up from looking like a reload.
+  if (idleAllowed && y <= IDLE_TOP){
+    idleClock += dt;
+    const openNow = (idleClock % (IDLE_OPEN + IDLE_SHUT)) < IDLE_OPEN;
+    if (openNow !== panelLatched){
+      panelLatched = openNow;
+      // Same restart a tap performs, so the fan's first move is the same one every lap.
+      if (openNow) loopClock = 0;
+    }
+  }
+  velRaw = lerp(velRaw, inst, 1 - Math.exp(-dt * 9));       // attack
+  const targetBoost = clamp(Math.pow(velRaw / RING_VREF, RING_CURVE), 0, RING_BOOST);
+  // snap up onto the gas, coast back down to base speed
+  const kBoost = targetBoost > velBoost ? 18 : 1.25;
+  velBoost = lerp(velBoost, targetBoost, 1 - Math.exp(-dt * kBoost));
+
+  // --- eased scroll progress -------------------------------------
+  // barely any pre-smoothing — the sheet springs already do the smoothing, and
+  // stacking a second filter in front of them only reads as lag
+  smoothedP = lerp(smoothedP, progress, 1 - Math.exp(-dt * 26));
+  const p = smoothedP;
+
+  // --- sheets: staggered springs, each breathing until its own fold begins ------
+  hoveredCard = (finePointer && pointerLive) ? cardAt(pointerX, pointerY, lastCards) : -1;
+
+  // Scrolling up hands control back to the scroll: any latched sheet is released
+  // the moment the page moves upward, so the stack always collapses with the
+  // scroll however many sheets were opened by hand.
+  if (progress < lastProgress - 1e-4) cardOpen.fill(false);
+  lastProgress = progress;
+
+  const STAGGER = 0.05, SPAN = 1 - STAGGER*3;
+  const cardState = [];
+  for (let i = 0; i < 4; i++){
+    const scrolled = clamp((p - i*STAGGER) / SPAN, 0, 1);
+    const eased    = scrolled*scrolled*(3-2*scrolled);
+
+    // a latched sheet is simply driven to the open pose; the spring below is the
+    // one the scroll uses, so it arrives and departs exactly the same way
+    const hv     = reduced ? (hoveredCard === i ? 1 : 0)
+                           : cardHoverSprings[i].step(hoveredCard === i ? 1 : 0, dt);
+    // the latch can only add to what the scroll already asks for — it never
+    // pins a sheet open below the scroll's own pose
+    const base   = cardOpen[i] ? Math.max(eased, 1) : eased;
+    const target = clamp(base + hv * HOVER_PEEK, 0, 1.08);
+    const v = reduced ? target : cardSprings[i].step(target, dt);
+
+    // The breath never stops. It is loudest before this sheet's own fold begins
+    // and settles to two thirds once open, so the stack is alive whether it is
+    // closed, mid-fold or fully spread.
+    const amp = reduced ? 0 : 0.66 + 0.34 * (1 - smooth(0, 0.13, target));
+    const ph  = elapsed * CARD_BREATH_W + i * 0.80;
+
+    // The accordion itself inhales: a small wobble on how far this sheet has
+    // unfolded reads far more clearly than sliding the whole sheet around, and
+    // it carries the gusset and the numeral along with it for free. Staggering
+    // the phase per sheet ripples it down the run instead of pumping as a block.
+    const vb = v + Math.sin(ph) * 0.042 * amp;
+
+    // Both axes start at zero so an untouched frame is exactly the design, and
+    // the mismatched rates keep the drift from looking like a metronome. All of
+    // it is transform-only — nothing here can reflow anything. The amplitudes are
+    // in WIDE units, so they ride the blend with the sheets they move.
+    const bx = Math.sin(ph) * 3.8 * D.cardScale * amp;
+    const by = Math.sin(ph * 0.83) * 5.2 * D.cardScale * amp;
+    const bs = 1 + Math.sin(ph * 1.17) * 0.015 * amp;
+
+    cardState.push({
+      tx:  lerp(D.A.card[i][0], D.B.card[i][0], vb) + bx,
+      ty:  lerp(D.A.card[i][1], D.B.card[i][1], vb) + by - hv * HOVER_LIFT * D.cardScale,
+      k:   lerp(D.A.k,   D.B.k,   vb),
+      sy:  lerp(D.A.sy,  D.B.sy,  vb) * bs,
+      kn:  lerp(D.A.kn,  D.B.kn,  vb),
+      syn: lerp(D.A.syn, D.B.syn, vb) * bs,
+    });
+  }
+  writeDeck(cardState);
+  lastCards = cardState;      // next frame hit-tests against what is on screen now
+
+  // --- yellow plate ------------------------------------------------------------
+  // Hit-test the plate's own rect rather than listening for enter/leave, so a
+  // sheet or a face passing under the cursor can never read as leaving it. A fine
+  // pointer opens it by hovering, exactly as index.html does; a click latches it
+  // open and holds it there for everyone.
+  const pr = panelRectAt(panelOpen);
+  const hovering = finePointer && pointerLive &&
+    pointerX >= pr.x && pointerX <= pr.x + pr.w &&
+    pointerY >= pr.y && pointerY <= pr.y + pr.h;
+  const want = panelLatched || hovering;
+
+  const h = reduced ? (want ? 1 : 0) : openSpring.step(want ? 1 : 0, dt);
+  panelOpen = h;
+
+  // The breath rides breathClock, not the wall clock, so it cannot jump phase
+  // across a tab-away, and it is never scaled by the scroll or by the expansion —
+  // the plate breathes at exactly the same rate closed, opening and open.
+  const pb = breathClock * PLATE_BREATH_W;
+  const R = breatheRect(panelRectAt(h),
+    reduced ? 1 : 1 + Math.sin(pb)              * PLATE_BREATH_S,
+    reduced ? 1 : 1 + Math.sin(pb*0.79 + 1.9)   * PLATE_BREATH_S * 0.85,
+    reduced ? 0 : Math.sin(pb*0.61 + 0.4)       * PLATE_BREATH_T * D.cardScale,
+    reduced ? 0 : Math.sin(pb*0.87 + 2.6)       * PLATE_BREATH_T * D.cardScale);
+
+  stage.style.cursor = hoveredCard >= 0 ? "pointer" : hovering ? "crosshair" : "";
+
+  // the magnet only wakes once the plate has actually opened out, so the focus
+  // still travels its designed path during the expansion itself
+  const grip = reduced ? 0 : MAGNET * smooth(0.55, 1, h);
+  // A real pointer wins; the loop is what stands in when there is none. The lap
+  // only runs when it is actually driving, and it is not scaled by anything, so a
+  // tab-away resumes it where it stopped.
+  const usingLoop = grip > 0 && !(finePointer && pointerLive);
+  if (usingLoop) loopClock += dt;
+
+  let tfx = R.fx, tfy = R.fy;
+  if (grip > 0 && (usingLoop || (finePointer && pointerLive))){
+    const [dx, dy] = usingLoop ? loopPoint(loopClock, R) : [pointerX, pointerY];
+    // hold the focus off the very edge — a fan collapsing onto its own boundary
+    // loses every ray on that side
+    const cxp = clamp(dx, R.x + R.w*FOCAL_INSET, R.x + R.w*(1-FOCAL_INSET));
+    const cyp = clamp(dy, R.y + R.h*FOCAL_INSET, R.y + R.h*(1-FOCAL_INSET));
+    tfx = lerp(R.fx, cxp, grip);
+    tfy = lerp(R.fy, cyp, grip);
+  }
+  const fx = reduced ? tfx : focalXS.step(tfx, dt);
+  const fy = reduced ? tfy : focalYS.step(tfy, dt);
+  writePanel(R, h, fx, fy);
+
+  // --- smileys: one shared ellipse, scroll-velocity reactive -------
+  // the ring itself tightens and swings as the sheets unfold into it
+  const ring = {
+    cx:  lerp(D.ringA.cx,  D.ringB.cx,  p),
+    cy:  lerp(D.ringA.cy,  D.ringB.cy,  p),
+    rx:  lerp(D.ringA.rx,  D.ringB.rx,  p),
+    ry:  lerp(D.ringA.ry,  D.ringB.ry,  p),
+    rot: lerp(D.ringA.rot, D.ringB.rot, p)
+  };
+  buildArcTable(ring.rx, ring.ry);
+
+  if (!reduced){
+    ringTurn += RING_TURN * (1 + velBoost) * dt;
+    spinGot += (spinWant - spinGot) * (1 - Math.exp(-dt * SPIN_RATE));
+    if (spinWant - spinGot < 1e-4 && spinWant >= 1){
+      // whole turns are invisible to tAtArc, so fold them away to keep the
+      // accumulator small however many times the ring gets kicked
+      const whole = Math.floor(spinWant);
+      spinWant -= whole; spinGot = spinWant;
+    }
+  }
+
+  const facePos = [];
+  for (let i = 0; i < smileyNodes.length; i++){
+    // placed by perimeter, always, whatever shape the ring is in
+    const t = tAtArc(D.arc[i] + ringTurn + spinGot);
+    const [x, yy] = ringPoint(ring, t);
+
+    // Breathing is a gentle rise and fall — never a change of size. Every face
+    // stays exactly its own radius for the whole animation. It runs on its own
+    // clock, so the ring's speed never bleeds into it, and the per-slot phase
+    // offset walks the bob around the ring as a slow wave: coordinated, not
+    // twelve faces bouncing in unison.
+    const bph  = breathClock * SMILEY_BREATH_W + i * 0.83;
+    const bob  = reduced ? 0
+      : (Math.sin(bph) * 7.0 + Math.sin(bph * 0.61 + 1.3) * 3.0) * D.smiley;
+    const sway = Math.sin(bph * 0.47 + 0.8) * 2.0;
+    const tilt = reduced ? D.tilt[i] : D.tilt[i] + sway;
+    const fyy = yy + bob;
+    facePos.push([x, fyy]);
+    const n = smileyNodes[i];
+    n.node.setAttribute("transform",
+      `translate(${x.toFixed(2)},${fyy.toFixed(2)}) rotate(${tilt.toFixed(2)})`);
+
+    // Depth by position, tested against the live ring centre every frame (see
+    // the two-region rule above). The threshold is sticky by FRONT_HYST in
+    // whichever camp the face is already in, which keeps a face bobbing along the
+    // centre line from flickering. The anti-flicker band sits entirely on the
+    // front side of the line, never astride it: a face drops behind the moment it
+    // crosses, and has to come FRONT_HYST clear to be let in front again.
+    const layerWant = x < ring.cx - (n.layer === frontLayer ? 0 : FRONT_HYST)
+      ? frontLayer : underLayer;
+    if (n.layer !== layerWant){
+      n.layer = layerWant;
+      layerWant.appendChild(n.node);
+    }
+  }
+
+  // and the other half of the depth story: sheets that have reached the ring
+  updatePassThrough(facePos, ring, p);
+
+  // --- top marquee: one repeat of drift, then wrap ------------------
+  if (!reduced && mqRepeat > 0){
+    mqShift = (mqShift + MQ_SPEED * scale * dt) % mqRepeat;
+    mqTrack.style.transform = `translateX(${(-mqShift).toFixed(2)}px)`;
+  }
+
+  // --- SCROLL DOWN: breathe, then lift away -----------------------
+  // Pure translation, driven through the CSS transform of a promoted layer, so
+  // the glyphs are rasterised once and slid rather than redrawn every frame.
+  const settle = 1 - smooth(0, 0.10, p);                   // breathing authority
+  const breath = reduced ? 0 : Math.sin(elapsed * 1.35) * 6.5 * D.cardScale * settle;
+  const liftT  = smooth(0, 0.22, p);
+  const dy     = breath + liftT * D.label.lift;
+  const op     = 1 - smooth(0.015, 0.17, p);
+  scrollLabel.style.transform = `translate(0px, ${dy.toFixed(3)}px)`;
+  scrollLabel.setAttribute("opacity", op.toFixed(3));
+
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* keep the simulation honest after a tab-away: reset the clock so the
+   springs and orbits resume from where they were instead of catching up */
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden){
+    last = performance.now();
+    lastScrollY = viewport.scrollTop;
+    velRaw = 0; velBoost = 0;
+  }
+});
+})();
+</script>
+</body>
+</html>

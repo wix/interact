@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>@wix/interact — Design System Visual Guide</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="tokens.css" />
+  <style>
+    * { margin: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: var(--line-height-body);
+      -webkit-font-smoothing: antialiased;
+      padding: var(--space-12) var(--space-12) var(--space-40);
+    }
+    .wrap { max-width: 1100px; margin: 0 auto; }
+
+    /* Header */
+    .sg-logo { font-size: var(--fs-sm); font-weight: 500; letter-spacing: var(--tracking-wide); text-transform: uppercase; color: #fff; }
+    .sg-title { font-family: var(--font-sans); font-weight: 200; font-size: var(--fs-6xl); letter-spacing: var(--tracking-tighter); line-height: 1.1; color: #fff; margin: var(--space-4) 0 var(--space-3); }
+    .sg-title .accent { color: var(--accent-gold-deep); }
+    .sg-lead { font-weight: 200; font-size: var(--fs-lg); color: #fff; opacity: .8; max-width: 560px; line-height: var(--line-height-prose); }
+
+    /* Section scaffolding */
+    section { margin-top: var(--space-24); }
+    .sec-head { display: flex; align-items: baseline; gap: var(--space-4); border-bottom: 1px solid var(--border-color); padding-bottom: var(--space-4); margin-bottom: var(--space-8); }
+    .sec-head h2 { font-weight: 400; font-size: var(--fs-3xl); color: #fff; }
+    .sec-head .tag { font-family: var(--font-mono); font-weight: 100; font-size: var(--fs-sm); color: var(--accent-gold); }
+    h3 { font-weight: 300; font-size: var(--fs-xl); color: #fff; margin: var(--space-10) 0 var(--space-5); }
+    .mono { font-family: var(--font-mono); }
+    .muted { color: var(--text-secondary); }
+
+    /* Color grid */
+    .swatch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--space-5); }
+    .swatch { border: 1px solid var(--border-color); border-radius: var(--radius-2xl); overflow: hidden; background: var(--bg-card); }
+    .swatch .chip { height: 92px; }
+    .swatch .meta { padding: var(--space-3) var(--space-4) var(--space-4); }
+    .swatch .name { font-family: var(--font-mono); font-size: var(--fs-xs); color: #fff; }
+    .swatch .val { font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); margin-top: 2px; word-break: break-all; }
+
+    /* Type specimens */
+    .type-row { display: flex; align-items: baseline; gap: var(--space-6); padding: var(--space-4) 0; border-bottom: 1px solid var(--border-color); }
+    .type-row .label { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--accent-gold); width: 150px; flex-shrink: 0; }
+    .type-row .specimen { color: #fff; }
+
+    /* Spacing */
+    .space-row { display: flex; align-items: center; gap: var(--space-6); padding: var(--space-2) 0; }
+    .space-row .label { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--text-secondary); width: 170px; flex-shrink: 0; }
+    .space-row .bar { height: 16px; background: var(--accent-gold); border-radius: 2px; }
+
+    /* Radius */
+    .radius-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: var(--space-5); }
+    .radius-box { aspect-ratio: 1; border: 1px solid var(--border-color); background: var(--bg-card); display: flex; align-items: flex-end; padding: var(--space-3); }
+    .radius-box span { font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); }
+
+    /* Shadow / elevation */
+    .elev-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-8); padding: var(--space-6) 0; }
+    .elev-card { height: 120px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-2xl); display: flex; align-items: flex-end; padding: var(--space-3); font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); }
+
+    /* Component demos */
+    .demo-row { display: flex; flex-wrap: wrap; gap: var(--space-5); align-items: center; padding: var(--space-5) 0; }
+    .btn-cta { font-size: var(--fs-sm); font-weight: 500; border: 1px solid #000; padding: var(--space-2) var(--space-6); border-radius: var(--radius-full); background: #fff; color: var(--color-off-black); text-decoration: none; transition: background-color .3s, color .3s, border-color .3s; cursor: pointer; }
+    .btn-cta:hover { background: #000; color: #fff; border-color: #fff; }
+    .btn-reset { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: var(--radius-full); border: 1px solid var(--border-color); background: none; color: var(--text-secondary); font-family: var(--font-sans); font-size: 12px; cursor: pointer; transition: border-color .2s, color .2s, background .15s; }
+    .btn-reset:hover { border-color: transparent; color: var(--bg-primary); background: #fff; }
+    .modal-btn { width: 36px; height: 36px; border-radius: 50%; border: none; background: var(--text-primary); color: var(--bg-primary); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: background .2s, color .2s; }
+    .modal-btn:hover { background: var(--bg-primary); color: var(--accent-gold); border: 1px solid var(--border-color); }
+    .chip-pill { font-family: var(--font-mono); font-weight: 100; font-size: 12px; color: var(--accent-gold); background: rgba(0,0,0,.65); padding: 6px 12px; border-radius: var(--radius-full); border: 1px solid var(--border-color); }
+
+    .example-card { background: #000; border: 1px solid var(--border-color); border-radius: var(--radius-3xl); aspect-ratio: 16/10; overflow: hidden; position: relative; cursor: pointer; transition: transform .3s, box-shadow .3s; }
+    .example-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-card-hover); }
+    .example-card .inner { position: absolute; inset: 0; background: radial-gradient(circle at 30% 30%, rgba(168,143,184,.1) 0, transparent 50%), radial-gradient(circle at 70% 70%, rgba(130,170,255,.1) 0, transparent 50%); display: flex; align-items: center; justify-content: center; }
+    .example-card .inner span { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); }
+    .example-label { font-weight: 200; font-size: var(--fs-base); color: #fff; margin-top: var(--space-4); }
+
+    .code-card { border: 1px solid var(--border-color); border-radius: var(--radius-3xl); padding: var(--space-6); font-family: var(--font-mono); font-weight: 100; font-size: 12px; line-height: 1.6; background: var(--bg-secondary); white-space: pre; overflow: auto; }
+    .hl-t { color: var(--accent-gold); } .hl-a { color: #ffe9b3; } .hl-s { color: #ffc865; } .hl-c { color: #807055; font-style: italic; }
+
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-8); align-items: start; }
+    @media (max-width: 768px) { body { padding: var(--space-6); } .two-col { grid-template-columns: 1fr; } }
+
+    /* nav + footer demos */
+    .nav-demo { display: flex; justify-content: space-between; align-items: center; padding: var(--space-4) var(--space-6); border: 1px solid var(--border-color); border-radius: var(--radius-2xl); background: linear-gradient(to bottom, #111, #181818); }
+    .nav-demo .links { display: flex; align-items: center; gap: var(--space-10); }
+    .nav-demo .nav-link { color: #fff; text-decoration: none; font-size: var(--fs-sm); font-weight: 300; opacity: .85; }
+    .nav-demo .btn-cta { color: var(--color-off-black); }
+    .nav-demo .btn-cta:hover { color: #fff; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="sg-logo">● Interact</div>
+      <h1 class="sg-title">Design <span class="accent">System</span></h1>
+      <p class="sg-lead">The visual language behind the @wix/interact website — dark canvas, thin Inter type, monospace gold accents, hairline borders and generous radii. Every token below is rendered live from <span class="mono" style="color:var(--accent-gold)">tokens.css</span>.</p>
+    </header>
+
+    <!-- COLORS -->
+    <section>
+      <div class="sec-head"><h2>Color</h2><span class="tag">semantic · accent · neutral</span></div>
+
+      <h3>Semantic (dark theme)</h3>
+      <div class="swatch-grid">
+        <div class="swatch"><div class="chip" style="background:var(--bg-primary)"></div><div class="meta"><div class="name">--bg-primary</div><div class="val">#111111</div></div></div>
+        <div class="swatch"><div class="chip" style="background:var(--bg-secondary)"></div><div class="meta"><div class="name">--bg-secondary</div><div class="val">#0A0A0A · hsl(0 0% 3.92%)</div></div></div>
+        <div class="swatch"><div class="chip" style="background:var(--bg-tertiary)"></div><div class="meta"><div class="name">--bg-tertiary</div><div class="val">#1A1A1A · hsl(0 0% 10.2%)</div></div></div>
+        <div class="swatch"><div class="chip" style="background:var(--bg-card)"></div><div class="meta"><div class="name">--bg-card</div><div class="val">#1F1F1F</div></div></div>
+        <div class="swatch"><div class="chip" style="background:var(--bg-card-black)"></div><div class="meta"><div class="name">--bg-card-black</div><div class="val">#000000</div></div></div>
+        <div class="swatch"><div class="chip" style="background:var(--border-color)"></div><div class="meta"><div class="name">--border-color</div><div class="val">#333333 · hsl(0 0% 20%)</div></div></div>
+        <div class="swatch"><div class="chip" style="background:var(--text-primary)"></div><div class="meta"><div class="name">--text-primary</div><div class="val">#E5E5E5 · hsl(0 0% 89.8%)</div></div></div>
+        <div class="swatch"><div class="chip" style="background:var(--text-secondary)"></div><div class="meta"><div class="name">--text-secondary</div><div class="val">#999999 · hsl(0 0% 60%)</div></div></div>
+        <div class="swatch"><div class="chip" style="background:var(--text-muted)"></div><div class="meta"><div class="name">--text-muted</div><div class="val">#666666 · hsl(0 0% 40%)</div></div></div>
+      </div>
+
+      <h3>Accents <span class="mono" style="font-size:var(--fs-xs);color:var(--text-secondary);font-weight:100">— gold is the only visible accent; purple/blue/green are declared-but-latent tokens</span></h3>
+      <div class="swatch-grid">
+        <div class="swatch"><div class="chip" style="background:var(--accent-gold)"></div><div class="meta"><div class="name">--accent-gold</div><div class="val">#FFD782 · hsl(41 100% 75.5%)</div></div></div>
+        <div class="swatch"><div class="chip" style="background:var(--accent-gold-deep)"></div><div class="meta"><div class="name">--accent-gold-deep</div><div class="val">#937B4D</div></div></div>
+        <div class="swatch"><div class="chip" style="background:var(--accent-purple)"></div><div class="meta"><div class="name">--accent-purple</div><div class="val">#A88FB7 · hsl(277 22% 64%)</div></div></div>
+        <div class="swatch"><div class="chip" style="background:var(--accent-blue)"></div><div class="meta"><div class="name">--accent-blue</div><div class="val">#82AAFF · hsl(221 100% 75.5%)</div></div></div>
+        <div class="swatch"><div class="chip" style="background:var(--accent-green)"></div><div class="meta"><div class="name">--accent-green</div><div class="val">#C3E88C · hsl(84 67% 73%)</div></div></div>
+      </div>
+
+      <h3>Neutral ramp</h3>
+      <div class="swatch-grid">
+        <div class="swatch"><div class="chip" style="background:var(--color-gray-50)"></div><div class="meta"><div class="name">--color-gray-50</div><div class="val">#F9FAFB</div></div></div>
+        <div class="swatch"><div class="chip" style="background:var(--color-gray-100)"></div><div class="meta"><div class="name">--color-gray-100</div><div class="val">#F3F4F6</div></div></div>
+        <div class="swatch"><div class="chip" style="background:var(--color-gray-200)"></div><div class="meta"><div class="name">--color-gray-200</div><div class="val">#E5E7EB</div></div></div>
+        <div class="swatch"><div class="chip" style="background:var(--color-gray-300)"></div><div class="meta"><div class="name">--color-gray-300</div><div class="val">#D1D5DB</div></div></div>
+        <div class="swatch"><div class="chip" style="background:var(--color-gray-400)"></div><div class="meta"><div class="name">--color-gray-400</div><div class="val">#9CA3AF</div></div></div>
+        <div class="swatch"><div class="chip" style="background:var(--color-gray-500)"></div><div class="meta"><div class="name">--color-gray-500</div><div class="val">#6B7280</div></div></div>
+        <div class="swatch"><div class="chip" style="background:var(--color-gray-600)"></div><div class="meta"><div class="name">--color-gray-600</div><div class="val">#4B5563</div></div></div>
+        <div class="swatch"><div class="chip" style="background:var(--color-gray-800)"></div><div class="meta"><div class="name">--color-gray-800</div><div class="val">#232934</div></div></div>
+        <div class="swatch"><div class="chip" style="background:var(--color-apple-gray)"></div><div class="meta"><div class="name">--color-apple-gray</div><div class="val">#86868B</div></div></div>
+      </div>
+    </section>
+
+    <!-- TYPE -->
+    <section>
+      <div class="sec-head"><h2>Typography</h2><span class="tag">Inter · JetBrains Mono</span></div>
+      <h3>Applied styles</h3>
+      <div class="type-row"><div class="label">Hero title</div><div class="specimen" style="font-weight:200;font-size:60px;letter-spacing:-.04em;line-height:1.1">Beautiful web <span style="color:var(--accent-gold-deep)">animations</span></div></div>
+      <div class="type-row"><div class="label">Category H2</div><div class="specimen" style="font-weight:400;font-size:32px">Scroll-driven effects</div></div>
+      <div class="type-row"><div class="label">Modal title</div><div class="specimen" style="font-weight:300;font-size:22px">Cosmic Scroll</div></div>
+      <div class="type-row"><div class="label">Body / label</div><div class="specimen" style="font-weight:200;font-size:16px">A declarative animation library for the web.</div></div>
+      <div class="type-row"><div class="label">Category item (mono)</div><div class="specimen mono" style="font-weight:100;font-size:13px;color:var(--accent-gold)">carousel</div></div>
+      <div class="type-row"><div class="label">Docs link (mono)</div><div class="specimen mono" style="font-weight:100;font-size:14px;color:var(--accent-gold)">↗ View docs</div></div>
+      <div class="type-row"><div class="label">Source code (mono)</div><div class="specimen mono" style="font-weight:100;font-size:11px;color:#fff">Interact.create(config);</div></div>
+
+      <h3>Type scale</h3>
+      <div class="type-row"><div class="label">--fs-mega · 176</div><div class="specimen" style="font-weight:200;font-size:var(--fs-mega);line-height:.9">Aa</div></div>
+      <div class="type-row"><div class="label">--fs-giant · 96</div><div class="specimen" style="font-weight:200;font-size:var(--fs-giant)">Aa</div></div>
+      <div class="type-row"><div class="label">--fs-6xl · 60</div><div class="specimen" style="font-weight:200;font-size:var(--fs-6xl)">Aa</div></div>
+      <div class="type-row"><div class="label">--fs-5xl · 48</div><div class="specimen" style="font-weight:300;font-size:var(--fs-5xl)">Aa</div></div>
+      <div class="type-row"><div class="label">--fs-4xl · 36</div><div class="specimen" style="font-weight:300;font-size:var(--fs-4xl)">Aa</div></div>
+      <div class="type-row"><div class="label">--fs-3xl · 30</div><div class="specimen" style="font-weight:400;font-size:var(--fs-3xl)">Aa</div></div>
+      <div class="type-row"><div class="label">--fs-2xl · 24</div><div class="specimen" style="font-weight:400;font-size:var(--fs-2xl)">Aa</div></div>
+      <div class="type-row"><div class="label">--fs-xl · 20</div><div class="specimen" style="font-size:var(--fs-xl)">The quick brown fox</div></div>
+      <div class="type-row"><div class="label">--fs-lg · 18</div><div class="specimen" style="font-size:var(--fs-lg)">The quick brown fox</div></div>
+      <div class="type-row"><div class="label">--fs-base · 16</div><div class="specimen" style="font-size:var(--fs-base)">The quick brown fox jumps over</div></div>
+      <div class="type-row"><div class="label">--fs-sm · 14</div><div class="specimen" style="font-size:var(--fs-sm)">The quick brown fox jumps over</div></div>
+      <div class="type-row"><div class="label">--fs-xs · 12</div><div class="specimen" style="font-size:var(--fs-xs)">The quick brown fox jumps over</div></div>
+
+      <h3>Weights (Inter)</h3>
+      <div class="demo-row" style="gap:var(--space-8)">
+        <span style="font-weight:200;font-size:24px">200</span>
+        <span style="font-weight:300;font-size:24px">300</span>
+        <span style="font-weight:400;font-size:24px">400</span>
+        <span style="font-weight:500;font-size:24px">500</span>
+        <span style="font-weight:600;font-size:24px">600</span>
+        <span style="font-weight:700;font-size:24px">700</span>
+      </div>
+    </section>
+
+    <!-- SPACING -->
+    <section>
+      <div class="sec-head"><h2>Spacing</h2><span class="tag">8px base · rem scale</span></div>
+      <div class="space-row"><div class="label">--space-1 · 4px</div><div class="bar" style="width:var(--space-1)"></div></div>
+      <div class="space-row"><div class="label">--space-2 · 8px</div><div class="bar" style="width:var(--space-2)"></div></div>
+      <div class="space-row"><div class="label">--space-3 · 12px</div><div class="bar" style="width:var(--space-3)"></div></div>
+      <div class="space-row"><div class="label">--space-4 · 16px</div><div class="bar" style="width:var(--space-4)"></div></div>
+      <div class="space-row"><div class="label">--space-5 · 20px</div><div class="bar" style="width:var(--space-5)"></div></div>
+      <div class="space-row"><div class="label">--space-6 · 24px</div><div class="bar" style="width:var(--space-6)"></div></div>
+      <div class="space-row"><div class="label">--space-8 · 32px</div><div class="bar" style="width:var(--space-8)"></div></div>
+      <div class="space-row"><div class="label">--space-10 · 40px</div><div class="bar" style="width:var(--space-10)"></div></div>
+      <div class="space-row"><div class="label">--space-12 · 48px</div><div class="bar" style="width:var(--space-12)"></div></div>
+      <div class="space-row"><div class="label">--space-16 · 64px</div><div class="bar" style="width:var(--space-16)"></div></div>
+      <div class="space-row"><div class="label">--space-20 · 80px</div><div class="bar" style="width:var(--space-20)"></div></div>
+      <div class="space-row"><div class="label">--space-24 · 96px</div><div class="bar" style="width:var(--space-24)"></div></div>
+      <div class="space-row"><div class="label">--space-32 · 128px</div><div class="bar" style="width:var(--space-32)"></div></div>
+      <div class="space-row"><div class="label">--space-40 · 160px</div><div class="bar" style="width:var(--space-40)"></div></div>
+    </section>
+
+    <!-- RADIUS -->
+    <section>
+      <div class="sec-head"><h2>Radius</h2><span class="tag">cards 24 · panels 36 · pills</span></div>
+      <div class="radius-grid">
+        <div class="radius-box" style="border-radius:var(--radius-sm)"><span>sm · 4</span></div>
+        <div class="radius-box" style="border-radius:var(--radius-md)"><span>md · 6</span></div>
+        <div class="radius-box" style="border-radius:var(--radius-lg)"><span>lg · 8</span></div>
+        <div class="radius-box" style="border-radius:var(--radius-xl)"><span>xl · 12</span></div>
+        <div class="radius-box" style="border-radius:var(--radius-2xl)"><span>2xl · 16</span></div>
+        <div class="radius-box" style="border-radius:var(--radius-3xl)"><span>3xl · 24</span></div>
+        <div class="radius-box" style="border-radius:36px"><span>panel · 36</span></div>
+        <div class="radius-box" style="border-radius:var(--radius-full)"><span>full</span></div>
+      </div>
+    </section>
+
+    <!-- ELEVATION -->
+    <section>
+      <div class="sec-head"><h2>Elevation</h2><span class="tag">shadows · hover lift</span></div>
+      <div class="elev-grid">
+        <div class="elev-card" style="box-shadow:var(--shadow-sm)">--shadow-sm</div>
+        <div class="elev-card" style="box-shadow:var(--shadow-lg)">--shadow-lg</div>
+        <div class="elev-card" style="box-shadow:var(--shadow-card-hover);transform:translateY(-4px)">card :hover lift</div>
+      </div>
+    </section>
+
+    <!-- COMPONENTS -->
+    <section>
+      <div class="sec-head"><h2>Components</h2><span class="tag">as built on the site</span></div>
+
+      <h3>Navigation</h3>
+      <div class="nav-demo">
+        <span class="sg-logo">● Interact</span>
+        <div class="links">
+          <a class="nav-link" href="#">Docs</a>
+          <a class="nav-link" href="#">Examples</a>
+          <a class="btn-cta" href="#">Go to Repository ↗</a>
+        </div>
+      </div>
+
+      <h3>Buttons &amp; chips</h3>
+      <div class="demo-row">
+        <a class="btn-cta">Primary CTA</a>
+        <button class="btn-reset">⟳ Reset code</button>
+        <button class="modal-btn">✕</button>
+        <button class="modal-btn">⤢</button>
+        <span class="chip-pill">double-click to edit</span>
+      </div>
+
+      <h3>Cards &amp; code</h3>
+      <div class="two-col">
+        <div>
+          <div class="example-card"><div class="inner"><span>example preview · 16/10</span></div></div>
+          <div class="example-label">Cosmic Scroll</div>
+        </div>
+        <div class="code-card"><span class="hl-c">// register before create</span>
+<span class="hl-t">Interact</span>.registerEffects(presets);
+<span class="hl-t">Interact</span>.create({
+  interactions: [{
+    key: <span class="hl-s">'page-content'</span>,
+    trigger: <span class="hl-s">'viewEnter'</span>,
+    effects: [{ effectId: <span class="hl-s">'float-bottom'</span> }],
+  }],
+});</div>
+      </div>
+    </section>
+
+    <!-- ===================== SITE COMPONENTS ===================== -->
+    <style>
+      .sc-note { color: var(--text-secondary); font-size: var(--fs-sm); max-width: 640px; margin-bottom: var(--space-8); line-height: 1.6; }
+      .sc-block { border: 1px solid var(--border-color); border-radius: var(--radius-2xl); padding: var(--space-6); margin-bottom: var(--space-6); background: var(--bg-secondary); }
+      .sc-tag { font-family: var(--font-mono); font-size: 10px; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); display: inline-block; margin-bottom: var(--space-3); }
+      .sc-tag.exists { color: var(--accent-green); }
+      .sc-tag.new { color: var(--accent-gold); }
+
+      /* A. Page header */
+      .doc-header { border-bottom: 1px solid var(--border-color); padding-bottom: var(--space-6); }
+      .doc-eyebrow { font-family: var(--font-mono); font-weight: 100; font-size: var(--fs-xs); letter-spacing: .1em; text-transform: uppercase; color: var(--accent-gold); }
+      .doc-h1 { font-weight: 200; font-size: 44px; letter-spacing: -.03em; color: #fff; margin: var(--space-3) 0 var(--space-4); line-height: 1.1; }
+      .doc-desc { font-weight: 200; font-size: var(--fs-lg); color: #fff; opacity: .75; max-width: 560px; line-height: 1.6; }
+
+      /* prose + anchor heading */
+      .prose p { font-weight: 200; color: #fff; opacity: .85; line-height: 1.7; max-width: 640px; }
+      .anchor-h { display: flex; align-items: center; gap: var(--space-3); color: #fff; font-weight: 400; font-size: var(--fs-2xl); }
+      .anchor-h .hash { color: var(--accent-gold); opacity: .5; font-family: var(--font-mono); font-size: var(--fs-lg); }
+      .inline-code { font-family: var(--font-mono); font-size: .9em; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1px 6px; color: var(--accent-gold); }
+
+      /* lists + steps */
+      .doc-list { list-style: none; display: flex; flex-direction: column; gap: var(--space-3); }
+      .doc-list li { position: relative; padding-left: var(--space-5); color: #fff; opacity: .85; font-weight: 200; }
+      .doc-list li::before { content: '→'; position: absolute; left: 0; color: var(--accent-gold); }
+      .step-list { list-style: none; counter-reset: step; display: flex; flex-direction: column; gap: var(--space-4); }
+      .step-list li { position: relative; padding-left: var(--space-12); counter-increment: step; color: #fff; opacity: .9; min-height: 32px; display: flex; align-items: center; }
+      .step-list li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--accent-gold); color: var(--accent-gold); display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: var(--fs-sm); }
+
+      /* B. multi-language code switcher */
+      .lang-switch { border: 1px solid var(--border-color); border-radius: var(--radius-2xl); overflow: hidden; }
+      .lang-tabs { display: flex; gap: 2px; padding: var(--space-3) var(--space-3) 0; background: var(--bg-secondary); }
+      .lang-tab { font-family: var(--font-mono); font-size: var(--fs-xs); padding: var(--space-2) var(--space-4); border: none; background: none; color: var(--text-muted); cursor: pointer; border-radius: var(--radius-md) var(--radius-md) 0 0; transition: color .2s, background .2s; }
+      .lang-tab.active { color: var(--accent-gold); background: var(--bg-tertiary); }
+      .lang-body { background: var(--bg-secondary); padding: var(--space-5); font-family: var(--font-mono); font-weight: 100; font-size: 12px; line-height: 1.6; white-space: pre; overflow-x: auto; }
+      .lang-body[hidden] { display: none; }
+      .type-block { background: var(--bg-secondary); border: 1px dashed var(--border-color); border-radius: var(--radius-2xl); padding: var(--space-5); font-family: var(--font-mono); font-weight: 100; font-size: 12px; line-height: 1.7; white-space: pre; overflow-x: auto; color: var(--accent-blue); }
+
+      /* C. demo frames */
+      .demo-frame { border: 1px solid var(--border-color); border-radius: var(--radius-3xl); aspect-ratio: 16/9; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
+      .demo-frame .badge-corner { position: absolute; top: 12px; left: 14px; font-family: var(--font-mono); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+      .demo-scroll { background: repeating-linear-gradient(180deg, var(--bg-secondary) 0 18px, var(--bg-tertiary) 18px 36px); }
+      .demo-pointer { background: radial-gradient(circle at 60% 40%, rgba(255,215,130,.18), transparent 40%), var(--bg-secondary); }
+      .demo-dot { width: 56px; height: 56px; border-radius: 50%; background: linear-gradient(135deg, var(--accent-purple), var(--accent-blue)); box-shadow: 0 8px 30px rgba(130,170,255,.25); }
+      .control-panel { border: 1px solid var(--border-color); border-radius: var(--radius-2xl); padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-4); font-family: var(--font-mono); font-size: 11px; color: #fff; }
+      .control-panel .row { display: flex; justify-content: space-between; color: var(--text-secondary); }
+      .control-panel input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 1px; background: var(--border-color); outline: 0; }
+      .control-panel input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: var(--accent-gold); cursor: pointer; }
+
+      /* D. tables + grids */
+      .cmp-table, .api-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+      .cmp-table th, .cmp-table td, .api-table th, .api-table td { text-align: left; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border-color); color: #fff; }
+      .cmp-table th, .api-table th { font-weight: 500; color: var(--text-secondary); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04em; }
+      .cmp-table td { font-weight: 200; opacity: .9; }
+      .api-table .nm { font-family: var(--font-mono); color: var(--accent-gold); }
+      .api-table .ty { font-family: var(--font-mono); color: var(--accent-blue); font-size: var(--fs-xs); }
+      .effect-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-4); }
+      .effect-tile { border: 1px solid var(--border-color); border-radius: var(--radius-xl); aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); background: var(--bg-secondary); transition: transform .25s, border-color .2s; cursor: pointer; }
+      .effect-tile:hover { transform: translateY(-3px); border-color: var(--accent-gold); }
+      .effect-tile .glyph { width: 28px; height: 28px; border-radius: 6px; background: linear-gradient(135deg, var(--accent-purple), var(--accent-blue)); }
+      .effect-tile span { font-family: var(--font-mono); font-size: 10px; color: var(--text-secondary); }
+      .concept-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-4); }
+      .concept-card { border: 1px solid var(--border-color); border-radius: var(--radius-2xl); padding: var(--space-5); background: var(--bg-secondary); transition: transform .25s, border-color .2s; }
+      .concept-card:hover { transform: translateY(-3px); border-color: var(--accent-gold); }
+      .concept-card h4 { font-family: var(--font-mono); font-weight: 400; font-size: var(--fs-sm); color: var(--accent-gold); margin-bottom: var(--space-2); }
+      .concept-card p { font-weight: 200; font-size: var(--fs-xs); color: #fff; opacity: .7; line-height: 1.5; }
+
+      /* E. callouts + badges */
+      .callout { border: 1px solid var(--border-color); border-left-width: 3px; border-radius: var(--radius-lg); padding: var(--space-4) var(--space-5); display: flex; gap: var(--space-4); align-items: flex-start; }
+      .callout .ic { font-size: 16px; flex-shrink: 0; }
+      .callout .ct { font-weight: 200; font-size: var(--fs-sm); color: #fff; opacity: .9; line-height: 1.5; }
+      .callout .ct b { font-weight: 500; }
+      .callout.info { border-left-color: var(--accent-blue); }
+      .callout.tip { border-left-color: var(--accent-green); }
+      .callout.warn { border-left-color: var(--accent-gold); }
+      .callout.a11y { border-left-color: var(--accent-purple); }
+      .callout.perf { border-left-color: #ff8c69; }
+      .badge { font-family: var(--font-mono); font-size: 10px; letter-spacing: .04em; padding: 3px 8px; border-radius: var(--radius-full); border: 1px solid var(--border-color); color: var(--text-secondary); }
+      .badge.gold { color: var(--accent-gold); border-color: var(--accent-gold); }
+      .badge.blue { color: var(--accent-blue); border-color: var(--accent-blue); }
+
+      /* F. cross-refs */
+      .see-also { border: 1px solid var(--border-color); border-radius: var(--radius-2xl); padding: var(--space-5); }
+      .see-also .sa-title { font-family: var(--font-mono); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted); margin-bottom: var(--space-3); }
+      .see-also a { display: flex; align-items: center; gap: var(--space-2); color: var(--accent-gold); text-decoration: none; font-size: var(--fs-sm); padding: var(--space-2) 0; }
+      .link-card { border: 1px solid var(--border-color); border-radius: var(--radius-xl); padding: var(--space-4) var(--space-5); display: flex; justify-content: space-between; align-items: center; transition: border-color .2s, transform .2s; cursor: pointer; }
+      .link-card:hover { border-color: var(--accent-gold); transform: translateX(3px); }
+      .link-card .lc-t { color: #fff; font-weight: 300; }
+      .link-card .lc-arrow { color: var(--accent-gold); }
+
+      .sc-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-6); align-items: start; }
+      @media (max-width: 768px) { .sc-grid-2, .effect-grid, .concept-grid { grid-template-columns: 1fr; } }
+    </style>
+    <section>
+      <div class="sec-head"><h2>Site Components</h2><span class="tag">documentation building blocks · menus excluded</span></div>
+      <p class="sc-note">Every component mapped from the documentation content. <span style="color:var(--accent-green)">Green tag = already exists</span> in the live site CSS (reuse); <span style="color:var(--accent-gold)">gold tag = net-new build</span>. These are static mockups to agree on look &amp; feel before building the real, Interact-powered versions.</p>
+
+      <!-- A -->
+      <h3>A · Page scaffolding &amp; content</h3>
+
+      <div class="sc-block"><span class="sc-tag new">new · page header</span>
+        <div class="doc-header">
+          <div class="doc-eyebrow">Effects</div>
+          <h1 class="doc-h1">Named Effects</h1>
+          <p class="doc-desc">Use pre-made animations from <span class="inline-code">@wix/motion-presets</span> in your Interactions — no keyframes required.</p>
+        </div>
+      </div>
+
+      <div class="sc-grid-2">
+        <div class="sc-block"><span class="sc-tag new">new · prose + anchor heading</span>
+          <h3 class="anchor-h"><span class="hash">#</span> Set up a named effect</h3>
+          <div class="prose"><p>Register your presets once with <span class="inline-code">Interact.registerEffects()</span>, then reference any effect by its <span class="inline-code">type</span> inside an interaction.</p></div>
+        </div>
+        <div class="sc-block"><span class="sc-tag new">new · textual list</span>
+          <ul class="doc-list">
+            <li>FloatIn — slides &amp; fades from a direction</li>
+            <li>FadeIn — opacity entrance</li>
+            <li>BounceIn — spring-based entrance</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="sc-block"><span class="sc-tag new">new · step walkthrough</span>
+        <ol class="step-list">
+          <li>Install <span class="inline-code">@wix/interact</span> and the presets package</li>
+          <li>Register effects before creating the instance</li>
+          <li>Wrap your element and add the interaction</li>
+        </ol>
+      </div>
+
+      <!-- B -->
+      <h3>B · Code</h3>
+      <div class="sc-grid-2">
+        <div class="sc-block"><span class="sc-tag new">new · multi-language code switcher</span>
+          <div class="lang-switch">
+            <div class="lang-tabs">
+              <button class="lang-tab active" data-lang="web">Web</button>
+              <button class="lang-tab" data-lang="react">React</button>
+              <button class="lang-tab" data-lang="js">Vanilla JS</button>
+            </div>
+            <div class="lang-body" data-lang="web">&lt;interact-element data-interact-key="hero"&gt;
+  &lt;h1&gt;Hello&lt;/h1&gt;
+&lt;/interact-element&gt;</div>
+            <div class="lang-body" data-lang="react" hidden>&lt;Interaction tagName="div" interactKey="hero"&gt;
+  &lt;h1&gt;Hello&lt;/h1&gt;
+&lt;/Interaction&gt;</div>
+            <div class="lang-body" data-lang="js" hidden>instance.add(el, 'hero');</div>
+          </div>
+        </div>
+        <div class="sc-block"><span class="sc-tag exists">exists · code block (source-code-card)</span>
+          <div class="code-card"><span class="hl-c">// already in examples.css</span>
+<span class="hl-t">Interact</span>.create({ interactions: [] });</div>
+        </div>
+      </div>
+      <div class="sc-block"><span class="sc-tag new">new · type-signature block</span>
+        <div class="type-block">type InteractConfig = {
+  interactions: Interaction[];
+  effects?: Record&lt;string, Effect&gt;;
+  conditions?: Record&lt;string, Condition&gt;;
+};</div>
+      </div>
+
+      <!-- C -->
+      <h3>C · Demo &amp; visual</h3>
+      <div class="sc-grid-2">
+        <div class="sc-block"><span class="sc-tag exists">exists · visual example canvas</span>
+          <div class="example-card"><div class="inner"><span>live demo · iframe</span></div></div>
+        </div>
+        <div class="sc-block"><span class="sc-tag new">new · demo + code showcase</span>
+          <div class="demo-frame"><span class="badge-corner">preview</span><div class="demo-dot"></div></div>
+          <div class="code-card" style="margin-top:var(--space-3)"><span class="hl-t">FloatIn</span> { direction: <span class="hl-s">'bottom'</span> }</div>
+        </div>
+        <div class="sc-block"><span class="sc-tag new">new · scroll-driven demo frame</span>
+          <div class="demo-frame demo-scroll"><span class="badge-corner">viewProgress</span><div class="demo-dot"></div></div>
+        </div>
+        <div class="sc-block"><span class="sc-tag new">new · pointer-tracking demo frame</span>
+          <div class="demo-frame demo-pointer"><span class="badge-corner">pointerMove</span><div class="demo-dot"></div></div>
+        </div>
+      </div>
+      <div class="sc-block"><span class="sc-tag exists">exists · interactive control panel (slider-panel-card)</span>
+        <div class="control-panel" style="max-width:320px">
+          <label><div class="row"><span>duration</span><span style="color:#fff">700ms</span></div><input type="range" value="60"></label>
+          <label><div class="row"><span>delay</span><span style="color:#fff">150ms</span></div><input type="range" value="20"></label>
+        </div>
+      </div>
+
+      <!-- D -->
+      <h3>D · Data &amp; reference</h3>
+      <div class="sc-block"><span class="sc-tag new">new · comparison table</span>
+        <table class="cmp-table">
+          <thead><tr><th>Effect Type</th><th>Best For</th><th>Timing</th><th>Use Cases</th></tr></thead>
+          <tbody>
+            <tr><td>Named</td><td>Common entrances</td><td>Time-based</td><td>Fade, float, bounce</td></tr>
+            <tr><td>Keyframe</td><td>Custom motion</td><td>Time / scrub</td><td>Bespoke sequences</td></tr>
+            <tr><td>Transition</td><td>State changes</td><td>On toggle</td><td>Theme switch, hover</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="sc-block"><span class="sc-tag new">new · API / property reference</span>
+        <table class="api-table">
+          <thead><tr><th>Property</th><th>Type</th><th>Default</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td class="nm">duration</td><td class="ty">number</td><td>0</td><td>Effect length in ms</td></tr>
+            <tr><td class="nm">easing</td><td class="ty">string</td><td>'ease'</td><td>CSS easing function</td></tr>
+            <tr><td class="nm">fill</td><td class="ty">FillMode</td><td>'none'</td><td>Retain start/end state</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="sc-grid-2">
+        <div class="sc-block"><span class="sc-tag new">new · named-effects gallery grid</span>
+          <div class="effect-grid">
+            <div class="effect-tile"><div class="glyph"></div><span>FloatIn</span></div>
+            <div class="effect-tile"><div class="glyph"></div><span>FadeIn</span></div>
+            <div class="effect-tile"><div class="glyph"></div><span>BounceIn</span></div>
+            <div class="effect-tile"><div class="glyph"></div><span>FlipIn</span></div>
+          </div>
+        </div>
+        <div class="sc-block"><span class="sc-tag new">new · concept / type card grid</span>
+          <div class="concept-grid" style="grid-template-columns:1fr 1fr">
+            <div class="concept-card"><h4>hover</h4><p>Mouse enter / leave</p></div>
+            <div class="concept-card"><h4>viewEnter</h4><p>Enters the viewport</p></div>
+            <div class="concept-card"><h4>viewProgress</h4><p>Scroll-driven</p></div>
+            <div class="concept-card"><h4>pointerMove</h4><p>Cursor tracking</p></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- E -->
+      <h3>E · Callouts &amp; inline</h3>
+      <div class="sc-block"><span class="sc-tag new">new · callout variants</span>
+        <div style="display:flex;flex-direction:column;gap:var(--space-3)">
+          <div class="callout info"><span class="ic">ℹ️</span><span class="ct"><b>Note.</b> Register effects before calling <span class="inline-code">create()</span>.</span></div>
+          <div class="callout tip"><span class="ic">💡</span><span class="ct"><b>Tip.</b> Reuse one effect across many elements via <span class="inline-code">effectId</span>.</span></div>
+          <div class="callout warn"><span class="ic">⚠️</span><span class="ct"><b>Warning.</b> Use <span class="inline-code">overflow: clip</span>, not hidden, for viewProgress.</span></div>
+          <div class="callout a11y"><span class="ic">♿</span><span class="ct"><b>Accessibility.</b> Honor <span class="inline-code">prefers-reduced-motion</span>.</span></div>
+          <div class="callout perf"><span class="ic">⚡</span><span class="ct"><b>Performance.</b> Prefer transform &amp; opacity over layout props.</span></div>
+        </div>
+      </div>
+      <div class="sc-block"><span class="sc-tag new">new · badges / tags</span>
+        <div class="demo-row">
+          <span class="badge gold">named effect</span>
+          <span class="badge blue">trigger</span>
+          <span class="badge">accessible</span>
+          <span class="badge">a11y trigger</span>
+        </div>
+      </div>
+
+      <!-- F -->
+      <h3>F · Cross-references</h3>
+      <div class="sc-grid-2">
+        <div class="sc-block"><span class="sc-tag new">new · "See also" related links</span>
+          <div class="see-also">
+            <div class="sa-title">See also</div>
+            <a href="#">↗ What is a trigger?</a>
+            <a href="#">↗ Combining multiple effects</a>
+            <a href="#">↗ Responsive animation design</a>
+          </div>
+        </div>
+        <div class="sc-block"><span class="sc-tag new">new · link card</span>
+          <div style="display:flex;flex-direction:column;gap:var(--space-3)">
+            <div class="link-card"><span class="lc-t">Next: keyframe Effects</span><span class="lc-arrow">→</span></div>
+            <div class="link-card"><span class="lc-t">Custom effects with JS</span><span class="lc-arrow">→</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <script>
+      // Multi-language code switcher demo
+      document.querySelectorAll('.lang-switch').forEach(function (sw) {
+        sw.querySelectorAll('.lang-tab').forEach(function (tab) {
+          tab.addEventListener('click', function () {
+            var lang = tab.getAttribute('data-lang');
+            sw.querySelectorAll('.lang-tab').forEach(function (t) { t.classList.toggle('active', t === tab); });
+            sw.querySelectorAll('.lang-body').forEach(function (b) { b.hidden = b.getAttribute('data-lang') !== lang; });
+          });
+        });
+      });
+    </script>
+
+    <footer style="margin-top:var(--space-32);border-top:1px solid var(--color-gray-800);padding-top:var(--space-8);display:flex;justify-content:space-between;align-items:flex-end">
+      <div><h2 style="font-size:var(--fs-lg);font-weight:500;text-transform:uppercase">● Interact</h2><p style="font-size:var(--fs-sm);color:var(--color-gray-400);margin-top:var(--space-2)">Design system visual guide · © 2026</p></div>
+    </footer>
+  </div>
+</body>
+</html>

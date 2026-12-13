@@ -1,0 +1,1420 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hover — trigger types — @wix/interact</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="visual-example.css?v=54" />
+  <style>
+    /* ── Hover trigger types, one file ──────────────────────────────────────────────────────────
+       This merges the two built hover examples into a single document that switches between them in
+       place:
+
+         #alternate   the sheet fan  — was hover-sheet-fan-alternate.html
+         #repeat      the corner fold — was hover-corner-fold-repeat-responsive.html
+
+       WHY one file, and not two with links between them: SKILL.md's "Tab navigation between modes"
+       is unambiguous — "Put every mode in ONE file and switch in place with hash links. Never one
+       file per mode." Two documents make every mode switch a cross-document navigation inside the
+       chapter's iframe, and between navigation commit and first paint the renderer produces no frame
+       at all (measured there at ~85ms warm, ~790ms cold, with screenshots hanging outright during the
+       window). Every switch visibly flickered. Same-document hash routing has no teardown and no
+       blank frame. The two source files stay on disk untouched; this is the one to embed.
+
+       Each mode keeps its own Figma frames, its own geometry and its own motion, verbatim from the
+       file it came from:
+
+         alternate   Frame 521 (1874:28621) / 603 (1941:53)   493 square,  rest → fanned
+                     Frame 654 (1970:423918) / 653 (1966:406408)  1837 × 995, rest → staircase
+         repeat      the 493 square tile (Frames 595 / 596)
+                     Frame 640 (1948:53935)  1837 × 995, plates as an isometric staircase
+         once        Frames 529 (1886:29) → 592 (1904:21) → 586 (1886:3606) → 587 (1886:7206),
+                     four 493 squares read LEFT TO RIGHT as a storyboard, inside the frame
+                     "FIN EXAMPLE" (1967:64355). 493 only — there is no wide design for it.
+         state       Frames 594 → 595 → 596 → 597 → 598 → 599 → 600 → 601 → 602 (1912:53735 …
+                     1913:82647) inside "Frame 655" (1967:64356). Nine squares, and a PALINDROME:
+                     five poses out and the same four back, i.e. one cycle of a loop. 493 only.
+                     The smiley in its middle frames is deliberately NOT built yet (the designer, 6 Aug).
+
+       What they SHARE is everything around the object — the canvas, the dot lattice, the chrome and
+       the whole responsive blend — and that is what this file gets to state once instead of twice.
+       The two dot-field boxes and the two chrome layouts were already identical across the source
+       files, so nothing had to be reconciled to make them one.
+
+       ── Following SKILL.md, and where this file deviates ──────────────────────────────────────
+       This links the set's shared stylesheet (visual-example.css) and takes its whole surface from
+       it: the --vx- colour tokens, the dot lattice (.vx-field's square 1.72u0 pitch, replacing the
+       non-square box-lerping field this file carried before), and the type-plate chrome (.vx-tag on
+       --vx-u0, left/right anchors and the 28/66/104/141 rows), so the canvas, grid and UI are
+       byte-identical to click-hexagon and the rest. What stays local is only this example's OBJECT —
+       the sheet fan and the corner fold — and the aspect-blend engine that morphs it between its two
+       Figma designs. Also kept from the set: one file with hash-routed modes and the safe-switch
+       order below; figmaPx in every trailing comment; the object mounted from a <template> on every
+       switch so no state carries.
+
+       Deviations, each deliberate:
+
+         · THE OBJECT is NOT on --vx-u. The two-unit model scales the object with min(1vw,K·vh), but
+           this object is a blend between a 493 square design and an 1837 × 995 wide one, so it rides
+           its own --hv-u (tied to the blended tile's design width) instead. Chrome and lattice still
+           sit on --vx-u0 from the shared file, so only the object departs — the split the skill asks
+           for, reached by a different unit for the object half.
+         · THE CHROME IS INVARIANT, not blended. Earlier this file lerped the plate positions between
+           the two designs; per the skill chrome stays on --vx-u0 and does not move with the frame, so
+           HOVER and the mode column now sit at the set's standard --vx-edge / row positions at every
+           shape — which is exactly where the 493 design already placed them.
+         · TWO EASINGS ONLY is not enforced across both modes. The fold keeps the
+           cubic-bezier(0.2,0,0.1,1) it was built and reviewed with, because a merge should not
+           quietly restyle the motion it is merging; the fan uses the house SNAP.
+         · THE ONCE MODE'S TILE STAYS SQUARE and does not blend. The other two modes each have a
+           493 design AND an 1837 × 995 one, which is what --hv-t interpolates between; once has
+           only the 493 storyboard. Blending it would mean inventing a wide composition, so
+           instead this mode pins --hv-u to 493 and the tile letterboxes on a wide frame. Nothing
+           is hidden by that: the dot field and the chrome are viewport-anchored, so only the
+           object is smaller, exactly as it is in every non-blended example in the set. And the
+           tile is a SCALE, not a window — this mode alone turns its clip off, so the departing
+           sheets leave through the edge of the window rather than an invisible box edge.
+         · THE ONCE MODE IS ALL `linear`, no SNAP anywhere. That is not laziness, it is what the
+           design measures out: its two mid-flight frames put the airborne sheets at EVENLY
+           SPACED positions along one straight path, and even spacing at a constant stagger is
+           only possible at constant speed. Any easing on the travel would bunch them up.
+         · NO role="button" / tabindex="0". Both examples were specified hover-only — nothing answers
+           a click or a key. The cost is that neither mode is reachable by keyboard, and on a touch
+           device a tap can leave a plate folded or the stack open, since there is no hover-out. */
+
+    /* ── The responsive blend, shared by both modes ────────────────────────────────────────────
+       --hv-t is 0 at the square frames' 1:1 and 1 at the wide frames' 1.84623, linear in the
+       viewport's aspect ratio between them. Every position and length is one lerp between the two
+       designs' own numbers, so each mode is exact at both ends and every window in between is a real
+       frame of the motion between them, with nothing switching.
+
+       Aspect ratio, not width: both designs are whole tiles that must fit the frame they are given,
+       so what decides how far the blend has run is the SHAPE of that frame, not its width in px.
+
+       tan(atan2(100vw, 100vh)) is how you divide two lengths in CSS — calc() cannot do vw/vh, but
+       atan2 takes two same-type dimensions and tan turns the angle back into the plain ratio.
+       Registering these as <number> is what lets them compute at all, and it gives the script a
+       resolved number to read. If a browser lacks atan2 or @property, --hv-t stays at its initial 0
+       and the tile is the square design at every size — the one that survives a small frame. */
+    @property --hv-t      { syntax: '<number>'; inherits: true; initial-value: 0; }
+    @property --hv-aspect { syntax: '<number>'; inherits: true; initial-value: 1; }
+    @property --hv-ratio  { syntax: '<number>'; inherits: true; initial-value: 1; }
+
+    /* How far the fan's sway may travel, 0 → 1, opened by the same hover that fans the stack.
+       Registered because an unregistered custom property is not interpolable — animating it would
+       step 0 → 1 in one frame and the sway would arrive with a snap. Inherits, because the hover
+       animates it on the sheet's outer box while the element that reads it is the layer inside. */
+    @property --af-amp { syntax: '<number>'; inherits: true; initial-value: 0; }
+
+    :root {
+      --hv-aspect: tan(atan2(100vw, 100vh));
+      --hv-t: clamp(0, calc((var(--hv-aspect) - 1) / 0.84623), 1);
+      --hv-ratio: calc(1 + 0.84623 * var(--hv-t));       /* 1 → 1837/995 */
+
+      /* The tile's own design width at this t, and one design px in container units. Every length
+         below is `calc(N * var(--hv-u))` where N is the number Figma reports, which is why one
+         declaration is exact at BOTH ends: N/dw is 493-relative at t=0 and 1837-relative at t=1.
+
+         --hv-u must stay UNREGISTERED. A registered property computes on :root, where cqw has no
+         container to resolve against; left as raw tokens it is substituted at each use site inside
+         .hv-shell, where cqw means what it should. */
+      --hv-dw: calc(493 + 1344 * var(--hv-t));
+      --hv-u: calc(100cqw / var(--hv-dw));
+    }
+
+    /* Reset, page, colours, font and interact-element:contents all come from visual-example.css.
+       Only the letterbox centring is this example's: unlike the rest of the set the tile keeps a
+       fixed aspect and centres in the viewport rather than filling it, so the shell is centred here. */
+    body { display: flex; align-items: center; justify-content: center; }
+
+    /* The shell owns the blended frame's ratio and the container-query context. Between the two
+       ratios the min() picks 100vw and the shell fills the window exactly — that falls out of the
+       arithmetic rather than being arranged, since --hv-ratio is defined to equal the viewport's own
+       aspect across that range. Outside it the tile letterboxes: square on a portrait window, 1.846
+       on anything wider than the wide frames.
+
+       As in the rest of the set, the Full screen / Code / Replay bar the frames draw underneath is
+       NOT built: that is host chrome, owned by the chapter page around the iframe. This file only
+       listens for its `replay` message. */
+    /* The layers are decoupled, which is the whole reason the grid is responsive like the rest of the
+       set. The DOTS and the CHROME fill the viewport — the shared .vx-field (viewport-fixed) and the
+       shared .vx-tag plates anchored to the body — so they are full-bleed at every window shape,
+       exactly as click-hexagon and viewenter are, with no max width. Only the OBJECT keeps the
+       aspect-locked tile below, centred in that viewport, because it is a blend between two
+       fixed-aspect Figma designs and must not stretch past its wide one.
+
+       .hv-shell is that tile: aspect-locked, centred by the body's flex, and the container-query
+       context the object's --hv-u resolves against. It is transparent — the viewport dot field shows
+       through — and clips the object to the tile (overflow: clip) so the fan cannot spill into the
+       surrounding field, the framing the opaque panel used to give it. */
+    .hv-shell {
+      position: relative;
+      aspect-ratio: var(--hv-ratio);
+      width: min(100vw, calc(100vh * var(--hv-ratio)));
+      container-type: inline-size;
+      overflow: clip;
+    }
+
+    /* The once mode opts out of the blend, because it has no wide design to blend to (see the
+       deviations at the top). A square tile, and --hv-u overridden to 493 design px across it.
+       It has to be --hv-u itself and not --hv-dw: an unregistered custom property still has its
+       var() references substituted where it is DECLARED, so --hv-dw is already baked into --hv-u's
+       value on :root and re-declaring it further down the tree would change nothing. What survives
+       to the use site is the raw `cqw`, which is the reason --hv-u is unregistered in the first
+       place — so it is the whole expression that has to be replaced. */
+    body[data-mode="once"] .hv-shell,
+    body[data-mode="state"] .hv-shell { aspect-ratio: 1; width: min(100vw, 100vh); }
+    body[data-mode="once"],
+    body[data-mode="state"] { --hv-u: calc(100cqw / 493); }
+
+    /* …and it does NOT clip to that tile. The square is a SCALE, not a window: it is there to fix
+       one design px against min(100vw, 100vh), and nothing more. Clipping to it made the sheets
+       vanish at an invisible edge on a wide frame — the tile's right edge sits mid-screen there —
+       which read exactly like a mask. The sheets now fly on over the dot field and leave through
+       the edge of the WINDOW, which is what the storyboard means by flying away. Safe to let them
+       out: `body` is overflow: clip, the chrome is later in the DOM so plates still paint over
+       them, and the travel above is sized to clear the window at any aspect.
+
+       The two BLENDED modes keep their clip. That is not inconsistency — the fan's own note says
+       the clip is what stops its stack spilling into the surrounding field, and its sheets are
+       meant to stay on the tile. These are meant to leave: once flies its sheets off, and state
+       blooms past the frame edge at its peak, which frame 598 draws as gold running off all four
+       sides. */
+    body[data-mode="once"] .hv-shell,
+    body[data-mode="state"] .hv-shell { overflow: visible; }
+
+    /* The object's mount point, filling the tile. Positioned, so the objects' absolute lengths
+       resolve against the tile exactly as they did in the standalone files; transparent to the
+       pointer, so only each mode's own hit shape is a target. */
+    .hv-stage { position: absolute; inset: 0; pointer-events: none; }
+
+    /* The mode <nav> is only a landmark wrapper; its plates are viewport-anchored .vx-tag. Fixed +
+       inset:0 takes it out of the body's flex flow — which now centres the object tile — while giving
+       its plates the viewport as the box their right/top resolve against, so the column hugs the
+       window edge exactly like the HOVER plate (a direct child of the body). Transparent to the
+       pointer except the links themselves. */
+    nav { position: fixed; inset: 0; pointer-events: none; }
+    nav a { pointer-events: auto; }
+
+    /* ═══ MODE: alternate — the sheet fan ═══════════════════════════════════════════════════════
+       Frames 521 → 603 at 493, Frame 654 → 653 at 1837. Every sheet in all four frames is the SAME
+       rhombus — 232.8 × 123.623, apex at (116.402, 0) — verified vertex for vertex against every
+       vector export, so nothing morphs: each sheet is one shape that translates.
+
+       The two wide frames disagree slightly on its size: 654 draws the rhombus 443.524 across
+       (×1.92318), 653 draws it 442.766 (×1.90192). A sheet cannot resize between rest and hover, so
+       654's wins — that is the pose the tile sits in — and the open pose is placed by matching 653's
+       APEX positions, which is what the eye reads, rather than its box lefts.
+
+       Ink is INVERTED from the fold mode: a solid gold shape with a 1px #111111 hairline, so the
+       stack reads as gold paper and the hairlines separate one sheet from the next. At rest the five
+       sit 3.4973 apart (6.695 wide), which is why the rest frames look like one gold rhombus with a
+       few dark lines along the lower edge. */
+    .af-sheet {
+      position: absolute;
+      left:  calc((130.0 + 528.991 * var(--hv-t)) * var(--hv-u));   /* 130 → 658.991, Frame 654 */
+      width: calc((232.8 + 214.917 * var(--hv-t)) * var(--hv-u));   /* 232.8 → 447.717, Frame 654 */
+      aspect-ratio: 232.8 / 123.623;
+      pointer-events: none;
+    }
+
+    /* Per sheet: rest top, where the fan sends it, and the three numbers that keep the sway from
+       reading as a machine.
+
+       --af-fan-x / --af-fan-y are PERCENTAGES OF THE SHEET'S OWN BOX, which is what lets one pair
+       serve every tile size and lets them be lerped directly. The square fan is straight up (x = 0
+       for all five); the wide one deals them out along a diagonal.
+
+       --af-phase  starts each sheet at a different point in its sway. NEGATIVE, so every sheet is
+                   already mid-sway when the amplitude opens.
+       --af-cycle  differs per sheet and deliberately not in simple ratios: five copies of one 8s
+                   loop return to the same arrangement every 8s and the eye learns it. At
+                   8 / 8.6 / 9.4 / 10.3 / 11.2 the composite never repeats.
+       --af-swing  grades the sway by how far the sheet was lifted. */
+    .af-sheet--0 {                                                /* Rectangle 397_2 — top */
+      top: calc((262.937 + 290.598 * var(--hv-t)) * var(--hv-u));   /* 262.937 → 553.535 */
+      --af-fan-x: calc(86.3376% * var(--hv-t));                   /*   0 → +386.6 */
+      --af-fan-y: calc(-172.2980% + 21.5431% * var(--hv-t));       /* −213 → −358.4 */
+      --af-phase: 0s;    --af-cycle:  8s;   --af-swing: 4.4%;
+    }
+    .af-sheet--1 {                                                /* Rectangle 396 */
+      top: calc((266.435 + 293.796 * var(--hv-t)) * var(--hv-u));   /* 266.435 → 560.231 */
+      --af-fan-x: calc(-27.7971% * var(--hv-t));                  /*   0 → −124.4 */
+      --af-fan-y: calc(-130.2347% + 11.3052% * var(--hv-t));       /* −161 → −282.8 */
+      --af-phase: -1.7s; --af-cycle:  8.6s; --af-swing: 3.7%;
+    }
+    .af-sheet--2 {                                                /* Rectangle 397 */
+      top: calc((269.932 + 296.994 * var(--hv-t)) * var(--hv-u));   /* 269.932 → 566.926 */
+      --af-fan-x: calc(18.8842% * var(--hv-t));                   /*   0 → +84.6  */
+      --af-fan-y: calc(-88.1713% + 1.0678% * var(--hv-t));         /* −109 → −207.1 */
+      --af-phase: -3.5s; --af-cycle:  9.4s; --af-swing: 3.0%;
+    }
+    .af-sheet--3 {                                                /* Rectangle 405 */
+      top: calc((273.429 + 300.194 * var(--hv-t)) * var(--hv-u));   /* 273.429 → 573.623 */
+      --af-fan-x: calc(-75.3718% * var(--hv-t));                  /*   0 → −337.4 */
+      --af-fan-y: calc(-46.1079% + -9.1709% * var(--hv-t));        /*  −57 → −131.4 */
+      --af-phase: -5.2s; --af-cycle: 10.3s; --af-swing: 2.3%;
+    }
+    .af-sheet--4 {                                                /* Rectangle 406 — the base */
+      top: calc((276.926 + 303.392 * var(--hv-t)) * var(--hv-u));   /* 276.926 → 580.318 */
+      /* Frame 653 exactly, so the wide hovered pose is the design untouched: this sheet travels
+         +277.5 sideways and 55.8 up with the rest of them.
+
+         Note this cannot coexist with holding the bottom sheet still. The two wide frames place it in
+         different spots — 654 rests it at (659, 580), 653 opens it at (936.5, 524.6) — so either the
+         hovered pose is 653 or that sheet stays put, not both. The only way to have both is to move
+         the wide REST stack to x 936.5 so the two coincide, which is a change to Frame 654's pose. */
+      --af-fan-x: calc(61.9919% * var(--hv-t));                   /*   0 → +277.5 */
+      --af-fan-y: calc(-4.0446% + -19.4081% * var(--hv-t));        /*   −5 → −55.8 */
+      --af-phase: -7.1s; --af-cycle: 11.2s; --af-swing: 1.4%;
+    }
+
+    /* The drifting layer, one per sheet, inside the box the fan moves. Two reasons it is a separate
+       element, and the second is the one that bites: the fan and the sway are both translations, so
+       they must sit on two properties (`translate` and `transform`) or the later replaces the
+       earlier; and the library's generated CSS sets the whole `animation` shorthand on every element
+       an effect targets, so `animation: af-breathe` on that same element is overwritten outright and
+       silently never runs. */
+    .af-drift {
+      display: block;
+      width: 100%; height: 100%;
+      overflow: visible;                     /* the apex and bottom vertex sit ON the viewBox edge */
+      animation: af-breathe var(--af-cycle, 8s) ease-in-out infinite;
+      animation-delay: var(--af-phase, 0s);
+    }
+
+    /* The sway. Amplitude is per-sheet and graded by lift, scaled by --af-amp which the hover opens
+       0 → 1, so it belongs to the OPEN stack: it grows in with the fan and unwinds with it, never
+       visibly starting or stopping, and at rest the five sheets sit exactly where Frame 521 / 654 put
+       them instead of shuffling. ease-in-out rather than the house SNAP: this is the one motion that
+       never travels between two states, and SNAP's overshoot would put a kick at each turn. */
+    @keyframes af-breathe {
+      from { transform: translateX(calc(-1 * var(--af-swing) * var(--af-amp))); }
+      50%  { transform: translateX(calc(     var(--af-swing) * var(--af-amp))); }
+      to   { transform: translateX(calc(-1 * var(--af-swing) * var(--af-amp))); }
+    }
+
+    /* Hairlines are 1 device px however far the object scales — the skill's rule, and what the frames
+       draw: 1px between the sheets at 493 and at 1837 alike. Without non-scaling-stroke the wide tile
+       would render `stroke-width: 1` at ~1.9px. */
+    .af-sheet-shape {
+      fill: var(--vx-gold);
+      stroke: var(--vx-bg);
+      stroke-width: 1;
+      vector-effect: non-scaling-stroke;
+    }
+
+    /* One hover target for the whole stack — the frames fan the entire group in answer to the
+       pointer, so there is a single interaction here and the five sheets are its effects.
+
+       A never-moving element clipped to the REST silhouette: the hexagon you get by sweeping the
+       rhombus down 13.989. Clipping the TARGET rather than a wrapper is what lets the sheets travel
+       out of this box uncropped; it never moves, so the area under the pointer is constant while the
+       drawing beneath it changes; and when the stack is open the lower sheets still cover it, so the
+       pointer stays over gold belonging to the stack it is holding open. clip-path rather than an SVG
+       hit path because it applies to hit-testing as well as paint, so the target is the hexagon and
+       not its bounding box. ONE polygon serves both sizes: the sweep is 10.166% of the silhouette's
+       height at 493 and 10.124% at 1837. */
+    .af-hit {
+      position: absolute;
+      left:   calc((130.0 + 528.991 * var(--hv-t)) * var(--hv-u));
+      top:    calc((262.937 + 290.598 * var(--hv-t)) * var(--hv-u));
+      width:  calc((232.8 + 214.917 * var(--hv-t)) * var(--hv-u));
+      height: calc((137.612 + 126.917 * var(--hv-t)) * var(--hv-u));
+      pointer-events: auto;
+      clip-path: polygon(49.9922% 0%,        /* apex */
+                         99.5314% 44.6196%,  /* right vertex, top sheet */
+                         99.5314% 54.7853%,  /* right vertex, bottom sheet */
+                         49.9901% 100%,      /* bottom vertex, bottom sheet */
+                         0.4681% 55.3804%,   /* left vertex, bottom sheet */
+                         0.4681% 45.2147%);  /* left vertex, top sheet */
+    }
+
+    /* ═══ MODE: repeat — the corner fold ════════════════════════════════════════════════════════
+       The 493 square tile's five plates stacked in one column, blending to Frame 640's isometric
+       staircase where each plate has its own left edge. The plate is the same rhombus as the fan's,
+       ×1.9019 at the wide end.
+
+       Ink here is the ORIGINAL convention, not the fan's: #111111 fill with a gold hairline, so the
+       plates are pure line art that read only by their outline, and a plate in front genuinely
+       occludes the one behind it because its fill is opaque canvas colour. The folded corner is the
+       one filled shape — gold, the underside of the flap. */
+    .cf-plate-svg {
+      position: absolute;
+      width: calc((232.8 + 209.96 * var(--hv-t)) * var(--hv-u));
+      aspect-ratio: 232.8 / 123.623;
+      overflow: visible;
+      pointer-events: none;
+
+      /* Idle drift — the plates breathe left/right for as long as the tile is on screen. It rides on
+         the <svg> BOX while the fold morphs `d` on the paths inside, so the two never contend for a
+         property and a plate can drift and fold at once. translateX is a PERCENTAGE OF THE PLATE, so
+         the drift scales with the tile: ±4% is 9.3px at the square tile's 232.8 and 17.7px at Frame
+         640's 442.76, in both cases well short of the step between plates.
+
+         Seamless because the two ends of the cycle are the same pose AND ease-in-out brings the
+         velocity to zero at each of them, so the loop point is invisible. */
+      animation: cf-breathe 8s ease-in-out infinite;
+      animation-delay: var(--cf-phase, 0s);
+    }
+    @keyframes cf-breathe {
+      from { transform: translateX(-4%); }
+      50%  { transform: translateX( 4%); }
+      to   { transform: translateX(-4%); }
+    }
+
+    /* Tops are 30 + the apex step at 493, 67 + it at 1837. The phases are NEGATIVE delays, so every
+       plate is already mid-drift on the first frame; a positive delay would park them in lockstep at
+       the left edge and let them lurch off together. */
+    .cf-plate-svg--0 {                                        /* Rectangle 397_2 — folded in-frame */
+      --cf-phase: 0s;
+      left: calc((130 + 918.015 * var(--hv-t)) * var(--hv-u));
+      top:  calc((97.937 + 97.179 * var(--hv-t)) * var(--hv-u));
+    }
+    .cf-plate-svg--1 {                                        /* Rectangle 396 */
+      --cf-phase: -1.6s;
+      left: calc((130 + 407.015 * var(--hv-t)) * var(--hv-u));
+      top:  calc((141.435 + 136.042 * var(--hv-t)) * var(--hv-u));
+    }
+    .cf-plate-svg--2 {                                        /* Rectangle 397 */
+      --cf-phase: -3.2s;
+      left: calc((130 + 616.015 * var(--hv-t)) * var(--hv-u));
+      top:  calc((184.932 + 174.906 * var(--hv-t)) * var(--hv-u));
+    }
+    .cf-plate-svg--3 {                                        /* Rectangle 405 */
+      --cf-phase: -4.8s;
+      left: calc((130 + 194.015 * var(--hv-t)) * var(--hv-u));
+      top:  calc((228.429 + 213.769 * var(--hv-t)) * var(--hv-u));
+    }
+    .cf-plate-svg--4 {                                        /* Rectangle 406 — bottom */
+      --cf-phase: -6.4s;
+      left: calc((130 + 809.015 * var(--hv-t)) * var(--hv-u));
+      top:  calc((271.926 + 252.633 * var(--hv-t)) * var(--hv-u));
+    }
+
+    /* stroke-width 1 is in viewBox units, so it renders at 1px when a plate is at the square tile's
+       designed size and grows with the plate from there — deliberately unlike the fan's hairline,
+       which is pinned to 1 device px. Frame 640's plate is 1.9x, so its outline is correspondingly
+       heavier, exactly as that frame draws it. */
+    .cf-plate {
+      fill: var(--vx-bg);
+      stroke: var(--vx-gold);
+      stroke-width: 1;
+    }
+
+    /* The hover target is the WHOLE, never-morphing rhombus, drawn invisibly over the plate. It
+       cannot be the plate itself: folding removes the bottom tip from the plate's own path, so a
+       pointer resting there would fall through to the plate behind the moment the fold began, unfold
+       this plate, fold that one, and flicker between the two forever. `pointer-events: fill` rather
+       than the default `visiblePainted` — the shape is transparent and still has to be hit. */
+    .cf-hit {
+      fill: transparent;
+      pointer-events: fill;
+    }
+
+    /* The folded flap — Figma's "Subtract", the one filled shape in the frame. It grows out of the
+       plate's bottom vertex by morphing `d` rather than being transform: scale()d about it. The two
+       are the same arithmetic, but the transform version leaves a ghost: with the flap on its own
+       composited layer Chrome does not fully invalidate it on the way back to scale(0), and a sliver
+       of gold stays painted at the vertex after the fold has unwound, with the computed style already
+       reading zero. Morphing keeps both animated shapes ordinary, main-thread, un-promoted SVG paths
+       and the rest state comes back pixel-clean. Growing about that vertex is also what keeps flap
+       and plate agreeing mid-fold: the flap's bottom arc and the plate's cut edge sag in step. */
+    .cf-flap {
+      fill: var(--vx-gold);
+      pointer-events: none;
+    }
+
+    /* ═══ MODE: once — the ream, dealt away ═════════════════════════════════════════════════════
+       The storyboard: a ream of 14 sheets lying flat (529) → sheets peeling off the top and
+       climbing away up-right, five in the air at a time (592) → the ream spent (586) → one sheet
+       left, reading FIN (587). Hover once and the paper runs out. There is nothing to see on a
+       second hover, and that IS `once` — the design says so out loud instead of leaving the
+       reader wondering whether the example is broken.
+
+       ── What the four frames turned out to encode ──────────────────────────────────────────
+       Three rules, each measured rather than eyeballed, and each verified across frames:
+
+       1  ONE SHEET, TWO POSES. Every sheet in every frame is the same rhombus — the airborne
+          plate's own 174.864 × 173.754 export. The flat sheet is that rhombus under a single
+          affine map; solving the map from the two exported shapes gives
+          rotate(-26.5649°) skewX(7.1248°) scaleY(0.99228), which reproduces all four vertices to
+          0.0005px, and Figma independently reports the node's transform as -26.57 / 7.13 / 0.99.
+          So the lift is not a second drawing to tween towards — it is this transform unwinding.
+       2  THE REAM IS A CIRCLE. The 14 sheets are not a scatter: sheet k sits at
+          20 · (cos θ − 1, sin θ) from sheet 0, θ = k · 360/14. Checked against all 14 drawn
+          offsets in frame 529 — worst error 0.02px. That is why the rest pose reads as a ream
+          somebody has spun rather than a neat pile.
+       3  THE FLIGHT IS A STRAIGHT MARCH. The five airborne plates step (+61.010, -70.190) each,
+          exactly, and the flat plate's centroid sits exactly one such step behind the first of
+          them. Their EVEN spacing is the timing rule in disguise: give the stagger the same
+          length as one step and five sheets are airborne at any instant, which is what the two
+          mid-flight frames draw. The design's snapshot falls out of the clock.
+
+       Paint order settles what leaves when: frame 592 still holds the FIRST EIGHT sheets in Figma
+       child order and is missing the last six, so the pile empties from the TOP — sheet 13 first,
+       sheet 1 last, and sheet 0 stays. Sheet 0 is the bottom of the pile, and FIN is printed on
+       it, which is why FIN needs no animation of its own: it is simply uncovered.
+
+       ── Two places the file disagrees with itself, and what was chosen ─────────────────────
+       · Frame 529 draws its sheets 9.348% WIDER IN X than the other three frames — a group
+         side-handle drag: the whole ream, offsets included, is scaled by that one factor about
+         its own left edge (which lands its right edge at 403.7 against the 403 measured off the
+         render). Three frames against one, and the airborne plate is the same shape as the
+         stack's, so the narrower plate wins and the ream here is 250.4 wide, not 273.8.
+       · The ream (529 + 592) and the flight's starting plate (586 + 587) are 19.0 left / 22.9
+         down of each other — the flight group was placed by eye over the pile. Two frames each,
+         so it is a genuine tie; the REAM's position wins because it is what the reader looks at
+         before hovering, and the last sheet then stays exactly where it lay instead of sliding
+         to a spot nothing explains. FIN travels with it, keeping the offset from the plate's
+         centroid that frame 587 gives it (+0.38, -2.24).
+       Both are the designer's file and both calls are hers to overrule.
+
+       Ink is the FOLD's convention, not the fan's: #111111 fill with a gold hairline, so the
+       ream reads as line art and each sheet genuinely occludes the one under it. */
+
+    /* The sheet. Rest pose and flight are both stated here: the transform IS the design's own,
+       and the three travel vectors are derived from one pair of numbers per sheet (its place on
+       the circle), so the rule above stays visible in the code instead of being flattened into 14
+       hand-written coordinate pairs. */
+    .fs-sheet {
+      position: absolute;
+      width:  calc(174.864 * var(--hv-u));
+      height: calc(173.754 * var(--hv-u));
+      pointer-events: none;
+
+      /* sheet 0's box, offset by this sheet's place on the circle */
+      left: calc((163.9602 + var(--fs-dx)) * var(--hv-u));
+      top:  calc((184.0083 + var(--fs-dy)) * var(--hv-u));
+
+      /* Where this sheet goes. --fs-lift is the hop onto the common flight path — every sheet
+         converges on the SAME line, which is what keeps the five in the air collinear as the
+         design draws them, and it means the hop is a little longer for the sheets lying further
+         from it. --fs-out is five more steps of (+61.010, -70.190), stated once as the step
+         rather than fourteen times as a destination.
+
+         SIX steps in total, not the five the frames appear to show, and this is a correction
+         rather than a liberty: one step is 92.999 design px along the path, and from the ream a
+         sheet needs 474.0 to clear the tile's top edge or 501.6 to clear its right edge. Five
+         steps is 465.0 — short of BOTH, which is why the last sheet used to freeze with a corner
+         of itself still on screen. Six is 558.0 and clears either edge at any frame shape,
+         because whichever way the window is stretched one of those two edges IS the viewport's
+         own: on a wide frame the tile is full height, on a tall one it is full width. The design
+         can only ever draw five because its sixth is off the edge of a 493 frame. */
+      --fs-lift-x: calc((  42.0098 - var(--fs-dx)) * var(--hv-u));
+      --fs-lift-y: calc(( -47.2583 - var(--fs-dy)) * var(--hv-u));
+      --fs-out-x:  calc(var(--fs-lift-x) + 305.0500 * var(--hv-u));
+      --fs-out-y:  calc(var(--fs-lift-y) - 350.9500 * var(--hv-u));
+
+      /* lying flat. translate(0,0) is written in so this static pose and the animation's first
+         keyframe are the same declaration and cannot round differently. */
+      transform: translate(0px, 0px) rotate(-26.5649deg) skewX(7.1248deg) scaleY(0.99228);
+    }
+
+    /* The circle, one line per sheet: 20 · (cos θ − 1, sin θ), θ = k · 360/14, k in Figma child
+       order — so k=0 is the bottom of the pile and k=13 the top, which is also the order they
+       leave in, reversed. */
+    .fs-sheet--0  { --fs-dx:   0.0000; --fs-dy:   0.0000; }   /* stays — FIN is printed on it */
+    .fs-sheet--1  { --fs-dx:  -1.9806; --fs-dy:   8.6777; }
+    .fs-sheet--2  { --fs-dx:  -7.5302; --fs-dy:  15.6366; }
+    .fs-sheet--3  { --fs-dx: -15.5496; --fs-dy:  19.4986; }
+    .fs-sheet--4  { --fs-dx: -24.4504; --fs-dy:  19.4986; }
+    .fs-sheet--5  { --fs-dx: -32.4698; --fs-dy:  15.6366; }
+    .fs-sheet--6  { --fs-dx: -38.0194; --fs-dy:   8.6777; }
+    .fs-sheet--7  { --fs-dx: -40.0000; --fs-dy:   0.0000; }
+    .fs-sheet--8  { --fs-dx: -38.0194; --fs-dy:  -8.6777; }
+    .fs-sheet--9  { --fs-dx: -32.4698; --fs-dy: -15.6366; }
+    .fs-sheet--10 { --fs-dx: -24.4504; --fs-dy: -19.4986; }
+    .fs-sheet--11 { --fs-dx: -15.5496; --fs-dy: -19.4986; }
+    .fs-sheet--12 { --fs-dx:  -7.5302; --fs-dy: -15.6366; }
+    .fs-sheet--13 { --fs-dx:  -1.9806; --fs-dy:  -8.6777; }
+
+    .fs-plate { display: block; width: 100%; height: 100%; overflow: visible; }
+
+    /* vx-stroke (non-scaling) rather than the fold's scaling outline: this mode has one designed
+       size, so there is no frame that asks for a heavier line, and a skewed, scaled box would
+       otherwise render a visibly uneven hairline. */
+    .fs-shape { fill: var(--vx-bg); stroke: var(--vx-gold); stroke-width: 1; }
+
+    /* FIN. A sibling of the sheets, not a child — it is drawn already lying in the sheet's plane
+       in the Figma (its letters are sheared), so it must not be put inside a box that shears it
+       again. It sits between sheet 0 and sheet 1 in the markup, which is the whole reveal: the
+       thirteen sheets above cover it until they are gone. */
+    .fs-fin {
+      position: absolute;
+      left: calc(213.9930 * var(--hv-u));
+      top:  calc(256.8492 * var(--hv-u));
+      width:  calc(75.5608 * var(--hv-u));
+      height: calc(23.5913 * var(--hv-u));
+      pointer-events: none;
+    }
+    .fs-fin path { fill: var(--vx-gold); }
+
+    /* The hover target for the ream is `.fs-hit, .st-hit`, defined once down in the state mode —
+       both modes hover the same pile, so they share its silhouette. */
+
+    /* ═══ MODE: state — the same ream, blooming ═════════════════════════════════════════════════
+       Nine frames (594 → 602, Figma "Frame 655" = 1967:64356) and they are a PALINDROME: five
+       distinct poses out and the same four back. That is the shape of `state` — a loop with
+       nothing to arrive at, so that leaving the pointer can freeze it mid-breath and returning can
+       let it carry on. A one-shot would have nothing to pause.
+
+       ── The rule, and it is exact ──────────────────────────────────────────────────────────
+       This is the SAME PILE OF PAPER as the once mode: same rhombus, same 14 sheets, same circle
+       of radius 20 about the same centre (231.391, 270.885), same flat transform to four decimal
+       places. Only the ink is inverted — gold paper with a dark hairline, the fan's convention
+       rather than the fold's — and that is worth the file saying out loud: one object, three
+       behaviours, which is the whole point of a page about `triggerType`.
+
+       What the poses turned out to be, measured off the five exports:
+
+       1  EVERY SHEET STAYS ON ITS OWN SPOKE. Fit a circle to each pose and three of them come
+          back exact — residual 0.001, 0.001, 0.002px — with the plates at 360/N spacing and the
+          FIRST PLATE AT 0° IN ALL OF THEM. Nothing rotates around the ring; each sheet simply
+          travels outward along the angle it already had in the pile. So the whole bloom is one
+          number per pose (a radius) and one unit vector per sheet.
+       2  THE RADII DECELERATE: 20 → 94.586 → 155 → 207 → 259.152, i.e. steps of 74.6, 60.4, 52.0,
+          52.2. The bloom bursts and then eases outward, and because the poses are read as equal
+          steps in time that shape needs no easing curve at all — the values carry it. The build
+          keeps the travel linear for that reason, and adds ONE spring on top, into full bloom, on
+          the designer's note — see the deviations.
+       3  THE RING RE-CENTRES. It starts at the pile's own centre, which is low and left of the
+          frame's, and by the third pose it is on the frame centre and stays: (246.392, 246.386),
+          (246.382, 246.962), (246.879, 246.077) across the last three. So the pile is off-centre
+          and the bloom centres itself — a nice thing that would have been lost by placing rings
+          by eye.
+       4  THE PLATE TILTS, THEN GROWS. Poses A–C carry the once mode's flat transform exactly;
+          D turns it to rotate(-33.2343°) skewX(6.2577°); E is D scaled uniformly by 1.25432 —
+          verified by all four of its vertex radii landing on that same ratio to five decimals.
+          So the sheets bank as they fly out and swell as they pass the frame edge.
+
+       ── Where the design and a build cannot agree ──────────────────────────────────────────
+       · THE SHEET COUNT CHANGES between poses: 14, 15, 12, 16, 16. Fourteen sheets cannot become
+         sixteen and back, so a moving build has to pick one, and it is **14** — the pile's own
+         count, in both this mode's rest frame and the once mode's. Her counts are density tuning
+         for a static drawing (they keep the neighbour spacing constant), and 14 keeps the ring
+         continuous at every radius anyway: the plates still overlap 96% / 83% / 73% / 63% / 63%
+         of their width across the five poses, so no gap ever opens.
+       · POSE B (595) IS THE ONE THAT IS NOT A CIRCLE — 17.5px residual, gaps from 3.3° to 44.2°.
+         It is a hand-drawn mid-bloom, so only its RADIUS is taken from it and its centre is
+         interpolated A→C in proportion to that radius. Everything else is measured.
+       · The last three centres are snapped to the frame centre; they differ from it, and from
+         each other, by under 0.9px.
+       · THE BANK AND THE SWELL ARE DROPPED (rule 4). Frames 597/598 turn the plate to
+         rotate(-33.23°) and then scale it 1.254× at the peak; the designer asked for neither, so every
+         pose here holds the flat transform and only the radius grows. The bloom is pure outward
+         travel now, no rotation and no resize.
+       · THE TRAVEL SPRINGS INTO BLOOM. Against rule 2's all-linear reading, the final leg into
+         full bloom carries the fan's SNAP (cubic-bezier(0.34,1.56,0.64,1)), so the stack overshoots
+         the peak and settles rather than arriving at a crawl — the ease the designer asked to borrow from
+         the alternate mode. The rest of the cycle stays linear.
+       These are the calls a moving version forces, and all of them are the designer's. */
+
+    /* The sheet: rest pose in the pile, and the spoke it will travel along. Only the unit vector
+       is per sheet — the radius and the plate's pose are per KEYFRAME and therefore shared, which
+       is why fourteen sheets need one effect between them rather than fourteen. */
+    .st-sheet {
+      position: absolute;
+      width:  calc(174.864 * var(--hv-u));
+      height: calc(173.754 * var(--hv-u));
+      pointer-events: none;
+      /* the pile: centre (231.3914, 270.8848) + 20 along this sheet's spoke, less half the box */
+      left: calc((143.9598 + 20 * var(--st-ux)) * var(--hv-u));   /* 231.3914 − 87.4316 */
+      top:  calc((184.0083 + 20 * var(--st-uy)) * var(--hv-u));   /* 270.8848 − 86.8765 */
+      /* pose A, and identical to the once mode's flat plate — the same paper, differently lit */
+      transform: translate(0px, 0px) rotate(-26.5648deg) skewX(7.1248deg) scaleY(0.99228) scale(1);
+    }
+
+    /* The spokes: (cos θ, sin θ) at θ = k · 360/14, k in Figma child order, so k=0 is the bottom
+       of the pile and k=13 the top. Measured back off the ream export at 20.000 ± 0.0008px. */
+    .st-sheet--0  { --st-ux:  1.000000; --st-uy:  0.000000; }
+    .st-sheet--1  { --st-ux:  0.900969; --st-uy:  0.433884; }
+    .st-sheet--2  { --st-ux:  0.623490; --st-uy:  0.781831; }
+    .st-sheet--3  { --st-ux:  0.222521; --st-uy:  0.974928; }
+    .st-sheet--4  { --st-ux: -0.222521; --st-uy:  0.974928; }
+    .st-sheet--5  { --st-ux: -0.623490; --st-uy:  0.781831; }
+    .st-sheet--6  { --st-ux: -0.900969; --st-uy:  0.433884; }
+    .st-sheet--7  { --st-ux: -1.000000; --st-uy:  0.000000; }
+    .st-sheet--8  { --st-ux: -0.900969; --st-uy: -0.433884; }
+    .st-sheet--9  { --st-ux: -0.623490; --st-uy: -0.781831; }
+    .st-sheet--10 { --st-ux: -0.222521; --st-uy: -0.974928; }
+    .st-sheet--11 { --st-ux:  0.222521; --st-uy: -0.974928; }
+    .st-sheet--12 { --st-ux:  0.623490; --st-uy: -0.781831; }
+    .st-sheet--13 { --st-ux:  0.900969; --st-uy: -0.433884; }
+
+    /* Gold paper with a dark hairline — the fan's ink, inverted from the once mode's, and what all
+       five frames export (fill #FFD882, stroke #111111). Non-scaling, so the peak's 1.254× swell
+       does not thicken the line the design keeps at 1px throughout. */
+    .st-shape { fill: var(--vx-gold); stroke: var(--vx-bg); stroke-width: 1; }
+
+    /* The smiley — Figma "Group 573" (2009:2) inside frame 594, verbatim: a Ø67.23 dark disc with a
+       gold hairline ring, two gold dot eyes and a gold smile arc, in its own 68.2305 viewBox. It is
+       this mode's PLAY BUTTON: the bloom's travel is confusing cold, so the face is what the reader
+       hovers, and hovering it drives the whole ream.
+
+       TWO ELEMENTS, one job — the set's "stable hit area, animated child" rule. The face has to do
+       one thing the source must NOT: it JITTERS while hovered, to signal the hover is live. A moving
+       source would slide out from under the pointer and, under `state`, stutter the pause/resume — so
+       the SOURCE is a separate, invisible, never-moving disc (.st-smiley-hit, the interact-element's
+       first child under useFirstChild) and the visible .st-smiley is only paint: pointer-events:none,
+       driven by the `jitter` effect. Both sit at the exact absolute box the frame gives them
+       (left/top 212.385/223.283), ON TOP of every sheet via z-index. Ink is the mode's own: a #111
+       disc punched into the gold top sheet, gold hairlines over it; hairlines non-scaling → 1px ring
+       at any tile size. Jitter and bloom share the one state gesture, so the face shakes only while
+       the pointer is on it and freezes (still) the moment it leaves. */
+    .st-smiley, .st-smiley-hit {
+      position: absolute;
+      left:   calc(212.3848 * var(--hv-u));
+      top:    calc(223.2834 * var(--hv-u));
+      width:  calc( 68.2305 * var(--hv-u));
+      height: calc( 68.2305 * var(--hv-u));
+    }
+    .st-smiley {
+      overflow: visible;
+      z-index: 2;                 /* the visible face — above the sheets, below the hit disc */
+      pointer-events: none;       /* paint only; the hit disc below takes the pointer */
+    }
+    /* the SOURCE: a still, transparent disc over the face. On top (z-index 3) and clipped to a
+       circle so it catches the pointer over the face itself, never moving as the face jitters. */
+    .st-smiley-hit {
+      z-index: 3;
+      pointer-events: auto;
+      cursor: pointer;
+      clip-path: circle(50%);
+    }
+    .st-face-disc { fill: var(--vx-bg);  stroke: var(--vx-gold); stroke-width: 1; }
+    .st-face-line { fill: none;          stroke: var(--vx-gold); stroke-width: 1; }
+    .st-face-eye  { fill: var(--vx-gold); }
+
+    /* The once mode's hit shape is the REAM SILHOUETTE — it needs a target that never moves, because
+       `once` empties the pile out from under the pointer and anything tracking what is currently
+       drawn would slide out from under the cursor and stop the animation it is driving. (`state` used
+       to share this hull for the same reason; it now triggers off the smiley instead — a target that
+       is smaller but just as stationary, and it doubles as the visible affordance.) */
+    .fs-hit {
+      position: absolute;
+      left: calc( 86.1830 * var(--hv-u));
+      top:  calc(198.2718 * var(--hv-u));
+      width:  calc(290.4170 * var(--hv-u));
+      height: calc(145.2264 * var(--hv-u));
+      pointer-events: auto;
+      /* the convex hull of all 56 rest vertices — the sheet swept around its circle — as
+         percentages of that hull's box, so one polygon serves every tile size */
+      clip-path: polygon(0% 27.3633%,      0.6820% 21.3880%,  2.5929% 16.5962%,  5.3542% 13.9369%,
+                         53.3256% 0%,     56.3904% 0%,       59.1517% 2.6593%,  97.4071% 61.8695%,
+                         99.3180% 66.6613%, 100% 72.6367%,   99.3180% 78.6120%, 97.4071% 83.4038%,
+                         94.6458% 86.0631%, 46.6747% 100%,   43.6099% 100%,     40.8485% 97.3407%,
+                         2.5929% 38.1305%,  0.6820% 33.3387%);
+    }
+
+    /* An ambient loop nobody asked to start is what this query is for. Each mode's hover motion
+       stays — it is the example, and it only ever runs in answer to the pointer, `state` very much
+       included: its loop is paused until a pointer arrives, which is the one thing that mode is
+       about. `once` has no idle loop to list here either: its rest state is deliberately still,
+       and after the exodus a lone drifting sheet would undercut the point that nothing more is
+       going to happen. */
+    @media (prefers-reduced-motion: reduce) {
+      .cf-plate-svg, .af-drift { animation: none; }
+    }
+
+    /* ── Chrome ─────────────────────────────────────────────────────────────────────────────────
+       Entirely the set's shared plates (visual-example.css → .vx-tag): HOVER on .vx-tag--left
+       .vx-row-1, and the mode column on .vx-tag--right at rows 1–4. Pinned to --vx-u0, so the plates
+       are the same absolute size and the same --vx-edge / row positions at every frame shape — the
+       493 design's own placement, held invariant, exactly like every other example. The dim/current
+       colouring, the hover tint, the focus ring and the coarse-pointer tap pads all come from
+       a.vx-tag; the switcher toggles .vx-tag--dim per mode, as click-hexagon does. Nothing chrome is
+       restated here. */
+  </style>
+  <!-- IN <head>, AND THAT POSITION IS THE WHOLE POINT. This sets `vx-mobile` on <html>, which the
+       mobile CSS below hangs off. Loaded from <body>, as it was, the browser had already parsed and
+       painted markup under the DESKTOP rules before the class arrived, so the example visibly
+       switched layout a beat after appearing. The designer, 23 Aug 2026: "when opening what is trigger page,
+       the header is loading and i can see th desktop version of this example for a second."
+       Here it runs before the first element of <body> is parsed, so the first paint is already the
+       right layout. It touches only document.documentElement, which exists this early. -->
+  <script src="vx-host.js?v=54"></script>
+</head>
+<body>
+
+  <!-- Dots and chrome fill the VIEWPORT (like every other example), so the grid is full-bleed and
+       responsive with no max width. Only the object's tile below is aspect-locked. -->
+  <div class="vx-field"></div>
+
+  <!-- The aspect-locked object tile, centred in the viewport by the body's flex. -->
+  <div class="hv-shell">
+    <!-- The object is mounted here from the mode's template on every switch. data-vx-object so the
+         harness finds the object without being told: this is the box that must stay dead-centre,
+         and each mode's own composition sits inside it wherever its Figma frame puts it. -->
+    <div class="hv-stage" id="stage" data-vx-object></div>
+  </div>
+
+  <!-- Chrome last, so it paints over everything, anchored to the viewport edges as the set does. All
+       shared .vx-tag plates: HOVER top-left, the mode column top-right on rows 1–4. All four
+       trigger types are built now, so all four are links and the switcher just moves
+       .vx-tag--dim between them. -->
+  <span class="vx-tag vx-tag--left vx-row-1">HOVER</span>
+
+  <nav aria-label="Hover trigger type">
+    <a class="vx-tag vx-tag--right vx-row-1" href="#alternate" data-mode-link="alternate">ALTERNATE</a>
+    <a class="vx-tag vx-tag--right vx-row-2" href="#repeat"    data-mode-link="repeat">REPEAT</a>
+    <a class="vx-tag vx-tag--right vx-row-3" href="#once"      data-mode-link="once">ONCE</a>
+    <a class="vx-tag vx-tag--right vx-row-4" href="#state"     data-mode-link="state">STATE</a>
+  </nav>
+
+  <!-- ── The two objects, as templates ──────────────────────────────────────────────────────────
+       Re-mounted from here on every switch, which is what guarantees no residue: no held transform,
+       no colour, no class, and no animation left running from the mode before.
+
+       Path data is byte-identical between the two modes — it is the same rhombus — and identical to
+       what the source files carried, taken from the frames' vector exports with the apex at y 0:
+         M116.402 0 L231.709 61.402 L116.397 123.623 L1.08971 62.221 Z -->
+
+  <template id="tpl-alternate">
+    <!-- One interaction for the whole stack. The hit hexagon is the interact-element's FIRST CHILD
+         because generate() is called with useFirstChild, which makes that element the trigger; the
+         sheets are its siblings, so the clip on the target cannot crop them as they travel.
+         Bottom of the stack first, so a higher sheet paints over the one below it. -->
+    <interact-element data-interact-key="af-fan">
+      <div class="af-hit"></div>
+      <div class="af-sheet af-sheet--4"><svg class="af-drift" viewBox="0 0 232.8 123.623" fill="none" aria-hidden="true"><path class="af-sheet-shape" d="M116.402 0L231.709 61.402L116.397 123.623L1.08971 62.221Z" /></svg></div>
+      <div class="af-sheet af-sheet--3"><svg class="af-drift" viewBox="0 0 232.8 123.623" fill="none" aria-hidden="true"><path class="af-sheet-shape" d="M116.402 0L231.709 61.402L116.397 123.623L1.08971 62.221Z" /></svg></div>
+      <div class="af-sheet af-sheet--2"><svg class="af-drift" viewBox="0 0 232.8 123.623" fill="none" aria-hidden="true"><path class="af-sheet-shape" d="M116.402 0L231.709 61.402L116.397 123.623L1.08971 62.221Z" /></svg></div>
+      <div class="af-sheet af-sheet--1"><svg class="af-drift" viewBox="0 0 232.8 123.623" fill="none" aria-hidden="true"><path class="af-sheet-shape" d="M116.402 0L231.709 61.402L116.397 123.623L1.08971 62.221Z" /></svg></div>
+      <div class="af-sheet af-sheet--0"><svg class="af-drift" viewBox="0 0 232.8 123.623" fill="none" aria-hidden="true"><path class="af-sheet-shape" d="M116.402 0L231.709 61.402L116.397 123.623L1.08971 62.221Z" /></svg></div>
+    </interact-element>
+  </template>
+
+  <template id="tpl-repeat">
+    <!-- FIVE interactions here, one per plate, because each plate folds itself. A key is bound to a
+         SINGLE element: give several interact-elements the same key and only one ever answers the
+         pointer, silently. Bottom plate first, so an upper plate paints over — and takes the pointer
+         from — the one below it.
+
+         The plate's rest pose states the fold with all four cubic points collapsed onto the bottom
+         vertex, so rest and folded are structurally identical and `d` interpolates between them. -->
+    <interact-element data-interact-key="cf-fold-4">
+      <svg class="cf-plate-svg cf-plate-svg--4" viewBox="0 0 232.8 123.623" fill="none" aria-hidden="true">
+        <path class="cf-plate" d="M116.402 0L231.709 61.402L116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623L1.08971 62.221Z" />
+        <path class="cf-flap" d="M116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623Z" />
+        <path class="cf-hit" d="M116.402 0L231.709 61.402L116.397 123.623L1.08971 62.221Z" />
+      </svg>
+    </interact-element>
+    <interact-element data-interact-key="cf-fold-3">
+      <svg class="cf-plate-svg cf-plate-svg--3" viewBox="0 0 232.8 123.623" fill="none" aria-hidden="true">
+        <path class="cf-plate" d="M116.402 0L231.709 61.402L116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623L1.08971 62.221Z" />
+        <path class="cf-flap" d="M116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623Z" />
+        <path class="cf-hit" d="M116.402 0L231.709 61.402L116.397 123.623L1.08971 62.221Z" />
+      </svg>
+    </interact-element>
+    <interact-element data-interact-key="cf-fold-2">
+      <svg class="cf-plate-svg cf-plate-svg--2" viewBox="0 0 232.8 123.623" fill="none" aria-hidden="true">
+        <path class="cf-plate" d="M116.402 0L231.709 61.402L116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623L1.08971 62.221Z" />
+        <path class="cf-flap" d="M116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623Z" />
+        <path class="cf-hit" d="M116.402 0L231.709 61.402L116.397 123.623L1.08971 62.221Z" />
+      </svg>
+    </interact-element>
+    <interact-element data-interact-key="cf-fold-1">
+      <svg class="cf-plate-svg cf-plate-svg--1" viewBox="0 0 232.8 123.623" fill="none" aria-hidden="true">
+        <path class="cf-plate" d="M116.402 0L231.709 61.402L116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623L1.08971 62.221Z" />
+        <path class="cf-flap" d="M116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623Z" />
+        <path class="cf-hit" d="M116.402 0L231.709 61.402L116.397 123.623L1.08971 62.221Z" />
+      </svg>
+    </interact-element>
+    <interact-element data-interact-key="cf-fold-0">
+      <svg class="cf-plate-svg cf-plate-svg--0" viewBox="0 0 232.8 123.623" fill="none" aria-hidden="true">
+        <path class="cf-plate" d="M116.402 0L231.709 61.402L116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623L1.08971 62.221Z" />
+        <path class="cf-flap" d="M116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623Z" />
+        <path class="cf-hit" d="M116.402 0L231.709 61.402L116.397 123.623L1.08971 62.221Z" />
+      </svg>
+    </interact-element>
+  </template>
+
+
+  <template id="tpl-once">
+    <!-- ONE interaction for the whole ream, like the fan and unlike the fold: the frames deal the
+         entire pile away in answer to one pointer entry, so there is a single source here and the
+         thirteen departing sheets are its effects, reached by selector.
+
+         Markup order is paint order, and it is doing three jobs at once. The hit hull is FIRST
+         because generate() is called with useFirstChild, which makes that element the trigger.
+         Sheet 0 is next because it is the bottom of the pile. FIN comes straight after it and
+         before every other sheet, so the thirteen above hide it until they have gone — the reveal
+         is the markup, not an animation. -->
+    <interact-element data-interact-key="fs-ream">
+      <div class="fs-hit"></div>
+      <div class="fs-sheet fs-sheet--0"><svg class="fs-plate" viewBox="0 0 174.864 173.754" fill="none" aria-hidden="true"><path class="fs-shape vx-stroke" d="M128.953 45.3584L174.045 172.939L45.9102 128.395L0.818359 0.813477Z" /></svg></div>
+      <!-- role/aria: the word is the example's payoff, so it is announced rather than left as
+           decoration. It is inert at rest only in the visual sense — it is simply covered. -->
+      <svg class="fs-fin" viewBox="0 0 75.5608 23.5913" fill="none" role="img" aria-label="FIN">
+        <path d="M52.6672 19.5306L31.031 2.99591L37.4199 2.15984L63.0761 12.1677L48.1441 0.756444L53.9245 0L75.5607 16.5347L69.0957 17.3807L44.0336 7.75878L58.4476 18.7741L52.6672 19.5306Z" />
+        <path d="M42.9267 20.8052L21.2905 4.27053L27.0709 3.51409L48.7071 20.0487L42.9267 20.8052Z" />
+        <path d="M21.6362 23.5913L0 7.05664L18.6342 4.61811L22.5349 7.59901L6.48659 9.69913L7.02983 7.25502L16.9337 14.8237L11.728 13.7047L27.0918 11.6942L30.9314 14.6285L15.5677 16.639L16.7509 14.684L27.4166 22.8349L21.6362 23.5913Z" />
+      </svg>
+      <div class="fs-sheet fs-sheet--1"><svg class="fs-plate" viewBox="0 0 174.864 173.754" fill="none" aria-hidden="true"><path class="fs-shape vx-stroke" d="M128.953 45.3584L174.045 172.939L45.9102 128.395L0.818359 0.813477Z" /></svg></div>
+      <div class="fs-sheet fs-sheet--2"><svg class="fs-plate" viewBox="0 0 174.864 173.754" fill="none" aria-hidden="true"><path class="fs-shape vx-stroke" d="M128.953 45.3584L174.045 172.939L45.9102 128.395L0.818359 0.813477Z" /></svg></div>
+      <div class="fs-sheet fs-sheet--3"><svg class="fs-plate" viewBox="0 0 174.864 173.754" fill="none" aria-hidden="true"><path class="fs-shape vx-stroke" d="M128.953 45.3584L174.045 172.939L45.9102 128.395L0.818359 0.813477Z" /></svg></div>
+      <div class="fs-sheet fs-sheet--4"><svg class="fs-plate" viewBox="0 0 174.864 173.754" fill="none" aria-hidden="true"><path class="fs-shape vx-stroke" d="M128.953 45.3584L174.045 172.939L45.9102 128.395L0.818359 0.813477Z" /></svg></div>
+      <div class="fs-sheet fs-sheet--5"><svg class="fs-plate" viewBox="0 0 174.864 173.754" fill="none" aria-hidden="true"><path class="fs-shape vx-stroke" d="M128.953 45.3584L174.045 172.939L45.9102 128.395L0.818359 0.813477Z" /></svg></div>
+      <div class="fs-sheet fs-sheet--6"><svg class="fs-plate" viewBox="0 0 174.864 173.754" fill="none" aria-hidden="true"><path class="fs-shape vx-stroke" d="M128.953 45.3584L174.045 172.939L45.9102 128.395L0.818359 0.813477Z" /></svg></div>
+      <div class="fs-sheet fs-sheet--7"><svg class="fs-plate" viewBox="0 0 174.864 173.754" fill="none" aria-hidden="true"><path class="fs-shape vx-stroke" d="M128.953 45.3584L174.045 172.939L45.9102 128.395L0.818359 0.813477Z" /></svg></div>
+      <div class="fs-sheet fs-sheet--8"><svg class="fs-plate" viewBox="0 0 174.864 173.754" fill="none" aria-hidden="true"><path class="fs-shape vx-stroke" d="M128.953 45.3584L174.045 172.939L45.9102 128.395L0.818359 0.813477Z" /></svg></div>
+      <div class="fs-sheet fs-sheet--9"><svg class="fs-plate" viewBox="0 0 174.864 173.754" fill="none" aria-hidden="true"><path class="fs-shape vx-stroke" d="M128.953 45.3584L174.045 172.939L45.9102 128.395L0.818359 0.813477Z" /></svg></div>
+      <div class="fs-sheet fs-sheet--10"><svg class="fs-plate" viewBox="0 0 174.864 173.754" fill="none" aria-hidden="true"><path class="fs-shape vx-stroke" d="M128.953 45.3584L174.045 172.939L45.9102 128.395L0.818359 0.813477Z" /></svg></div>
+      <div class="fs-sheet fs-sheet--11"><svg class="fs-plate" viewBox="0 0 174.864 173.754" fill="none" aria-hidden="true"><path class="fs-shape vx-stroke" d="M128.953 45.3584L174.045 172.939L45.9102 128.395L0.818359 0.813477Z" /></svg></div>
+      <div class="fs-sheet fs-sheet--12"><svg class="fs-plate" viewBox="0 0 174.864 173.754" fill="none" aria-hidden="true"><path class="fs-shape vx-stroke" d="M128.953 45.3584L174.045 172.939L45.9102 128.395L0.818359 0.813477Z" /></svg></div>
+      <div class="fs-sheet fs-sheet--13"><svg class="fs-plate" viewBox="0 0 174.864 173.754" fill="none" aria-hidden="true"><path class="fs-shape vx-stroke" d="M128.953 45.3584L174.045 172.939L45.9102 128.395L0.818359 0.813477Z" /></svg></div>
+    </interact-element>
+  </template>
+
+  <template id="tpl-state">
+    <!-- One interaction, ONE effect, fourteen targets. The sheets all move together and differ only
+         by the spoke they sit on, and a spoke is a pair of custom properties — so `selector` fans a
+         single set of keyframes across all fourteen (interactor invariant 10) instead of fourteen
+         near-identical effects.
+
+         The hit DISC is first, so useFirstChild binds the trigger to it — a still, invisible source
+         over the face. The visible smiley follows (paint only, jitters via the `jitter` effect); both
+         sit above every sheet by z-index. No separate hit hull here, unlike once, and no FIN. -->
+    <interact-element data-interact-key="st-ream">
+      <div class="st-smiley-hit"></div>
+      <svg class="st-smiley" viewBox="0 0 68.2305 68.2305" fill="none" aria-hidden="true">
+        <circle class="st-face-disc vx-stroke" cx="34.1152" cy="34.1152" r="33.6152" />
+        <path class="st-face-line vx-stroke" d="M17.3569 37.1078C17.3569 37.1078 21.8457 43.9907 33.9656 43.9907C46.0855 43.9907 50.5743 37.1078 50.5743 37.1078" />
+        <circle class="st-face-eye" cx="43.3915" cy="30.8234" r="2.09479" />
+        <circle class="st-face-eye" cx="24.8376" cy="30.8235" r="2.09479" />
+      </svg>
+      <div class="st-sheet st-sheet--0"><svg class="st-plate" viewBox="0 0 174.864 173.754" fill="none" aria-hidden="true"><path class="st-shape vx-stroke" d="M128.953 45.3584L174.045 172.939L45.9102 128.395L0.818359 0.813477Z" /></svg></div>
+      <div class="st-sheet st-sheet--1"><svg class="st-plate" viewBox="0 0 174.864 173.754" fill="none" aria-hidden="true"><path class="st-shape vx-stroke" d="M128.953 45.3584L174.045 172.939L45.9102 128.395L0.818359 0.813477Z" /></svg></div>
+      <div class="st-sheet st-sheet--2"><svg class="st-plate" viewBox="0 0 174.864 173.754" fill="none" aria-hidden="true"><path class="st-shape vx-stroke" d="M128.953 45.3584L174.045 172.939L45.9102 128.395L0.818359 0.813477Z" /></svg></div>
+      <div class="st-sheet st-sheet--3"><svg class="st-plate" viewBox="0 0 174.864 173.754" fill="none" aria-hidden="true"><path class="st-shape vx-stroke" d="M128.953 45.3584L174.045 172.939L45.9102 128.395L0.818359 0.813477Z" /></svg></div>
+      <div class="st-sheet st-sheet--4"><svg class="st-plate" viewBox="0 0 174.864 173.754" fill="none" aria-hidden="true"><path class="st-shape vx-stroke" d="M128.953 45.3584L174.045 172.939L45.9102 128.395L0.818359 0.813477Z" /></svg></div>
+      <div class="st-sheet st-sheet--5"><svg class="st-plate" viewBox="0 0 174.864 173.754" fill="none" aria-hidden="true"><path class="st-shape vx-stroke" d="M128.953 45.3584L174.045 172.939L45.9102 128.395L0.818359 0.813477Z" /></svg></div>
+      <div class="st-sheet st-sheet--6"><svg class="st-plate" viewBox="0 0 174.864 173.754" fill="none" aria-hidden="true"><path class="st-shape vx-stroke" d="M128.953 45.3584L174.045 172.939L45.9102 128.395L0.818359 0.813477Z" /></svg></div>
+      <div class="st-sheet st-sheet--7"><svg class="st-plate" viewBox="0 0 174.864 173.754" fill="none" aria-hidden="true"><path class="st-shape vx-stroke" d="M128.953 45.3584L174.045 172.939L45.9102 128.395L0.818359 0.813477Z" /></svg></div>
+      <div class="st-sheet st-sheet--8"><svg class="st-plate" viewBox="0 0 174.864 173.754" fill="none" aria-hidden="true"><path class="st-shape vx-stroke" d="M128.953 45.3584L174.045 172.939L45.9102 128.395L0.818359 0.813477Z" /></svg></div>
+      <div class="st-sheet st-sheet--9"><svg class="st-plate" viewBox="0 0 174.864 173.754" fill="none" aria-hidden="true"><path class="st-shape vx-stroke" d="M128.953 45.3584L174.045 172.939L45.9102 128.395L0.818359 0.813477Z" /></svg></div>
+      <div class="st-sheet st-sheet--10"><svg class="st-plate" viewBox="0 0 174.864 173.754" fill="none" aria-hidden="true"><path class="st-shape vx-stroke" d="M128.953 45.3584L174.045 172.939L45.9102 128.395L0.818359 0.813477Z" /></svg></div>
+      <div class="st-sheet st-sheet--11"><svg class="st-plate" viewBox="0 0 174.864 173.754" fill="none" aria-hidden="true"><path class="st-shape vx-stroke" d="M128.953 45.3584L174.045 172.939L45.9102 128.395L0.818359 0.813477Z" /></svg></div>
+      <div class="st-sheet st-sheet--12"><svg class="st-plate" viewBox="0 0 174.864 173.754" fill="none" aria-hidden="true"><path class="st-shape vx-stroke" d="M128.953 45.3584L174.045 172.939L45.9102 128.395L0.818359 0.813477Z" /></svg></div>
+      <div class="st-sheet st-sheet--13"><svg class="st-plate" viewBox="0 0 174.864 173.754" fill="none" aria-hidden="true"><path class="st-shape vx-stroke" d="M128.953 45.3584L174.045 172.939L45.9102 128.395L0.818359 0.813477Z" /></svg></div>
+    </interact-element>
+  </template>
+
+
+  <!-- Shown ONLY when the SITE is in its phone layout. vx-host.js reads the HOST page's width and
+       sets `vx-mobile` on <html>, because this iframe's own width is the DEMO's and cannot tell a
+       desktop chapter header from a phone frame — the two ranges overlap. The shared message plate
+       is .vx-hint in visual-example.css, the same one the viewEnter header uses for "Scroll to see
+       behaviour"; the composition stays fully visible behind it. -->
+  <p class="vx-hint vx-hint--mobile">This trigger type is not supported on mobile</p>
+
+  <script type="module">
+    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.5.2/web';
+
+    // `interest` needs this flag to register at all; with no focusable element inside the tile it
+    // only ever means the pointer. Nothing in either mode answers a click or a key.
+    Interact.allowA11yTriggers = true;
+
+    // House time and easing vocabulary (SKILL.md → Motion). The fan uses these; the fold keeps the
+    // curve it was built with, see the deviations note at the top.
+    const BEAT = 600;
+    const SNAP = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
+    const HOLD = 'linear';
+
+    // ── The fold's two poses ──────────────────────────────────────────────────────────────────
+    // The two ends of the blend fold to different DEPTHS: Frame 640's corner travels 54.5% of the way
+    // along the plate's lower edge where the square tile's travels 39.9%, and its flap is
+    // 125.56 × 33.12 in plate-local units against 98.5 × 23.40. That is a difference in PATH DATA,
+    // and `d: path(...)` inside a keyframe cannot read a custom property, so no amount of calc()
+    // carries it across the blend. It does not need a second plate set either: the two end poses are
+    // structurally identical — same commands, same point counts, same viewBox — so the pose at any t
+    // is their points lerped pairwise, which syncFold() writes into the keyframes as the blend moves.
+    const FOLD = {
+      plate: [
+        'M116.402 0L231.709 61.402L162.385 98.809C133.321 114.492 99.4344 114.589 70.2975 99.074L1.08971 62.221Z',
+        'M116.402 0L231.709 61.402L179.265 89.702C139.534 111.141 93.210 111.274 53.378 90.064L1.08971 62.221Z'
+      ],
+      flap: [
+        'M116.402 87.237C124.081 94.043 137.336 98.541 152.402 98.541C157.026 98.541 161.478 98.115 165.652 97.331C156.641 105.219 137.973 110.641 116.402 110.641C94.831 110.641 76.163 105.219 67.152 97.331C71.326 98.115 75.778 98.541 80.402 98.541C95.468 98.541 108.723 94.043 116.402 87.237Z',
+        'M117.398 72.498C130.217 82.368 151.545 88.829 175.689 88.829C177.196 88.829 178.691 88.804 180.174 88.754C167.283 98.823 143.009 105.623 116.269 105.623C91.242 105.623 68.162 99.667 54.613 90.648C55.360 90.661 56.110 90.668 56.864 90.668C82.477 90.668 104.920 83.397 117.398 72.498Z'
+      ]
+    };
+    const REST = {
+      plate: 'M116.402 0L231.709 61.402L116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623L1.08971 62.221Z',
+      flap:  'M116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623C116.397 123.623 116.397 123.623 116.397 123.623Z'
+    };
+
+    // ── The exodus, for MODE: once ─────────────────────────────────────────────────────────────
+    // One step of the flight path is the unit of time here, and the stagger is the same length —
+    // that equality is the design's, not a convenience: it is the only pace at which five sheets
+    // are in the air at once, evenly spaced, which is what its two mid-flight frames draw.
+    const STEP   = BEAT / 6;              // 100 — one step along the path, and one sheet's turn
+    const FLIGHT = STEP * 6;              // 600 — rest → clear of the WINDOW, six steps (see CSS)
+    const EXODUS = STEP * 18;             // 1800 — thirteen sheets, the last one landing its exit
+                                          //        12 turns + one flight, and exactly BEAT * 3
+    // The sheet's two poses. FLAT is the design's own transform of the airborne rhombus (see the
+    // CSS), AIR is that transform unwound. The function LISTS have to match for transform to
+    // interpolate at all, which is why AIR spells out the identity instead of being omitted.
+    const FLAT = 'rotate(-26.5649deg) skewX(7.1248deg) scaleY(0.99228)';
+    const AIR  = 'rotate(0deg) skewX(0deg) scaleY(1)';
+    // Departure order: the pile empties from the top, so sheet 13 goes first and sheet 0 never
+    // goes at all. Index j is a sheet's place in the queue; k is which sheet it is.
+    const DEPARTURES = [13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+
+    // Every sheet shares ONE duration and waits its turn inside its own keyframes, rather than
+    // taking a delay — the house rule (SKILL.md → Motion), and it also keeps all thirteen on one
+    // clock, so the spacing in the air cannot drift between them.
+    //
+    // All-linear, all the way through: constant speed is what holds the airborne sheets evenly
+    // spaced. The per-keyframe easings are stated rather than left out, so a later reader can see
+    // that `linear` is a decision here and not an omission.
+    const depart = (j) => {
+      const at = (ms) => ms / EXODUS;
+      const rest = `translate(0px, 0px) ${FLAT}`;
+      const gone = `translate(var(--fs-out-x), var(--fs-out-y)) ${AIR}`;
+      const frames = [{ offset: 0, transform: rest, easing: HOLD }];
+      if (j) frames.push({ offset: at(j * STEP), transform: rest, easing: HOLD });   // waits…
+      // …lifts onto the common path, standing up as it goes — one step, one STEP of time…
+      frames.push({ offset: at(j * STEP + STEP),
+                    transform: `translate(var(--fs-lift-x), var(--fs-lift-y)) ${AIR}`, easing: HOLD });
+      // …then four more steps of the same size, out through the top-right corner.
+      frames.push({ offset: at(j * STEP + FLIGHT), transform: gone, easing: HOLD });
+      if (j < DEPARTURES.length - 1) frames.push({ offset: 1, transform: gone });    // and stays gone
+      return {
+        keyframeEffect: { name: 'depart-' + j, keyframes: frames },
+        duration: EXODUS, easing: 'linear', fill: 'both'
+      };
+    };
+
+    // ── The bloom, for MODE: state ─────────────────────────────────────────────────────────────
+    // Ten segments of BEAT/2: a hold on the pile, four out to the peak, a hold there, four back.
+    // The two holds are what keep the turns from reading as a bounce — with everything else linear
+    // the velocity reverses instantly at each extreme, and half a beat of stillness at full bloom
+    // and again at the pile turns that reversal into a breath.
+    const ST_CYCLE = BEAT * 5;            // 3000
+    // The plate's pose is the once mode's flat plate throughout — NO bank, NO swell. The designer's
+    // frames 597/598 tilt the plate a further 6.67° (D) and scale it 1.254× at the peak (E); she
+    // asked for neither, so every pose carries the same flat transform and only the RADIUS grows.
+    // The sheets fly straight out along their spokes and back, and nothing rotates or resizes on
+    // the way. (The old ST_TILT / ST_PEAK poses are dropped with the effect — see the deviations.)
+    const ST_FLAT = 'rotate(-26.5648deg) skewX(7.1248deg) scaleY(0.99228) scale(1)';
+    // [ how far the ring's centre has drifted, how far the radius has grown, the plate's pose ].
+    // Per sheet all that is needed on top of this is its spoke, so one set of keyframes drives all
+    // fourteen — the radius is shared, the direction is not.
+    const ST_POSES = [
+      [  0.0000,   0.0000,   0.000, ST_FLAT],   // A · frame 594 — the pile, and the rest pose
+      [  8.2876, -13.5358,  74.586, ST_FLAT],   // B · 595 — radius measured, centre interpolated
+      [ 15.1086, -24.3848, 135.000, ST_FLAT],   // C · 596 — on the frame centre from here on
+      [ 15.1086, -24.3848, 187.000, ST_FLAT],   // D · 597 — bank dropped, flat like the rest
+      [ 15.1086, -24.3848, 239.152, ST_FLAT]    // E · 598 — swell dropped; full bloom, still flat
+    ];
+    const stPose = ([dcx, dcy, dr, plate]) => (dr === 0 ? `translate(0px, 0px) ${plate}`
+      : `translate(calc((${dcx} + ${dr} * var(--st-ux)) * var(--hv-u)),`
+      + ` calc((${dcy} + ${dr} * var(--st-uy)) * var(--hv-u))) ${plate}`);
+    // Her nine frames ARE the keyframes, in her order, with the two holds added: A A B C D E E D C B A.
+    const ST_ORDER = [0, 0, 1, 2, 3, 4, 4, 3, 2, 1, 0];
+    // The ease the designer asked for — the fan's own SNAP, so the bloom SPRINGS open the way the sheet fan
+    // lifts instead of arriving at a constant crawl. The travel out (A→B→C→D) stays linear so the
+    // plates glide CONTINUOUSLY through the intermediate poses rather than easing to a halt at each
+    // one; the SNAP lands on the final leg into full bloom (D→E), so the stack overshoots the peak a
+    // touch and settles — the fan's signature. The two holds keep HOLD, and the whole way back is
+    // linear so the pile is reassembled without a spring pulling the sheets in through their own
+    // centre. (Segment easing sits on the keyframe it starts FROM; the last entry is unused.)
+    const ST_EASING = [HOLD, HOLD, HOLD, HOLD, SNAP, HOLD, HOLD, HOLD, HOLD, HOLD, HOLD];
+    // The smiley's jitter step: a small translate (in DESIGN px, scaled by --hv-u so the shake reads
+    // the same at any tile size) plus a touch of rotation. Used by the `jitter` effect below.
+    const ST_JITTER = (dx, dy, deg) =>
+      `translate(calc(var(--hv-u) * ${dx}), calc(var(--hv-u) * ${dy})) rotate(${deg}deg)`;
+
+    const NUM = /-?\d*\.?\d+/g;
+    // Lerp b's numbers onto a's string, so a's commands and separators survive verbatim. Guarded on
+    // the point counts: if the two poses ever stop matching, the fold should hold at a real design
+    // pose rather than morph through a shape neither frame draws.
+    const lerpPath = (a, b, t) => {
+      const from = a.match(NUM), to = b.match(NUM);
+      if (!from || !to || from.length !== to.length) return t < 0.5 ? a : b;
+      let i = 0;
+      return a.replace(NUM, m => (+m + (+to[i++] - +m) * t).toFixed(3));
+    };
+
+    // ── The two modes ─────────────────────────────────────────────────────────────────────────
+    // What separates them is one word in the config, and it is the whole teaching point:
+    //
+    //   alternate  REVERSES on hover-out and resumes from wherever it is, so a flick in and out never
+    //              restarts — it changes direction, and the sheets glide back from however far they
+    //              got. That resume behaviour is why the fan has no per-sheet delays: a delay only
+    //              exists on the way forward, so reversed it plays at the END of the timeline and a
+    //              delay-based stagger would read on the way out only. The ripple comes from five
+    //              durations over five distances instead, which reverses as faithfully as it plays.
+    //
+    //   repeat     CANCELS on hover-out. The corner does not come back down, it is simply gone on the
+    //              next frame and the plate is left showing its markup pose. There is no easing out
+    //              because there is no out. Re-enter a plate mid-move and it seeks back to zero and
+    //              plays again from flat, every time.
+    //
+    // BOTH ARE GATED ON `(hover: hover)`. `interest` resolves to hover on a pointer device and to
+    // a tap/long-press on a touch one, so without the gate these modes would run on a phone — and
+    // a fan that opens on a tap is not what the word HOVER on the plate is teaching. The designer, 18 Aug
+    // 2026, on the two hover examples: "make them rest." Each mode rests on the markup pose, which
+    // is a complete drawing, and the .vx-hint--mobile plate says why.
+    const MODES = {
+      alternate: {
+        label: 'the sheet fan',
+        build: () => ({
+          conditions: { 'has-hover': { type: 'media', predicate: '(hover: hover)' } },
+          interactions: [{
+            key: 'af-fan',
+            trigger: 'interest',
+            conditions: ['has-hover'],
+            sequences: [{
+              triggerType: 'alternate',
+              // Two effect ids over the same five targets. Neither carries a distance — each sheet
+              // supplies its own from --af-fan-x / --af-fan-y, so the numbers live beside the tops
+              // they belong with. `fan-drift` is the second half of the sway: it opens --af-amp on
+              // the same gesture, so the breathe grows in as the stack opens and unwinds as it
+              // closes.
+              effects: [0, 1, 2, 3, 4].flatMap(i => [
+                { effectId: 'lift-' + i,  selector: '.af-sheet--' + i, fill: 'both' },
+                { effectId: 'fan-drift',  selector: '.af-sheet--' + i, fill: 'both' }
+              ])
+            }]
+          }],
+          // Five lift effects rather than one shared: a single duration is what made this read
+          // mechanically — all five starting AND stopping on the same frame though one travels 213
+          // and another is pinned. Durations now run 0.6 → 1.4 beats with the distance, so the stack
+          // peels open as a ripple and settles from the bottom up. They still START together, which
+          // is what keeps it symmetrical under `alternate`.
+          //
+          // SNAP on all five: its overshoot is what gives the lift life, and reversed it becomes a
+          // small wind-up before the stack closes. All five ride the `translate` PROPERTY, not
+          // `transform` — the sway owns `transform`, and two translations of one element must sit on
+          // two properties or the later replaces the earlier.
+          effects: Object.assign(
+            {},
+            ...[1.4, 1.2, 1.0, 0.8, 0.6].map((beats, i) => ({
+              ['lift-' + i]: {
+                keyframeEffect: { name: 'lift-' + i, keyframes: [
+                  { translate: '0 0' },
+                  { translate: 'var(--af-fan-x) var(--af-fan-y)' }
+                ] },
+                duration: beats * BEAT, easing: SNAP, fill: 'both'
+              }
+            })),
+            {
+              'fan-drift': {
+                keyframeEffect: { name: 'fan-drift', keyframes: [
+                  { '--af-amp': '0' },
+                  { '--af-amp': '1' }
+                ] },
+                // 1.5 beats, a little longer than the slowest sheet, so the sway blooms in behind
+                // the lift: the stack opens, then comes alive.
+                duration: 1.5 * BEAT, easing: SNAP, fill: 'both'
+              }
+            }
+          )
+        })
+      },
+
+      repeat: {
+        label: 'the corner fold',
+        build: () => ({
+          conditions: { 'has-hover': { type: 'media', predicate: '(hover: hover)' } },
+          interactions: [0, 1, 2, 3, 4].map(i => ({
+            key: 'cf-fold-' + i,
+            trigger: 'interest',
+            conditions: ['has-hover'],
+            sequences: [{
+              triggerType: 'repeat',
+              // both selectors resolve inside this plate's own interact-element, so a plate folds
+              // itself and nothing else
+              effects: [
+                { effectId: 'fold-plate', selector: '.cf-plate', fill: 'both' },
+                { effectId: 'fold-flap',  selector: '.cf-flap',  fill: 'both' }
+              ]
+            }]
+          })),
+          // Both effects share duration and easing on purpose: the flap's lower edge is only glued to
+          // the plate's cut edge while the two progress in lockstep. Split them and the gold shape
+          // floats free of the outline mid-fold. 340ms is the fold-in only — `repeat` cancels rather
+          // than reversing, so there is no outgoing pace for this number to affect. The 100% poses
+          // here are placeholders: the square tile's, so that a browser which somehow never runs
+          // syncFold() still folds to a real design pose rather than nothing.
+          effects: {
+            'fold-plate': {
+              keyframeEffect: { name: 'fold-plate', keyframes: [
+                { d: `path("${REST.plate}")` },
+                { d: `path("${FOLD.plate[0]}")` }
+              ] },
+              duration: 340, easing: 'cubic-bezier(0.2,0,0.1,1)', fill: 'both'
+            },
+            'fold-flap': {
+              keyframeEffect: { name: 'fold-flap', keyframes: [
+                { d: `path("${REST.flap}")` },
+                { d: `path("${FOLD.flap[0]}")` }
+              ] },
+              duration: 340, easing: 'cubic-bezier(0.2,0,0.1,1)', fill: 'both'
+            }
+          }
+        })
+      },
+
+      once: {
+        label: 'the ream, dealt away',
+        build: () => ({
+          conditions: { 'has-hover': { type: 'media', predicate: '(hover: hover)' } },
+          interactions: [{
+            key: 'fs-ream',
+            trigger: 'interest',
+            conditions: ['has-hover'],
+            sequences: [{
+              // The word this whole mode exists to make legible. It plays on the first pointer
+              // entry and NEVER AGAIN: leave and come back and the sheets stay where they landed,
+              // because a spent `once` has nothing left to do. That is normally the hardest
+              // trigger type to demonstrate — the evidence for it is an ABSENCE — which is why the
+              // design ends on a sheet that says FIN. The absence is the subject, and it is
+              // labelled. Replay in the host chrome is the only way back, and it gets there by
+              // rebuilding the interaction, not by re-arming it.
+              //
+              // One caveat this file is already safe from: with `interest` and
+              // allowA11yTriggers, `once` is once PER INPUT METHOD — a pointer entry and a later
+              // focus would each get a turn. Nothing here is focusable (applyMode strips the
+              // tabindex the web component adds), so once means once.
+              triggerType: 'once',
+              effects: DEPARTURES.map((k, j) => ({
+                effectId: 'depart-' + j, selector: '.fs-sheet--' + k, fill: 'both'
+              }))
+            }]
+          }],
+          // Thirteen effects rather than one shared: they differ only in WHEN their hold ends, and
+          // that difference is the stagger. Everything else — distance, pose, pace — comes from
+          // the sheet's own custom properties in the CSS, so the geometry stays next to the
+          // geometry and this stays a statement about time.
+          effects: Object.assign({}, ...DEPARTURES.map((k, j) => ({ ['depart-' + j]: depart(j) })))
+        })
+      },
+
+      state: {
+        label: 'the same ream, blooming',
+        build: () => ({
+          conditions: { 'has-hover': { type: 'media', predicate: '(hover: hover)' } },
+          interactions: [{
+            key: 'st-ream',
+            trigger: 'interest',
+            conditions: ['has-hover'],
+            sequences: [{
+              // `state` makes the pointer a PLAY/PAUSE button. Enter and the bloom runs; leave and
+              // it stops exactly where it is — mid-breath, at whatever radius it had reached — and
+              // entering again carries on from there rather than restarting. That is the one thing
+              // this mode does that no other does, and it is only demonstrable against something
+              // that never finishes, which is why the loop below is infinite: a one-shot would
+              // reach its end and then have nothing left to pause. It also means every frame of
+              // this animation has to be worth looking at, because the reader chooses which one to
+              // stop on.
+              triggerType: 'state',
+              // TWO effects on the one gesture: the BLOOM (the sheets) and the smiley's JITTER. The
+              // still hit disc is the source (template's first child → useFirstChild); the reader
+              // hovers it and both effects play, so the face shakes exactly while the ream is
+              // blooming — a live "hover is on" tell. Move off and `state` PAUSES both where they
+              // are: the sheets hold their radius and the face freezes (still), which is the whole
+              // point of this mode. The jitter rides the visible .st-smiley (paint only); the source
+              // never moves, so shaking the face can't slide it out from under the pointer.
+              effects: [
+                { effectId: 'bloom',  selector: '.st-sheet',  fill: 'both' },
+                { effectId: 'jitter', selector: '.st-smiley', fill: 'both' }
+              ]
+            }]
+          }],
+          effects: {
+            bloom: {
+              keyframeEffect: { name: 'bloom', keyframes: ST_ORDER.map((p, i) => ({
+                offset: i / (ST_ORDER.length - 1), transform: stPose(ST_POSES[p]), easing: ST_EASING[i]
+              })) },
+              // Seamless because the first and last keyframes are the same pose, so there is no
+              // wrap to hide. The per-keyframe SNAP on the final leg (see ST_EASING) springs the
+              // bloom open the way the fan lifts; everything else stays linear so the travel is
+              // continuous on the way out and settles clean on the way back.
+              duration: ST_CYCLE, iterations: Infinity, easing: 'linear', fill: 'both'
+            },
+            // A fast shake — a handful of small offsets (scaled with the tile, so it reads the same
+            // at any size) plus a little rotation. First and last keyframes are dead-centre, so a
+            // paused state (pointer off) leaves the face essentially still and centred. Its own short
+            // loop, iterations Infinity, so it runs for as long as the pointer is on the face.
+            jitter: {
+              keyframeEffect: { name: 'jitter', keyframes: [
+                { offset: 0.00, transform: ST_JITTER(0, 0, 0) },
+                { offset: 0.20, transform: ST_JITTER(-2.6, 1.4, -2.5) },
+                { offset: 0.40, transform: ST_JITTER(2.2, -2.0, 2.0) },
+                { offset: 0.60, transform: ST_JITTER(-1.6, -1.6, -1.5) },
+                { offset: 0.80, transform: ST_JITTER(2.4, 1.2, 2.5) },
+                { offset: 1.00, transform: ST_JITTER(0, 0, 0) }
+              ] },
+              duration: 240, iterations: Infinity, easing: 'linear', fill: 'both'
+            }
+          }
+        })
+      }
+    };
+
+    const stage    = document.getElementById('stage');
+    const genStyle = document.createElement('style');
+    document.head.appendChild(genStyle);
+    let current = null;
+
+    // ── Keeping the fold in step with the blend ───────────────────────────────────────────────
+    // generate() emits the fold as ordinary CSS @keyframes and the library drives it as a plain
+    // CSSAnimation, so the 100% pose can be rewritten in place through the CSSOM. No interaction is
+    // rebuilt and a fold caught mid-play picks up the new keyframes on the next style resolution.
+    // The rules must be re-found after every switch, because generate() replaces them.
+    const keyframesByName = name => {
+      for (const sheet of document.styleSheets) {
+        let rules;
+        try { rules = sheet.cssRules } catch { continue }   // a cross-origin sheet cannot be read
+        for (const rule of rules)
+          if (rule.type === CSSRule.KEYFRAMES_RULE && rule.name === name) return rule;
+      }
+      return null;
+    };
+
+    let appliedFold = -1;
+    const syncFold = (force) => {
+      if (current !== 'repeat') return;
+      const t = readT();
+      if (!Number.isFinite(t) || (!force && Math.abs(t - appliedFold) < 0.004)) return;
+      appliedFold = t;
+      for (const shape of ['plate', 'flap']) {
+        const rule = keyframesByName('fold-' + shape);
+        if (!rule) continue;
+        const end = rule.findRule('100%');
+        if (end) end.style.setProperty('d', `path("${lerpPath(FOLD[shape][0], FOLD[shape][1], t)}")`);
+      }
+    };
+
+    // ── The layout's own safety net ───────────────────────────────────────────────────────────
+    // --hv-t is CSS's job and CSS does it correctly everywhere it could be measured, including across
+    // a back/forward restore with the window resized while away. But the layout is the whole example
+    // and it rests on one uncommon feature — a registered custom property whose value is viewport
+    // math — so it is worth not having to be right about that.
+    //
+    // This audits rather than replaces: it recomputes t independently, compares it with what CSS
+    // resolved, and only writes an inline override when the two disagree — dropping it again the
+    // moment CSS agrees, so JS never becomes a second source of truth that can itself go stale.
+    const readT = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hv-t'));
+    const wantT = () => Math.min(1, Math.max(0, (innerWidth / innerHeight - 1) / 0.84623));
+
+    const auditLayout = () => {
+      const root = document.documentElement;
+      // always re-test CSS unaided, so a browser that starts resolving the math gets its layout back
+      if (root.style.getPropertyValue('--hv-t') !== '') root.style.removeProperty('--hv-t');
+      const css = readT(), want = wantT();
+      if (!Number.isFinite(css) || Math.abs(css - want) > 0.01) {
+        // `important`, because a repair that can lose a specificity fight is not a repair: whatever
+        // resolved the wrong value is by definition already winning.
+        root.style.setProperty('--hv-t', want.toFixed(6), 'important');
+      }
+    };
+
+    const sync = () => { auditLayout(); syncFold(); };
+
+    // ── Switching mode safely ─────────────────────────────────────────────────────────────────
+    // The order here is load-bearing, all of it from SKILL.md → "Switching mode safely":
+    //
+    //   · UNMOUNT FIRST, while the registry is still intact — otherwise <interact-element>'s own
+    //     disconnectedCallback can no longer find its instance and logs "Instance for key … not
+    //     found".
+    //   · Interact.destroy(), and `remove(key)` is NOT a substitute: it unbinds the element but
+    //     leaves the registry populated, so a second create() for the same key does not replace the
+    //     first. Every later mode then silently inherits the FIRST mode's playback semantics — the
+    //     symptom looks like an unrelated animation bug, e.g. `repeat` easing back to 0 instead of
+    //     cutting.
+    //   · Cancel what fill:'both' was holding, or the outgoing mode's end state lingers.
+    //   · create() BEFORE mounting, so the fresh controller connects to an already-registered key.
+    //
+    // ONE KNOWN WARNING, and it is not ours to fix. Tearing the ONCE mode down WHILE ITS EXODUS IS
+    // STILL RUNNING — clicking another tab, or Replay, mid-flight — logs
+    // "animation was interrupted - aborting onFinish callback - AbortError". It is Interact.destroy()
+    // aborting its own pending await on the sequence's finish, which it needs in order to settle a
+    // `once`. Everything else is clean: playing it, letting it finish, replaying after it finished,
+    // and switching away while idle. Two attempts to avoid it were measured and neither helped —
+    // cancelling the animations BEFORE the unmount, and finish()ing the finite ones instead of
+    // cancelling — so the order below is the documented one, unchanged. Nothing visual results
+    // from it; the controller is being destroyed in the same task.
+    const applyMode = (name, force) => {
+      if (!MODES[name]) name = 'alternate';
+      if (name === current && !force) return;
+
+      if (current) {
+        stage.replaceChildren();
+        Interact.destroy?.();
+        document.getAnimations().forEach(a => a.cancel());
+      }
+      document.body.dataset.mode = name;
+
+      const config = MODES[name].build();
+      genStyle.textContent = generate(config, /* useFirstChild: web / interact-element */ true);
+      Interact.create(config);
+      stage.appendChild(document.getElementById('tpl-' + name).content.cloneNode(true));
+
+      // HOVER ONLY. The web component stamps `tabindex="0"` onto every interact-element, which makes
+      // the object focusable and leaves it focused after a click. Take it back off — and it has to be
+      // done after each mount, on the fresh nodes. The flag at the top cannot simply be turned off
+      // instead: with allowA11yTriggers false the `interest` trigger stops answering the POINTER too,
+      // and nothing moves at all.
+      for (const el of stage.querySelectorAll('interact-element[tabindex]')) el.removeAttribute('tabindex');
+
+      // Current link reads gold, the others dim — the set's convention, driven by .vx-tag--dim
+      // (visual-example.css) exactly as click-hexagon does it, with aria-current for assistive tech.
+      for (const a of document.querySelectorAll('[data-mode-link]')) {
+        const on = a.dataset.modeLink === name;
+        a.classList.toggle('vx-tag--dim', !on);
+        if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+      }
+
+      current = name;
+      appliedFold = -1;      // the keyframes are new; the fold must be re-lerped for this blend
+      sync();
+    };
+
+    const fromHash = () => (location.hash || '').replace('#', '') || 'alternate';
+
+    applyMode(fromHash());
+    addEventListener('hashchange', () => applyMode(fromHash()));
+
+    // ── Why the rest of this is wired the way it is ───────────────────────────────────────────
+    // An earlier version of the fold example coalesced these updates through requestAnimationFrame
+    // behind a `queued` latch. That is the standard resize-handler shape and it is WRONG here,
+    // because rAF only runs while the page is producing frames. Leave the tile — switch tabs,
+    // minimise, scroll the iframe out of view — and frame production stops; the first resize sets the
+    // latch, its callback never runs, and every later resize is swallowed. Coming back through the
+    // back/forward cache makes it worse: the page is RESTORED, not re-run, so nothing resets the
+    // latch and the initial call never happens a second time.
+    //
+    // So: no rAF, no latch, and no single load-bearing event.
+    addEventListener('resize', sync, { passive: true });
+    addEventListener('orientationchange', sync, { passive: true });
+    addEventListener('pageshow', e => {
+      if (e.persisted) { appliedFold = -1; }
+      for (const el of stage.querySelectorAll('interact-element[tabindex]')) el.removeAttribute('tabindex');
+      sync();
+    });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+    // catches resizes window.resize does not report: this tile is meant to be iframed, and an
+    // iframe's own box can change without its window ever firing resize
+    if (window.ResizeObserver) new ResizeObserver(sync).observe(document.querySelector('.hv-shell'));
+    // Last line of defence, and the only one that cannot miss: both the layout and the fold pose only
+    // have to be right by the time anyone interacts, so re-sync as the pointer arrives. Capture
+    // phase, so this lands before the library's own handler starts the animation.
+    document.querySelector('.hv-shell')
+      .addEventListener('pointerover', sync, { capture: true, passive: true });
+
+    // The chapter page's Replay button. Re-apply the CURRENT mode with the force flag rather than
+    // resetting to the first: the reader is looking at one mode and expects that one to rewind.
+    addEventListener('message', (e) => {
+      if ((e.data || {}).type === 'replay') applyMode(current, true);
+    });
+  </script>
+</body>
+</html>

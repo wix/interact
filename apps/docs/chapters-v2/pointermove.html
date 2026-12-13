@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- version routing: chapters-v2/ is the current documentation. This must be the first
+       script on the page — it redirects a stale chapters/ page to its v2 twin and points
+       the sidebar at the current version of every chapter. -->
+  <script src="../design-system/docs/docs-v2-canonical.js?v=54"></script>
+  <title>Pointer-driven animations (pointerMove) — @wix/interact docs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
+  <!-- shared design system: tokens → nav → chapter styles → v2 additions (order matters) -->
+  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=54" />
+  <!-- No page CSS. This chapter's header is variation A of the shared rig: the runway,
+       the fixed banner, the 1:1 dock and the mobile shape all live in docs-chapter.css,
+       and the only per-chapter decision — where the square releases — is the `release`
+       id in the mountChapterHeader() call at the end of <body>. A <style> block here
+       held a prose copy of that, describing rules the page no longer carries. -->
+</head>
+<body>
+
+  <div class="doc-shell">
+    <aside class="doc-sidebar"><div id="docsNav"></div></aside>
+
+    <div class="wrap has-prev">
+      <!-- chapter sub-nav -->
+      <div class="subnav">
+        <a class="nav-prev" href="viewprogress.html"><span class="arw">←</span> Previous chapter</a>
+        <div class="pillbar">
+          <div class="pill-track">
+            <a class="pill active" href="#overview">Overview</a>
+            <a class="pill" href="#params">Parameters</a>
+            <a class="pill" href="#options">Options</a>
+            <a class="pill" href="#caveats">Caveats</a>
+            <a class="pill" href="#examples">Examples</a>
+          </div>
+        </div>
+        <a class="pill-next" href="animationend.html">Next chapter <span class="arw">→</span></a>
+      </div>
+
+      <!-- HERO RUNWAY — an empty scroll zone the fixed banner is drawn over. Scrolling through it
+           shrinks the banner from full width into the 1:1 left-column square. The article lives
+           BELOW the runway so it is never covered. Height is set once by JS. -->
+      <div class="ch-runway" id="chRunway" aria-hidden="true"></div>
+
+      <div class="sticky-section" id="chSection">
+        <div class="sticky-demo" id="chHome">
+          <div class="tg-preview" id="chPreview">
+            <iframe class="tg-frame" src="../visual-examples/pointermove-named-ellipse-stack-no-custom-effect.html?v=54" data-vx-name="POINTER MOVE · NAMED EFFECT"
+                    title="Three tilted ellipses that drift apart as the pointer leaves the middle of the board"
+                    loading="eager"></iframe>
+          </div>
+        </div>
+        <div class="flow">
+      <!-- title -->
+      <div id="overview" class="breadcrumb">Triggers <span>›</span> <b>pointerMove</b></div>
+      <h1>Pointer-driven animations (pointerMove)</h1>
+
+      <p class="lead"><span class="ic">pointerMove</span> drives an effect continuously from the pointer's position. Reach for it when the animation has to react the instant the pointer moves: card tilts, cursor followers, spotlights, magnetic buttons, and pointer parallax.</p>
+
+      <p class="body">Like <a href="viewprogress.html">scroll-driven animations</a>, <span class="ic">pointerMove</span> is a continuous trigger — the pointer position sets the effect's progress directly, so there is no duration to configure. Unlike every other trigger, its progress is two-dimensional.</p>
+
+      <div class="note-wrap">
+        <div class="note note--warning">
+          <div class="note-head">
+            <svg class="note-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.1732 12.3C1.06603 12.1144 1.06603 11.8856 1.17321 11.7L6.3268 2.77372C6.43397 2.58808 6.63205 2.47372 6.84641 2.47372H17.1536C17.3679 2.47372 17.566 2.58808 17.6732 2.77372L22.8268 11.7C22.934 11.8856 22.934 12.1144 22.8268 12.3L17.6732 21.2263C17.566 21.4119 17.3679 21.5263 17.1536 21.5263H6.84641C6.63205 21.5263 6.43397 21.4119 6.32679 21.2263L1.1732 12.3Z"/><path d="M12 8L12 12"/><path d="M12 16.01L12.01 15.9989"/></svg>
+            <span class="lbl">WARNING</span>
+          </div>
+          <p><span class="ic">pointerMove</span> effects are skipped when reduced-motion mode is enabled.</p>
+        </div>
+      </div>
+
+      <!-- ═══ How it works ═══ -->
+      <h2 id="how">How it works</h2>
+      <p class="body">Interact attaches a passive <span class="ic">pointermove</span> listener to the hit area — either the source element or the viewport — and recomputes progress once per animation frame. <span class="ic">(0, 0)</span> is the top-left corner of the hit area and <span class="ic">(1, 1)</span> is its bottom-right corner, and both coordinates are clamped to the 0–1 range.</p>
+      <p class="body">There is no pointer timeline in CSS, so pointer effects are always driven from JavaScript rather than handed off to the browser's compositor like a scroll-driven <span class="ic">ViewTimeline</span> can be.</p>
+      <p class="body">The progress passed to an effect is an object, not a single number:</p>
+      <div class="code-solo">
+<pre>{
+  <span class="hl-k">x</span>: number;                    <span class="hl-c">// horizontal progress, clamped to 0–1</span>
+  <span class="hl-k">y</span>: number;                    <span class="hl-c">// vertical progress, clamped to 0–1</span>
+  <span class="hl-k">v</span>?: { x: number; y: number }; <span class="hl-c">// pointer velocity per axis, signed</span>
+  <span class="hl-k">active</span>?: boolean;             <span class="hl-c">// whether the pointer is inside the hit area</span>
+}</pre>
+      </div>
+      <p class="body">A <span class="ic">namedEffect</span> or a <span class="ic">customEffect</span> receives the whole object. A <span class="ic">keyframeEffect</span> interpolates a single number, so it uses only the axis selected by the trigger's <span class="ic">axis</span> param.</p>
+
+      <!-- ═══ Trigger parameters ═══ -->
+      <h2 id="params">Trigger parameters</h2>
+      <p class="body">These go in <span class="ic">params</span> on the <span class="ic">pointerMove</span> interaction. This is the canonical reference for both — other pages link here.</p>
+      <div class="ptable">
+        <table>
+          <thead><tr><th class="p-name">Name</th><th class="p-type">Type</th><th class="p-default">Default</th><th class="p-desc">Description</th></tr></thead>
+          <tbody>
+            <tr>
+              <td class="p-name"><code class="t">hitArea</code></td>
+              <td class="p-type"><code class="t">'root'&nbsp;| 'self'</code></td>
+              <td class="p-default">'root'</td>
+              <td class="p-desc">Where pointer movement is tracked and what progress is measured against.</td>
+            </tr>
+            <tr>
+              <td class="p-name"><code class="t">axis</code></td>
+              <td class="p-type"><code class="t">'x'&nbsp;| 'y'</code></td>
+              <td class="p-default">'y'</td>
+              <td class="p-desc">Which axis a <span class="ic">keyframeEffect</span> maps onto its 0–1 progress.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>hitArea</h3>
+      <ul class="prose-list">
+        <li><span class="ic">'self'</span> tracks the pointer inside the <b>source element's</b> box. Progress is measured against that element's width and height, and <span class="ic">active</span> is false while the pointer is outside it. The source has to receive pointer events, so never give it <span class="ic">pointer-events: none</span>.</li>
+        <li><span class="ic">'root'</span> tracks the pointer anywhere in the <b>viewport</b>, and progress is measured against the viewport's width and height. It is also the effective default: when <span class="ic">hitArea</span> is omitted, Interact passes no root element to the pointer tracker and the tracker falls back to the viewport.</li>
+      </ul>
+      <p class="body"><span class="ic">'root'</span> never means "the nearest ancestor" or "the element the interaction is keyed to". The only way to scope tracking to the source element is <span class="ic">hitArea: 'self'</span>.</p>
+      <p class="note-line"><b>Tip:</b> Set <span class="ic">hitArea</span> explicitly even when you want the default, so the tracked area is obvious to the next reader.</p>
+
+      <h3>axis</h3>
+      <ul class="prose-list">
+        <li><span class="ic">'x'</span> maps horizontal position to progress, <span class="ic">'y'</span> maps vertical position. Omitting <span class="ic">axis</span> gives <span class="ic">'y'</span>.</li>
+        <li><span class="ic">axis</span> only affects a <span class="ic">keyframeEffect</span>. A <span class="ic">namedEffect</span> and a <span class="ic">customEffect</span> receive both coordinates and ignore it.</li>
+        <li>To drive keyframes from both axes, declare two interactions — one per axis — and combine their output with <span class="ic">composite</span>. See <a href="#ex-compose">the two-axis example</a> below.</li>
+      </ul>
+
+      <!-- ═══ Effect-level options ═══ -->
+      <h2 id="options">Effect-level options</h2>
+      <p class="body">Pointer effects are scrub effects, so they take the usual scrub fields (<span class="ic">easing</span>, <span class="ic">fill</span>, <span class="ic">iterations</span>, <span class="ic">alternate</span>, <span class="ic">reversed</span>, <span class="ic">composite</span>) plus four options that only mean something under <span class="ic">pointerMove</span>. All four are set on the <b>effect</b>, not in the trigger <span class="ic">params</span>.</p>
+      <div class="ptable">
+        <table>
+          <thead><tr><th class="p-name">Name</th><th class="p-type">Type</th><th class="p-default">Default</th><th class="p-desc">Description</th></tr></thead>
+          <tbody>
+            <tr>
+              <td class="p-name"><code class="t">centeredToTarget</code></td>
+              <td class="p-type"><code class="t">boolean</code></td>
+              <td class="p-default">false</td>
+              <td class="p-desc">Remap progress so that <span class="ic">(0.5, 0.5)</span> lands on the target's center instead of the hit area's center.</td>
+            </tr>
+            <tr>
+              <td class="p-name"><code class="t">transitionDuration</code></td>
+              <td class="p-type"><code class="t">number</code></td>
+              <td class="p-default">0</td>
+              <td class="p-desc">Milliseconds the effect takes to catch up with the pointer. <span class="ic">0</span> follows the pointer immediately.</td>
+            </tr>
+            <tr>
+              <td class="p-name"><code class="t">transitionDelay</code></td>
+              <td class="p-type"><code class="t">number</code></td>
+              <td class="p-default">0</td>
+              <td class="p-desc">Milliseconds to wait before the catch-up transition starts.</td>
+            </tr>
+            <tr>
+              <td class="p-name"><code class="t">transitionEasing</code></td>
+              <td class="p-type"><code class="t">'linear'&nbsp;| 'hardBackOut'&nbsp;| 'easeOut'&nbsp;| 'elastic'&nbsp;| 'bounce'</code></td>
+              <td class="p-default">'linear'</td>
+              <td class="p-desc">How that catch-up transition progresses.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="body"><span class="ic">centeredToTarget: false</span> measures progress against the hit area alone, so 0.5 on each axis is the center of the source element or of the viewport. <span class="ic">centeredToTarget: true</span> keeps the ends of the range on the hit area's edges but pins the midpoint to the target's center — which is what you want when the source is a large hit area and the target is a smaller element sitting off-center inside it.</p>
+      <p class="body">Short <span class="ic">transitionDuration</span> values of 100–300 soften movement; larger values produce noticeable, deliberate lag.</p>
+      <p class="note-line"><b>Note:</b> <span class="ic">centeredToTarget</span> and the <span class="ic">transition*</span> smoothing options apply to <span class="ic">namedEffect</span> and <span class="ic">customEffect</span>, which receive the full two-dimensional progress. A <span class="ic">keyframeEffect</span> maps one axis linearly across the hit area and is neither re-centered nor smoothed.</p>
+
+      <!-- ═══ Caveats ═══ -->
+      <h2 id="caveats">Caveats</h2>
+      <p class="body">A <b>flash of unstyled content (FOUC)</b> can appear when the target first renders in its base style and only snaps into place once the pointer interaction starts. For a <span class="ic">keyframeEffect</span>, set <span class="ic">fill: 'both'</span> and give the target a base style that matches the effect's first keyframe, so it never jumps between states.</p>
+      <p class="body">Jitter happens when an effect moves its own hit area: the target shifts out from under the pointer, the pointer leaves the hit area, the effect resets, and the cycle repeats.</p>
+
+      <div class="note-wrap">
+        <div class="note note--critical">
+          <div class="note-head">
+            <svg class="note-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.1732 12.3C1.06603 12.1144 1.06603 11.8856 1.17321 11.7L6.3268 2.77372C6.43397 2.58808 6.63205 2.47372 6.84641 2.47372H17.1536C17.3679 2.47372 17.566 2.58808 17.6732 2.77372L22.8268 11.7C22.934 11.8856 22.934 12.1144 22.8268 12.3L17.6732 21.2263C17.566 21.4119 17.3679 21.5263 17.1536 21.5263H6.84641C6.63205 21.5263 6.43397 21.4119 6.32679 21.2263L1.1732 12.3Z"/><path d="M12 8L12 12"/><path d="M12 16.01L12.01 15.9989"/></svg>
+            <span class="lbl">CRITICAL</span>
+          </div>
+          <p>Never use the same element as both source and target with <span class="ic">hitArea: 'self'</span> when the effect changes size or position (<span class="ic">transform: translate(…)</span>, <span class="ic">scale(…)</span>). Keep the hit area stationary and animate a child element or a separate target instead.</p>
+        </div>
+      </div>
+
+      <p class="body"><span class="ic">pointerMove</span> also has nothing to track on a touch-only device. Gate the interaction behind a <span class="ic">(hover: hover)</span> media condition so it never registers there, and fall back to <span class="ic">viewEnter</span> or <span class="ic">viewProgress</span> if the page needs motion on touch.</p>
+
+      <!-- ═══ Examples ═══ all three are the built visual examples, kept per the designer, 17 Aug 2026:
+           "ideally i want to keep all the visual examples already made. i dont want the examples from
+           the new version, only the content." Each of ours occupies the same slot as one of the
+           rewrite's: the ellipse stack for its namedEffect example (the doc's is a 3D tilt card), the
+           shape + colour field for "composing two keyframe effects", and the smiley mobile for its
+           customEffect example (the doc's is a pointer spotlight). The prose in each is ours, because
+           it describes OUR demo. -->
+      <h2 id="examples">Examples</h2>
+      <h3 id="ex-named">Example: named effect</h3>
+      <p class="body">Three concentric ellipses, identically tilted, that drift apart as the pointer leaves the middle of the board — and <b>the example contains no animation code at all</b>. Each layer is driven by one registered mouse <span class="ic">namedEffect</span>: <span class="ic">AiryMouse</span> gives the outline ring a short travel plus a rotation ramped across pointer x, <span class="ic">BlobMouse</span> sends the solid ellipse furthest and squashes its two axes independently, and <span class="ic">SkewMouse</span> with <span class="ic">inverted: true</span> sends the hatched one the opposite way while shearing it. One interaction, three targets, and the library owns the pace.</p>
+      <p class="body">Two choices in it are worth borrowing. The three <span class="ic">transitionDuration</span> values differ on purpose — 200ms, 320 and 420 — so the layers arrive in the order they travel, which is what reads as depth. And each effect targets a <b>zero-size anchor</b> wrapping the visible ellipse rather than the ellipse itself: every mouse preset overwrites its target's whole <span class="ic">transform</span>, so a resting tilt can only survive on an element no effect owns.</p>
+      <div class="codeblock" id="chRelease">
+        <div class="codetabs"><div class="codetabs-track">
+          <button class="codetab active" data-lang="config">Config</button>
+          <button class="codetab" data-lang="web">Markup</button>
+          <button class="codetab" data-lang="css">CSS</button>
+        </div></div>
+        <div class="codebody">
+<pre data-lang="config"><span class="hl-c">// A Mouse preset's `distance` is the HALF-travel: the preset maps pointer
+// progress 0..1 onto -distance..+distance, so the value is what the layer
+// reaches at an edge and 0 is the middle of the board. In vmin, so it
+// tracks the tile at every size without measuring anything in script.</span>
+<span class="hl-k">const</span> px = (n) =&gt; <span class="hl-s">`${(n * 100 / 493).toFixed(3)}vmin`</span>;
+
+<span class="hl-k">const</span> config = {
+  <span class="hl-c">// Switched off where there is no hovering pointer, so the board rests
+  // at a complete drawing on a touch screen instead of half a pose.</span>
+  <span class="hl-k">conditions</span>: {
+    <span class="hl-s">'has-pointer'</span>: { <span class="hl-k">type</span>: <span class="hl-s">'media'</span>, <span class="hl-k">predicate</span>: <span class="hl-s">'(hover: hover)'</span> },
+  },
+  <span class="hl-k">interactions</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'ne-board'</span>,        <span class="hl-c">// SOURCE — the board, and it never moves</span>
+      <span class="hl-k">trigger</span>: <span class="hl-s">'pointerMove'</span>,
+      <span class="hl-k">conditions</span>: [<span class="hl-s">'has-pointer'</span>],
+      <span class="hl-c">// progress is read across the SOURCE, so the mapping stays the
+      // design's at every frame shape</span>
+      <span class="hl-k">params</span>: { <span class="hl-k">hitArea</span>: <span class="hl-s">'self'</span> },
+      <span class="hl-k">effects</span>: [
+        <span class="hl-c">// One preset per layer. TARGETS are children, never the source —
+        // moving the source would drag its own hit area out from under
+        // the pointer and jitter.</span>
+        {
+          <span class="hl-k">selector</span>: <span class="hl-s">'.ne-ring'</span>,
+          <span class="hl-k">namedEffect</span>: { <span class="hl-k">type</span>: <span class="hl-s">'AiryMouse'</span>,
+            <span class="hl-k">distance</span>: px(<span class="hl-n">45</span>), <span class="hl-k">angle</span>: <span class="hl-n">90</span>, <span class="hl-k">axis</span>: <span class="hl-s">'both'</span> },
+          <span class="hl-k">transitionDuration</span>: <span class="hl-n">320</span>, <span class="hl-k">transitionEasing</span>: <span class="hl-s">'easeOut'</span>,
+        },
+        {
+          <span class="hl-k">selector</span>: <span class="hl-s">'.ne-solid'</span>,
+          <span class="hl-k">namedEffect</span>: { <span class="hl-k">type</span>: <span class="hl-s">'BlobMouse'</span>,
+            <span class="hl-k">distance</span>: px(<span class="hl-n">170</span>), <span class="hl-k">scale</span>: <span class="hl-n">0.42</span> },
+          <span class="hl-k">transitionDuration</span>: <span class="hl-n">200</span>, <span class="hl-k">transitionEasing</span>: <span class="hl-s">'easeOut'</span>,
+        },
+        {
+          <span class="hl-k">selector</span>: <span class="hl-s">'.ne-hatch'</span>,
+          <span class="hl-k">namedEffect</span>: { <span class="hl-k">type</span>: <span class="hl-s">'SkewMouse'</span>, <span class="hl-k">inverted</span>: <span class="hl-k">true</span>,
+            <span class="hl-k">distance</span>: px(<span class="hl-n">130</span>), <span class="hl-k">angle</span>: <span class="hl-n">25</span>, <span class="hl-k">axis</span>: <span class="hl-s">'both'</span> },
+          <span class="hl-k">transitionDuration</span>: <span class="hl-n">420</span>, <span class="hl-k">transitionEasing</span>: <span class="hl-s">'easeOut'</span>,
+        },
+      ],
+    },
+  ],
+};
+
+<span class="hl-c">// registerEffects() MUST run before create(). A namedEffect whose `type`
+// was never registered does not throw — it silently never animates.</span>
+<span class="hl-t">Interact</span>.registerEffects(presets);
+<span class="hl-t">Interact</span>.create(config);</pre>
+<pre data-lang="web" hidden><span class="hl-c">&lt;!-- Each layer is an ANCHOR (zero-size, the effect's target) wrapping a
+     SHAPE (the tilted ellipse, which no effect ever touches). --&gt;</span>
+&lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"ne-board"</span>&gt;
+  &lt;<span class="hl-t">div</span> class=<span class="hl-s">"ne-board"</span>&gt;
+
+    &lt;<span class="hl-t">div</span> class=<span class="hl-s">"ne-anchor ne-ring"</span>&gt;
+      &lt;<span class="hl-t">div</span> class=<span class="hl-s">"ne-shape ne-ring-shape"</span>&gt;&lt;/<span class="hl-t">div</span>&gt;
+    &lt;/<span class="hl-t">div</span>&gt;
+
+    &lt;<span class="hl-t">div</span> class=<span class="hl-s">"ne-anchor ne-solid"</span>&gt;
+      &lt;<span class="hl-t">div</span> class=<span class="hl-s">"ne-shape ne-solid-shape"</span>&gt;&lt;/<span class="hl-t">div</span>&gt;
+    &lt;/<span class="hl-t">div</span>&gt;
+
+    <span class="hl-c">&lt;!-- the hatch is a tilted ellipse CLIPPING an untilted set of
+         diagonals, so the shear reads on the lines --&gt;</span>
+    &lt;<span class="hl-t">div</span> class=<span class="hl-s">"ne-anchor ne-hatch"</span>&gt;
+      &lt;<span class="hl-t">div</span> class=<span class="hl-s">"ne-shape ne-hatch-shape"</span>&gt;
+        &lt;<span class="hl-t">div</span> class=<span class="hl-s">"ne-hatch-fill"</span>&gt;&lt;/<span class="hl-t">div</span>&gt;
+      &lt;/<span class="hl-t">div</span>&gt;
+    &lt;/<span class="hl-t">div</span>&gt;
+
+  &lt;/<span class="hl-t">div</span>&gt;
+&lt;/<span class="hl-t">interact-element</span>&gt;</pre>
+<pre data-lang="css" hidden><span class="hl-c">/* An anchor is ZERO-SIZE, at the point where all three ellipses are
+   concentric. That matters twice: the transform-origin of a point IS
+   that point, so a preset's scale and skew pivot on the stack's centre
+   rather than on some box the ellipse would have to agree with; and the
+   anchor has no geometry of its own to be distorted, only the shape it
+   carries. */</span>
+<span class="hl-t">.ne-anchor</span> {
+  position: absolute;
+  left: <span class="hl-n">50.91</span>u; top: <span class="hl-n">47.97</span>u;   <span class="hl-c">/* the stack centre */</span>
+  width: <span class="hl-n">0</span>; height: <span class="hl-n">0</span>;
+}
+
+<span class="hl-c">/* THE REST POSE LIVES HERE, and it has to: every mouse preset writes the
+   whole `transform` inline on its target, so a resting tilt survives only
+   on an element no effect owns. This is what the board shows before the
+   first pointer event, on a touch device, and under reduced motion.
+
+   `translate` applies before `rotate`, so the -50% centres the ellipse on
+   the anchor point and the rotation then spins it about its own centre. */</span>
+<span class="hl-t">.ne-shape</span> {
+  position: absolute; left: <span class="hl-n">0</span>; top: <span class="hl-n">0</span>;
+  translate: <span class="hl-n">-50%</span> <span class="hl-n">-50%</span>;
+  rotate: <span class="hl-n">-49</span>deg;
+  border-radius: <span class="hl-n">50%</span>;
+}
+
+<span class="hl-c">/* The ring's interior is OPAQUE, and that is measured rather than assumed:
+   inside it the dot lattice is absent, while between the hatch's lines the
+   dots show at full density. So the ring occludes and the hatch does not. */</span>
+<span class="hl-t">.ne-ring-shape</span> {
+  width: <span class="hl-n">42.11</span>u; height: <span class="hl-n">24.46</span>u;
+  background: <span class="hl-s">#111111</span>; border: <span class="hl-n">1</span>px solid <span class="hl-s">#ffd882</span>;
+}</pre>
+        </div>
+      </div>
+        </div><!-- /.flow -->
+      </div><!-- /.sticky-section — the ellipse stack releases here, at the end of its code block -->
+
+      <h3 id="ex-compose">Example: composing two keyframe effects</h3>
+      <p class="body">A <span class="ic">keyframeEffect</span> follows one axis. To respond to both axes, create two interactions — one per axis — and combine their transforms with <span class="ic">composite: 'add'</span>, so they <b>sum</b> on the same element instead of overwriting each other.</p>
+      <p class="body">Here an <b>×</b> follows the pointer across a field. Its position is the sum of two translates — one driven by the x axis, one by the y — both added onto a single marker: that is the <span class="ic">composite</span>. Two more keyframe effects ride the same axes onto <i>different</i> properties — the cells round from square to circle across x, and fade from gold to black down y — and those need no <span class="ic">composite</span>, because effects only collide when they animate the <i>same</i> property.</p>
+      <div class="example-block">
+        <div class="example-media">
+          <div class="tg-preview" id="pmFieldPreview"><iframe class="tg-frame" src="../visual-examples/pointermove-shape-color-field-no-custom-effect.html?v=54" data-vx-name="POINTER MOVE" title="An × that follows the pointer, rounding square→circle across x and fading gold→black down y" loading="lazy"></iframe></div>
+        </div>
+        <div class="example-code">
+      <div class="codeblock">
+        <div class="codetabs"><div class="codetabs-track">
+          <button class="codetab active" data-lang="config">Config</button>
+          <button class="codetab" data-lang="web">Markup</button>
+          <button class="codetab" data-lang="css">CSS</button>
+        </div></div>
+        <div class="codebody">
+<pre data-lang="config"><span class="hl-k">const</span> config = {
+  <span class="hl-k">interactions</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'pm-field'</span>,        <span class="hl-c">// SOURCE — the board</span>
+      <span class="hl-k">trigger</span>: <span class="hl-s">'pointerMove'</span>,
+      <span class="hl-k">params</span>: { <span class="hl-k">hitArea</span>: <span class="hl-s">'self'</span>, <span class="hl-k">axis</span>: <span class="hl-s">'x'</span> },
+      <span class="hl-k">effects</span>: [
+        <span class="hl-c">// both target the SAME marker; travel-x adds the horizontal translate</span>
+        { <span class="hl-k">selector</span>: <span class="hl-s">'.pm-marker'</span>, <span class="hl-k">effectId</span>: <span class="hl-s">'travel-x'</span> },
+        { <span class="hl-k">listContainer</span>: <span class="hl-s">'.pm-cells'</span>, <span class="hl-k">effectId</span>: <span class="hl-s">'corner'</span> },   <span class="hl-c">// square → circle</span>
+      ],
+    },
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'pm-field'</span>,
+      <span class="hl-k">trigger</span>: <span class="hl-s">'pointerMove'</span>,
+      <span class="hl-k">params</span>: { <span class="hl-k">hitArea</span>: <span class="hl-s">'self'</span>, <span class="hl-k">axis</span>: <span class="hl-s">'y'</span> },
+      <span class="hl-k">effects</span>: [
+        { <span class="hl-k">selector</span>: <span class="hl-s">'.pm-marker'</span>, <span class="hl-k">effectId</span>: <span class="hl-s">'travel-y'</span> },   <span class="hl-c">// vertical translate</span>
+        { <span class="hl-k">listContainer</span>: <span class="hl-s">'.pm-cells'</span>, <span class="hl-k">effectId</span>: <span class="hl-s">'fill'</span> },     <span class="hl-c">// gold → black</span>
+      ],
+    },
+  ],
+  <span class="hl-k">effects</span>: {
+    <span class="hl-c">// composite: 'add' — the two translates SUM on .pm-marker's transform, so x and
+    // y together place the × anywhere in the field. fill: 'none' rests at the base
+    // (the field centre), which is why the offsets below are symmetric around 0.</span>
+    <span class="hl-s">'travel-x'</span>: {
+      <span class="hl-k">keyframeEffect</span>: { <span class="hl-k">name</span>: <span class="hl-s">'travel-x'</span>, <span class="hl-k">keyframes</span>: [
+        { transform: <span class="hl-s">'translate(-35.85vmin, 0)'</span> },
+        { transform: <span class="hl-s">'translate( 35.85vmin, 0)'</span> },
+      ] },
+      <span class="hl-k">composite</span>: <span class="hl-s">'add'</span>, <span class="hl-k">fill</span>: <span class="hl-s">'none'</span>,
+      <span class="hl-k">transitionDuration</span>: <span class="hl-n">220</span>, <span class="hl-k">transitionEasing</span>: <span class="hl-s">'elastic'</span>,
+    },
+    <span class="hl-s">'travel-y'</span>: {
+      <span class="hl-k">keyframeEffect</span>: { <span class="hl-k">name</span>: <span class="hl-s">'travel-y'</span>, <span class="hl-k">keyframes</span>: [
+        { transform: <span class="hl-s">'translate(0, -24.5vmin)'</span> },
+        { transform: <span class="hl-s">'translate(0,  24.5vmin)'</span> },
+      ] },
+      <span class="hl-k">composite</span>: <span class="hl-s">'add'</span>, <span class="hl-k">fill</span>: <span class="hl-s">'none'</span>,
+      <span class="hl-k">transitionDuration</span>: <span class="hl-n">220</span>, <span class="hl-k">transitionEasing</span>: <span class="hl-s">'elastic'</span>,
+    },
+    <span class="hl-c">// different properties, so NO composite needed — they cannot collide</span>
+    <span class="hl-s">'corner'</span>: {
+      <span class="hl-k">keyframeEffect</span>: { <span class="hl-k">name</span>: <span class="hl-s">'corner'</span>, <span class="hl-k">keyframes</span>: [
+        { borderRadius: <span class="hl-s">'0%'</span> }, { borderRadius: <span class="hl-s">'50%'</span> },
+      ] },
+      <span class="hl-k">fill</span>: <span class="hl-s">'none'</span>, <span class="hl-k">transitionDuration</span>: <span class="hl-n">220</span>, <span class="hl-k">transitionEasing</span>: <span class="hl-s">'elastic'</span>,
+    },
+    <span class="hl-s">'fill'</span>: {
+      <span class="hl-k">keyframeEffect</span>: { <span class="hl-k">name</span>: <span class="hl-s">'fill'</span>, <span class="hl-k">keyframes</span>: [
+        { backgroundColor: <span class="hl-s">'#ffd882'</span> }, { backgroundColor: <span class="hl-s">'#111111'</span> },
+      ] },
+      <span class="hl-k">fill</span>: <span class="hl-s">'none'</span>, <span class="hl-k">transitionDuration</span>: <span class="hl-n">220</span>, <span class="hl-k">transitionEasing</span>: <span class="hl-s">'elastic'</span>,
+    },
+  },
+};
+
+<span class="hl-t">Interact</span>.registerEffects(presets);
+<span class="hl-t">Interact</span>.create(config);</pre>
+<pre data-lang="web" hidden><span class="hl-c">&lt;!-- One marker holds the POSITION; the nine cells are its children. Both travel
+     effects target .pm-marker, so their translates compose there. --&gt;</span>
+&lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"pm-field"</span>&gt;
+  &lt;<span class="hl-t">div</span> class=<span class="hl-s">"pm-board"</span>&gt;                <span class="hl-c">&lt;!-- the field / source --&gt;</span>
+    &lt;<span class="hl-t">div</span> class=<span class="hl-s">"pm-marker"</span>&gt;             <span class="hl-c">&lt;!-- travel-x + travel-y SUM here --&gt;</span>
+      &lt;<span class="hl-t">div</span> class=<span class="hl-s">"pm-cells"</span>&gt;
+        &lt;<span class="hl-t">i</span> class=<span class="hl-s">"pm-cell"</span>&gt;&lt;/<span class="hl-t">i</span>&gt;      <span class="hl-c">&lt;!-- ×9, arranged as the × --&gt;</span>
+      &lt;/<span class="hl-t">div</span>&gt;
+    &lt;/<span class="hl-t">div</span>&gt;
+  &lt;/<span class="hl-t">div</span>&gt;
+&lt;/<span class="hl-t">interact-element</span>&gt;</pre>
+<pre data-lang="css" hidden><span class="hl-c">/* The marker's BASE transform is the field centre; the two additive travels are
+   symmetric offsets from it, so with fill: 'none' the × rests dead-centre. */</span>
+<span class="hl-t">.pm-marker</span> {
+  transform: translate(<span class="hl-n">50.46</span>vmin, <span class="hl-n">47.99</span>vmin);   <span class="hl-c">/* field centre */</span>
+}
+<span class="hl-c">/* One cell of the ×. Constant size — only the corner and fill animate. */</span>
+<span class="hl-t">.pm-cell</span> {
+  width: <span class="hl-n">2.52</span>vmin; aspect-ratio: <span class="hl-n">1</span>;
+  background-color: <span class="hl-s">#584d33</span>;      <span class="hl-c">/* rest tone */</span>
+  border: <span class="hl-n">1</span>px solid <span class="hl-s">#ffd882</span>;
+  border-radius: <span class="hl-n">32%</span>;
+}</pre>
+        </div>
+      </div>
+        </div><!-- /.example-code -->
+      </div><!-- /.example-block -->
+
+      <h3 id="ex-custom">Example: custom effect</h3>
+      <p class="body">Use a <span class="ic">customEffect</span> when the behavior depends on data that keyframes cannot express, such as pointer velocity, or when the intended effect requires JS (such as updating a canvas, SVGs, etc).</p>
+      <p class="body">Here that JS is a small physics engine. Thirteen smiley faces hang from a bar on strings of thirteen different lengths, and the <span class="ic">customEffect</span> does nothing but feed the pointer's path into it: the swing, the twist, a face lighting solid gold as it is pulled aside, and the blink as the pointer crosses it are all the simulation, not the trigger. Because a pendulum's period grows with its string, one sweep scatters the rig permanently out of phase — the drift is physics, not a staggered delay.</p>
+      <p class="body">Two things make this a <span class="ic">customEffect</span> rather than a preset: it reads pointer <b>velocity</b>, which no keyframe can see, and it redraws an SVG every frame, which CSS cannot drive. Note there is no <span class="ic">registerEffects</span> call — that is only for named effects; a custom effect is just a function. As always, it targets a child of the keyed board, so the hit area the pointer is measured against never moves.</p>
+      <div class="example-block">
+        <div class="example-media">
+          <div class="tg-preview" id="pmSmileyPreview"><iframe class="tg-frame" src="../visual-examples/pointermove-smiley-mobile.html?v=54" data-vx-name="POINTER MOVE" title="A hanging mobile of thirteen smiley faces that swing when the pointer sweeps through them" loading="lazy"></iframe></div>
+        </div>
+        <div class="example-code">
+      <div class="codeblock">
+        <div class="codetabs"><div class="codetabs-track">
+          <button class="codetab active" data-lang="config">Config</button>
+          <button class="codetab" data-lang="web">Markup</button>
+          <button class="codetab" data-lang="css">CSS</button>
+        </div></div>
+        <div class="codebody">
+<pre data-lang="config"><span class="hl-c">// pointerMove hands the customEffect the pointer's progress on BOTH axes
+// (0..1 of the hit area) plus its velocity. Here it drives a physics loop
+// of thirteen pendulums — behaviour no keyframe or preset can express.</span>
+<span class="hl-k">const</span> config = {
+  <span class="hl-k">interactions</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'sm-mobile'</span>,          <span class="hl-c">// SOURCE — the 493 board, and it never moves</span>
+      <span class="hl-k">trigger</span>: <span class="hl-s">'pointerMove'</span>,
+      <span class="hl-k">params</span>: { <span class="hl-k">hitArea</span>: <span class="hl-s">'self'</span> },  <span class="hl-c">// progress is 0..1 across the board</span>
+      <span class="hl-k">effects</span>: [
+        {
+          <span class="hl-k">selector</span>: <span class="hl-s">'.sm-mobile'</span>,   <span class="hl-c">// TARGET the SVG child, never the source</span>
+          <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+          <span class="hl-k">customEffect</span>: (element, progress) =&gt; {
+            <span class="hl-c">// pointer gone: stop pushing, let the rig swing on</span>
+            <span class="hl-k">if</span> (!progress || progress.active === <span class="hl-k">false</span>) {
+              ptr.on = <span class="hl-k">false</span>;
+              <span class="hl-k">return</span>;
+            }
+            <span class="hl-c">// feed the pointer's path into the simulation; ×493 puts
+            // it in the same design units as every pivot and string</span>
+            sweep(progress.x * <span class="hl-n">493</span>, progress.y * <span class="hl-n">493</span>);
+          },
+        },
+      ],
+    },
+  ],
+};
+
+<span class="hl-c">// no registerEffects() — that is only for named effects; a custom
+// effect is just a function the library calls with the progress.</span>
+<span class="hl-t">Interact</span>.create(config);</pre>
+<pre data-lang="web" hidden><span class="hl-c">&lt;!-- The SOURCE is the board (first child → interact-element). The
+     customEffect targets the SVG inside it via `selector`, so the
+     board's own hit area never moves out from under the pointer. --&gt;</span>
+&lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"sm-mobile"</span>&gt;
+  &lt;<span class="hl-t">div</span> class=<span class="hl-s">"sm-board"</span>&gt;
+    &lt;<span class="hl-t">svg</span> class=<span class="hl-s">"sm-mobile"</span> viewBox=<span class="hl-s">"0 0 493 493"</span>&gt;
+      &lt;<span class="hl-t">rect</span> class=<span class="hl-s">"sm-bar"</span> ... /&gt;      <span class="hl-c">&lt;!-- the gold bar --&gt;</span>
+      &lt;<span class="hl-t">g</span> class=<span class="hl-s">"sm-strings"</span>&gt;&lt;/<span class="hl-t">g</span>&gt;    <span class="hl-c">&lt;!-- every string, painted first --&gt;</span>
+      &lt;<span class="hl-t">g</span> class=<span class="hl-s">"sm-discs"</span>&gt;&lt;/<span class="hl-t">g</span>&gt;      <span class="hl-c">&lt;!-- then every smiley disc --&gt;</span>
+    &lt;/<span class="hl-t">svg</span>&gt;
+  &lt;/<span class="hl-t">div</span>&gt;
+&lt;/<span class="hl-t">interact-element</span>&gt;</pre>
+<pre data-lang="css" hidden><span class="hl-c">/* The board is the design's 493 square, dead-centre. Locking it to the
+   square lets the simulation work entirely in DESIGN units — pivots,
+   strings and the pointer all live in one 493 box, so nothing measured
+   goes stale on a resize. */</span>
+<span class="hl-t">.sm-board</span> {
+  width: <span class="hl-n">100</span>u; height: <span class="hl-n">100</span>u;
+  touch-action: none;   <span class="hl-c">/* a dragging finger drives the rig, not the page */</span>
+}
+
+<span class="hl-c">/* At rest the rig is line art: gold strings and hairline faces. --lit,
+   written per-face by the loop, fills a disc solid gold as it is pulled
+   aside — a fill moving between two OPAQUE colours, never an alpha. */</span>
+<span class="hl-t">.sm-string</span> { stroke: <span class="hl-s">#ffd882</span>; fill: none; }
+<span class="hl-t">.sm-ring</span> {
+  fill: color-mix(in srgb, <span class="hl-s">#ffd882</span> calc(var(--lit) * <span class="hl-n">100%</span>), <span class="hl-s">#111</span>);
+  stroke: <span class="hl-s">#ffd882</span>;
+}</pre>
+        </div>
+      </div>
+        </div><!-- /.example-code -->
+      </div><!-- /.example-block -->
+
+      <!-- ═══ Working with presets ═══ -->
+      <h2 id="presets">Working with presets</h2>
+      <p class="body">For two-dimensional pointer animations, prefer a registered mouse <b>named effect</b> over hand-written keyframes. Pointer timelines do not exist in CSS, and composing both axes accurately from separate keyframe animations is fiddly, so mouse named effects update the target's styles from JavaScript and emit their own CSS transition for the smoothing options.</p>
+      <p class="body"><span class="ic">@wix/motion-presets</span> ships a mouse library with <span class="ic">AiryMouse</span>, <span class="ic">BlobMouse</span>, <span class="ic">BlurMouse</span>, <span class="ic">BounceMouse</span>, <span class="ic">CustomMouse</span>, <span class="ic">ScaleMouse</span>, <span class="ic">SkewMouse</span>, <span class="ic">SpinMouse</span>, <span class="ic">SwivelMouse</span>, <span class="ic">Tilt3DMouse</span>, <span class="ic">Track3DMouse</span>, and <span class="ic">TrackMouse</span>. Register them once, then name one in <span class="ic">namedEffect.type</span>:</p>
+      <div class="code-solo">
+<pre><span class="hl-k">import</span> { Interact } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact'</span>;
+<span class="hl-k">import</span> * <span class="hl-k">as</span> presets <span class="hl-k">from</span> <span class="hl-s">'@wix/motion-presets'</span>;
+
+Interact.<span class="hl-k">registerEffects</span>(presets);</pre>
+      </div>
+
+      <!-- footer nav -->
+      <div class="footer-nav">
+        <div class="seealso">
+          <a href="viewprogress.html">↗ Scroll-driven animations (viewProgress)</a>
+          <a href="named-effects.html">↗ Named effects</a>
+          <a href="custom-effects.html">↗ Custom effects</a>
+          <a href="understanding-conditions.html">↗ Understanding conditions</a>
+          <a href="https://github.com/wix/interact/tree/master/packages/motion-presets">↗ @wix/motion-presets</a>
+        </div>
+        <nav class="chapter-nav">
+          <a class="chnav prev" href="viewprogress.html"><span class="arw">←</span> Previous chapter</a>
+          <a class="chnav next" href="animationend.html">Next chapter <span class="arw">→</span></a>
+        </nav>
+      </div>
+
+      <footer class="pg">@wix/interact · Pointer-driven animations (pointerMove)</footer>
+    </div><!-- /.wrap -->
+  </div><!-- /.doc-shell -->
+
+  <!-- host chrome for visual-examples/ iframes: Full screen · Code · Replay -->
+  <script src="../design-system/docs/docs-example-controls.js?v=54"></script>
+
+  <!-- shared chapter behavior: code tabs + sub-nav sliding indicators -->
+  <script src="../design-system/docs/docs-chapter.js?v=54"></script>
+
+  <!-- left navigation menu. Hrefs are pointed at the current version of each chapter by
+       docs-v2-canonical.js, loaded in <head>. -->
+  <!-- deterministic touch scrolling for nested scrollers (the nav card, and every
+       example iframe). Must load BEFORE docs-nav-v2.js and docs-example-controls.js,
+       which are its two consumers. -->
+  <script src="../design-system/docs/docs-touch-scroll.js?v=54"></script>
+  <script src="../design-system/docs/docs-nav-v2.js?v=54"></script>
+  <script>
+    mountDocsNavV2(document.getElementById('docsNav'), {
+      activeSection: 'triggers',
+      activeChapter: 'pointermove'
+    });
+  </script>
+
+  <!-- ═══ CHAPTER HEADER — variation A: shrink + sticky ═══════════════════════════════════════
+       One shared rig, one shared height law. Read the header block of docs-chapter-header.js for
+       the contract and for why there is no per-page copy of this any more: there used to be ten,
+       and the one line that drifted (config-object's banner height, which scaled with the article
+       column instead of holding) is exactly the bug that produced this file.
+
+       NOTHING about the motion or the responsive behaviour is chapter-specific. The single
+       editorial choice is #chRelease — the block the square releases top-aligned to, i.e. where
+       the prose takes over from the demo. -->
+  <script src="../design-system/docs/docs-chapter-header.js?v=54"></script>
+  <script>
+    mountChapterHeader({
+      preview: 'chPreview', home: 'chHome', section: 'chSection',
+      runway:  'chRunway',  release: 'chRelease'
+    });
+  </script>
+</body>
+</html>

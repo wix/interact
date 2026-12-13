@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- version routing: chapters-v2/ is the current documentation. This must be the first
+       script on the page — it redirects a stale chapters/ page to its v2 twin and points
+       the sidebar at the current version of every chapter. -->
+  <script src="../design-system/docs/docs-v2-canonical.js?v=54"></script>
+  <title>Effects array and cascading logic — @wix/interact docs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
+  <!-- shared design system: tokens → nav → chapter styles → v2 additions (order matters) -->
+  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=54" />
+</head>
+<body>
+
+  <div class="doc-shell">
+    <aside class="doc-sidebar"><div id="docsNav"></div></aside>
+
+    <div class="wrap has-prev">
+      <!-- chapter sub-nav -->
+      <div class="subnav">
+        <a class="nav-prev" href="source-target.html"><span class="arw">←</span> Previous chapter</a>
+        <div class="pillbar">
+          <div class="pill-track">
+            <a class="pill active" href="#overview">Overview</a>
+            <a class="pill" href="#many">Many targets</a>
+            <a class="pill" href="#override">Overriding</a>
+            <a class="pill" href="#sequences">Sequences</a>
+            <a class="pill" href="#cascade">Cascade</a>
+          </div>
+        </div>
+        <a class="pill-next" href="multi-interaction.html">Next chapter <span class="arw">→</span></a>
+      </div>
+
+      <!-- No visual example on this chapter. Nothing designed for it in the new visual-examples/
+           system; the code blocks are the content. -->
+
+      <!-- title -->
+      <div id="overview" class="breadcrumb">Interactions <span>›</span> <b>Effects array and cascading logic</b></div>
+      <h1>Effects array and cascading logic</h1>
+
+      <p class="lead">Because a trigger and its effects are described separately, a single trigger doesn't have to drive a single animation. An interaction holds an <b>array</b> of effects, and every effect in that array fires from the same trigger event. Since each effect resolves its own separate target, one trigger can orchestrate a whole set of animations across many different elements at once.</p>
+
+      <!-- ═══ One trigger, many targets ═══ -->
+      <h2 id="many">One trigger, many targets</h2>
+      <p class="body">The effects array is how you compose a scene. Each entry is an independent effect with its own target and its own animation payload; they all fire together when the trigger activates.</p>
+
+      <h3 id="ex-hero">Example: one trigger animating four elements of a hero section</h3>
+      <p class="body">Here's a hero section that comes to life as a single unit when it scrolls into view — the background fades, the heading glides in, the subtitle follows, and the call-to-action pops — all from one <span class="ic">viewEnter</span> interaction:</p>
+      <div class="code-solo">
+<pre><span class="hl-k">const</span> config: <span class="hl-t">InteractConfig</span> = {
+  <span class="hl-k">interactions</span>: [
+    {
+      <span class="hl-c">// SOURCE — one trigger observes the section entering the viewport</span>
+      <span class="hl-k">key</span>: <span class="hl-s">'hero'</span>,
+      <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>,
+      <span class="hl-k">effects</span>: [
+        {
+          <span class="hl-k">key</span>: <span class="hl-s">'hero-bg'</span>, <span class="hl-c">// TARGET 1 — the background image</span>
+          <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'FadeIn'</span> },
+          <span class="hl-k">duration</span>: <span class="hl-n">1000</span>,
+        },
+        {
+          <span class="hl-k">key</span>: <span class="hl-s">'hero-title'</span>, <span class="hl-c">// TARGET 2 — the heading</span>
+          <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'GlideIn'</span> },
+          <span class="hl-k">duration</span>: <span class="hl-n">800</span>,
+        },
+        {
+          <span class="hl-k">key</span>: <span class="hl-s">'hero-subtitle'</span>, <span class="hl-c">// TARGET 3 — the subtitle</span>
+          <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'FadeIn'</span> },
+          <span class="hl-k">duration</span>: <span class="hl-n">800</span>,
+          <span class="hl-k">delay</span>: <span class="hl-n">200</span>,
+        },
+        {
+          <span class="hl-k">key</span>: <span class="hl-s">'hero-cta'</span>, <span class="hl-c">// TARGET 4 — the button</span>
+          <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'BounceIn'</span> },
+          <span class="hl-k">duration</span>: <span class="hl-n">600</span>,
+          <span class="hl-k">delay</span>: <span class="hl-n">400</span>,
+        },
+      ],
+    },
+  ],
+};</pre>
+      </div>
+      <p class="result"><b>Result:</b> A single trigger choreographs four elements. Each effect points at a different element, so they animate side by side without interfering with one another. This is the everyday use of the effects array — spreading one trigger across several distinct targets.</p>
+
+      <!-- ═══ Overriding ═══ -->
+      <h2 id="override">Multiple effects on the same target override each other</h2>
+      <p class="body">Both <span class="ic">namedEffect</span> and <span class="ic">keyframeEffect</span> are ultimately compiled down to the CSS <span class="ic">animation</span> property on their target element. When two such effects in the same interaction land on the <b>exact same element</b>, the one applied last overrides the ones before it — the earlier animations do not show.</p>
+      <p class="note-line"><b>Note:</b> What counts as "the same element"? Interact compares the whole <span class="ic">ElementIdentifier</span> (<span class="ic">key</span> plus <span class="ic">selector</span> / <span class="ic">listContainer</span> / <span class="ic">listItemSelector</span>). Two effects with matching identifiers resolve to the same element; if any field differs, they are different elements. See <a href="source-target.html">source and target resolving</a> for the details.</p>
+      <p class="body">This means the effects array is <b>not</b> the tool for layering several animations onto a single element:</p>
+      <div class="code-solo">
+<pre><span class="hl-c">// inside interactions[]</span>
+<span class="hl-c">// Both effects target the same element ('panel'). The 'grow' animation</span>
+<span class="hl-c">//  overrides 'slide' — only the last one runs.</span>
+{
+  <span class="hl-k">key</span>: <span class="hl-s">'panel'</span>,
+  <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>,
+  <span class="hl-k">effects</span>: [
+    {
+      <span class="hl-k">keyframeEffect</span>: {
+        <span class="hl-k">name</span>: <span class="hl-s">'slide'</span>,
+        <span class="hl-k">keyframes</span>: [
+          { transform: <span class="hl-s">'translateX(-40px)'</span> },
+          { transform: <span class="hl-s">'translateX(0)'</span> },
+        ],
+      },
+      <span class="hl-k">duration</span>: <span class="hl-n">600</span>,
+    },
+    {
+      <span class="hl-k">keyframeEffect</span>: {
+        <span class="hl-k">name</span>: <span class="hl-s">'grow'</span>,
+        <span class="hl-k">keyframes</span>: [
+          { transform: <span class="hl-s">'scale(0.8)'</span> },
+          { transform: <span class="hl-s">'scale(1)'</span> },
+        ],
+      },
+      <span class="hl-k">duration</span>: <span class="hl-n">600</span>,
+    },
+  ],
+}</pre>
+      </div>
+      <p class="body">To play multiple animations together on one element, use a sequence instead. The effects inside a sequence are coordinated into a single timeline and never override one another — they combine into one orchestrated animation. See <a href="what-is-a-sequence.html">what is a sequence?</a> and <a href="using-sequences.html">using sequences</a>.</p>
+
+      <!-- ═══ Sequences array ═══ -->
+      <h2 id="sequences">The sequences array works the same way, with one difference</h2>
+      <p class="body">An interaction can also hold an array of sequences, and it behaves just like the effects array at the top level: every sequence fires from the same trigger, and each sequence can carry its own <span class="ic">conditions</span>, so the array defines the same kind of conditional cascade.</p>
+      <p class="body">The difference is what happens <b>inside</b> each entry. Where two effects targeting the same element in the effects array override each other, the effects <i>within a single sequence</i> can coexist on the same target — they're merged into one coordinated timeline rather than competing for the element's animation property. That's exactly why sequences are the right choice for layering animations on one element.</p>
+
+      <!-- ═══ Cascade ═══ -->
+      <h2 id="cascade">The array as a cascade: conditional, responsive effects</h2>
+      <p class="body">If stacking effects on one target overrides, why would you ever point two effects at the same element on purpose? For <b>responsive and conditional behavior</b>.</p>
+      <p class="body">Each effect can carry its own <span class="ic">conditions</span>. Combined with the last-one-wins override, the effects array becomes an ordered <b>cascade</b> for a single target — much like the CSS cascade. You list variants of the same animation, each gated by a condition, and order them from the most general fallback to the most specific override. Whichever conditions match determine what runs, and when more than one matches, the effect placed later wins.</p>
+
+      <h3 id="ex-cascade">Example: a responsive cascade on a single target</h3>
+      <div class="code-solo">
+<pre><span class="hl-k">const</span> config: <span class="hl-t">InteractConfig</span> = {
+  <span class="hl-k">conditions</span>: {
+    <span class="hl-k">desktop</span>: { type: <span class="hl-s">'media'</span>, predicate: <span class="hl-s">'(min-width: 1024px)'</span> },
+    <span class="hl-s">'reduced-motion'</span>: {
+      <span class="hl-k">type</span>: <span class="hl-s">'media'</span>,
+      <span class="hl-k">predicate</span>: <span class="hl-s">'(prefers-reduced-motion: reduce)'</span>,
+    },
+  },
+  <span class="hl-k">interactions</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'panel'</span>,
+      <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>,
+      <span class="hl-k">effects</span>: [
+        <span class="hl-c">// Baseline for every device — no conditions, so it's the fallback.</span>
+        {
+          <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'FadeIn'</span> },
+          <span class="hl-k">duration</span>: <span class="hl-n">400</span>,
+        },
+        <span class="hl-c">// Richer motion on larger screens — overrides the baseline when it matches.</span>
+        {
+          <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'SlideIn'</span> },
+          <span class="hl-k">duration</span>: <span class="hl-n">700</span>,
+          <span class="hl-k">conditions</span>: [<span class="hl-s">'desktop'</span>],
+        },
+        <span class="hl-c">// Accessibility override — wins wherever the user asked for reduced motion.</span>
+        {
+          <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'FadeIn'</span> },
+          <span class="hl-k">duration</span>: <span class="hl-n">200</span>,
+          <span class="hl-k">conditions</span>: [<span class="hl-s">'reduced-motion'</span>],
+        },
+      ],
+    },
+  ],
+};</pre>
+      </div>
+      <p class="result"><b>Result:</b> All three effects target the same panel, but only the ones whose conditions match are applied — and their order defines the cascade. Because a later applicable effect overrides an earlier one, place broad defaults first and the higher-priority overrides last. For everything you can express with conditions, see <a href="understanding-conditions.html">understanding conditions</a>.</p>
+
+      <!-- footer nav -->
+      <div class="footer-nav">
+        <div class="seealso">
+          <a href="what-is-an-interaction.html">↗ What is an interaction?</a>
+          <a href="multi-interaction.html">↗ Multi-interaction compositions</a>
+          <a href="source-target.html">↗ Source and target resolving</a>
+          <a href="understanding-conditions.html">↗ Understanding conditions</a>
+          <a href="what-is-a-sequence.html">↗ What is a sequence?</a>
+        </div>
+        <nav class="chapter-nav">
+          <a class="chnav prev" href="source-target.html"><span class="arw">←</span> Previous chapter</a>
+          <a class="chnav next" href="multi-interaction.html">Next chapter <span class="arw">→</span></a>
+        </nav>
+      </div>
+
+      <footer class="pg">@wix/interact · Effects array and cascading logic</footer>
+    </div><!-- /.wrap -->
+  </div><!-- /.doc-shell -->
+
+  <!-- shared chapter behavior: code tabs + sub-nav sliding indicators -->
+  <script src="../design-system/docs/docs-chapter.js?v=54"></script>
+
+  <!-- left navigation menu. Hrefs are pointed at the current version of each chapter by
+       docs-v2-canonical.js, loaded in <head>. -->
+  <!-- deterministic touch scrolling for nested scrollers (the nav card, and every
+       example iframe). Must load BEFORE docs-nav-v2.js and docs-example-controls.js,
+       which are its two consumers. -->
+  <script src="../design-system/docs/docs-touch-scroll.js?v=54"></script>
+  <script src="../design-system/docs/docs-nav-v2.js?v=54"></script>
+  <script>
+    mountDocsNavV2(document.getElementById('docsNav'), {
+      activeSection: 'interactions',
+      activeChapter: 'effects-array'
+    });
+  </script>
+
+  <!-- host chrome for visual-examples/ iframes (Full screen · Code · Replay).
+       Harmless on a page with no example yet — it early-returns. -->
+  <script src="../design-system/docs/docs-example-controls.js?v=54"></script>
+</body>
+</html>

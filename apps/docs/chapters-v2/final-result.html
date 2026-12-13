@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- version routing: chapters-v2/ is the current documentation. This must be the first
+       script on the page — it redirects a stale chapters/ page to its v2 twin and points
+       the sidebar at the current version of every chapter. -->
+  <script src="../design-system/docs/docs-v2-canonical.js?v=54"></script>
+  <title>The final result — @wix/interact docs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
+  <!-- shared design system: tokens → nav → chapter styles → v2 additions (order matters) -->
+  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=54" />
+  <!-- No inline <style>: the only rule here was .fr-demo, for the capstone example that has not
+       been built. It came out with the placeholder on 19 Aug 2026 — see DOCS-TODO-BACKLOG.txt. -->
+</head>
+<body>
+
+  <div class="doc-shell">
+    <aside class="doc-sidebar"><div id="docsNav"></div></aside>
+
+    <div class="wrap has-prev">
+      <!-- chapter sub-nav -->
+      <div class="subnav">
+        <a class="nav-prev" href="html-integration.html"><span class="arw">←</span> Previous chapter</a>
+        <div class="pillbar">
+          <div class="pill-track">
+            <a class="pill active" href="#overview">Overview</a>
+            <a class="pill" href="#markup">Markup</a>
+            <a class="pill" href="#config">Config</a>
+            <a class="pill" href="#css">CSS</a>
+            <a class="pill" href="#runtime">Runtime</a>
+          </div>
+        </div>
+        <a class="pill-next" href="config-object.html">Next chapter <span class="arw">→</span></a>
+      </div>
+
+      <!-- title -->
+      <div id="overview" class="breadcrumb">Getting started <span>›</span> <b>The final result</b></div>
+      <h1>The final result</h1>
+
+      <p class="lead">This page is the capstone of the getting-started track: one working page that puts an entrance animation, a hover state effect, and a scroll-driven effect into a single <span class="ic">InteractConfig</span>. Copy the four files below and you have the finished result.</p>
+
+      <!-- The capstone example that leads this chapter is NOT BUILT, and its placeholder was
+           removed on 19 Aug 2026 rather than left showing a TODO. The brief for it, the markup to
+           restore, and the CSS that came out with it are all in DOCS-TODO-BACKLOG.txt at the repo
+           root — start there, not from scratch. It goes back in right here, above this paragraph. -->
+
+      <p class="body">It is written end-to-end against the <b>web (Custom Elements)</b> entry point, <span class="ic">@wix/interact/web</span> — you wrap each interactive region in <span class="ic">&lt;interact-element&gt;</span>, give it a <span class="ic">data-interact-key</span>, and the runtime binds it for you. That is the shortest path from a config to a running page. React and vanilla JS take the exact same config and the exact same <span class="ic">generate()</span> output; only the way an element is bound to a key differs. See <a href="html-integration.html">HTML integration</a> for those two.</p>
+      <div class="code-solo">
+<pre>npm install <span class="hl-s">@wix/interact</span> <span class="hl-s">@wix/motion-presets</span></pre>
+      </div>
+
+      <!-- ═══ What you are building ═══ -->
+      <h2 id="building">What you are building</h2>
+      <ul class="prose-list">
+        <li>A hero that floats up as the page loads, with no flash of unstyled content (FOUC) — because the CSS is generated ahead of time.</li>
+        <li>A feature card whose image lifts and gains a shadow while the pointer is over the card.</li>
+        <li>A gallery image that drifts against the scroll as it passes through the viewport.</li>
+      </ul>
+      <p class="body">Three interactions, three kinds of effect payload: a named effect, a transition, and a named scroll preset.</p>
+
+      <!-- ═══ 1. The markup ═══ -->
+      <h2 id="markup">1. The markup</h2>
+      <p class="body">Each keyed region is wrapped in <span class="ic">&lt;interact-element&gt;</span> with a <span class="ic">data-interact-key</span> that matches an interaction's <span class="ic">key</span>.</p>
+      <div class="code-solo">
+<pre><span class="hl-t">&lt;!doctype html&gt;</span>
+<span class="hl-t">&lt;html</span> <span class="hl-k">lang</span>=<span class="hl-s">"en"</span><span class="hl-t">&gt;</span>
+  <span class="hl-t">&lt;head&gt;</span>
+    <span class="hl-t">&lt;meta</span> <span class="hl-k">charset</span>=<span class="hl-s">"utf-8"</span> <span class="hl-t">/&gt;</span>
+    <span class="hl-t">&lt;title&gt;</span>Interact — the final result<span class="hl-t">&lt;/title&gt;</span>
+
+    <span class="hl-c">&lt;!-- Generated in step 3. Must be parsed before first paint. --&gt;</span>
+    <span class="hl-t">&lt;style&gt;</span>
+      <span class="hl-c">/* …paste the output of generate() here… */</span>
+    <span class="hl-t">&lt;/style&gt;</span>
+
+    <span class="hl-t">&lt;style&gt;</span>
+      <span class="hl-c">/* Your own page styles */</span>
+      <span class="hl-t">interact-element</span> {
+        display: contents;
+      }
+      <span class="hl-t">.hero</span> {
+        min-height: <span class="hl-n">70</span>vh;
+        display: grid;
+        place-content: center;
+      }
+      <span class="hl-t">.card</span> {
+        max-width: <span class="hl-n">320</span>px;
+        margin: <span class="hl-n">12</span>vh auto;
+      }
+      <span class="hl-t">.card-media</span> {
+        display: block;
+        width: <span class="hl-n">100</span>%;
+        border-radius: <span class="hl-n">12</span>px;
+      }
+      <span class="hl-t">.gallery</span> {
+        display: grid;
+        height: <span class="hl-n">70</span>vh;
+        overflow: clip; <span class="hl-c">/* never overflow: hidden — see the warning below */</span>
+      }
+      <span class="hl-t">.gallery img</span> {
+        width: <span class="hl-n">100</span>%;
+        height: <span class="hl-n">110</span>vh;
+        object-fit: cover;
+      }
+    <span class="hl-t">&lt;/style&gt;</span>
+  <span class="hl-t">&lt;/head&gt;</span>
+
+  <span class="hl-t">&lt;body&gt;</span>
+    <span class="hl-t">&lt;interact-element</span> <span class="hl-k">data-interact-key</span>=<span class="hl-s">"hero"</span><span class="hl-t">&gt;</span>
+      <span class="hl-t">&lt;section</span> <span class="hl-k">class</span>=<span class="hl-s">"hero"</span><span class="hl-t">&gt;</span>
+        <span class="hl-t">&lt;h1&gt;</span>Everything, together<span class="hl-t">&lt;/h1&gt;</span>
+      <span class="hl-t">&lt;/section&gt;</span>
+    <span class="hl-t">&lt;/interact-element&gt;</span>
+
+    <span class="hl-t">&lt;interact-element</span> <span class="hl-k">data-interact-key</span>=<span class="hl-s">"feature-card"</span><span class="hl-t">&gt;</span>
+      <span class="hl-t">&lt;article</span> <span class="hl-k">class</span>=<span class="hl-s">"card"</span><span class="hl-t">&gt;</span>
+        <span class="hl-t">&lt;img</span> <span class="hl-k">class</span>=<span class="hl-s">"card-media"</span> <span class="hl-k">src</span>=<span class="hl-s">"/feature.jpg"</span> <span class="hl-k">alt</span>=<span class="hl-s">""</span> <span class="hl-t">/&gt;</span>
+        <span class="hl-t">&lt;h2&gt;</span>One config, three behaviours<span class="hl-t">&lt;/h2&gt;</span>
+      <span class="hl-t">&lt;/article&gt;</span>
+    <span class="hl-t">&lt;/interact-element&gt;</span>
+
+    <span class="hl-t">&lt;section</span> <span class="hl-k">class</span>=<span class="hl-s">"gallery"</span><span class="hl-t">&gt;</span>
+      <span class="hl-t">&lt;interact-element</span> <span class="hl-k">data-interact-key</span>=<span class="hl-s">"gallery-image"</span><span class="hl-t">&gt;</span>
+        <span class="hl-t">&lt;img</span> <span class="hl-k">src</span>=<span class="hl-s">"/landscape.jpg"</span> <span class="hl-k">alt</span>=<span class="hl-s">"A wide mountain landscape"</span> <span class="hl-t">/&gt;</span>
+      <span class="hl-t">&lt;/interact-element&gt;</span>
+    <span class="hl-t">&lt;/section&gt;</span>
+
+    <span class="hl-t">&lt;script</span> <span class="hl-k">type</span>=<span class="hl-s">"module"</span> <span class="hl-k">src</span>=<span class="hl-s">"./main.js"</span><span class="hl-t">&gt;&lt;/script&gt;</span>
+  <span class="hl-t">&lt;/body&gt;</span>
+<span class="hl-t">&lt;/html&gt;</span></pre>
+      </div>
+      <ul class="prose-list">
+        <li>Every <span class="ic">data-interact-key</span> must be unique on the page and match an interaction's <span class="ic">key</span>.</li>
+        <li><span class="ic">&lt;interact-element&gt;</span> must wrap at least one element.</li>
+        <li><span class="ic">interact-element { display: contents; }</span> is optional — it keeps the wrapper from taking part in layout.</li>
+      </ul>
+
+      <div class="note-wrap">
+        <div class="note note--critical">
+          <div class="note-head">
+            <svg class="note-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.1732 12.3C1.06603 12.1144 1.06603 11.8856 1.17321 11.7L6.3268 2.77372C6.43397 2.58808 6.63205 2.47372 6.84641 2.47372H17.1536C17.3679 2.47372 17.566 2.58808 17.6732 2.77372L22.8268 11.7C22.934 11.8856 22.934 12.1144 22.8268 12.3L17.6732 21.2263C17.566 21.4119 17.3679 21.5263 17.1536 21.5263H6.84641C6.63205 21.5263 6.43397 21.4119 6.32679 21.2263L1.1732 12.3Z"/><path d="M12 8L12 12"/><path d="M12 16.01L12.01 15.9989"/></svg>
+            <span class="lbl">CRITICAL</span>
+          </div>
+          <p>Use <span class="ic">overflow: clip</span>, never <span class="ic">overflow: hidden</span>, on any element between a <span class="ic">viewProgress</span> element and the scroll container. <span class="ic">overflow: hidden</span> creates a new scroll context and breaks the ViewTimeline. In Tailwind, replace <span class="ic">overflow-hidden</span> with <span class="ic">overflow-clip</span>.</p>
+        </div>
+      </div>
+
+      <!-- ═══ 2. The config ═══ -->
+      <h2 id="config">2. The config</h2>
+      <p class="body">One <span class="ic">InteractConfig</span>, three interactions — this is the whole behaviour of the page.</p>
+      <div class="code-solo">
+<pre><span class="hl-c">// interactions.ts</span>
+<span class="hl-k">import type</span> { <span class="hl-t">InteractConfig</span> } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact/web'</span>;
+
+<span class="hl-k">export const</span> config: <span class="hl-t">InteractConfig</span> = {
+  <span class="hl-k">interactions</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'hero'</span>,
+      <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>,
+      <span class="hl-k">params</span>: { <span class="hl-k">threshold</span>: <span class="hl-n">0.25</span> },
+      <span class="hl-k">effects</span>: [
+        {
+          <span class="hl-k">namedEffect</span>: { <span class="hl-k">type</span>: <span class="hl-s">'FloatIn'</span>, <span class="hl-k">direction</span>: <span class="hl-s">'bottom'</span> },
+          <span class="hl-k">duration</span>: <span class="hl-n">800</span>,
+          <span class="hl-k">fill</span>: <span class="hl-s">'backwards'</span>,
+          <span class="hl-k">triggerType</span>: <span class="hl-s">'once'</span>,
+        },
+      ],
+    },
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'feature-card'</span>, <span class="hl-c">// SOURCE</span>
+      <span class="hl-k">trigger</span>: <span class="hl-s">'hover'</span>,
+      <span class="hl-k">effects</span>: [
+        {
+          <span class="hl-k">selector</span>: <span class="hl-s">'.card-media'</span>, <span class="hl-c">// TARGET</span>
+          <span class="hl-k">stateAction</span>: <span class="hl-s">'toggle'</span>,
+          <span class="hl-k">transition</span>: {
+            <span class="hl-k">duration</span>: <span class="hl-n">250</span>,
+            <span class="hl-k">easing</span>: <span class="hl-s">'ease-out'</span>,
+            <span class="hl-k">styleProperties</span>: [
+              { <span class="hl-k">name</span>: <span class="hl-s">'transform'</span>, <span class="hl-k">value</span>: <span class="hl-s">'scale(1.06)'</span> },
+              { <span class="hl-k">name</span>: <span class="hl-s">'box-shadow'</span>, <span class="hl-k">value</span>: <span class="hl-s">'0 12px 32px rgb(0 0 0 / 0.18)'</span> },
+            ],
+          },
+        },
+      ],
+    },
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'gallery-image'</span>,
+      <span class="hl-k">trigger</span>: <span class="hl-s">'viewProgress'</span>,
+      <span class="hl-k">effects</span>: [
+        {
+          <span class="hl-k">namedEffect</span>: { <span class="hl-k">type</span>: <span class="hl-s">'ParallaxScroll'</span>, <span class="hl-k">parallaxFactor</span>: <span class="hl-n">0.4</span>, <span class="hl-k">range</span>: <span class="hl-s">'continuous'</span> },
+          <span class="hl-k">rangeStart</span>: { <span class="hl-k">name</span>: <span class="hl-s">'cover'</span>, <span class="hl-k">offset</span>: { <span class="hl-k">value</span>: <span class="hl-n">0</span>, <span class="hl-k">unit</span>: <span class="hl-s">'percentage'</span> } },
+          <span class="hl-k">rangeEnd</span>: { <span class="hl-k">name</span>: <span class="hl-s">'cover'</span>, <span class="hl-k">offset</span>: { <span class="hl-k">value</span>: <span class="hl-n">100</span>, <span class="hl-k">unit</span>: <span class="hl-s">'percentage'</span> } },
+          <span class="hl-k">easing</span>: <span class="hl-s">'linear'</span>,
+          <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+        },
+      ],
+    },
+  ],
+};</pre>
+      </div>
+      <p class="body"><b>The entrance.</b> <span class="ic">triggerType: 'once'</span> is mandatory here, because the observed element and the animated element are the same one — any other trigger type would let the animation move the element out of the viewport and re-fire itself. <span class="ic">fill: 'backwards'</span> applies the first keyframe before the animation starts. There is no easing on this effect because <span class="ic">FloatIn</span> supplies its own curve — some presets accept an easing override, this one does not.</p>
+      <p class="body"><b>The hover.</b> A <span class="ic">transition</span> payload makes this a state effect: <span class="ic">stateAction: 'toggle'</span> applies the styles on pointer enter and removes them on leave, and the browser transitions between them. Property names are written in kebab-case (<span class="ic">box-shadow</span>), the form they take in CSS.</p>
+      <p class="body"><b>The scrub.</b> <span class="ic">rangeStart</span> and <span class="ic">rangeEnd</span> are required for <span class="ic">viewProgress</span> — here <span class="ic">cover</span> from 0% to 100%, the full span from the element's first pixel entering the viewport to its last pixel leaving. Scroll presets (every <span class="ic">*Scroll</span> preset) additionally require <span class="ic">range</span>; <span class="ic">'continuous'</span> passes through the element's resting state, rather than ending at it (<span class="ic">'in'</span>) or starting from it (<span class="ic">'out'</span>). <span class="ic">fill: 'both'</span> keeps the effect applied at both ends.</p>
+
+      <div class="note-wrap">
+        <div class="note note--critical">
+          <div class="note-head">
+            <svg class="note-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.1732 12.3C1.06603 12.1144 1.06603 11.8856 1.17321 11.7L6.3268 2.77372C6.43397 2.58808 6.63205 2.47372 6.84641 2.47372H17.1536C17.3679 2.47372 17.566 2.58808 17.6732 2.77372L22.8268 11.7C22.934 11.8856 22.934 12.1144 22.8268 12.3L17.6732 21.2263C17.566 21.4119 17.3679 21.5263 17.1536 21.5263H6.84641C6.63205 21.5263 6.43397 21.4119 6.32679 21.2263L1.1732 12.3Z"/><path d="M12 8L12 12"/><path d="M12 16.01L12.01 15.9989"/></svg>
+            <span class="lbl">CRITICAL</span>
+          </div>
+          <p>The hover effect targets the card's image, not the card itself. A hover effect that changes the size or position of the hovered element shifts its own hit area, which makes the pointer enter and leave repeatedly and the animation flicker. Point the effect at a child, or at a different key.</p>
+        </div>
+      </div>
+
+      <p class="note-line"><b>Tip:</b> Swap <span class="ic">trigger: 'hover'</span> for <span class="ic">trigger: 'interest'</span> to respond to keyboard focus as well as the pointer. See <a href="click-hover.html">Click and hover</a>.</p>
+
+      <!-- ═══ 3. Generate and embed the CSS ═══ -->
+      <h2 id="css">3. Generate and embed the CSS</h2>
+      <p class="body"><span class="ic">generate()</span> turns the whole config into CSS: <span class="ic">@keyframes</span> for the entrance and the parallax, the view-timeline declaration and <span class="ic">animation-range</span> for the scroll effect, the transition custom properties for the hover state — and the FOUC rule that hides the hero until its entrance begins. Run it at build time or during SSR; generating it in the browser is a fallback, not the default.</p>
+      <div class="code-solo">
+<pre><span class="hl-c">// build-css.ts — run at build time or during SSR</span>
+<span class="hl-k">import</span> { writeFileSync } <span class="hl-k">from</span> <span class="hl-s">'node:fs'</span>;
+<span class="hl-k">import</span> { Interact, generate } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact/web'</span>;
+<span class="hl-k">import</span> { FloatIn, ParallaxScroll } <span class="hl-k">from</span> <span class="hl-s">'@wix/motion-presets'</span>;
+<span class="hl-k">import</span> { config } <span class="hl-k">from</span> <span class="hl-s">'./interactions'</span>;
+
+<span class="hl-c">// Presets must be registered before generate() — and before create()</span>
+Interact.<span class="hl-k">registerEffects</span>({ FloatIn, ParallaxScroll });
+
+<span class="hl-k">const</span> css = <span class="hl-k">generate</span>(config, { <span class="hl-k">useFirstChild</span>: <span class="hl-k">true</span> });
+
+<span class="hl-k">writeFileSync</span>(<span class="hl-s">'interact.css'</span>, css);</pre>
+      </div>
+      <p class="body"><span class="ic">useFirstChild: true</span> is the right value for this page because it uses the web entry point: the keyed element is the <span class="ic">&lt;interact-element&gt;</span> wrapper, so the generated rules have to reach the element inside it. Pass <span class="ic">false</span> for React and vanilla JS, where the keyed element is the animated element itself.</p>
+      <p class="body">Embed the result before first paint, using whichever fits your build:</p>
+      <ul class="prose-list">
+        <li>inline in <span class="ic">&lt;head&gt;</span>, in the empty <span class="ic">&lt;style&gt;</span> from step 1 (preferred);</li>
+        <li><span class="ic">&lt;link rel="stylesheet" href="interact.css" /&gt;</span> in <span class="ic">&lt;head&gt;</span>;</li>
+        <li><span class="ic">&lt;style blocking="render"&gt;</span> or <span class="ic">&lt;link rel="stylesheet" href="interact.css" blocking="render" /&gt;</span> at the start of <span class="ic">&lt;body&gt;</span>.</li>
+      </ul>
+      <p class="body">This is what prevents FOUC. Without it, the hero paints at full opacity in its final position for a frame or two, then jumps back to the start of its animation once JS boots. The generated rule keeps it hidden until the entrance actually starts.</p>
+
+      <!-- ═══ 4. Create the runtime ═══ -->
+      <h2 id="runtime">4. Create the runtime</h2>
+      <div class="code-solo">
+<pre><span class="hl-c">// main.ts</span>
+<span class="hl-k">import</span> { Interact } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact/web'</span>;
+<span class="hl-k">import</span> { FloatIn, ParallaxScroll } <span class="hl-k">from</span> <span class="hl-s">'@wix/motion-presets'</span>;
+<span class="hl-k">import</span> { config } <span class="hl-k">from</span> <span class="hl-s">'./interactions'</span>;
+
+Interact.<span class="hl-k">registerEffects</span>({ FloatIn, ParallaxScroll });
+
+<span class="hl-k">const</span> instance = Interact.<span class="hl-k">create</span>(config);</pre>
+      </div>
+      <p class="body">Bundle this to the <span class="ic">./main.js</span> the page loads in step 1. <span class="ic">Interact.create()</span> defines the <span class="ic">&lt;interact-element&gt;</span> custom element, binds every keyed element already in the DOM, and starts observing. Keep the returned instance and call <span class="ic">instance.destroy()</span> when the page or component goes away, so nothing is left observing.</p>
+      <p class="result"><b>Result:</b> The hero never flashes — it is hidden by the generated CSS from the first paint, and once a quarter of it is visible it slides up 120px from below while fading in, over 800&nbsp;ms, exactly once. Moving the pointer onto the feature card scales its image to 106% and adds a soft drop shadow over 250&nbsp;ms; moving away transitions both back. The card itself never moves, so the pointer never loses it. Scrolling on to the gallery, the image drifts vertically against the scroll for the whole time it is on screen — <span class="ic">parallaxFactor: 0.4</span> puts it roughly 20vh either side of its resting position — and because the effect is driven by scroll position rather than by time, scrolling back up rewinds it exactly.</p>
+
+      <!-- footer nav -->
+      <div class="footer-nav">
+        <div class="seealso">
+          <a href="what-are-effects.html">↗ What are effects?</a>
+          <a href="named-effects.html">↗ Named effects</a>
+          <a href="transition-effects.html">↗ Transition effects</a>
+          <a href="viewprogress.html">↗ Scroll-driven animations</a>
+          <a href="understanding-conditions.html">↗ Understanding conditions</a>
+        </div>
+        <nav class="chapter-nav">
+          <a class="chnav prev" href="html-integration.html"><span class="arw">←</span> Previous chapter</a>
+          <a class="chnav next" href="config-object.html">Next chapter <span class="arw">→</span></a>
+        </nav>
+      </div>
+
+      <footer class="pg">@wix/interact · The final result</footer>
+    </div><!-- /.wrap -->
+  </div><!-- /.doc-shell -->
+
+  <!-- shared chapter behavior: code tabs + sub-nav sliding indicators -->
+  <script src="../design-system/docs/docs-chapter.js?v=54"></script>
+
+  <!-- left navigation menu. Hrefs are pointed at the current version of each chapter by
+       docs-v2-canonical.js, loaded in <head>. -->
+  <!-- deterministic touch scrolling for nested scrollers (the nav card, and every
+       example iframe). Must load BEFORE docs-nav-v2.js and docs-example-controls.js,
+       which are its two consumers. -->
+  <script src="../design-system/docs/docs-touch-scroll.js?v=54"></script>
+  <script src="../design-system/docs/docs-nav-v2.js?v=54"></script>
+  <script>
+    mountDocsNavV2(document.getElementById('docsNav'), {
+      activeSection: 'getting-started',
+      activeChapter: 'final-result'
+    });
+  </script>
+
+  <!-- host chrome for visual-examples/ iframes (Full screen · Code · Replay).
+       Harmless on a page with no example yet — it early-returns. -->
+  <script src="../design-system/docs/docs-example-controls.js?v=54"></script>
+</body>
+</html>

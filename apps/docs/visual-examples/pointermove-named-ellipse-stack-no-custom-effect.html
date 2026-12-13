@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>pointerMove — named effects, the ellipse stack, no custom effect — @wix/interact</title>
+  <style>html{background:#111111}</style>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&display=swap" rel="stylesheet" />
+  <!-- shared design system for visual-examples/ — units, dot field, type plates, colour -->
+  <link rel="stylesheet" href="visual-example.css?v=54" />
+  <style>
+    /* ── The ellipse stack, in named effects only ──────────────────────────────────────────────
+       Every moving value in this file is a Mouse preset in the @wix/interact config at the bottom,
+       and the library owns the pace. Kept under the -no-custom-effect name the set uses for the
+       variants that own no animation code; this one was built named-effects-only from the start, so
+       there was no customEffect to take out.
+
+       Figma source: Interact-LP node 1826:33297, the NAMED EFFECT row of the POINTER MOVE
+       section. Four 493 x 493 frames — "named 1" (2038:14542), "named 2" (2038:18443),
+       "named 4" (2038:22077), "named 5" (2038:25711) — which are four moments of ONE animation,
+       not four designs. (The row has no frame called "named 3"; the four tiles are numbered
+       1, 2, 4, 5 in the file.)
+
+       Three ellipses, concentric and identically tilted in frame 1, drift apart as the pointer
+       leaves the middle of the board. One `namedEffect` per layer, no keyframeEffect, no
+       customEffect, and no animation code in this file.
+
+       ── What the four frames measure ───────────────────────────────────────────────────────────
+       Rotated nodes report a mapped local corner rather than a bbox origin, and their reported
+       sizes here disagree with the renders by up to 24%, so every number below was measured off
+       the four PNG renders instead: gold pixels segmented, the ring's interior recovered by
+       flood-filling from the frame edge, then second moments per blob. Area checks agree with
+       pi*A*B to under 0.5%, which is what says the fits are real. Centre, semi-axes and tilt, in
+       design px of the 493 square:
+
+                        RING (outline)              SOLID (gold)             HATCH (clipped lines)
+         named 1   (251, 237) 104x60  -49deg   (252, 236) 69x41  -49deg   concentric with the ring
+         named 2   (241, 228) 102x64  -49deg   (334, 294) 57x35  -30deg   (215, 227), lines at -73deg
+         named 4   (244, 256)  94x75  -39deg   (348, 317) 48x19  -14deg   (158, 111) 109x44
+         named 5   (288, 284)  94x75  +39deg   (422, 351) 29x28  round    (137, 138) 135x75
+
+       Read down the columns and the model is plain: the solid ellipse travels furthest, toward
+       the bottom-right, and shrinks on the way; the hatched one travels the other way, up-left,
+       and shears as it goes (its lines steepen from -45 to -73 in frame 2, which is the shear
+       caught mid-move); the outline ring barely travels at all but swings its tilt through about
+       88 degrees. Frame 1 is the pointer in the middle of the board, where all three effects are
+       the identity and the ellipses sit stacked.
+
+       ── Which preset carries which layer ───────────────────────────────────────────────────────
+         hatch   SkewMouse    inverted: travel opposite the pointer, plus the shear.
+         ring    AiryMouse    a short travel WITH the pointer, plus a rotation driven by pointer x.
+         solid   BlobMouse    a long travel, plus independent x / y squash — which is the family
+                              of shapes the four frames draw (69x41 -> 57x35 -> 48x19 -> 29x28).
+
+       Three presets, three targets, one interaction. Two things the frames show that no Mouse
+       preset expresses, and that are therefore NOT reproduced: the ring getting rounder (104x60
+       to 94x75 — a non-uniform scale along the ellipse's own axes, which every preset applies in
+       screen axes instead), and the hatch lines snapping back to -45deg in frames 4 and 5 after
+       frame 2 steepens them. Both are storyboard drift rather than mechanism.
+
+       ── Where the tilt lives ───────────────────────────────────────────────────────────────────
+       Every Mouse preset writes the WHOLE `transform` inline on its target, ending in
+       `rotate(var(--motion-rotate, 0deg))`. So a resting tilt can ride on that custom property —
+       but only if nothing else ever needs the target's transform. Here each layer is instead an
+       ANCHOR (zero-size, the effect's target, travel and distortion in screen axes) wrapping a
+       SHAPE (the tilted ellipse, which no effect touches). That keeps the -49deg rest pose in
+       plain CSS, which is what the board shows before the first pointer event and under reduced
+       motion, and it keeps the travel in board axes rather than in the ellipse's own.
+
+       ── What this file does NOT own ────────────────────────────────────────────────────────────
+       Colour, the dot lattice, the type plates and the two units all come from visual-example.css
+       and are never restated here. Three things changed when this example moved onto that
+       stylesheet, and they are the deliberate cost of matching the rest of the set:
+
+         · the two labels are now .vx-tag plates on the set's own anchors — --vx-edge (25.35) in
+           from each frame edge on .vx-row-1 (top 28) — rather than the frames' own 30.5 / 33.07.
+           Same face, same 18.16 size, same -0.03em: only the inset is standardised.
+         · the lattice is .vx-field, which is FIXED to the frame rather than boxed inside the
+           square, so a non-square frame fills with dots instead of showing bare panel either
+           side. Its dot is --vx-dot (gold at 50%, composited) on the set's 1.72u0 pitch, where
+           this file previously drew an opaque #887449 on a 8.79 x 7.56 pitch of its own.
+         · hairlines are a flat 1px, the set's rule at every scale, replacing the
+           max(1px, 1 * unit) this file used on the ring and the hatch lines. */
+
+    /* ── Scaling the composition on a wide frame ───────────────────────────────────────────────
+       `--vx-u` stays equal to `--vx-u0` — K = 1 — and it has to: the board below is a 100-unit
+       SQUARE, so any K above 1 would make it taller than the frame, and the board is the pointer's
+       coordinate space. A board that overflows is a board whose extremes the reader can never
+       reach.
+
+       So the composition scales on a knob of its own instead. `--ne-k` is 1 on a square or taller
+       frame — the design's own size, which the designer set as the FLOOR (11 Aug 2026: "its size should be
+       good for the smaller size example so make it the minimum size value") — and steps up as the
+       frame widens, because at the header's ~2.8:1 the 493 square left the shapes stranded in the
+       middle of a lot of dot field.
+
+       Stepped rather than continuous, and that is a CSS limit rather than a preference: `scale`
+       needs a NUMBER, and no calc() can divide one length by another, so `min(1vw, K*1vh)` cannot
+       be turned back into a factor. Aspect-ratio steps are the honest way to get one, they never go
+       stale on a resize, and nothing in between is visible to a reader who is not dragging a window
+       edge. The ladder is verified against the frame, not guessed — see the note on .ne-scaler. */
+    :root { --ne-k: 1; }
+    @media (min-aspect-ratio: 5/4) { :root { --ne-k: 1.15; } }
+    @media (min-aspect-ratio: 3/2) { :root { --ne-k: 1.30; } }
+    @media (min-aspect-ratio: 2/1) { :root { --ne-k: 1.45; } }
+
+    /* The board: the design's own 493 square, dead-centre, and the SOURCE of the interaction.
+       `hitArea: 'self'` therefore reports pointer progress across THIS square — the board the
+       frames draw — which is what keeps the mapping identical to the design at every frame shape.
+       Its own box never moves or resizes; only its descendants do. */
+    .ne-board {
+      width:  calc(var(--vx-u) * 100);
+      height: calc(var(--vx-u) * 100);
+        /* pan-y, NOT none. This board is 100u wide, which on a phone is the full width of the
+           frame and most of its height, so `touch-action: none` here meant a finger dragged
+           anywhere over the example scrolled NOTHING — the reader was trapped and had to find the
+           thin strip of field around it to get past. pan-y hands vertical drags back to the page
+           and keeps horizontal ones driving the effect. The trade is deliberate: on touch a
+           vertical drag no longer moves the pointer, because being able to leave the page beats
+           driving an effect on the axis the page needs. */
+      touch-action: pan-y;
+    }
+
+    /* ONE scaled coordinate space, holding all three layers. Zero-size and parked on the stack's
+       centre, so `scale` pivots on that point with no transform-origin to keep in agreement — the
+       origin of a 0x0 box IS its own position.
+
+       Scaling HERE rather than on each shape is what makes the travel grow with the shapes: the
+       presets' translate happens on anchors INSIDE this box, so a 130-design-px move renders as
+       130 * --ne-k. Sizing the shapes up on their own would have left them bigger but no further
+       apart, which is more crowded rather than better composed.
+
+       The ceiling on the ladder above is set by the top edge: the hatch travels UP-left, so
+       growing the composition drives its corner toward the chrome plates' underside at 11.36% of
+       the frame. That is the ONLY binding edge — left, right and bottom keep hundreds of px at any
+       factor — and it was swept rather than guessed, at all four pointer corners on 1435x511,
+       2400x500 and the chapter header's 1275x453:
+
+         k     1.28   1.40   1.50   1.60   1.75
+         top    +30    +16     +3     -8    -27      (px below the plates, worst corner)
+
+       So the ceiling is 1.5 and the top of the ladder is 1.45, which leaves ~9px and happens to be
+       the same factor the click-hexagon uses for its own K. The figure is a rotated bounding box, so
+       the real ink clears by more than it says. */
+    .ne-scaler {
+      position: absolute;
+      left: calc(var(--vx-u) * 50.9128);   /* 251   — the stack's centre in frame 1 */
+      top:  calc(var(--vx-u) * 47.9716);   /* 236.5 */
+      width: 0; height: 0;
+      scale: var(--ne-k);
+    }
+
+    /* ── The three layers ──────────────────────────────────────────────────────────────────────
+       An anchor is zero-size and sits at the stack's centre, (251, 236.5) — which is where all
+       three ellipses are concentric in frame 1, a few px right of and above the board's own
+       middle. Zero-size matters twice: the transform-origin of a point is that point, so the
+       preset's scale and skew pivot on the stack's centre rather than on some box the ellipse
+       would have to be kept in agreement with; and the anchor has no geometry of its own to be
+       distorted, only the shape it carries.
+
+       It sits at 0,0 of .ne-scaler, which IS the stack's centre — the offset that used to live here
+       moved up to the scaler so one element owns both the position and the scale. */
+    .ne-anchor {
+      position: absolute;
+      left: 0; top: 0;
+      width: 0; height: 0;
+    }
+
+    /* A shape is centred on its anchor and turned to the rest tilt. `translate` applies before
+       `rotate`, so the -50% centres the ellipse on the point and the rotation then spins it about
+       its own centre. No effect targets these, so this is the pose the board shows before the
+       first pointer event, on a touch device, and under reduced motion — all three of which are
+       frame 1. */
+    .ne-shape {
+      position: absolute; left: 0; top: 0;
+      translate: -50% -50%;
+      rotate: -49deg;                  /* the shared tilt of all three ellipses, measured at -48.8 */
+      border-radius: 50%;
+    }
+
+    /* RING. 207.6 x 120.6 — semi-axes 103.8 x 60.3. Its interior is OPAQUE --vx-bg rather than
+       transparent, and that is measured rather than assumed: inside the ring in frames 4 and 5
+       every pixel is flat #111 with not one lattice dot in it, while the hatch a few px away has
+       dots showing between its lines at full canvas density. So the ring occludes and the hatch
+       does not. The stroke is the object's own, so full --vx-gold — not --vx-hairline, which is
+       for frame borders.
+
+       AN SVG ELLIPSE, NOT A DIV WITH A BORDER, and the reason is the scaler. Everything inside a
+       scaled ancestor is multiplied by the scale, hairlines included, and a CSS border CANNOT be
+       compensated: Chrome clamps computed `border-width` to a 1px FLOOR, so `calc(1px/var(--ne-k))`
+       and even a literal 0.6897px both compute to 1px and then render at 1.45 device px. Measured,
+       not assumed — a probe element reported 1px for all three.
+
+       `vector-effect: non-scaling-stroke` alone does not rescue it either, and that is worth
+       knowing because design.md's wording invites the assumption: it neutralises the element's own
+       viewBox mapping, NOT a CSS transform on an ancestor outside the SVG. Measured too — the
+       stroke still came back 1.5px on a wide frame with .vx-stroke applied.
+
+       What works is the pair: .vx-stroke to take the viewBox out of it, plus `stroke-width` divided
+       by the scaler's factor — and stroke-width, unlike border-width, has no 1px floor. That lands
+       the outline on 1.00 device px at 493 and 1.00 at the header's 1275x453. The viewBox is the
+       design's own 207.6 x 120.6, so one unit is one design px. */
+    .ne-ring-shape {
+      width:  calc(var(--vx-u) * 42.1096);   /* 207.6 */
+      height: calc(var(--vx-u) * 24.4625);   /* 120.6 */
+      overflow: visible;                     /* the stroke straddles the viewBox edge */
+    }
+    .ne-ring-shape ellipse {
+      fill: var(--vx-bg);
+      stroke: var(--vx-gold);
+      /* Unlike border-width, stroke-width has NO 1px floor, so the scaler's factor can genuinely be
+         divided back out here. With .vx-stroke neutralising the viewBox mapping, 1/k user units
+         render as exactly 1 device px at every factor. */
+      stroke-width: calc(1 / var(--ne-k));
+    }
+
+    /* SOLID. 138.2 x 82.2 — semi-axes 69.1 x 41.1, which is 0.666 of the ring on both axes, so
+       the two are the same ellipse at two sizes. */
+    .ne-solid-shape {
+      width:  calc(var(--vx-u) * 28.0325);   /* 138.2 */
+      height: calc(var(--vx-u) * 16.6768);   /*  82.2 */
+      background: var(--vx-gold);
+    }
+
+    /* HATCH. 200 x 116.3 — the ring's ellipse at 96.4%, which is the inset the Figma mask uses so
+       the ring's own stroke stays clear of the lines. Two elements rather than one because the
+       ellipse is TILTED and the lines are NOT: the frames draw the hatch as page-space diagonals
+       masked by a turned ellipse, and all four renders put the lines at -45deg in screen space
+       while the ellipse sits at -49. So the clip carries the tilt and the fill inside it is turned
+       back by the same amount.
+
+       Frame 2 is what says the lines belong to the layer rather than to the board: there they sit
+       at -72.6deg, 27.6 off their rest angle, which is the shear caught in the middle. Painting
+       them inside the skewed anchor is what reproduces that for free.
+
+       `clip`, never `hidden` — the set's rule everywhere, because `hidden` establishes a scroll
+       container. Both clip to the border-radius, so the ellipse mask is unaffected. */
+    .ne-hatch-shape {
+      width:  calc(var(--vx-u) * 40.5680);   /* 200   */
+      height: calc(var(--vx-u) * 23.5903);   /* 116.3 */
+      overflow: clip;
+    }
+    /* Square, oversized past the ellipse's 231-px diagonal so no corner of the turned fill can
+       enter the clip. The gaps are TRANSPARENT, not the canvas colour: the lattice reads through
+       the hatch in every frame, and the hatch is also the topmost layer, so an opaque gap would
+       black out the gold ellipse underneath it at rest.
+
+       135deg puts the gradient axis toward the bottom-right and therefore the stripes on the
+       frames' "/" diagonal. The 8.237 pitch is not measured off the render but computed from the
+       nodes: 64 line vectors spanning 733.90 px of x, so 11.649 apart across, and 11.649 * cos45
+       perpendicular. The line is 1 DEVICE px like every other hairline in the set, so the scaler's
+       factor is divided back out of it — and unlike a border-width, a GRADIENT STOP is not clamped
+       to a 1px floor, so here the reciprocal genuinely lands. (The ring next door had to become an
+       SVG stroke for exactly that reason; see its note.) */
+    .ne-hatch-fill {
+      position: absolute; left: 50%; top: 50%;
+      width:  calc(var(--vx-u) * 52.7383);   /* 260 */
+      height: calc(var(--vx-u) * 52.7383);
+      translate: -50% -50%;
+      rotate: 49deg;                         /* back out the shape's -49, so the lines sit at -45 */
+      background-image: repeating-linear-gradient(135deg,
+        var(--vx-gold) 0 calc(1px / var(--ne-k)),
+        transparent    calc(1px / var(--ne-k)) calc(var(--vx-u) * 1.6708));   /* 8.237 */
+    }
+  </style>
+  <!-- IN <head>, AND THAT POSITION IS THE WHOLE POINT. This sets `vx-mobile` on <html>, which the
+       mobile CSS below hangs off. Loaded from <body>, as it was, the browser had already parsed and
+       painted markup under the DESKTOP rules before the class arrived, so the example visibly
+       switched layout a beat after appearing. The designer, 23 Aug 2026: "when opening what is trigger page,
+       the header is loading and i can see th desktop version of this example for a second."
+       Here it runs before the first element of <body> is parsed, so the first paint is already the
+       right layout. It touches only document.documentElement, which exists this early. -->
+  <script src="vx-host.js?v=54"></script>
+</head>
+<body>
+  <div class="vx-frame">
+    <div class="vx-panel">
+      <div class="vx-field"></div>
+
+      <!-- The SOURCE is the board itself (first child → interact-element). Every effect targets a
+           descendant anchor via `selector`, never the source, so the area under the pointer is
+           constant while the drawing inside it moves. -->
+      <interact-element data-interact-key="ne-board">
+        <div class="vx-stage ne-board" data-vx-object>
+
+          <!-- One scaled space at the stack's centre; the layers travel inside it, so the whole
+               composition — shapes AND travel — grows together on a wide frame.
+
+               Painted bottom to top in the frames' own z-order: ring, solid, hatch. The hatch on
+               top costs nothing at rest — its lines are the same gold as the ellipse they cross —
+               and it is what lets the lines read over the ring's black interior once the two
+               layers have drifted apart. -->
+          <div class="ne-scaler">
+            <div class="ne-anchor ne-ring" aria-hidden="true">
+              <svg class="ne-shape ne-ring-shape" viewBox="0 0 207.6 120.6">
+                <ellipse class="vx-stroke" cx="103.8" cy="60.3" rx="103.3" ry="59.8" />
+              </svg>
+            </div>
+            <div class="ne-anchor ne-solid" aria-hidden="true">
+              <div class="ne-shape ne-solid-shape"></div>
+            </div>
+            <div class="ne-anchor ne-hatch" aria-hidden="true">
+              <div class="ne-shape ne-hatch-shape">
+                <div class="ne-hatch-fill"></div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </interact-element>
+
+      <!-- Chrome last, so the plates paint over the object. -->
+      <span class="vx-tag vx-tag--left  vx-row-1">POINTER MOVE</span>
+      <span class="vx-tag vx-tag--right vx-row-1">NAMED EFFECT</span>
+
+
+      <!-- Shown ONLY when the SITE is in its phone layout. vx-host.js reads the HOST page's width
+           and sets `vx-mobile` on <html>, because this iframe's own width is the DEMO's and cannot
+           tell a desktop chapter header from a phone frame — the two ranges overlap. The shared
+           message plate is .vx-hint in visual-example.css, the same one the viewEnter header uses
+           for "Scroll to see behaviour".
+
+           IT IS THE SAME PLATE AND THE SAME WORDS AS THE TWO HOVER EXAMPLES, on purpose. The designer, 23 Aug
+           2026: "i dont want the pointermove examples to work on mobile. lets give them the same
+           treatment as hover, with the same message." It read "Drag across the board to see behaviour"
+           for three days, while the interaction was ungated and a drag genuinely drove it — that was
+           measured, not guessed, and it is recorded in the config below so nobody removes the gate
+           thinking they have found a bug. The gate is a decision about what the example should teach,
+           and the message has to match the decision rather than the capability.
+
+           The composition stays fully visible behind it, resting on a complete drawing. -->
+      <p class="vx-hint vx-hint--mobile">This trigger type is not supported on mobile</p>
+    </div>
+  </div>
+
+  <!-- @wix/interact — one interaction, three named effects, no animation code ------------------>
+  <script type="module">
+    import { Interact } from 'https://esm.sh/@wix/interact@2.5.2/web';
+    import * as presets from 'https://esm.sh/@wix/motion-presets';
+
+    // registerEffects() MUST run before Interact.create(). A namedEffect whose `type` was never
+    // registered does not throw — it simply never animates, which is a silent failure worth
+    // spending one import on avoiding.
+    Interact.registerEffects(presets);
+
+    // ── Distances, and why they are in vmin ─────────────────────────────────────────────────────
+    // A Mouse preset's `distance` is the HALF-travel: the preset maps pointer progress 0..1 onto
+    // -distance..+distance, so the value is what the layer reaches at an edge and 0 is the middle
+    // of the board. With K = 1, --vx-u resolves to min(1vw, 1vh) — so 1vmin IS one unit of the
+    // stylesheet's own scale, and one design px of the 493 frame is 100/493 = 0.20284vmin. Nothing
+    // is measured in script, so nothing goes stale on a resize.
+    //
+    // The three half-travels are fitted to the frames rather than chosen. Taking the pointer to
+    // run diagonally out to about (0.95, 0.82) by the last frame, the solid's four measured
+    // centres put its half-travel between 160 and 228 px with a mean near 190, and the hatch's
+    // between 100 and 155. 170 and 130 sit inside both spreads and keep the solid on the board at
+    // the far corner, where 190 would carry it past the edge.
+    const px = n => `${(n * 100 / 493).toFixed(3)}vmin`;
+
+    const config = {
+      // GATED OFF ON TOUCH, AND THAT IS A DESIGN DECISION RATHER THAN A CAPABILITY LIMIT — do not
+      // "fix" it by removing this. The library binds plain `pointermove`, which a touch drag DOES
+      // emit: driven over CDP on an emulated phone, a drag walked this composition across both axes
+      // to the same coordinates a mouse reaches. So it could work, and the designer's call is that it should
+      // not — pointerMove reads a pointer roaming a field, and a finger that must be pressed down to
+      // be anywhere is a different gesture teaching a different thing.
+      //
+      // The designer, 23 Aug 2026: "i dont want the pointermove examples to work on mobile. lets give them
+      // the same treatment as hover, with the same message." Same predicate as the two hover
+      // examples, same .vx-hint--mobile plate, so a phone reader gets one consistent answer.
+      conditions: {
+        'has-pointer': { type: 'media', predicate: '(hover: hover)' },
+      },
+      interactions: [
+        {
+          key: 'ne-board',
+          trigger: 'pointerMove',
+          conditions: ['has-pointer'],
+
+          // hitArea 'self' reports progress across the SOURCE, which is the centred 493 board —
+          // so the mapping is the design's, not the window's, at every frame shape. The three
+          // effects below all target CHILDREN via `selector`, never the source itself, which
+          // would move its own hit area out from under the pointer and jitter.
+          params: { hitArea: 'self' },
+
+          effects: [
+            /* RING — AiryMouse. Translate by ±distance on both axes, plus rotate by an angle
+               ramped linearly across pointer x: at x = 0.5 both are zero, which is frame 1.
+               45 px of half-travel is the smallest of the three, and it is what makes the stack
+               read as depth rather than as three things leaving at once.
+
+               `angle: 90` is the half-swing, so the ring turns +85deg at x = 0.95 and the shape's
+               own -49 rest tilt lands it near +36 — frame 5 measures +39. The frames' full swing
+               across all four is about 88 degrees.
+
+               AiryMouse rather than SpinMouse, which is the preset that would otherwise own "turn
+               towards the pointer": SpinMouse takes the ANGLE from the board's centre to the
+               pointer, which does not change at all along a straight diagonal, and at dead centre
+               it resolves to atan2(0, 0) + 90 — so its rest pose is a quarter turn, not frame 1. */
+            {
+              selector: '.ne-ring',
+              namedEffect: { type: 'AiryMouse', inverted: false, distance: px(45), angle: 90, axis: 'both' },
+              transitionDuration: 320,
+              transitionEasing: 'easeOut',
+            },
+
+            /* SOLID — BlobMouse. Translate by ±distance, then scale x by pointer x and y by
+               pointer y INDEPENDENTLY, each from 1 in the middle to `scale` at either edge.
+
+               The independent axes are the reason for BlobMouse over ScaleMouse, whose single
+               scale is uniform: the four frames run 69x41 -> 57x35 -> 48x19 -> 29x28, an ellipse
+               that squashes unevenly on the way out and arrives round. scale 0.42 is read off the
+               ends of that run — the last frame's disc is 0.42 of the first frame's major axis. */
+            {
+              selector: '.ne-solid',
+              namedEffect: { type: 'BlobMouse', inverted: false, distance: px(170), scale: 0.42 },
+              transitionDuration: 200,
+              transitionEasing: 'easeOut',
+            },
+
+            /* HATCH — SkewMouse, inverted. `inverted: true` negates both the travel and the
+               shear, which is what sends this layer up-left while the other two go down-right —
+               the counter-move the frames draw.
+
+               With axis 'both' the preset also damps each skew by how far the OTHER axis is from
+               the middle, so the shear peaks on the diagonals and vanishes on the centre lines
+               rather than piling up. 25deg is the half-shear; frame 2's lines sit 27.6deg off
+               their rest angle, which is the same order. */
+            {
+              selector: '.ne-hatch',
+              namedEffect: { type: 'SkewMouse', inverted: true, distance: px(130), angle: 25, axis: 'both' },
+              transitionDuration: 420,
+              transitionEasing: 'easeOut',
+            },
+          ],
+        },
+      ],
+    };
+
+    /* No generate() call, and that is deliberate rather than an omission. generate() pre-renders
+       @keyframes, view-timeline and state rules into the head so a composition is complete before
+       the first event; this file has none of those. Mouse presets are plain JS — each writes
+       `transform` and a `transition` inline on its target as the pointer moves — and the pose
+       before the first event is the CSS above, which is frame 1. There is nothing to pre-render
+       and nothing to flash. */
+    /* A SECOND, INDEPENDENT GUARD ON THE SAME SIGNAL THE MESSAGE USES — belt and braces, and the
+       braces exist because the belt can lie. The `conditions` block above rests this example via
+       `(hover: hover)`, which is a claim about the DEVICE, while the "not supported on mobile" plate
+       appears via `vx-mobile`, which is the HOST PAGE's width. visual-example.css used to describe
+       that divergence as deliberate; in practice it is the one way this can go wrong on a real
+       phone, because a device that reports `hover: hover` — some Android browsers, a tablet with a
+       stylus, iPadOS in places — would show the plate and still animate. The designer has now asked twice
+       for these to rest, so the two are welded together: whichever signal says "phone", nothing is
+       created.
+
+       `Interact.create` is what is skipped, not the config or any generate() call, so the at-rest
+       paint and the pre-rendered rules are untouched — the composition still renders exactly as it
+       does with a mouse, it simply has no listeners bound. */
+    const REST_ON_MOBILE = document.documentElement.classList.contains('vx-mobile')
+                        || !matchMedia('(hover: hover)').matches;
+    if (!REST_ON_MOBILE) Interact.create(config);
+
+    /* The three transitionDurations are also the parallax: 200ms on the solid, 320 on the ring,
+       420 on the hatch, so the layers arrive in the order they travel. transitionEasing is
+       'easeOut' on all three — one of the library's own named easings; an unrecognised string
+       silently falls back to linear, so these are not free-form CSS. */
+
+    /* Replay (host chrome). The button posts {type:'replay'} and does NOT reload the iframe, so
+       without a handler it is a dead control. There is no timeline to rewind here, but there IS
+       state to clear: each preset leaves an inline `transform` and `transition` on its anchor, so
+       dropping those returns the board to frame 1 — the pose the CSS above describes — until the
+       pointer moves again. That is the honest meaning of Replay for a pointer-driven example. */
+    window.addEventListener('message', (e) => {
+      if ((e.data || {}).type !== 'replay') return;
+      for (const el of document.querySelectorAll('.ne-anchor')) {
+        el.style.removeProperty('transform');
+        el.style.removeProperty('transition');
+      }
+    });
+
+    /* The web component stamps tabindex="0" on itself, which would leave the board focusable and
+       sitting as document.activeElement after a click. Nothing here answers a key or a click, so
+       take it back off — and again after a restore from the back/forward cache, where the
+       component can re-stamp it on the restored tree. */
+    const untab = () => {
+      for (const el of document.querySelectorAll('interact-element[tabindex]')) el.removeAttribute('tabindex');
+    };
+    untab();
+    addEventListener('pageshow', untab);
+  </script>
+</body>
+</html>

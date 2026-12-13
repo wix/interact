@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- version routing: chapters-v2/ is the current documentation. This must be the first
+       script on the page — it redirects a stale chapters/ page to its v2 twin and points
+       the sidebar at the current version of every chapter. -->
+  <script src="../design-system/docs/docs-v2-canonical.js?v=54"></script>
+  <title>Multi-interaction compositions — @wix/interact docs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
+  <!-- shared design system: tokens → nav → chapter styles → v2 additions (order matters) -->
+  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=54" />
+</head>
+<body>
+
+  <div class="doc-shell">
+    <aside class="doc-sidebar"><div id="docsNav"></div></aside>
+
+    <div class="wrap has-prev">
+      <!-- chapter sub-nav -->
+      <div class="subnav">
+        <a class="nav-prev" href="effects-array.html"><span class="arw">←</span> Previous chapter</a>
+        <div class="pillbar">
+          <div class="pill-track">
+            <a class="pill active" href="#overview">Overview</a>
+            <a class="pill" href="#combining">Combining triggers</a>
+            <a class="pill" href="#together">Living together</a>
+            <a class="pill" href="#composite">composite</a>
+            <a class="pill" href="#need">When you need it</a>
+          </div>
+        </div>
+        <a class="pill-next" href="understanding-conditions.html">Next chapter <span class="arw">→</span></a>
+      </div>
+
+      <!-- No visual example on this chapter. Nothing designed for it in the new visual-examples/
+           system; the code blocks are the content. -->
+
+      <!-- title -->
+      <div id="overview" class="breadcrumb">Interactions <span>›</span> <b>Multi-interaction compositions</b></div>
+      <h1>Multi-interaction compositions</h1>
+
+      <p class="lead"><a href="effects-array.html">Effects array and cascading logic</a> showed how one trigger can drive many effects across many targets. The separation of trigger and effect works just as well in the other direction: because an effect names its own target independently of any trigger, several <b>different triggers</b> can each drive their own animation on the <b>same</b> element.</p>
+      <p class="body">This is what makes rich, layered motion possible. A single element can react to scrolling, to the pointer, and to hover — all at once — by being the target of several interactions, each built around a different trigger type. You compose the behavior not by cramming everything into one interaction, but by pointing multiple interactions at the same element.</p>
+
+      <!-- ═══ Combining ═══ -->
+      <h2 id="combining">Combining trigger types on one target</h2>
+      <p class="body">Here is a feature card that is alive on three axes simultaneously:</p>
+      <ul class="prose-list">
+        <li>it <b>drifts upward as you scroll</b> (<a href="viewprogress.html">viewProgress</a>),</li>
+        <li>it <b>tilts in 3D toward the cursor</b> (<a href="pointermove.html">pointerMove</a>, driven from the surrounding section),</li>
+        <li>and it <b>scales up on hover</b> (<a href="click-hover.html">hover</a>).</li>
+      </ul>
+      <p class="body">Each behavior is its own interaction, and all three effects target <span class="ic">feature-card</span>.</p>
+      <p class="note-line"><b>Tip:</b> For a 3D tilt like the one below, put <span class="ic">perspective()</span> inside the keyframes' <span class="ic">transform</span> value rather than setting the CSS <span class="ic">perspective</span> property on an ancestor. Reach for the CSS property only when several children need to share the same perspective-origin.</p>
+
+      <h3 id="ex-card">Example: a card that reacts to scroll, pointer, and hover at once</h3>
+      <div class="codeblock">
+        <div class="codetabs"><div class="codetabs-track">
+          <button class="codetab active" data-lang="config">Config</button>
+          <button class="codetab" data-lang="web">Markup</button>
+        </div></div>
+        <div class="codebody">
+<pre data-lang="config"><span class="hl-k">const</span> config: <span class="hl-t">InteractConfig</span> = {
+  <span class="hl-k">conditions</span>: {
+    <span class="hl-s">'hover-device'</span>: { type: <span class="hl-s">'media'</span>, predicate: <span class="hl-s">'(hover: hover)'</span> },
+  },
+  <span class="hl-k">interactions</span>: [
+    <span class="hl-c">// 1. Scroll-driven — the card parallaxes as the section scrolls through.</span>
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'feature-card'</span>,
+      <span class="hl-k">trigger</span>: <span class="hl-s">'viewProgress'</span>,
+      <span class="hl-k">effects</span>: [
+        {
+          <span class="hl-k">key</span>: <span class="hl-s">'feature-card'</span>,
+          <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'ParallaxScroll'</span>, range: <span class="hl-s">'continuous'</span> },
+          <span class="hl-k">rangeStart</span>: { name: <span class="hl-s">'entry'</span> },
+          <span class="hl-k">rangeEnd</span>: { name: <span class="hl-s">'exit'</span> },
+        },
+      ],
+    },
+    <span class="hl-c">// 2. Pointer-driven — the card tilts toward the cursor. Sourced from the whole</span>
+    <span class="hl-c">//    showcase section, so the tilt reacts to the pointer around the card,</span>
+    <span class="hl-c">//    not only over it.</span>
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'showcase'</span>, <span class="hl-c">// SOURCE differs from the target</span>
+      <span class="hl-k">trigger</span>: <span class="hl-s">'pointerMove'</span>,
+      <span class="hl-k">params</span>: { hitArea: <span class="hl-s">'self'</span> },
+      <span class="hl-k">conditions</span>: [<span class="hl-s">'hover-device'</span>],
+      <span class="hl-k">effects</span>: [
+        {
+          <span class="hl-k">key</span>: <span class="hl-s">'feature-card'</span>, <span class="hl-c">// TARGET — the same card</span>
+          <span class="hl-k">keyframeEffect</span>: {
+            <span class="hl-k">name</span>: <span class="hl-s">'card-tilt'</span>,
+            <span class="hl-k">keyframes</span>: [
+              { transform: <span class="hl-s">'perspective(800px) rotateX(-15deg)'</span> },
+              { transform: <span class="hl-s">'perspective(800px) rotateX(15deg)'</span> },
+            ],
+          },
+          <span class="hl-c">// 0.5 progress = pointer over the card's center</span>
+          <span class="hl-k">centeredToTarget</span>: <span class="hl-k">true</span>,
+          <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+          <span class="hl-k">composite</span>: <span class="hl-s">'add'</span>,
+        },
+      ],
+    },
+    <span class="hl-c">// 3. Hover — the card lifts and scales.</span>
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'feature-card'</span>,
+      <span class="hl-k">trigger</span>: <span class="hl-s">'hover'</span>,
+      <span class="hl-k">conditions</span>: [<span class="hl-s">'hover-device'</span>],
+      <span class="hl-k">effects</span>: [
+        {
+          <span class="hl-k">key</span>: <span class="hl-s">'feature-card'</span>,
+          <span class="hl-k">keyframeEffect</span>: {
+            <span class="hl-k">name</span>: <span class="hl-s">'card-lift'</span>,
+            <span class="hl-k">keyframes</span>: [
+              { transform: <span class="hl-s">'scale(1)'</span> },
+              { transform: <span class="hl-s">'scale(1.05)'</span> },
+            ],
+          },
+          <span class="hl-k">duration</span>: <span class="hl-n">250</span>,
+          <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+          <span class="hl-k">composite</span>: <span class="hl-s">'add'</span>,
+        },
+      ],
+    },
+  ],
+};</pre>
+<pre data-lang="web" hidden>&lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"showcase"</span>&gt;
+  &lt;<span class="hl-t">section</span> class=<span class="hl-s">"showcase"</span>&gt;
+    &lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"feature-card"</span>&gt;
+      &lt;<span class="hl-t">article</span> class=<span class="hl-s">"feature-card"</span>&gt;...&lt;/<span class="hl-t">article</span>&gt;
+    &lt;/<span class="hl-t">interact-element</span>&gt;
+  &lt;/<span class="hl-t">section</span>&gt;
+&lt;/<span class="hl-t">interact-element</span>&gt;</pre>
+        </div>
+      </div>
+      <p class="result"><b>Result:</b> Scroll position, pointer position, and hover state each animate the card independently and at the same time. Notice that the sources don't all have to be the card itself — the tilt is triggered from the enclosing showcase section but still targets <span class="ic">feature-card</span>, so the card leans toward the cursor as it moves anywhere in the section.</p>
+
+      <!-- ═══ Living together ═══ -->
+      <h2 id="together">Effects from different interactions live together</h2>
+      <p class="body">This is the crucial difference from stacking effects inside a single interaction. As covered in <a href="effects-array.html">effects array and cascading logic</a>, two effects in the <b>same</b> interaction's effects array that hit the same element share one animation slot, so the later one overrides the earlier.</p>
+      <p class="body">Effects that come from <b>separate</b> interactions behave the opposite way: each interaction contributes its own entry to the element's animation list, so the animations run <b>simultaneously without overriding one another</b> — even when they all target the same element. That's precisely why the scroll, tilt, and hover animations above coexist instead of the last one winning.</p>
+
+      <!-- ═══ composite ═══ -->
+      <h2 id="composite">The composite option</h2>
+      <p class="body">"Living together" is seamless when the coexisting animations touch <b>different</b> properties (say one animates <span class="ic">opacity</span> and another <span class="ic">filter</span>). But layered motion often means several animations touch the <b>same</b> property — in the example above, the parallax, the tilt, and the hover scale all animate <span class="ic">transform</span>.</p>
+      <p class="body"><span class="ic">composite</span> decides how an animation's value for a property combines with the value already underneath it — the value contributed by other animations on the element, or the element's own static style. It is available on every effect, time and scrub alike, and Interact writes it through to the CSS <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/animation-composition">animation-composition</a> property on the target element, so the browser does the blending natively.</p>
+
+      <h3>Accepted values</h3>
+      <div class="ptable">
+        <table>
+          <thead><tr><th class="p-name">Value</th><th class="p-desc">What it does</th></tr></thead>
+          <tbody>
+            <tr><td class="p-name"><code class="t">'replace'</code> <i>(default)</i></td><td class="p-desc" data-label="What it does">The animation fully replaces the underlying value of the property. Only one contribution is visible at a time.</td></tr>
+            <tr><td class="p-name"><code class="t">'add'</code></td><td class="p-desc" data-label="What it does">The animation's functions are appended after the ones already there — an underlying <span class="ic">translateY(…)</span> plus an added <span class="ic">rotate(…)</span> and <span class="ic">scale(…)</span> all apply.</td></tr>
+            <tr><td class="p-name"><code class="t">'accumulate'</code></td><td class="p-desc" data-label="What it does">Arguments of matching functions are merged (<span class="ic">translateX(10px)</span> + <span class="ic">translateX(20px)</span> → <span class="ic">translateX(30px)</span>); non-matching functions concatenate as with <span class="ic">'add'</span>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="body">Blending is only meaningful for properties whose values are lists the browser can combine — in practice <span class="ic">transform</span> and <span class="ic">filter</span>. For a scalar property such as <span class="ic">opacity</span> or <span class="ic">color</span>, <span class="ic">'add'</span> and <span class="ic">'accumulate'</span> have nothing to concatenate, so treat those as <span class="ic">'replace'</span> territory.</p>
+
+      <!-- ═══ When you need it ═══ -->
+      <h2 id="need">When you need it</h2>
+      <p class="body">Set <span class="ic">composite</span> whenever two contributions to the same property must both be visible:</p>
+      <ul class="prose-list">
+        <li><b>Several interactions on one element animating the same property.</b> The parallax, tilt, and hover animations above all write <span class="ic">transform</span>; the tilt and hover effects use <span class="ic">composite: 'add'</span> so they layer onto the parallax rather than clobbering it. Pick one animation to be the base layer and leave it at the default <span class="ic">'replace'</span>.</li>
+        <li><b>Splitting one motion across two axes.</b> A common <span class="ic">pointerMove</span> pattern is two interactions on the same source and target, one per axis. The second effect needs <span class="ic">'add'</span> or <span class="ic">'accumulate'</span> so both axes apply.</li>
+        <li><b>Animating on top of a static transform.</b> If the element already carries a <span class="ic">transform</span> in its stylesheet, a <span class="ic">'replace'</span> animation discards it for the animation's duration; <span class="ic">'add'</span> keeps it as the base.</li>
+      </ul>
+      <p class="body">If every animation on the element touches a different property, you can leave <span class="ic">composite</span> alone — the default is already correct.</p>
+      <p class="note-line"><b>Note:</b> "The same element" means a matching <span class="ic">ElementIdentifier</span>. Interactions whose effects resolve to the same identifier stack on the same element; effects that resolve to different identifiers animate different elements and never interact. See <a href="source-target.html">source and target resolving</a>.</p>
+
+      <!-- footer nav -->
+      <div class="footer-nav">
+        <div class="seealso">
+          <a href="effects-array.html">↗ Effects array and cascading logic</a>
+          <a href="source-target.html">↗ Source and target resolving</a>
+          <a href="pointermove.html">↗ pointerMove</a>
+          <a href="viewprogress.html">↗ Scroll-driven animations</a>
+          <a href="click-hover.html">↗ Click and hover</a>
+        </div>
+        <nav class="chapter-nav">
+          <a class="chnav prev" href="effects-array.html"><span class="arw">←</span> Previous chapter</a>
+          <a class="chnav next" href="understanding-conditions.html">Next chapter <span class="arw">→</span></a>
+        </nav>
+      </div>
+
+      <footer class="pg">@wix/interact · Multi-interaction compositions</footer>
+    </div><!-- /.wrap -->
+  </div><!-- /.doc-shell -->
+
+  <!-- shared chapter behavior: code tabs + sub-nav sliding indicators -->
+  <script src="../design-system/docs/docs-chapter.js?v=54"></script>
+
+  <!-- left navigation menu. Hrefs are pointed at the current version of each chapter by
+       docs-v2-canonical.js, loaded in <head>. -->
+  <!-- deterministic touch scrolling for nested scrollers (the nav card, and every
+       example iframe). Must load BEFORE docs-nav-v2.js and docs-example-controls.js,
+       which are its two consumers. -->
+  <script src="../design-system/docs/docs-touch-scroll.js?v=54"></script>
+  <script src="../design-system/docs/docs-nav-v2.js?v=54"></script>
+  <script>
+    mountDocsNavV2(document.getElementById('docsNav'), {
+      activeSection: 'interactions',
+      activeChapter: 'multi-interaction'
+    });
+  </script>
+
+  <!-- host chrome for visual-examples/ iframes (Full screen · Code · Replay).
+       Harmless on a page with no example yet — it early-returns. -->
+  <script src="../design-system/docs/docs-example-controls.js?v=54"></script>
+</body>
+</html>
