@@ -31,7 +31,7 @@ they are written to be read one at a time, not all at once.
 |---|---|
 | [assets/vx-verify.mjs](assets/vx-verify.mjs) | Every check. `node vx-verify.mjs <file.html>` |
 | [assets/vx-refmask.mjs](assets/vx-refmask.mjs) | Building a paint baseline from Figma renders, once per design |
-| [assets/vx-headers.mjs](assets/vx-headers.mjs) | **After touching any chapter header.** Static, no browser: proves every header is one of the two shared variations and carries no geometry of its own. Run from the repo root. |
+| [assets/vx-headers.mjs](assets/vx-headers.mjs) | **After touching any chapter header.** Static, no browser: proves every header is one of the two shared variations and carries no geometry of its own. Run `yarn test:docs` from the repo root. |
 
 **Two source-of-truth inputs, and they are separate: the brief says what an example must
 teach; the 493×493 frames say what it looks like.** Neither substitutes for the other, and an

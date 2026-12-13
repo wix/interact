@@ -28,7 +28,7 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-const ROOT = process.cwd();
+const ROOT = join(process.cwd(), 'dist');
 const CHAPTER_DIRS = ['chapters', 'chapters-v2'].filter(d => existsSync(join(ROOT, d)));
 const SHARED_CSS = 'design-system/docs/docs-chapter.css';
 const SHARED_JS  = 'design-system/docs/docs-chapter-header.js';
@@ -162,7 +162,7 @@ for (const dir of CHAPTER_DIRS) {
 }
 
 /* ── report ────────────────────────────────────────────────────────────────────────────────── */
-if (!headerPages) { console.error('vx-headers: no header pages found — run me from apps/docs'); process.exit(1); }
+if (!headerPages) { console.error('vx-headers: no header pages found — build the docs first and run me from apps/docs'); process.exit(1); }
 if (fail.length) {
   console.error(`\nvx-headers: ${fail.length} violation${fail.length > 1 ? 's' : ''} ` +
                 `across ${headerPages} header pages\n`);

@@ -35,14 +35,11 @@
   </div>
 
   <!-- the navigation mounts here (renders the mobile bar + menu at ≤900px) -->
-  <div id="docsNav"></div>
+  <div id="docsNav"><%- sidebar %></div>
 
   <script src="docs-nav-v2.js?v=56"></script>
   <script>
-    mountDocsNavV2(document.getElementById('docsNav'), {
-      activeSection: 'triggers',
-      activeChapter: 'click-hover'
-    });
+    mountDocsNavV2(document.getElementById('docsNav'));
     /* open the menu on load so the component's floating-card state is what you see */
     requestAnimationFrame(function () {
       var t = document.querySelector('.dnm-toggle');

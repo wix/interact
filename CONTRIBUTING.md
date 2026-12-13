@@ -75,7 +75,7 @@ yarn format
 # Start the demo app (hot-reload)
 yarn dev:demo
 
-# Serve the documentation site (static, reload to see edits)
+# Build and serve the documentation (reload to see edits)
 yarn dev:docs
 ```
 
@@ -96,7 +96,7 @@ yarn workspace @wix/interact-demo dev
 | ------------------------ | ------------------------------------------ |
 | `packages/interact/src/` | Core interaction library (`@wix/interact`) |
 | `packages/motion/src/`   | Motion/animation toolkit (`@wix/motion`)   |
-| `apps/docs/`             | Documentation site (static HTML, no build) |
+| `apps/docs/`             | Documentation site (Markdown and EJS)      |
 | `apps/demo/src/`         | Demo app (`@wix/interact-demo`)            |
 | `packages/*/test/`       | Test suites (Vitest)                       |
 | `packages/*/docs/`       | Package-specific markdown documentation    |
@@ -211,7 +211,7 @@ chore: upgrade Vite to v7.2
 ### Where Docs Live
 
 - **Package docs:** `packages/interact/docs/` and `packages/motion/docs/`
-- **Docs site:** `apps/docs/` — chapters in `chapters-v2/`, live examples in `visual-examples/`. See `apps/docs/README.md`
+- **Docs site:** `apps/docs/` — chapters in `content/`, hierarchy in `navigation.yaml`, live examples in `visual-examples/`. See `apps/docs/README.md`
 
 ### Adding Examples
 
@@ -222,10 +222,11 @@ Good examples for an animation library:
 - Include comments explaining key parts
 - Consider providing a live demo link (CodeSandbox, JSBin)
 
-To preview documentation changes:
+To preview and check documentation changes:
 
 ```bash
 yarn dev:docs
+yarn test:docs
 ```
 
 ---

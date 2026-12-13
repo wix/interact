@@ -6,47 +6,30 @@ Warmer, darker surfaces; a rationed gold accent; Inter + JetBrains Mono, plus Ge
 over a visual example.
 
 - **Tokens (source of truth):** [`docs-tokens.css`](./docs-tokens.css)
-- **Visual guide:** [`docs-styleguide.html`](./docs-styleguide.html) — loads the real stylesheets and
-  renders the real components, so it cannot drift from them. Serve it over `http://`, not `file://`
-  (§9's Code panel fetches source).
-- **Live pages:** [`../../chapters-v2/`](../../chapters-v2/) — 28 chapters, all on this system.
-
-> **`chapters-v2/` is the documentation. There is no other version.**
-> The designer, 19 Aug 2026: *"i dont want anything to link to v1. make sure nothing does. i dont want users
-> to get there by accident."* — so the previous version, `chapters/`, **was deleted**: all 30 pages.
-> A v1 URL is a plain server 404, which is the only guarantee that does not depend on a script.
->
-> [`docs-v2-canonical.js`](./docs-v2-canonical.js) keeps it that way from the other side: the sidebar
-> **cannot emit a `chapters/` href** — a chapter with no v2 page is dropped from the nav table rather
-> than linked into an old version — and any page served from a `chapters/` path redirects before it
-> paints. That makes *unreachable* the default: adding a chapter to the nav table before writing its
-> v2 page produces an absent nav row, not a stale page. Adding a chapter is one entry in that file's
-> `MIGRATED` array; nothing else in the tree may carry a copy of that list.
->
-> **To read an old chapter, read it out of git — `git show b7e4e3f:chapters/<id>.html` — and do not
-> restore it into the tree.** `git checkout b7e4e3f -- chapters/` is a trap: that commit predates the
-> router, the v1 pages only ever carried its `<script>` tag as an uncommitted edit, so a restored
-> page has no redirect in it and renders the old content.
+- **Visual guide** at [the local preview](http://localhost:4173/design-system/docs/docs-styleguide.html) after `yarn dev:docs`.
+- **Chapters** in [content/](../../content/), ordered by [navigation.yaml](../../navigation.yaml).
+  The build generates `dist/chapters-v2/`. See the [authoring guide](../../README.md).
 
 ---
 
-## Page assets, and the order they load in
+## Page assets
 
-Every chapter page in **both** folders loads the same set. The order matters — v2 additions override
-base chapter styles, and the canonical-version script has to run before the nav publishes its table.
+[The chapter template](../../templates/chapter.ejs) loads the shared styles and scripts in order.
+The navigation template generates both menus from the same hierarchy.
 
-| # | Asset | Job |
-|---|---|---|
-| — | Google Fonts: **Geist 400/700** + Inter + JetBrains Mono | three families (see Typography) |
-| 1 | `docs-v2-canonical.js` | **first script in `<head>`** — redirects a stale page, repoints the sidebar |
-| 2 | `docs-tokens.css` | custom properties |
-| 3 | `docs-nav-v2.css` | icon rail + chapter panel + mobile nav |
-| 4 | `docs-chapter.css` | layout grid, prose type, and every shared prose component |
-| 5 | `docs-chapter-v2.css` | additive components for the rewrite (`.ptable`, `p.result`, callout policy, `.ph-slot`) |
-| 6 | `docs-nav-v2.js` + inline `mountDocsNavV2(...)` | mounts the nav |
-| 7 | `docs-chapter.js` | language tabs + the sliding sub-nav / code-tab indicators |
-| 8 | `docs-example-controls.js` | injects Full screen · Code · Replay onto `visual-examples/` iframes |
-| 9 | `docs-chapter-header.js` | **only on the 6 pages with a morph header** (see Chapter headers) |
+| Asset | Job |
+|---|---|
+| Google Fonts | Geist, Inter and JetBrains Mono |
+| `docs-tokens.css` | custom properties |
+| `docs-nav-v2.css` | icon rail, chapter panel and mobile nav |
+| `docs-chapter.css` | layout, typography and code palette |
+| `docs-chapter-v2.css` | tables, result paragraphs and callouts |
+| `docs-highlights.js` | CSS Custom Highlight ranges |
+| `docs-chapter.js` | language tabs and sliding indicators |
+| `docs-touch-scroll.js` | touch scrolling in menus and examples |
+| `docs-nav-v2.js` | sidebar and mobile interactions |
+| `docs-example-controls.js` | Full screen, Code and Replay controls |
+| `docs-chapter-header.js` | shrinking headers only |
 
 A page supplies content markup and nothing else. There is no page-level layout CSS, no page-level
 header CSS and no page-level scroll handler — if you are about to write one, the thing you want is
@@ -146,9 +129,9 @@ Weights: `h1` **500**, `h2`/`h3` **600**, `.lead`/`p.body`/`td`/`.note p` **400*
 ### Code typography
 
 `pre`: **JetBrains Mono 400, 14.4px, line-height 1.875, letter-spacing -2%**, base `#cdd6f4`.
-Syntax palette = **Catppuccin Mocha**, matching the material-darker editor in the Code panel:
-`.hl-k` keyword/property `#cba6f7` · `.hl-s` string `#a6e3a1` · `.hl-c` comment `#6c7086` (italic) ·
-`.hl-t` type/class `#89dceb` · `.hl-n` number `#fab387`.
+The Catppuccin Mocha palette uses `::highlight(syntax-keyword)` for properties and keywords,
+`syntax-string` for strings, `syntax-comment` for comments, `syntax-type` for types and tags,
+and `syntax-number` for numbers.
 
 ### Radius
 
@@ -274,7 +257,7 @@ pinned by **id**, never positionally, so a later content edit cannot silently mo
 | **Page-colour scrim** | The band sits on solid `--doc-bg`; `.subnav::after` adds a 32px fade tail *below* the bar. Content scrolling up dissolves through the tail before reaching the solid bar, and the tail stays inside the 64px content offset so at-rest content is never dimmed. |
 | **Sliding tab indicator** *(shared)* | One absolutely-positioned fill behind the tabs inside an inner **track**. The active tab's colour changes; the fill slides via `transform: translateX()` + width/height on `--doc-ease-spring` (~0.44s) so it glides **and stretches**. The track has `overflow: hidden` + the tab radius, so the spring overshoot is **clipped at the edges** and never crosses the bar's idle margin. `.init` guard = no slide on first placement; repositions on resize; reduced motion collapses it to a fade. Used by the sub-nav (`.pill-track` / `.pill-indicator`, `--doc-surface-raised` fill) and the code tabs (`.codetabs-track` / `.codetab-indicator`, solid `--doc-gold`, active text `#111`). |
 | **Code block — tabbed** *(Figma "Frame 618")* | One warm gold-tinted panel (`--doc-code-surface`, `1px --doc-border`, `--doc-r-card`). Tabs float top-right as a segmented control on a `rgba(17,17,17,.45)` track. Body transparent. |
-| **Code block — solo** | `.code-solo` — single `--doc-code-surface` card, **no border**, `--doc-r-card`. Highlight classes `.hl-k/.hl-s/.hl-c/.hl-t/.hl-n`. |
+| **Code block — solo** | `.code-solo` — single `--doc-code-surface` card, **no border**, `--doc-r-card`. CSS custom highlights colour the text. |
 | **Reference table** | Bare `<table>`. Rows separated by `--doc-border`; first-column identifier is an `a.trig` link — on hover/focus a gold [Iconoir](https://iconoir.com) link glyph slides in from its left and the name underlines. |
 | **Parameter table** | `.ptable` wraps a `<table>` in its own `overflow-x` scroller (thin styled thumb) for Name/Type/Default/Description. `td.p-default` gets a muted mono treatment; below the breakpoints each row restacks as labelled lines from the `data-label` the chapter supplies. **55 in the current documentation.** |
 | **Callout** | **ONE card; the heading is the only difference.** `.note-wrap > .note` — `--doc-surface`, `1px --doc-hairline`, `--doc-r-card`, `--doc-space-8` padding, full column width, the design system's hexagon-alert glyph in white, mono label. `.note--tip` / `--warning` / `--critical` stay in the markup as semantic markers and are **intentionally inert**: no tint, no coloured edge, no per-type glyph. **Policy:** only Warning and Critical are cards — Note and Tip stay inline as `p.note-line`. The rewrite carries 101 callouts; the card is the interruption, so it has to stay rare. |
@@ -287,14 +270,14 @@ pinned by **id**, never positionally, so a later content edit cannot silently mo
 | **Placeholder slot** | `.ph-slot` inside a normal `.tg-preview` — a briefed-but-unbuilt example, square from the start, so dropping the real iframe in is a one-line change. |
 | **Worked example block** | `.example-block` — a self-contained 2-column row (`.example-media` cols 1–4 + `.example-code` cols 5–11) so a demo aligns with its own code regardless of surrounding prose. Intro and `p.result` paragraphs stay outside it. |
 | **See-also + footer nav** | `.footer-nav` at full 12-column width with a top rule: `.seealso` gold `↗` links left, `.chapter-nav` Prev + Next pills right (`1.5px --doc-border`, `--doc-r-round`). Both states driven by the single `.has-prev` class — without it Previous greys to `opacity .35` and stops taking pointer events. |
-| **Navigation menu** | Always-visible **icon rail** (`--doc-nav-rail-bg`, 101px) of top-level sections, each a `--doc-r-tab` chip with an Iconoir line glyph + 12px label; active/hovered goes `--doc-gold`, marked by a sliding rail indicator. The **chapter panel** (`--doc-nav-panel-bg`, ~260px, full height) is a hover-revealed **overlay** — `position: absolute`, floats over content without pushing layout, stays open while the pointer is over the rail *or* the panel, closes ~180ms after leaving. Data = the `SECTIONS` array in `docs-nav-v2.js`; mount with `mountDocsNavV2(el, { activeSection, activeChapter })`. **Which version each href points at is rewritten by `docs-v2-canonical.js`, not decided here.** Hidden ≤900px. |
-| **Mobile navigation** *(≤900px)* | Replaces the rail **and** the pill sub-nav. A fixed top bar (`--doc-mnav-h` 56px) is one button: menu glyph + current chapter name (ellipsised) + chevron. Tapping opens a **floating menu card** — inset on all sides, not full-screen — with the same panel background, border, radius and staggered spring reveal as the desktop panel, listing every section and all its chapters. Chapter names are a **read-only overview, intentionally not links** (product decision). Dismiss via the button, the backdrop, or `Esc`; scroll locks with `html.dnm-lock`. `body` reserves `--doc-mnav-h` of top padding. |
+| **Navigation menu** | Always-visible **icon rail** (`--doc-nav-rail-bg`, 101px) of top-level sections, each a `--doc-r-tab` chip with an Iconoir line glyph + 12px label; active/hovered goes `--doc-gold`, marked by a sliding rail indicator. The **chapter panel** (`--doc-nav-panel-bg`, ~260px, full height) is a hover-revealed **overlay** — `position: absolute`, floats over content without pushing layout, stays open while the pointer is over the rail *or* the panel, closes ~180ms after leaving. The sidebar template reads `navigation.yaml`. Hidden ≤900px. |
+| **Mobile navigation** *(≤900px)* | Replaces the rail **and** the pill sub-nav. A fixed top bar (`--doc-mnav-h` 56px) is one button: menu glyph + current chapter name (ellipsised) + chevron. Tapping opens a **floating menu card** — inset on all sides, not full-screen — with the same panel background, border, radius and staggered spring reveal as the desktop panel, listing every section and all its chapters. Each chapter name links to the generated page. Dismiss via the button, the backdrop, or `Esc`; scroll locks with `html.dnm-lock`. `body` reserves `--doc-mnav-h` of top padding. |
 
 ---
 
 ## How to use
 
-1. Copy the `<head>` from any page in `chapters-v2/` — that is the canonical asset set and order.
+1. Add a Markdown file and list its slug in `navigation.yaml`. The page template loads the shared assets.
 2. Default every surface and text colour to a `--doc-*` token. Never restate a token's value.
 3. A header is variation **A** or **B**. Write no header CSS and no scroll handler.
 4. Every visual goes in a `.tg-preview` iframe onto `visual-examples/`. Never draw the controls.

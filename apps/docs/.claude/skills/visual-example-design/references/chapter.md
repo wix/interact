@@ -105,7 +105,9 @@ message is an enhancement, never a dependency), and the chapter **always** verif
 
 ## Embedding
 
-The example is an iframe in the chapter page, and its container carries the frame's shape:
+Write the demo link in the chapter Markdown. See [the authoring guide](../../../../README.md#live-demos).
+The shared template emits the iframe, controls hook and cache version. The HTML below
+describes generated output.
 
 ```html
 <div class="tg-preview" id="clickHexPreview" style="aspect-ratio: 1/1">
@@ -269,14 +271,9 @@ the way back up.
 `click example/` folder has a space in its name, which has to be `%20`-escaped in every
 `src` that reaches it — do not add more folders like it.
 
-**Every example iframe carries the page's `?v=`.** `src="../visual-examples/foo.html?v=35"`, the same
-generation as the page's CSS and JS. The dev server sends `Last-Modified` and **no `Cache-Control`**,
-so the browser applies heuristic freshness and an iframe can go on showing a cached copy without
-revalidating — a page reload does not reliably refetch it. Until 18 Aug 2026 the examples were the one
-asset class with no cache generation at all, and the symptom is brutal to debug from the outside: the
-edit is on disk, the edit is in the server's response, and the browser shows the old drawing. The designer hit
-it as *"i dont see the changes for some reason. it looks the same to me."* `vx-headers.mjs` now fails
-on an unversioned or mismatched example iframe.
+**Every example iframe carries the page's `?v=`.** The build adds the same version to
+the page's CSS, scripts and demos. Keep query strings out of Markdown demo links.
+`yarn test:docs` checks for unversioned or mismatched example iframes.
 
 Adding the query is safe for the host chrome, which was checked rather than assumed: the injector
 gates on `src.indexOf('visual-examples/')` against the raw attribute, so the substring still matches,

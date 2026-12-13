@@ -1,0 +1,18 @@
+<div class="ptable"<% if (release) { %> id="chRelease"<% } %>>
+  <table>
+    <thead><tr>
+      <% for (const column of columns) { %>
+        <th<% if (column.role) { %> class="p-<%= column.role %>"<% } %>><%- column.html %></th>
+      <% } %>
+    </tr></thead>
+    <tbody>
+      <% for (const row of rows) { %>
+        <tr>
+          <% row.forEach((cell, i) => { const column = columns[i]; %>
+            <td<% if (column.role) { %> class="p-<%= column.role %>"<% } %> data-label="<%= column.label %>"><%- cell %></td>
+          <% }) %>
+        </tr>
+      <% } %>
+    </tbody>
+  </table>
+</div>

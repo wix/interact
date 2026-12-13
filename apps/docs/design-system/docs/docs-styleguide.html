@@ -12,7 +12,7 @@
        every component inline — its own .note, its own .codeblock, its own type scale — so it was a
        COPY of the design system rather than a view of it, and it drifted the moment either side
        changed. By the time it was replaced it showed a gold-tinted NOTE card (neutral since
-       16 Aug 2026), a syntax palette with entirely different colours from the real .hl-* rules
+       16 Aug 2026), a syntax palette with entirely different colours from the real ::highlight() rules
        (#468750 where the site paints #a6e3a1), a 21:9 hero with a gold-diamond motif that no
        chapter has drawn since the examples moved into visual-examples/, and a left-rail rings demo
        whose CSS had already been deleted.
@@ -455,45 +455,14 @@
       fill never crosses the bar's idle margin. Active tab text goes dark over the gold. Click
       through them:</p>
     <div class="sg-demo">
-      <div class="codeblock" id="sgCb" style="margin:0">
-        <div class="codetabs"><div class="codetabs-track"><button class="codetab active" data-lang="web">Web</button><button class="codetab" data-lang="react">React</button><button class="codetab" data-lang="js">Vanilla JS</button></div></div>
-        <div class="codebody">
-<pre data-lang="web">&lt;<span class="hl-t">interact-element</span> <span class="hl-k">data-interact-key</span>=<span class="hl-s">"hero"</span>&gt;
-  &lt;div class=<span class="hl-s">"card"</span>&gt;…&lt;/div&gt;
-&lt;/<span class="hl-t">interact-element</span>&gt;</pre>
-<pre data-lang="react" hidden>&lt;<span class="hl-t">Interaction</span> <span class="hl-k">interactKey</span>=<span class="hl-s">"hero"</span>&gt;
-  &lt;div className=<span class="hl-s">"card"</span>&gt;…&lt;/div&gt;
-&lt;/<span class="hl-t">Interaction</span>&gt;</pre>
-<pre data-lang="js" hidden><span class="hl-k">import</span> { <span class="hl-t">Interact</span> } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact'</span>;
-<span class="hl-t">Interact</span>.create(config);   <span class="hl-c">// binds every key in the config</span></pre>
-        </div>
-      </div>
+      <%- tabbed %>
     </div>
-
     <h3 class="sg-sub">Solo <span class="sg-note">— .code-solo · no border, for a single snippet</span></h3>
     <div class="sg-demo">
-      <div class="code-solo" style="margin:0">
-<pre>{
-  <span class="hl-k">key</span>: <span class="hl-s">'my-element'</span>,
-  <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>,
-  <span class="hl-k">effects</span>: [{ <span class="hl-k">effectId</span>: <span class="hl-s">'fade-in'</span> }],   <span class="hl-c">// one trigger, many effects</span>
-  <span class="hl-k">duration</span>: <span class="hl-n">1200</span>,
-}</pre>
-      </div>
+      <%- solo %>
     </div>
-
-    <h3 class="sg-sub">Syntax palette <span class="sg-note">— Catppuccin Mocha, matching the Code panel's editor theme</span></h3>
-    <div class="sg-demo">
-      <div class="sg-cap">painted by the real <b>.hl-*</b> rules in docs-chapter.css</div>
-      <div class="code-solo" style="margin:0">
-<pre><span class="hl-k">.hl-k</span>  keyword / property   mauve   #cba6f7
-<span class="hl-s">.hl-s</span>  string               green   #a6e3a1
-<span class="hl-t">.hl-t</span>  type / class         sky     #89dceb
-<span class="hl-n">.hl-n</span>  number               peach   #fab387
-<span class="hl-c">.hl-c</span>  comment (italic)     overlay #6c7086
-base text                    #cdd6f4</pre>
-      </div>
-    </div>
+    <p class="sg-p">These samples use the chapter template and the Catppuccin Mocha
+      <code>::highlight()</code> palette in docs-chapter.css.</p>
   </section>
 
   <!-- ═══ 8. TABLES ══════════════════════════════════════════════════════════════════════ -->
@@ -672,16 +641,9 @@ base text                    #cdd6f4</pre>
       active or hovered chip goes gold, marked by a sliding rail indicator. The <b>chapter panel</b>
       (260px, <code>--doc-nav-panel-bg</code>) is a hover-revealed overlay — it floats over the
       content and does not push layout, stays open while the pointer is over the rail or the panel,
-      and closes ~180ms after leaving. Chapter data lives in the <code>SECTIONS</code> array in
-      <span class="sg-mono">docs-nav-v2.js</span>; mount with
-      <code>mountDocsNavV2(el, { activeSection, activeChapter })</code>.</p>
-    <p class="sg-p"><b>Which version each link points at is not decided here.</b>
-      <span class="sg-mono">docs-v2-canonical.js</span> rewrites the table at the moment
-      docs-nav-v2.js publishes it, so every sidebar in both folders points at the current version of
-      each chapter. Migrating a chapter is one entry in that file's <code>MIGRATED</code> array — no
-      page needs editing, and nothing else in the tree may carry a copy of that list.</p>
+      and closes ~180ms after leaving. Chapter order comes from <code>navigation.yaml</code>. The build renders desktop and mobile links through <code>templates/sidebar.ejs</code>.</p>
     <div class="sg-demo sg-navbox">
-      <aside class="doc-sidebar"><div id="sgNav"></div></aside>
+      <aside class="doc-sidebar"><div id="sgNav"><%- sidebar %></div></aside>
     </div>
     <p class="sg-cap">Hover a rail icon to reveal that section's chapters. This is the exact component every chapter page mounts.</p>
 
@@ -730,7 +692,7 @@ base text                    #cdd6f4</pre>
 
   /* code tabs — switch the visible <pre> as well */
   (function () {
-    var cb = document.getElementById('sgCb');
+    var cb = document.querySelector('.sg-demo .codeblock');
     var s = slide(cb, '.codetabs-track', '.codetab', 'codetab-indicator');
     if (!s) return;
     s.items.forEach(function (t) {
@@ -814,9 +776,10 @@ base text                    #cdd6f4</pre>
 </script>
 
 <!-- the real navigation menu -->
+<script src="docs-highlights.js?v=56"></script>
 <script src="docs-nav-v2.js?v=56"></script>
 <script>
-  mountDocsNavV2(document.getElementById('sgNav'), { activeSection: 'triggers', activeChapter: 'click-hover' });
+  mountDocsNavV2(document.getElementById('sgNav'));
 </script>
 <!-- the real example-control injector: finds the .tg-preview in §9 and draws the cluster + modal.
      Loaded last, after the preview it enhances, exactly as a chapter loads it. -->

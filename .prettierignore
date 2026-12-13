@@ -10,5 +10,9 @@ index.html
 .yarnrc.yml
 # auto-generated interact website styles
 /apps/website/assets/css/critical-interact-*.css
-# hand-authored static docs site, whitespace-sensitive
-/apps/docs/
+# Preserve whitespace in chapter examples, demos and the existing design system
+/apps/docs/content/
+/apps/docs/design-system/
+/apps/docs/visual-examples/
+/apps/docs/.claude/
+/apps/docs/README.md

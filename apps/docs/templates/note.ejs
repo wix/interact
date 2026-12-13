@@ -1,0 +1,10 @@
+<% if (kind === 'NOTE' || kind === 'RESULT') { %>
+  <p class="<%= kind === 'NOTE' ? 'note-line' : 'result' %>"><%- body %></p>
+<% } else { %>
+  <div class="note-wrap">
+    <div class="note note--<%= kind.toLowerCase() %>">
+      <div class="note-head"><%- icon('note') %><span class="lbl"><%= kind %></span></div>
+      <p><%- body %></p>
+    </div>
+  </div>
+<% } %>
