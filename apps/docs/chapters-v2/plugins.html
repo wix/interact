@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- version routing: chapters-v2/ is the current documentation. This must be the first
+       script on the page — it redirects a stale chapters/ page to its v2 twin and points
+       the sidebar at the current version of every chapter. -->
+  <script src="../design-system/docs/docs-v2-canonical.js?v=56"></script>
+  <title>Plugins — @wix/interact docs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
+  <!-- shared design system: tokens → nav → chapter styles → v2 additions (order matters) -->
+  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=56" />
+  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=56" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=56" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=56" />
+</head>
+<body>
+
+  <div class="doc-shell">
+    <aside class="doc-sidebar"><div id="docsNav"></div></aside>
+
+    <div class="wrap has-prev">
+      <!-- chapter sub-nav -->
+      <div class="subnav">
+        <a class="nav-prev" href="custom-effects.html"><span class="arw">←</span> Previous chapter</a>
+        <div class="pillbar">
+          <div class="pill-track">
+            <a class="pill active" href="#overview">Overview</a>
+            <a class="pill" href="#how">How it works</a>
+            <a class="pill" href="#register">Registering</a>
+            <a class="pill" href="#field">$ fields</a>
+            <a class="pill" href="#defer">Deferring</a>
+            <a class="pill" href="#css">Pre-generated CSS</a>
+            <a class="pill" href="#example">Example</a>
+          </div>
+        </div>
+        <a class="pill-next" href="what-is-an-interaction.html">Next chapter <span class="arw">→</span></a>
+      </div>
+
+      <!-- BRAND-NEW CHAPTER. It exists in the rewritten doc only — there is no chapters/plugins.html,
+           so this page is the whole chapter rather than a v2 of something. It is registered in
+           design-system/docs/docs-nav-v2.js (the Effects section) and in the MIGRATED list in
+           docs-v2-canonical.js, which is what points every sidebar at it from both folders.
+           No visual example: nothing is designed for it, and the brief has no entry for it. -->
+
+      <!-- title -->
+      <div id="overview" class="breadcrumb">Effects <span>›</span> <b>Plugins</b></div>
+      <h1>Plugins</h1>
+
+      <p class="lead">A plugin is external code that Interact hands a piece of your configuration to. Reach for one when an effect needs DOM that does not exist yet — splitting a headline into per-character spans, wrapping content in an overlay, mounting a canvas — or when the behavior you need falls outside what triggers and effects can express. Where <a href="custom-effects.html">customEffect</a> is the escape hatch <i>inside</i> an animation, a plugin is the escape hatch <i>around</i> it: it runs before the animations are wired up, so it can change the elements they will target.</p>
+      <p class="body">Interact is a generic bridge here. It knows a plugin only by the name it was registered under, and it never inspects what the plugin does or what its configuration contains. <span class="ic">@wix/interact</span> ships no plugins and depends on no plugin package, and a plugin package (such as <a href="https://github.com/wix/interact/tree/master/packages/splittext">@wix/splittext</a>) needs no dependency on <span class="ic">@wix/interact</span>.</p>
+
+      <!-- ═══ How it works ═══ -->
+      <h2 id="how">How it works</h2>
+      <ol class="prose-list">
+        <li>Register a callback under a name with <span class="ic">Interact.use()</span>.</li>
+        <li>Add a <span class="ic">$&lt;name&gt;</span> field to an interaction or an effect in the config.</li>
+        <li>When the keyed element connects, Interact calls the plugin with that field's value and a context describing where the field was found.</li>
+        <li>If the plugin returns a function, Interact keeps it and runs it as cleanup on teardown. A plugin may also return a promise of one — see <a href="#async">Async plugins</a>.</li>
+      </ol>
+      <p class="body">A <span class="ic">$</span> field naming a plugin that was never registered is ignored — no warning, no error.</p>
+
+      <!-- ═══ Registering ═══ -->
+      <h2 id="register">Registering a plugin</h2>
+      <p class="body">Register plugins before <span class="ic">Interact.create()</span>. Elements can connect as soon as the configuration is created, and only the plugins present in the registry at that moment run.</p>
+      <div class="code-solo">
+<pre><span class="hl-k">import</span> { Interact } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact'</span>;
+
+Interact.<span class="hl-k">use</span>(<span class="hl-s">'myPlugin'</span>, (value, context) =&gt; {
+  <span class="hl-c">// `value` is whatever the config put in the `$myPlugin` field</span>
+  <span class="hl-c">// `context` describes where it was found</span>
+  <span class="hl-c">// return an optional cleanup function, or a promise of one</span>
+});</pre>
+      </div>
+      <div class="ptable">
+        <table>
+          <thead><tr><th class="p-name">Member</th><th class="p-desc">Description</th></tr></thead>
+          <tbody>
+            <tr><td class="p-name"><code class="t">Interact.use(name,&nbsp;plugin,&nbsp;options?)</code></td><td class="p-desc" data-label="Description">Registers <span class="ic">plugin</span> under <span class="ic">name</span>. Registering the same name again replaces the previous plugin. <span class="ic">options.defer</span> names what the plugin waits for — see <a href="#defer">Deferring plugins</a>.</td></tr>
+            <tr><td class="p-name"><code class="t">Interact.ready(name,&nbsp;key?)</code></td><td class="p-desc" data-label="Description">Releases a <span class="ic">defer</span> name — for every element, or only for the element keyed <span class="ic">key</span> — and applies everything that was deferred on it.</td></tr>
+            <tr><td class="p-name"><code class="t">Interact.getPlugin(name)</code></td><td class="p-desc" data-label="Description">Returns the plugin registered under <span class="ic">name</span>, or <span class="ic">undefined</span>.</td></tr>
+            <tr><td class="p-name"><code class="t">Interact.getPluginsNames()</code></td><td class="p-desc" data-label="Description">Returns a <span class="ic">Set</span> of every registered plugin name.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="body">The registry is static and shared: the same members exist on the <span class="ic">Interact</span> class exported from <span class="ic">@wix/interact</span>, <span class="ic">@wix/interact/web</span>, and <span class="ic">@wix/interact/react</span>, and a plugin registered through one entry point is visible to all of them.</p>
+
+      <!-- ═══ The $<name> field ═══ -->
+      <h2 id="field">The $&lt;name&gt; field</h2>
+      <p class="body">Plugin configuration lives in fields whose names start with <span class="ic">$</span>. The rest of the field name is the registered plugin name, so <span class="ic">$splitText</span> routes to the plugin registered as <span class="ic">splitText</span>. JavaScript and TypeScript allow the unquoted key <span class="ic">$splitText</span>. JSON requires double quotes around every key, including <span class="ic">"$splitText"</span>.</p>
+      <p class="body">The value is opaque. Interact passes it through untouched, so it can be any shape the plugin understands.</p>
+      <p class="body">A <span class="ic">$</span> field is valid on an <b>interaction</b> and on an <b>effect</b>, and its placement decides which element the plugin acts on:</p>
+      <div class="ptable">
+        <table>
+          <thead><tr><th class="p-name">Placement</th><th>context.root</th><th>context.key</th><th class="p-default">context.scope</th></tr></thead>
+          <tbody>
+            <tr><td class="p-name">On an interaction</td><td data-label="context.root">The interaction's keyed element.</td><td data-label="context.key">The interaction's key.</td><td class="p-default" data-label="context.scope"><code class="t">'interaction'</code></td></tr>
+            <tr><td class="p-name">On an effect</td><td data-label="context.root">The effect's target keyed element.</td><td data-label="context.key">The effect's key, or the interaction's key when the effect has none.</td><td class="p-default" data-label="context.scope"><code class="t">'effect'</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="code-solo">
+<pre><span class="hl-c">// inside interactions[]</span>
+{
+  <span class="hl-k">key</span>: <span class="hl-s">'hero'</span>,
+  <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>,
+  <span class="hl-k">$myPlugin</span>: { any: <span class="hl-s">'value'</span> },
+  <span class="hl-k">effects</span>: [{
+    <span class="hl-k">duration</span>: <span class="hl-n">400</span>,
+    <span class="hl-k">fill</span>: <span class="hl-s">'backwards'</span>,
+    <span class="hl-k">keyframeEffect</span>: { <span class="hl-k">name</span>: <span class="hl-s">'fade-in'</span>, <span class="hl-k">keyframes</span>: [{ <span class="hl-k">opacity</span>: <span class="hl-n">0</span> }, { <span class="hl-k">opacity</span>: <span class="hl-n">1</span> }] },
+  }],
+}</pre>
+      </div>
+
+      <div class="note-wrap">
+        <div class="note note--warning">
+          <div class="note-head">
+            <svg class="note-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.1732 12.3C1.06603 12.1144 1.06603 11.8856 1.17321 11.7L6.3268 2.77372C6.43397 2.58808 6.63205 2.47372 6.84641 2.47372H17.1536C17.3679 2.47372 17.566 2.58808 17.6732 2.77372L22.8268 11.7C22.934 11.8856 22.934 12.1144 22.8268 12.3L17.6732 21.2263C17.566 21.4119 17.3679 21.5263 17.1536 21.5263H6.84641C6.63205 21.5263 6.43397 21.4119 6.32679 21.2263L1.1732 12.3Z"/><path d="M12 8L12 12"/><path d="M12 16.01L12.01 15.9989"/></svg>
+            <span class="lbl">WARNING</span>
+          </div>
+          <p>Plugin fields are recognized on interactions and effects only. A <span class="ic">$</span> field on a sequence or at the top level of the config is never routed to a plugin, and <a href="https://github.com/wix/interact/tree/master/packages/interact-validate">@wix/interact-validate</a> rejects it.</p>
+        </div>
+      </div>
+
+      <h3>Typing plugin fields</h3>
+      <p class="body"><span class="ic">$</span> fields are typed through declaration merging on the <span class="ic">InteractPluginConfigMap</span> interface, keyed by the <b>unprefixed</b> plugin name. Interact ships it empty, and your app is usually the only place that knows about both packages:</p>
+      <div class="code-solo">
+<pre><span class="hl-k">declare module</span> <span class="hl-s">'@wix/interact'</span> {
+  <span class="hl-k">interface</span> <span class="hl-t">InteractPluginConfigMap</span> {
+    <span class="hl-k">myPlugin</span>: { any: <span class="hl-t">string</span> };
+  }
+}
+<span class="hl-c">// `$myPlugin` is now typed as `{ any: string }` on interactions and effects</span></pre>
+      </div>
+      <p class="body">Fields for plugins you have not declared stay legal — any other <span class="ic">$</span>-prefixed key is accepted with an unknown value.</p>
+
+      <!-- ═══ When plugins run ═══ -->
+      <h2 id="when">When plugins run</h2>
+      <p class="body">Plugins run at connect time, <b>before</b> Interact resolves the effect targets. DOM that a plugin creates is therefore already in place when an effect's <span class="ic">selector</span> runs, which is what lets an effect animate elements that only the plugin knows how to produce.</p>
+      <p class="body">Two further rules:</p>
+      <ul class="prose-list">
+        <li>Each distinct plugin value is applied at most once per connect, even when several triggers on the same element carry it. Values are told apart by identity, so make plugin values objects.</li>
+        <li>A <span class="ic">$</span> field on an interaction runs only while that interaction's <a href="understanding-conditions.html">conditions</a> match, so a plugin scoped to a media condition does not run outside it.</li>
+      </ul>
+
+      <h3 id="async">Async plugins</h3>
+      <p class="body">A plugin that prepares the DOM asynchronously — after a font or a module has loaded, for example — can return a promise, optionally resolving to its cleanup:</p>
+      <div class="code-solo">
+<pre>Interact.<span class="hl-k">use</span>(<span class="hl-s">'myPlugin'</span>, <span class="hl-k">async</span> (value, { root }) =&gt; {
+  <span class="hl-k">await</span> document.fonts.ready;
+  <span class="hl-k">const</span> undo = <span class="hl-k">prepare</span>(root, value);
+  <span class="hl-k">return</span> undo;
+});</pre>
+      </div>
+      <p class="body">Until the promise settles, Interact holds back the whole interaction that carries the field — its effects and its sequences — and attaches it once the plugin's DOM is in place, so selectors never resolve against unprepared markup. Every other interaction is applied immediately.</p>
+      <ul class="prose-list">
+        <li>The plugin starts only once its element is connected, and runs once per connect: other resolution passes wait for the same promise instead of calling the plugin again.</li>
+        <li>A primitive value such as <span class="ic">$fonts: true</span> has no identity to wait on, so it is not awaited and holds nothing back. Use an object.</li>
+        <li>If the element disconnects, or reconnects after a media-query change, while the promise is pending, the resolved cleanup runs right away and nothing is applied for the stale connection.</li>
+        <li>A rejected promise is logged with <span class="ic">console.error</span>, and the held-back parts are applied without the plugin.</li>
+      </ul>
+      <p class="body">A <span class="ic">viewEnter</span> entrance or an <span class="ic">animationEnd</span> chain that fires while its interaction is held back is not lost — see <a href="#defer-replay">what is replayed</a>.</p>
+
+      <!-- ═══ Teardown ═══ -->
+      <h2 id="teardown">Teardown</h2>
+      <p class="body">A plugin that changes the DOM should return a cleanup function that undoes the change:</p>
+      <div class="code-solo">
+<pre>Interact.<span class="hl-k">use</span>(<span class="hl-s">'overlay'</span>, (value, { root }) =&gt; {
+  <span class="hl-k">const</span> el = document.<span class="hl-k">createElement</span>(<span class="hl-s">'div'</span>);
+  el.className = <span class="hl-s">'overlay'</span>;
+  root.<span class="hl-k">appendChild</span>(el);
+
+  <span class="hl-k">return</span> () =&gt; el.<span class="hl-k">remove</span>();
+});</pre>
+      </div>
+      <p class="body">Interact runs the stored cleanups when:</p>
+      <ul class="prose-list">
+        <li>the keyed element disconnects,</li>
+        <li><span class="ic">Interact.destroy()</span> tears everything down,</li>
+        <li>the element reconnects after a media-query change — the cleanup runs on the way out, and the plugin runs again on the way back in.</li>
+      </ul>
+      <p class="body">Cleanups run after Interact has torn down the animations that were attached to the (possibly plugin-generated) elements. Each cleanup is called in isolation: one that throws is logged to the console, and the remaining cleanups still run.</p>
+
+      <div class="note-wrap">
+        <div class="note note--warning">
+          <div class="note-head">
+            <svg class="note-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.1732 12.3C1.06603 12.1144 1.06603 11.8856 1.17321 11.7L6.3268 2.77372C6.43397 2.58808 6.63205 2.47372 6.84641 2.47372H17.1536C17.3679 2.47372 17.566 2.58808 17.6732 2.77372L22.8268 11.7C22.934 11.8856 22.934 12.1144 22.8268 12.3L17.6732 21.2263C17.566 21.4119 17.3679 21.5263 17.1536 21.5263H6.84641C6.63205 21.5263 6.43397 21.4119 6.32679 21.2263L1.1732 12.3Z"/><path d="M12 8L12 12"/><path d="M12 16.01L12.01 15.9989"/></svg>
+            <span class="lbl">WARNING</span>
+          </div>
+          <p>The cleanup must fully undo the plugin's work. Because a media-query change re-runs the plugin on reconnect, anything left behind is applied twice.</p>
+        </div>
+      </div>
+
+      <!-- ═══ Deferring ═══ -->
+      <h2 id="defer">Deferring plugins</h2>
+      <p class="body">A plugin that changes the DOM can collide with a framework that owns it. React, for example, hydrates server-rendered markup and expects to find it unchanged. If a plugin such as <span class="ic">@wix/splittext</span> runs first — <span class="ic">&lt;interact-element&gt;</span> connects while the HTML is still being parsed — hydration can wipe its work and leave the animations bound to detached elements.</p>
+      <p class="body">Pass <span class="ic">defer</span> to <span class="ic">Interact.use()</span> to hold a plugin back, and release it with <span class="ic">Interact.ready()</span>:</p>
+      <div class="code-solo">
+<pre>Interact.<span class="hl-k">use</span>(<span class="hl-s">'splitText'</span>, splitTextPlugin, { <span class="hl-k">defer</span>: <span class="hl-s">'hydrated'</span> });
+Interact.<span class="hl-k">create</span>(config);
+
+<span class="hl-c">// React client root — effects run after the hydration commit</span>
+<span class="hl-k">useEffect</span>(() =&gt; Interact.<span class="hl-k">ready</span>(<span class="hl-s">'hydrated'</span>), []);</pre>
+      </div>
+      <p class="body">The name is yours to choose; it stands for whatever event the plugin has to wait for. While it is unreleased, the plugin does not run, and neither does the interaction that carries its <span class="ic">$</span> field — wherever the field sits: on the interaction, on one of its effects (inline or in the <span class="ic">effects</span> map), or on an effect of one of its sequences. An interaction's effects and sequences wait for each other, so they attach and play together. Everything else in the config is applied immediately, and once the name is released the deferred parts are applied exactly as they would have been on connect.</p>
+      <div class="ptable">
+        <table>
+          <thead><tr><th class="p-name">Call</th><th class="p-desc">Description</th></tr></thead>
+          <tbody>
+            <tr><td class="p-name"><code class="t">Interact.ready(name)</code></td><td class="p-desc" data-label="Description">Releases <span class="ic">name</span> for every element.</td></tr>
+            <tr><td class="p-name"><code class="t">Interact.ready(name,&nbsp;key)</code></td><td class="p-desc" data-label="Description">Releases <span class="ic">name</span> for the element keyed <span class="ic">key</span> only — for pages that hydrate in parts, such as Suspense boundaries.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="body"><span class="ic">defer</span> also accepts several names, and the plugin stays deferred until all of them are released. Splitting text into lines measures it, so that mode should wait for fonts as well:</p>
+      <div class="code-solo">
+<pre>Interact.<span class="hl-k">use</span>(<span class="hl-s">'splitText'</span>, splitTextPlugin, { <span class="hl-k">defer</span>: [<span class="hl-s">'hydrated'</span>, <span class="hl-s">'fonts'</span>] });
+document.fonts.ready.<span class="hl-k">then</span>(() =&gt; Interact.<span class="hl-k">ready</span>(<span class="hl-s">'fonts'</span>));</pre>
+      </div>
+      <ul class="prose-list">
+        <li>A release lasts until <span class="ic">Interact.destroy()</span>. An element that connects after a name was released is not deferred on it.</li>
+        <li>Pre-generated CSS keeps applying while deferred: content hidden by a plugin's style generator (<span class="ic">hideUntilReady</span>) or by the entrance <a href="html-integration.html#fouc">FOUC rules</a> stays hidden until the name is released.</li>
+      </ul>
+
+      <h3 id="defer-replay">What is replayed</h3>
+      <p class="body">Holding an interaction back — deferred, or waiting on an <a href="#async">async plugin</a> — does not lose the two triggers that fire on their own:</p>
+      <ul class="prose-list">
+        <li><b><span class="ic">viewEnter</span></b> — Interact keeps observing the source. If it entered the viewport in the meantime, a <span class="ic">once</span> entrance plays as soon as the trigger attaches, even if the element has already scrolled back out. The <span class="ic">repeat</span>, <span class="ic">alternate</span> and <span class="ic">state</span> types pick up the element's current visibility when they attach.</li>
+        <li><b><span class="ic">animationEnd</span></b> — Interact records the source's <span class="ic">animationend</span> events. If one matches the trigger's <span class="ic">effectId</span>, the chained effect plays once when the trigger attaches, however many matched.</li>
+      </ul>
+      <p class="body">Other triggers are not replayed: a <span class="ic">click</span> or <span class="ic">hover</span> that happens while the interaction is held back is ignored.</p>
+      <p class="note-line"><b>Note:</b> When an interaction finds its sources through its own <span class="ic">selector</span> or <span class="ic">listContainer</span>, it attaches to the sources that exist once the plugin is done. An <span class="ic">animationend</span> is recorded for sources the plugin creates as well. A <span class="ic">viewEnter</span> entry is replayed only for sources that existed before the plugin ran and that the plugin kept; a source the plugin creates or replaces is observed from the moment the trigger attaches, so its entrance plays then if it is in view, or the next time it enters the viewport.</p>
+
+      <!-- ═══ Pre-generating plugin CSS ═══ -->
+      <h2 id="css">Pre-generating plugin CSS</h2>
+      <p class="body">A runtime plugin can only touch the DOM once JavaScript has loaded. To style the element <i>before</i> that — typically to hide content the plugin is about to replace, avoiding a flash of unstyled content (FOUC) — a plugin also supplies a build-time style generator. This is a <b>second, separate callback</b>, passed to <span class="ic">generate()</span> rather than to <span class="ic">Interact.use()</span>.</p>
+      <div class="code-solo">
+<pre><span class="hl-k">import</span> { generate } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact/web'</span>;
+
+<span class="hl-k">const</span> css = <span class="hl-k">generate</span>(config, {
+  <span class="hl-k">useFirstChild</span>: <span class="hl-k">true</span>,
+  <span class="hl-k">plugins</span>: { myPlugin: myPluginStyle },
+});</pre>
+      </div>
+      <p class="body"><span class="ic">generate()</span>'s second argument is a <span class="ic">GenerateOptions</span> bag (it still accepts a bare boolean as the legacy <span class="ic">useFirstChild</span> form). These are the two options a plugin setup needs; <a href="html-integration.html#generate">HTML integration</a> lists the rest:</p>
+      <div class="ptable">
+        <table>
+          <thead><tr><th class="p-name">Name</th><th class="p-type">Type</th><th class="p-default">Default</th><th class="p-desc">Description</th></tr></thead>
+          <tbody>
+            <tr><td class="p-name"><code class="t">useFirstChild</code></td><td class="p-type" data-label="Type"><code class="t">boolean</code></td><td class="p-default" data-label="Default">true</td><td class="p-desc">Whether to target the keyed element's first child. <span class="ic">true</span> for the web entry point; <span class="ic">false</span> for the vanilla and React integrations.</td></tr>
+            <tr><td class="p-name"><code class="t">plugins</code></td><td class="p-type" data-label="Type"><code class="t">InteractPluginStyles</code></td><td class="p-default" data-label="Default">none</td><td class="p-desc">Map of plugin name to style generator. <span class="ic">InteractPluginStyles</span> is <span class="ic">Record&lt;string, InteractPluginStyleGenerator&gt;</span>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="body">A style generator receives the same opaque value as the runtime plugin, plus a DOM-free context, and returns partial CSS rules:</p>
+      <div class="code-solo">
+<pre><span class="hl-k">type</span> <span class="hl-t">InteractPluginStyleGenerator</span> = (
+  <span class="hl-k">value</span>: <span class="hl-t">unknown</span>,
+  <span class="hl-k">context</span>: {
+    <span class="hl-k">key</span>: <span class="hl-t">string</span>;
+    <span class="hl-k">scope</span>: <span class="hl-s">'interaction'</span> | <span class="hl-s">'effect'</span>;
+    <span class="hl-k">config</span>: <span class="hl-t">Record</span>&lt;<span class="hl-t">string</span>, <span class="hl-t">unknown</span>&gt;;
+  },
+) =&gt; {
+  <span class="hl-k">declarations</span>: { name: <span class="hl-t">string</span>; value: <span class="hl-t">string</span> | <span class="hl-t">number</span> }[];
+  <span class="hl-k">selectorSuffix</span>?: <span class="hl-t">string</span>;
+}[];</pre>
+      </div>
+      <p class="body">Each returned rule is emitted as <span class="ic">[data-interact-key="&lt;key&gt;"]&lt;selectorSuffix&gt; { … }</span>, with <span class="ic">declarations</span> written out as CSS property/value pairs. If the interaction or effect carries media conditions, the rule is wrapped in the matching <span class="ic">@media</span> query.</p>
+      <p class="note-line"><b>Note:</b> <span class="ic">generate()</span> never inspects a <span class="ic">$</span> field's value — it only routes it to the matching generator and appends whatever comes back. A <span class="ic">$</span> field with no matching entry in <span class="ic">plugins</span> is skipped, and calling <span class="ic">generate()</span> without the <span class="ic">plugins</span> option emits no plugin CSS at all.</p>
+      <p class="body">The usual pairing is for the build-time rule to hide the element until a marker attribute appears, and for the runtime plugin to set that attribute once it has finished.</p>
+
+      <!-- ═══ Validation ═══ -->
+      <h2 id="validation">Validation</h2>
+      <p class="body"><a href="https://github.com/wix/interact/tree/master/packages/interact-validate">@wix/interact-validate</a> treats a <span class="ic">$</span>-prefixed key as opaque plugin configuration and does not look inside it — it has no knowledge of any plugin. This is the only unknown key it accepts on an interaction or an effect. Every other unrecognized key is reported as <span class="ic">SCHEMA_UNRECOGNIZED_KEYS</span>, so typos are still caught, including a plugin field that lost its <span class="ic">$</span>. The prefix must be followed by a name: a key of just <span class="ic">$</span> is not a plugin field.</p>
+      <p class="body">To validate what is inside a <span class="ic">$splitText</span> field, use the dedicated <span class="ic">@wix/interact-validate/splittext</span> entry point — <span class="ic">validateSplitTextPluginConfig()</span>, or the <span class="ic">SplitTextPluginConfigSchema</span> zod schema to embed in your own.</p>
+
+      <!-- ═══ Example ═══ -->
+      <h2 id="example">Example: splitting a headline and staggering its characters</h2>
+      <p class="body"><a href="https://github.com/wix/interact/tree/master/packages/splittext">@wix/splittext</a> splits an element's text into <span class="ic">&lt;span&gt;</span> wrappers — <span class="ic">.split-c</span> for characters, <span class="ic">.split-w</span> for words, <span class="ic">.split-l</span> for lines, <span class="ic">.split-s</span> for sentences. Those spans do not exist in the markup, so nothing can target them until the split has run; the plugin ordering guarantee is what makes the pattern work.</p>
+      <p class="body">Do not hand-roll the adapter. <span class="ic">@wix/splittext/plugin</span> ships both callbacks — <span class="ic">splitTextPlugin</span> for the runtime and <span class="ic">splitTextStyle</span> for build-time CSS — already paired on a <span class="ic">data-splittext-ready</span> marker.</p>
+      <div class="codeblock">
+        <div class="codetabs"><div class="codetabs-track">
+          <button class="codetab active" data-lang="config">Config</button>
+          <button class="codetab" data-lang="web">Markup</button>
+          <button class="codetab" data-lang="setup">Setup</button>
+          <button class="codetab" data-lang="types">Types</button>
+        </div></div>
+        <div class="codebody">
+<pre data-lang="config"><span class="hl-k">const</span> config: <span class="hl-t">InteractConfig</span> = {
+  <span class="hl-k">effects</span>: {
+    <span class="hl-s">'char-rise'</span>: {
+      <span class="hl-k">keyframeEffect</span>: {
+        <span class="hl-k">name</span>: <span class="hl-s">'char-rise'</span>,
+        <span class="hl-k">keyframes</span>: [
+          { opacity: <span class="hl-n">0</span>, transform: <span class="hl-s">'translateY(0.4em)'</span> },
+          { opacity: <span class="hl-n">1</span>, transform: <span class="hl-s">'translateY(0)'</span> },
+        ],
+      },
+      <span class="hl-k">duration</span>: <span class="hl-n">400</span>,
+      <span class="hl-k">easing</span>: <span class="hl-s">'ease-out'</span>,
+      <span class="hl-k">fill</span>: <span class="hl-s">'backwards'</span>,
+    },
+  },
+  <span class="hl-k">interactions</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'hero'</span>,
+      <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>,
+      <span class="hl-c">// split `.title` into characters before the sequence resolves its targets</span>
+      <span class="hl-k">$splitText</span>: { container: <span class="hl-s">'.title'</span>, type: <span class="hl-s">'chars'</span>, hideUntilReady: <span class="hl-k">true</span> },
+      <span class="hl-k">sequences</span>: [
+        {
+          <span class="hl-k">offset</span>: <span class="hl-n">30</span>,
+          <span class="hl-k">offsetEasing</span>: <span class="hl-s">'quadIn'</span>,
+          <span class="hl-c">// stagger the generated character spans</span>
+          <span class="hl-k">effects</span>: [{ effectId: <span class="hl-s">'char-rise'</span>, selector: <span class="hl-s">'.split-c'</span> }],
+        },
+      ],
+    },
+  ],
+};</pre>
+<pre data-lang="web" hidden>&lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"hero"</span>&gt;
+  &lt;<span class="hl-t">section</span> class=<span class="hl-s">"hero"</span>&gt;
+    &lt;<span class="hl-t">h1</span> class=<span class="hl-s">"title"</span>&gt;Motion, made declarative&lt;/<span class="hl-t">h1</span>&gt;
+    &lt;<span class="hl-t">p</span> class=<span class="hl-s">"subtitle"</span>&gt;Describe the interaction; the library runs the animation.&lt;/<span class="hl-t">p</span>&gt;
+  &lt;/<span class="hl-t">section</span>&gt;
+&lt;/<span class="hl-t">interact-element</span>&gt;</pre>
+<pre data-lang="setup" hidden><span class="hl-k">import</span> { Interact, generate } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact/web'</span>;
+<span class="hl-k">import</span> { splitTextPlugin, splitTextStyle } <span class="hl-k">from</span> <span class="hl-s">'@wix/splittext/plugin'</span>;
+
+Interact.<span class="hl-k">use</span>(<span class="hl-s">'splitText'</span>, splitTextPlugin);
+<span class="hl-c">// In an app that hydrates this markup, also pass { defer: 'hydrated' } — see Deferring plugins</span>
+
+<span class="hl-c">// At build or server-render time — inject the result into &lt;head&gt;</span>
+<span class="hl-k">const</span> css = <span class="hl-k">generate</span>(config, {
+  <span class="hl-k">useFirstChild</span>: <span class="hl-k">true</span>,
+  <span class="hl-k">plugins</span>: { splitText: splitTextStyle },
+});
+
+Interact.<span class="hl-k">create</span>(config);</pre>
+<pre data-lang="types" hidden><span class="hl-c">// Type the $splitText field once, in the single module that imports both packages.</span>
+<span class="hl-k">import type</span> { SplitTextPluginConfig } <span class="hl-k">from</span> <span class="hl-s">'@wix/splittext/plugin'</span>;
+
+<span class="hl-k">declare module</span> <span class="hl-s">'@wix/interact'</span> {
+  <span class="hl-k">interface</span> <span class="hl-t">InteractPluginConfigMap</span> {
+    <span class="hl-k">splitText</span>: <span class="hl-t">SplitTextPluginConfig</span>;
+  }
+}</pre>
+        </div>
+      </div>
+      <p class="result"><b>Result:</b> On first paint the headline is invisible, because <span class="ic">hideUntilReady</span> made <span class="ic">splitTextStyle</span> emit <span class="ic">[data-interact-key="hero"] .title:not([data-splittext-ready]) { visibility: hidden; }</span> into the pre-generated CSS. As soon as the hero element connects, the plugin rewrites the headline into one <span class="ic">.split-c</span> span per character and marks the container ready, so the headline is revealed — now composed of one span per character — and the sequence has real elements to bind to. When the hero scrolls into view, each character fades and lifts into place 30 ms after the one before it, with the stagger interval eased by <span class="ic">quadIn</span>. If the element is later removed, the plugin's cleanup reverts the split and restores the original text.</p>
+
+      <!-- footer nav -->
+      <div class="footer-nav">
+        <div class="seealso">
+          <a href="custom-effects.html">↗ Custom effects</a>
+          <a href="config-object.html">↗ The config object</a>
+          <a href="html-integration.html#fouc">↗ HTML integration: preventing FOUC</a>
+          <a href="https://github.com/wix/interact/tree/master/packages/splittext">↗ @wix/splittext</a>
+          <a href="https://github.com/wix/interact/tree/master/packages/interact-validate">↗ @wix/interact-validate</a>
+        </div>
+        <nav class="chapter-nav">
+          <a class="chnav prev" href="custom-effects.html"><span class="arw">←</span> Previous chapter</a>
+          <a class="chnav next" href="what-is-an-interaction.html">Next chapter <span class="arw">→</span></a>
+        </nav>
+      </div>
+
+      <footer class="pg">@wix/interact · Plugins</footer>
+    </div><!-- /.wrap -->
+  </div><!-- /.doc-shell -->
+
+  <!-- shared chapter behavior: code tabs + sub-nav sliding indicators -->
+  <script src="../design-system/docs/docs-chapter.js?v=56"></script>
+
+  <!-- left navigation menu. Hrefs are pointed at the current version of each chapter by
+       docs-v2-canonical.js, loaded in <head>. -->
+  <!-- deterministic touch scrolling for nested scrollers (the nav card, and every
+       example iframe). Must load BEFORE docs-nav-v2.js and docs-example-controls.js,
+       which are its two consumers. -->
+  <script src="../design-system/docs/docs-touch-scroll.js?v=56"></script>
+  <script src="../design-system/docs/docs-nav-v2.js?v=56"></script>
+  <script>
+    mountDocsNavV2(document.getElementById('docsNav'), {
+      activeSection: 'effects',
+      activeChapter: 'plugins'
+    });
+  </script>
+
+  <!-- host chrome for visual-examples/ iframes (Full screen · Code · Replay).
+       Harmless on a page with no example yet — it early-returns. -->
+  <script src="../design-system/docs/docs-example-controls.js?v=56"></script>
+</body>
+</html>

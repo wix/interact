@@ -1,0 +1,790 @@
+/* =========================================================================
+   @wix/interact — DOCUMENTATION shared CHAPTER stylesheet
+   The layout, prose typography, and reusable prose components shared by every
+   chapter page. Extracted from the v6 chapter prototype and fully tokenized
+   (edit sizes/rhythm in docs-tokens.css, not here).
+
+   Load order in <head>:
+     1. docs-tokens.css   (custom properties)
+     2. docs-nav-v2.css   (left navigation menu)
+     3. docs-chapter.css  (this file)
+
+   Chapter-specific demo motifs (rings/diamonds), embedded-example iframes,
+   and any morph behavior stay inline in the individual chapter page.
+   ========================================================================= */
+
+:root { --doc-header-h: 0px; }   /* site header removed → reclaim the top gutter */
+
+* { margin: 0; box-sizing: border-box; }
+
+/* NO SIDEWAYS DRIFT. The designer, 23 Aug 2026: "i see the entire page is scrolling to the sides -
+   horizontaly - a bit. i dont want that."
+   Measured first: no chapter overflows horizontally at 390, 360 or 320 wide, and no fixed element
+   reaches past the right edge — so there is nothing to clip, and this is the horizontal RUBBER BAND
+   rather than real content. `overscroll-behavior-x: none` is the property for exactly that: it kills
+   the bounce and any horizontal chaining without touching layout.
+   Deliberately NOT `overflow-x: hidden/clip` here: per the overflow spec, setting one axis on
+   html/body while the other is `visible` promotes the visible axis to `auto` and makes the element a
+   scroll CONTAINER — which is the trap index-mobile.html documents, and it would silently break any
+   scroll-driven timeline on the page. And deliberately not `touch-action: pan-y` either, which would
+   take horizontal panning away from the code blocks and tables that genuinely need it. */
+html { overscroll-behavior-x: none; }
+
+/* body reserves the fixed rail (left) gutter; header gutter is 0 by default */
+body {
+  background: var(--doc-bg);
+  color: var(--doc-text);
+  font-family: var(--font-sans);
+  line-height: var(--doc-lh-body);
+  -webkit-font-smoothing: antialiased;
+  padding-top: var(--doc-header-h);
+  padding-left: 101px;   /* fixed icon-rail width */
+}
+
+/* ===== persistent left navigation ===== */
+.doc-sidebar { position: fixed; top: var(--doc-header-h); left: 0; height: calc(100vh - var(--doc-header-h)); z-index: 70; }
+.doc-sidebar #docsNav, .doc-sidebar .docs-nav, .doc-sidebar .docs-nav-v2 { height: 100%; }
+.doc-shell { display: block; }
+
+/* ===== 12-column content grid ===== */
+.wrap {
+  max-width: var(--doc-content-max); margin: 0 auto; padding: 0 var(--doc-space-8);
+  display: grid; grid-template-columns: repeat(12, 1fr);
+  column-gap: var(--doc-col-gap); row-gap: 0; align-items: start;
+}
+/* main flow = cols 5–11 (col 12 empty); left-rail visuals = cols 1–4, and the only things that
+   sit there now are .sticky-demo (a morph header docking) and .example-media (a worked example).
+   The old free-standing .demo-left / .mini-demo rail canvas is gone — v2 puts every visual in a
+   .tg-preview iframe from visual-examples/, so there is no hand-drawn rail motif to place. */
+.wrap > * { grid-column: 5 / 12; min-width: 0; }
+.subnav { grid-column: 1 / -1; }
+
+/* sticky-scroll section: pinned demo (left) + scrolling article (right) */
+.sticky-section { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(12, 1fr); column-gap: var(--doc-col-gap); align-items: start; }
+/* grid-row: 1 / -1 so the square stays pinned across EVERY row of the section, not just the row its
+   neighbour occupies. It matters wherever a section puts the code block outside .flow — see
+   viewprogress's scrollytelling section, whose source order is prose → demo → code so that a phone
+   reads it in that order. Explicit column placement ignores source order, which is what lets one
+   source serve both layouts; without the row span the demo would unpin as soon as the prose ended. */
+.sticky-demo { grid-column: 1 / 5; grid-row: 1 / -1; position: sticky; top: 96px; align-self: start; }
+.flow { grid-column: 5 / 12; min-width: 0; }
+/* A code block promoted to a grid sibling of .sticky-demo sits in the prose column, under .flow. */
+.sticky-section > .codeblock, .sticky-section > .code-solo { grid-column: 5 / 12; min-width: 0; }
+
+/* ===== chapter sub-nav pill bar (sticky) ===== */
+/* Page-colour scrim: solid --doc-bg behind/above the pills, fading to transparent at the band's
+   bottom edge. Content scrolling up into the band fades out cleanly before it reaches the top,
+   while at-rest content below the band stays fully visible (the fade is contained in the band). */
+.subnav { position: sticky; top: var(--doc-header-h); z-index: 50; display: flex; justify-content: center; align-items: center; gap: 6px; padding: var(--doc-space-4) 0 var(--doc-space-6);
+  background: var(--doc-bg); }
+/* fade tail — extends the page-colour scrim below the bar into the gap above the content, for a
+   cleaner separation between the sticky bar and the page. 32px stays clear of the 64px content
+   offset, so nothing is dimmed at rest; content scrolling up fades through it before the solid bar. */
+.subnav::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: var(--doc-space-8);
+  background: linear-gradient(to bottom, var(--doc-bg), transparent); pointer-events: none; }
+/* previous-chapter control — flanks the pill bar, only when a previous chapter exists (.has-prev on .wrap) */
+/* compact bar (Figma "Frame 554"): ~35px tall. Prev/Next are arrow-only rounded squares —
+   the chapter label stays in the DOM (accessible name) but is collapsed with font-size:0. */
+.nav-prev { display: none; box-sizing: border-box; align-items: center; justify-content: center; width: 44px; height: 35px; background: #000; border: 1px solid var(--doc-border); border-radius: 7px; font-size: 0; color: var(--doc-text-muted); text-decoration: none; transition: color var(--doc-transition); }
+.nav-prev:hover { color: #fff; }
+.nav-prev .arw { color: var(--doc-text-dim); font-size: 14px; }
+.has-prev .nav-prev { display: inline-flex; }
+.pillbar { position: relative; display: inline-flex; background: var(--doc-surface-2); border: 1px solid var(--doc-border); border-radius: 7px; padding: 2px; }
+/* inner clipper — its box IS the idle margin: a uniform 2px on every side, matching the
+   code-block tab track, so the indicator's spring overshoot is masked at the edges instead of
+   spilling into that margin. The 3px of vertical air removed here is added back into the pill's
+   vertical padding below, so the indicator grows to hug the bar edge while the bar's outer
+   height stays identical. */
+.pill-track { position: relative; display: flex; align-items: center; gap: 4px; overflow: hidden; border-radius: 5px; }
+.pill { position: relative; z-index: 1; font-weight: 700; font-size: 11px; line-height: 1.2; letter-spacing: 0; color: var(--doc-text-muted); padding: 9px 15px; border-radius: 5px; text-decoration: none; transition: color var(--doc-transition); white-space: nowrap; }
+.pill:hover { color: var(--doc-text-2); }
+.pill.active { color: #fff; }   /* fill comes from the sliding indicator behind it */
+/* gooey sliding indicator — carries the X slide (JS); clipped by .pill-track at the edges */
+.pill-indicator { position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; opacity: 0;
+  transition: transform .44s var(--doc-ease-spring), width .44s var(--doc-ease-spring), height .44s var(--doc-ease-spring), opacity .2s ease; }
+.pill-indicator.on { opacity: 1; }
+.pill-indicator.init { transition: opacity .2s ease; }   /* no slide on first placement */
+.pill-indicator-fill { position: absolute; inset: 0; background: var(--doc-surface-raised); border-radius: 5px; transform-origin: center bottom; will-change: transform; }
+.pill-next { display: inline-flex; box-sizing: border-box; align-items: center; justify-content: center; width: 44px; height: 35px; background: #000; border: 1px solid var(--doc-border); border-radius: 7px; font-size: 0; color: var(--doc-text-muted); text-decoration: none; }
+.pill-next .arw { color: var(--doc-text-dim); font-size: 14px; }
+.pill-next:hover { color: #fff; }
+@media (prefers-reduced-motion: reduce) {
+  .pill-indicator, .codetab-indicator { transition: opacity .12s linear; }
+}
+
+/* ===== chapter title (breadcrumb + h1) + running prose =====
+   vertical rhythm is "space-above only" — each block sets margin-top only */
+.breadcrumb { font-family: var(--font-sans); font-weight: 300; font-size: var(--doc-fs-sm); color: var(--doc-text-muted); margin: 0; }
+.breadcrumb b { color: inherit; font-weight: 500; }   /* current page — same color as the rest of the breadcrumb */
+h1 { font-weight: 500; font-size: var(--doc-fs-h1); letter-spacing: var(--doc-tracking-tighter); line-height: var(--doc-lh-h1); color: var(--doc-text); margin: var(--doc-flow-para) 0 0; }
+.wrap > .breadcrumb { margin-top: var(--doc-space-16); }  /* 64px above the breadcrumb — clears the sticky-bar fade tail at load */
+.breadcrumb + h1 { margin-top: var(--doc-flow-para); }    /* breadcrumb → H1 = 24px (same as the morph page) */
+.lead { font-weight: 400; font-size: var(--doc-fs-lead); letter-spacing: var(--doc-tracking-snug); line-height: var(--doc-lh-lead); color: var(--doc-text-body); margin: var(--doc-flow-heading) 0 0; }
+h2 { font-weight: 600; font-size: var(--doc-fs-h2); letter-spacing: var(--doc-tracking-snug); line-height: var(--doc-lh-h2); color: var(--doc-text); margin: var(--doc-flow-section) 0 0; }
+h3 { font-weight: 600; font-size: var(--doc-fs-xl); letter-spacing: -0.01em; line-height: 1.3; color: var(--doc-text); margin: var(--doc-flow-heading) 0 0; }
+p.body { font-weight: 400; font-size: var(--doc-fs-body); letter-spacing: 0; line-height: var(--doc-lh-prose-body); color: var(--doc-text-body); margin: var(--doc-flow-para) 0 0; }
+h3 + p.body { margin-top: var(--doc-flow-para); }
+/* bulleted / numbered prose list */
+.prose-list { margin: var(--doc-flow-para) 0 0; padding-left: 1.3em; color: var(--doc-text-body); font-size: var(--doc-fs-body); line-height: var(--doc-lh-prose-body); }
+.prose-list li { margin: 8px 0; }
+.prose-list li b { color: var(--doc-text); font-weight: 600; }
+.code-solo + .prose-list, .codeblock + .prose-list, table + .prose-list { margin-top: var(--doc-flow-block); }
+.lead + p.body { margin-top: var(--doc-flow-lead); }    /* first body after the lead */
+h2 + p.body    { margin-top: var(--doc-flow-heading); }  /* text right under a section heading */
+/* equal flow-block space BELOW code/table blocks (matches the space above),
+   unless a section break (h2 / NOTE / see-also) follows and keeps its larger gap */
+.code-solo + p.body, .code-solo + p.note-line,
+.codeblock + p.body, .codeblock + p.note-line,
+table + p.body,      table + p.note-line,
+/* .note-wrap joined this list on 19 Aug 2026, when its top gap dropped from 96 to
+   --doc-flow-block. A note card is a block and this rule is what gives a block EQUAL space below
+   it; while notes carried a 96px section break above, nobody noticed that prose after one sat at
+   the 24px paragraph step. Halving the top without this would have left the card 48 above / 24
+   below — reading as attached to the paragraph beneath it instead of separate from both. */
+.note-wrap + p.body, .note-wrap + p.note-line,
+.note-wrap + p.result, .note-wrap + .prose-list { margin-top: var(--doc-flow-block); }
+/* prose links across every context (body, lead, lists, note lines, notes, table cells):
+   underlined, same color as the surrounding text — brighten slightly on hover */
+p.body a, .lead a, .prose-list a, p.note-line a, .note p a, td a:not(.trig) {
+  color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px;
+}
+p.body a:hover, .lead a:hover, .prose-list a:hover, p.note-line a:hover, .note p a:hover, td a:not(.trig):hover {
+  color: var(--doc-text);
+}
+.ic { font-family: var(--font-mono); font-size: .88em; background: var(--doc-surface-raised); border: 1px solid var(--doc-border); border-radius: 6px; padding: 1px 6px; color: #fff; }
+
+/* ===== worked-example block: live demo (left rail) + its code (main column) =====
+   a self-contained 2-column row so the demo aligns with its code regardless of the
+   surrounding prose. Intro/Result paragraphs stay OUTSIDE this block (normal flow). */
+.example-block { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(12, 1fr); column-gap: var(--doc-col-gap); align-items: start; margin-top: var(--doc-flow-block); }
+.example-media { grid-column: 1 / 5; min-width: 0; }
+/* .example-media needs no ratio of its own: .tg-preview is already the 1/1 of the example it
+   holds. It carried `aspect-ratio: 8 / 5` here, and a 1/1 override in the one-column block, so
+   the two cancelled out to the value the default now states once. */
+.example-code { grid-column: 5 / 12; min-width: 0; }
+.example-code > * { margin-top: var(--doc-space-4); }
+.example-code > :first-child { margin-top: 0; }
+/* NO CAPTION UNDER AN EXAMPLE. A .demo-cap rule lived here for the mono line that used to sit
+   under a preview naming the file and telling the reader what to do ("Live · hover-layers.html ·
+   hover the card"). The designer, 19 Aug 2026: "some of the vis examples have a short line under them that
+   teels the user what to do or how to interact with the example. i want them removed." All six were
+   deleted; the rule went with them. An example has to invite its own interaction — that is what the
+   CLICK / SCROLL ↓ plate inside the composition is for (see the visual-example-design skill), and a
+   caption explaining the demo underneath it is an admission that the plate is not doing its job.
+   The removed wording is recorded in DOCS-TODO-BACKLOG.txt if it is ever wanted back. */
+
+/* ===== embedded-example iframe + controls + modals (reusable demo shell) ===== */
+/* A PREVIEW IS A SQUARE, BECAUSE EVERY EXAMPLE IS ONE. All 14 files in visual-examples/ are 493
+   squares, and all 14 iframes in the documentation point at one of them — checked, 14 of 14, no
+   exceptions. This default used to be 8 / 5, inherited from the legacy examples/ set, which meant
+   SIX chapters carried a per-page `#somePreview { aspect-ratio: 1 / 1 }` in an inline <style> just
+   to undo it. Those are gone; the default is now simply right, and a header still overrides it with
+   a HEIGHT (--doc-hero-h) rather than a ratio. The mobile shape is one rule at the end of this
+   file, so no page has to know about it. */
+.tg-preview { position: relative; background: var(--doc-surface-2); border-radius: var(--doc-r-card); aspect-ratio: 1 / 1; overflow: hidden; }
+
+/* ── SQUARE CORNERS, for an example whose field bleeds to its own edges ──────────────────────────
+   The designer, 23 Aug 2026: "the dot grid is not the same as the other examples since we dont have the
+   little gap that is framing it. we dont have to change it since i think it'll make the re design a
+   bit difficult. so lets undo the round corners to this specific iframe."
+
+   Thirteen examples inset their drawing from the frame, so the rounded corner falls on empty margin
+   and never touches the dot lattice. `named-effects-ui` runs its field edge to edge — it is off the
+   493 grid and has no --vx-edge inset — so the radius cuts a curve through the dots and the corner
+   reads as a chipped grid rather than a rounded card. Square is the honest answer for a bleeding
+   field, and it is the corner the example's own Figma frame draws.
+
+   A modifier and not a change to `.tg-preview`: the other thirteen want the radius, and the note
+   above is about a property of the EXAMPLE, so the page that embeds it is the right place to say so.
+   Kept separate from `.ch-banner--tall` deliberately — a future bleeding example might want square
+   corners in a normal 3/4 box, or a tall box with a radius. */
+.ch-banner--square .tg-preview,
+.ch-banner--square .tg-frame { border-radius: 0; }
+.tg-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--doc-surface-2); }
+
+/* ===== example controls — Figma "Frame 635" cluster ===============
+   A label bar (opaque #111 plate) stacked over three olive icon buttons —
+   Full screen · Code · Replay — placed bottom-centre over the preview per Figma
+   "Frame 521" (cluster 251.76×44.74, centred, 28px off the frame bottom, at the
+   493-square design size). Injected by docs-example-controls.js onto
+   visual-examples/ iframes only. These are HOST chrome: the example files never
+   draw them.
+
+   THIS CLUSTER DOES NOT SCALE. It is ABSOLUTE px, one size at every frame size.
+   The designer, 20 Aug 2026: "right now it scales down when the iframes are getting
+   smaller. i dont want them to scale down since we need the buttons and text to be
+   pressable and legible."
+
+   It used to be sized in container-query MIN units against the preview
+   (1 design px = 100/493 = 0.20284cqmin), which made it byte-accurate to the 493
+   frame at a 1:1 preview — and a different size in every other frame the docs
+   actually use. Measured across the real breakpoints, the label ran:
+
+     one column, 720 preview     14.39px    button 119.6 x 30.5
+     header banner, 1275 x 513   10.25px    button  85.2 x 21.7
+     two columns at 1440, 393     7.85px    button  65.3 x 16.6
+     a phone at 390, 350          6.99px    button  58.1 x 14.8
+
+   — a 2:1 spread on a control bar, smallest exactly where a finger has to hit it.
+   An OBJECT scales with its frame; a CONTROL is a control. So every number below is
+   the Figma design px, held at 1:1 through --vx-ctl-u, which is the ONE knob if the
+   whole bar should get bigger: raise it and the cluster grows in proportion.
+   Do not reintroduce a cq or vw unit here. ------------------------------------- */
+.vx-controls { --vx-ctl-u: 1px;                  /* 1 Figma design px — the only scale knob */
+  position: absolute; left: 50%; bottom: calc(28 * var(--vx-ctl-u)); transform: translateX(-50%);
+  z-index: 6; display: flex; flex-direction: column; gap: calc(3 * var(--vx-ctl-u));
+  pointer-events: none; }                        /* only the buttons are clickable → clicks pass to the demo */
+/* label bar — ONE opaque #111 plate (reads as a hole punched in the demo's dot field,
+   matching the example set's type plates). The 3px gaps between the three label cells
+   reveal the plate, so it reads as a single continuous bar with each label centred
+   over its button. */
+.vx-controls-labels { display: flex; gap: calc(3 * var(--vx-ctl-u)); align-items: center;
+  height: calc(20.87 * var(--vx-ctl-u));
+  background: var(--doc-bg); border-radius: calc(3 * var(--vx-ctl-u)); }
+.vx-controls-label { width: calc(81.9 * var(--vx-ctl-u));   /* same as a button, so labels sit centred over them */
+  text-align: center; font-family: var(--font-example); font-weight: 400;
+  font-size: calc(9.85 * var(--vx-ctl-u));
+  line-height: 1.08; letter-spacing: 0.02em; color: var(--doc-gold); white-space: nowrap; }
+.vx-controls-buttons { display: flex; gap: calc(3 * var(--vx-ctl-u)); pointer-events: auto; }
+.vx-cbtn { width: calc(81.9 * var(--vx-ctl-u)); height: calc(20.87 * var(--vx-ctl-u));
+  position: relative;                             /* anchors the touch target below */
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #584d33;                            /* Figma button fill (gold @30% over #111) */
+  border: none; border-radius: calc(3 * var(--vx-ctl-u)); color: var(--doc-gold); cursor: pointer; padding: 0;
+  transition: background .18s ease, color .18s ease; }
+.vx-cbtn:hover  { background: #6d5f40; color: #ffe6ab; }   /* olive lightens, glyph brightens */
+.vx-cbtn:active { background: #453b26; }
+.vx-cbtn:focus-visible { outline: 2px solid var(--doc-gold); outline-offset: 2px; }
+
+/* ── TOUCH ────────────────────────────────────────────────────────────────────────────────────
+   Two separate problems, because the fix for one cannot fix the other.
+
+   1. LEGIBILITY AND VISIBLE SIZE — the whole bar goes up 20%.
+      The designer, 20 Aug 2026: "lets make the entire thing bigger on mobile by about 20% … the text
+      should reach 10px." One line does it, because every number above is a multiple of the knob:
+        label text  9.85 → 11.82px   (past the 10px she asked for)
+        button      81.9 × 20.87 → 98.3 × 25.04px
+      25.04 matters: it clears the 24px minimum target size. At the Figma 1:1 it was 20.87 and did
+      not.
+
+      GUARDED AT 360px, AND THE GUARD IS NOT ARBITRARY. The bar is 252px wide at 1:1 — already
+      ~90% of the example's width on a phone. Measured example widths: 350px at a 390 viewport,
+      320 at 360, 280 at 320. The bar at 1.2 is 302px, so it fits with 48px to spare at 390, 18px
+      at 360, and OVERFLOWS BY 22px at 320. Below 360 it therefore stays at 1:1 — a bar wider than
+      the composition it sits on is worse than a small one. No factor exists that grows the bar at
+      320, because 252 of 280px is already nearly all of it.
+
+   2. PRESSABILITY — an invisible target, at every touch size.
+      The recommended target is 44px, and the bar cannot reach it by growing: a 44px-tall button is
+      172px wide, so three of them plus gaps is 528px, against a 350px example. So the TARGET grows
+      and the BUTTON does not. ::after extends the hit area vertically to exactly --vx-tap, derived
+      from the knob so it stays correct at both 1.0 and 1.2, and it costs zero width — which is the
+      only reason 44px is reachable here at all.
+
+      Vertical only, deliberately. The buttons are 3px apart, so expanding sideways would make
+      neighbouring targets overlap and turn a near-miss into the wrong action. Up and down there is
+      nothing to collide with: the label plate above is pointer-events:none, so a tap on a label
+      now activates the button under it, which is what a reader would expect anyway. */
+@media (pointer: coarse) {
+  .vx-controls { --vx-tap: 44px; }
+  /* the hit area, centred on the button: inset = −(44 − buttonHeight) / 2 */
+  .vx-cbtn::after { content: ""; position: absolute; left: 0; right: 0;
+    top:    calc((calc(20.87 * var(--vx-ctl-u)) - var(--vx-tap)) / 2);
+    bottom: calc((calc(20.87 * var(--vx-ctl-u)) - var(--vx-tap)) / 2); }
+}
+@media (pointer: coarse) and (min-width: 360px) {
+  .vx-controls { --vx-ctl-u: 1.2px; }
+}
+/* icons — exact Figma glyphs, each sized to its own design box (Frame 635), 1px non-scaling gold line.
+   overflow:visible so the 1px stroke, centred on the glyph's edge paths, isn't clipped at the viewBox. */
+.vx-cbtn svg { display: block; overflow: visible; }
+.vx-cbtn svg path { vector-effect: non-scaling-stroke; }
+.vx-cbtn--full   svg { width: calc(10.344 * var(--vx-ctl-u)); height: calc(10.344 * var(--vx-ctl-u)); }
+.vx-cbtn--code   svg { width: calc(10.383 * var(--vx-ctl-u)); height: calc( 7.624 * var(--vx-ctl-u)); }
+.vx-cbtn--replay svg { width: calc(12.912 * var(--vx-ctl-u)); height: calc(10.974 * var(--vx-ctl-u)); }
+/* code panel: plaintext fallback lives inside the injected mount, not as a direct child */
+.ex-code .vx-code-mount { height: 100%; }
+.ex-code .vx-code-mount > pre { margin: 0; padding: 28px 30px; font-family: var(--font-mono);
+  font-size: var(--doc-fs-code); line-height: var(--doc-lh-code); color: #cdd6f4; white-space: pre; }
+
+/* ===== examples-style modal: blurred overlay · rounded container · round action
+   buttons floating OUTSIDE the container · preview ⇄ full-code panels (no tabs) ===== */
+/* CLOSED, IT MUST NOT EXIST AS A LAYER. `blur(0px)` is still a backdrop-filter, and a
+   backdrop-filter on a fixed, viewport-sized element promotes it and keeps it in the compositor
+   whether or not it is visible — an invisible sheet over the whole page at z-index 1000. It is
+   `pointer-events: none`, so it cannot swallow a tap, but it was the only thing standing between
+   the page and a finger after the modal had been used once. The designer, 23 Aug 2026: "when i open a modal
+   and go back to the main page, it is suddenly stops working."
+   So the closed state is `none` rather than `blur(0px)`, plus `visibility: hidden` — held until the
+   fade finishes, the same trick the nav panel uses — which takes it out of hit-testing entirely.
+   Not proven to be the cause, unlike the mechanism change in docs-example-controls.js; this is
+   removing a suspect that has no reason to be here. */
+.ex-modal { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;
+  background: rgba(0,0,0,0); -webkit-backdrop-filter: none; backdrop-filter: none; opacity: 0; pointer-events: none;
+  visibility: hidden;
+  transition: background .35s ease, backdrop-filter .35s ease, opacity .35s ease, visibility 0s linear .35s;
+  /* ONE width for the whole dialog, so nothing inside it can decide how wide it is — see
+     .ex-modal-wrapper. The gutter is the action column: 14px gap + a 36px button. */
+  --ex-modal-w: min(84vw, 1120px);
+  --ex-modal-gutter: 50px; }
+.ex-modal.open { background: rgba(0,0,0,.85); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); opacity: 1; pointer-events: auto;
+  visibility: visible; transition: background .35s ease, backdrop-filter .35s ease, opacity .35s ease, visibility 0s; }
+/* THE WIDTH IS DECLARED, NOT INFERRED. It has to be, because a flex column takes the widest
+   child's max-content and this one used to hold a heading: what-is-a-trigger's ran 203
+   characters, wider than the viewport, so the wrapper stretched to the full 1440 and
+   `align-items: flex-start` left the container pinned at x = 0 — measured 160px off-centre
+   against every other example's 25. THE HEADING IS GONE NOW (the designer, 20 Aug 2026: "lets open the
+   modals without a headline at all ... we have the labels in the examples already" — the example
+   names its own trigger on its label plate, so the modal was saying it twice), and the declared
+   width stays so that nothing added in here later can move the dialog again. */
+.ex-modal-wrapper { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 16px;
+  width: calc(var(--ex-modal-w) + var(--ex-modal-gutter));
+  transform: scale(.92) translateY(20px); opacity: 0;
+  transition: transform .35s cubic-bezier(.16,1,.3,1), opacity .3s ease; }
+.ex-modal.open .ex-modal-wrapper { transform: none; opacity: 1; }
+/* container + action gutter sit side by side, centered as a unit → actions always on-screen */
+.ex-modal-row { display: flex; align-items: flex-start; gap: 14px; }
+.ex-modal-container { position: relative; width: var(--ex-modal-w); height: 84vh;
+  background: var(--doc-bg); border: 1.5px solid var(--doc-border-strong); border-radius: 32px; overflow: hidden; }
+/* round action buttons — OUTSIDE the container, in the gutter to its right */
+.ex-modal-actions { display: flex; flex-direction: column; align-items: center; gap: 12px; padding-top: 6px; }
+.ex-modal-btn { width: 36px; height: 36px; border-radius: 50%; border: none; background: var(--doc-text); color: var(--doc-bg);
+  cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0;
+  transition: background .2s ease, color .2s ease, transform .2s ease, border-color .2s ease; }
+.ex-modal-btn:hover { background: var(--doc-bg); color: var(--doc-gold); border: 1px solid var(--doc-border); }
+.ex-modal-btn:active { transform: scale(.92); }
+.ex-modal-btn svg { width: 18px; height: 18px; display: block; }
+.ex-btn-close:hover { transform: rotate(90deg); }
+.ex-btn-code.active { color: var(--doc-gold); background: rgba(255,230,175,.13); border: 1px solid var(--doc-border); }
+/* panels cross-fade inside the container */
+.ex-panel { position: absolute; inset: 0; transition: opacity .3s ease, visibility .3s ease, transform .3s cubic-bezier(.16,1,.3,1); }
+.ex-preview iframe { width: 100%; height: 100%; border: none; display: block; background: var(--doc-surface-2); }
+.ex-preview.hidden { opacity: 0; visibility: hidden; transform: scale(1.02); }
+.ex-code { opacity: 0; visibility: hidden; transform: scale(.98); overflow: auto; background: #212121; }   /* material-darker bg */
+.ex-code.visible { opacity: 1; visibility: visible; transform: scale(1); }
+/* CodeMirror (material-darker) fills the panel — matches the examples site.
+   THESE TWO SELECTORS LOOK DEAD AND ARE NOT. .CodeMirror is created at runtime by the CDN
+   library that docs-example-controls.js lazy-loads the first time the Code panel opens, so the
+   class name appears in no file in this repo. A grep-driven cleanup will read it as unused —
+   don't. The plaintext fallback is styled at .ex-code .vx-code-mount > pre above; the editor and
+   the fallback both mount INSIDE .vx-code-mount, never as a direct child of .ex-code. */
+.ex-code .CodeMirror { height: 100%; font-family: var(--font-mono); font-size: 13px; line-height: 1.6; }
+.ex-code .CodeMirror-gutters { border-right: none; }
+/* ---- mobile: the action gutter becomes a row UNDER the container ----
+   The designer, 20 Aug 2026: "i dont like the button placement on the top right. so lets move it to the
+   bottom center and make sure the modal is centered on the screen." A 50px gutter beside the
+   container is a desktop affordance — on a phone it eats a tenth of the width, hangs the buttons
+   off the corner, and pushes the container 25px left of centre (half the gutter, which is the
+   whole reason the desktop dialog sits at -25). Stacked instead: gutter zeroed, so the wrapper IS
+   the container's width and the flex centring on .ex-modal lands it dead-centre on both axes.
+   ⚠ THE HEIGHT IS SHARED OUT, NOT GUESSED AT — and the guess is what broke it. This read
+   `height: 82vh` on the container, leaving the 14px gap and the 36px button row to fit in the
+   remaining 18%. That arithmetic only holds if `vh` is the height you can actually see, and on a
+   phone it usually is not: iOS Safari and Chrome Android resolve `vh` against the LARGE viewport,
+   the one with the URL bar hidden, which can be ~15% taller than what is on screen. 82% of the
+   large viewport is ~94% of the visible one, and the buttons went under the toolbar. The designer,
+   23 Aug 2026: "the mobile modal height is too large. on crtain browsers i cant see the buttons
+   underneath."
+
+   So nothing declares a fraction. The wrapper takes the height of the overlay — `height: 100%`
+   inside a `position: fixed; inset: 0` parent, which is the one measure every browser agrees is
+   visible, and which needs no vh unit at all — and then the buttons take what they need while the
+   container takes the rest. `min-height: 0` is load-bearing on both flex children: a flex item's
+   default `min-height: auto` refuses to shrink below its content, and the iframe inside would have
+   held the container open and pushed the row off again.
+
+   max-height: 100dvh is a belt, not the mechanism. Where dvh is supported it clamps to the visible
+   viewport too; where it is not, it is ignored and `height: 100%` has already done the job. */
+@media (max-width: 900px) {
+  .ex-modal { --ex-modal-w: calc(100vw - 40px); --ex-modal-gutter: 0px; }
+  .ex-modal-wrapper { height: 100%; max-height: 100dvh; padding-block: 18px;
+                      align-items: center; justify-content: center; }
+  .ex-modal-row { flex-direction: column; align-items: center; gap: 14px;
+                  flex: 1 1 auto; min-height: 0; width: 100%; }
+  .ex-modal-container { height: auto; flex: 1 1 auto; min-height: 0; border-radius: 24px; }
+  .ex-modal-actions { flex-direction: row; gap: 10px; padding-top: 0; flex: 0 0 auto; }
+}
+
+/* ===== code block with language tabs (Figma "Frame 618") =====
+   One unified warm gold-tinted panel; the language tabs float top-right as a compact segmented
+   control — a gold indicator slides to the active tab (dark text on gold), inactive tabs are gold
+   text on a translucent-dark track. */
+.codeblock { position: relative; background: var(--doc-code-surface); border: 1px solid var(--doc-border); border-radius: var(--doc-r-card); overflow: hidden; margin: var(--doc-flow-block) 0 0; }
+.codetabs { display: flex; justify-content: flex-end; padding: 8px 8px 0; }
+/* segmented-control track: dark bar + inner clipper masking the indicator's spring overshoot */
+/* pure clipper — same recipe as the sub-nav .pill-track (overflow:hidden + radius, NO padding),
+   which clips the spring overshoot cleanly across browsers */
+.codetabs-track { position: relative; display: flex; align-items: center; gap: 4px; overflow: hidden; border-radius: 6px; background: rgba(17, 17, 17, 0.45); }
+.codetab { position: relative; z-index: 1; font-family: var(--font-sans); font-weight: 700; font-size: 11px; line-height: 1.2; letter-spacing: 0; color: var(--doc-gold); opacity: .72; background: transparent; border: none; padding: 5px 14px; border-radius: 4px; cursor: pointer; white-space: nowrap; transition: color var(--doc-transition), opacity var(--doc-transition); }
+.codetab:hover { opacity: 1; }
+.codetab.active { color: #111; opacity: 1; }   /* dark text over the sliding gold indicator */
+/* gooey sliding indicator — transparent moved element (spring overshoot) + a painted fill child;
+   the .codetabs-track clipper masks the overshoot at the edges (same pattern as the sub-nav) */
+.codetab-indicator { position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; opacity: 0;
+  transition: transform .44s var(--doc-ease-spring), width .44s var(--doc-ease-spring), height .44s var(--doc-ease-spring), opacity .2s ease; }
+.codetab-indicator-fill { position: absolute; inset: 0; background: var(--doc-gold); border-radius: 4px; will-change: transform; }
+.codetab-indicator.on { opacity: 1; }
+.codetab-indicator.init { transition: opacity .2s ease; }
+.codebody { margin: 0; background: transparent; }
+.codebody pre { margin: 0; padding: 12px 26px 26px; font-family: var(--font-mono); font-weight: 400; font-size: var(--doc-fs-code); line-height: var(--doc-lh-code); letter-spacing: -0.02em; color: #cdd6f4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.codebody pre[hidden] { display: none; }
+/* single (untabbed) code card */
+.code-solo { border: none; border-radius: var(--doc-r-card); background: var(--doc-code-surface); margin: var(--doc-flow-block) 0 0; }
+.code-solo pre { margin: 0; padding: 24px 26px; font-family: var(--font-mono); font-weight: 400; font-size: var(--doc-fs-code); line-height: var(--doc-lh-code); letter-spacing: -0.02em; color: #cdd6f4; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* syntax palette — Catppuccin Mocha */
+.hl-t { color: #89dceb; } /* type / class — sky   */
+.hl-s { color: #a6e3a1; } /* string — green       */
+.hl-c { color: #6c7086; font-style: italic; } /* comment — overlay */
+.hl-k { color: #cba6f7; } /* keyword / property — mauve */
+.hl-n { color: #fab387; } /* number — peach       */
+
+/* ===== reference table with hover-in link glyph ===== */
+table { width: 100%; border-collapse: collapse; font-size: var(--doc-fs-base); margin: var(--doc-flow-block) 0 0; }
+th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--doc-border); vertical-align: top; }
+th { font-weight: 500; color: var(--doc-text-muted); font-size: var(--doc-fs-xs); text-transform: uppercase; letter-spacing: .05em; }
+td { font-weight: 400; font-size: var(--doc-fs-body); letter-spacing: 0; line-height: var(--doc-lh-prose-body); color: var(--doc-text-body); }
+code.t { font-family: var(--font-mono); color: var(--doc-gold); font-size: .92em; }
+a.trig { position: relative; display: inline-block; text-decoration: none; outline: none; }
+a.trig .lk { position: absolute; left: -1.55em; top: 50%; transform: translateY(-50%) translateX(-3px); opacity: 0; color: var(--doc-gold); display: inline-flex; align-items: center; transition: opacity .2s ease, transform .2s ease; pointer-events: none; }
+a.trig .lk svg { width: 15px; height: 15px; display: block; }
+a.trig:hover .lk, a.trig:focus-visible .lk { opacity: 1; transform: translateY(-50%) translateX(0); }
+a.trig:hover code.t, a.trig:focus-visible code.t { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+p.note-line { font-weight: 400; font-size: var(--doc-fs-body); letter-spacing: 0; line-height: var(--doc-lh-prose-body); color: var(--doc-text-body); margin-top: var(--doc-flow-para); }
+
+/* ===== editorial TODO placeholder (verbatim from the source doc, flagged for later cleanup) ===== */
+.todo { margin-top: var(--doc-flow-block); display: flex; gap: 10px; align-items: baseline;
+  background: var(--doc-gold-10); border: 1px dashed var(--doc-gold-deep-40); border-radius: var(--doc-r-inner);
+  padding: 12px 16px; color: var(--doc-text-body); font-size: var(--doc-fs-sm); line-height: 1.5; }
+.todo::before { content: "TODO"; flex: none; font-family: var(--font-mono); font-size: 10px; font-weight: 700;
+  letter-spacing: .1em; color: var(--doc-gold); background: rgba(255, 216, 130, .14); border-radius: 5px; padding: 3px 7px; }
+.todo-tag { font-family: var(--font-mono); font-size: 10px; font-weight: 700; letter-spacing: .1em;
+  color: var(--doc-gold); background: rgba(255, 216, 130, .14); border-radius: 5px; padding: 3px 7px; }
+
+/* ===== NOTE callout =====
+   ONE CARD, AND THE HEADING IS THE ONLY DIFFERENCE. Neutral surface, full column width, no
+   connector and no gold — see the callout block in docs-chapter-v2.css for the rule and the designer's
+   wording. The old left-rail "connected" variant (an elbow connector drawn from a rail note up to
+   a code block) is gone: v2 has no free-standing rail notes, so there was nothing to connect. */
+/* A NOTE IS A BLOCK, NOT A SECTION BREAK — so its gap is --doc-flow-block (48px), the same rung
+   the code blocks, tables and example frames use, and the same one the chapter headers now use.
+
+   The designer, 19 Aug 2026: "the note component padding is also too big from top. when paired to text it
+   looks too far away."
+
+   It was --doc-flow-section (96px), and measured across six chapters that produced this:
+     after prose (p.body / p.note-line / p.result)   96px gap → 129px from the text to the label
+     after a block (.code-solo / .ptable / a note)   48px gap →  81px
+   The same component at two different distances, and the wrong one applied to the case the designer named.
+   96px is the rung reserved for "major section break, before an h2" — a callout that comments on
+   the paragraph above it is the opposite of a section break: it belongs TO that paragraph.
+
+   Setting it here also collapsed four rules into one. docs-chapter-v2.css used to carry
+   `.code-solo + .note-wrap`, `table + .note-wrap`, `.ptable + .note-wrap` and
+   `.note-wrap + .note-wrap` overrides, all of which existed only to claw the 96 back down to 48
+   for the block cases. With 48 as the base they were identical to it and are gone.
+
+   The card's own padding is --doc-space-8 (32px, symmetric) and is deliberately unchanged — it is
+   the card's proportion, not its distance from the prose. */
+.note-wrap { position: relative; margin: var(--doc-flow-block) 0 0; }
+.note { position: relative; background: var(--doc-surface); border: 1px solid var(--doc-hairline); border-radius: var(--doc-r-card); padding: var(--doc-space-8); }
+.note-head { display: flex; align-items: center; gap: 12px; margin-bottom: var(--doc-space-5); }
+.note-ico { color: #fff; flex: none; }
+.note-head .lbl { font-family: var(--font-mono); font-weight: 400; font-size: var(--doc-fs-lg); letter-spacing: var(--doc-tracking-wide); color: #fff; }
+.note p { font-weight: 400; font-size: var(--doc-fs-body); letter-spacing: 0; line-height: var(--doc-lh-prose-body); color: var(--doc-text-body); }
+.note p .ic { color: #fff; }
+
+/* ===== see-also + footer chapter nav ===== */
+.footer-nav { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--doc-space-6); border-top: 1px solid var(--doc-border); margin-top: var(--doc-flow-section); padding-top: var(--doc-space-8); }
+.seealso { display: flex; flex-wrap: wrap; align-items: center; gap: var(--doc-space-4); }
+.seealso a { color: var(--doc-text-body); text-decoration: none; font-size: var(--doc-fs-sm); }
+.chapter-nav { display: flex; align-items: center; gap: var(--doc-space-3); }
+.chnav { display: inline-flex; align-items: center; gap: 10px; background: #000; border: 1.5px solid var(--doc-border); border-radius: var(--doc-r-round); padding: 14px 24px; font-weight: 600; font-size: var(--doc-fs-xs); color: var(--doc-text-muted); text-decoration: none; transition: color var(--doc-transition), border-color var(--doc-transition); }
+.chnav:hover { color: #fff; border-color: var(--doc-border-strong); }
+.chnav .arw { color: var(--doc-text-dim); }
+.chnav.prev { opacity: .35; pointer-events: none; }      /* default: no previous chapter → greyed */
+.has-prev .chnav.prev { opacity: 1; pointer-events: auto; }
+footer.pg { grid-column: 1 / -1; color: var(--doc-text-dim); font-size: var(--doc-fs-sm); padding: var(--doc-space-12) 0 var(--doc-space-12); }
+
+/* ═════════════════════════════════════════════════════════════════════════════════════════════
+   RESPONSIVE — THE TWO NUMBERS
+
+   The designer, 18 Aug 2026: the two-column layout was collapsing far too late, so this is now derived
+   rather than picked. There are exactly TWO numbers on this site and everything else follows
+   from them.
+
+     1280   TWO COLUMNS → ONE.  Below it the demo moves ABOVE the article instead of beside it.
+      720   the one-column band.  Content sits in a centred column of at most --doc-prose-max.
+
+   ── WHY 1280, AND NOT THE 820 THAT WAS HERE ────────────────────────────────────────────
+
+   The grid is fixed arithmetic: wrap = min(1600, vw − 101); content = wrap − 64;
+   col = (content − 528) / 12; demo = 4col + 144; article = 7col + 288. Set the two floors the
+   content actually has and solve for the viewport:
+
+     a visual example needs ≥ 320px of side.  Measured, not guessed: --vx-type is 18.16px at the
+       493 design, 12.5px at 340, 11.05px at 300, and hits its own max(9px, …) floor at a 244
+       side — below which the chrome stops scaling while the object keeps shrinking, so the
+       frame is no longer showing the design.        demo ≥ 320  ⇒  vw ≥ 1221
+     prose needs ≥ 600px of measure — ~70 characters at --doc-fs-body, and the width under which
+       code blocks start wrapping badly.             article ≥ 600  ⇒  vw ≥ 1228
+
+   Both land at ~1225, so 1280 is the first round number where BOTH columns still work, and at
+   820 neither did: the old layout kept two columns down to a 220px demo square and a 422px
+   article — narrower than the same article on a phone. It was also non-monotonic, gaining width
+   twice on the way down (409 → 468 at 900 as the rail gutter released, 422 → 756 at 820 as the
+   grid collapsed). The v2 table rules at 1279/899 exist to paper over exactly that trough.
+
+   ── WHY THE 720 CAP IS NOT OPTIONAL ──────────────────────────────────────────────────
+
+   Collapsing to one column hands the article the whole wrap. At 1279 that is 1114px of line,
+   which no one can read. So the single track is minmax(0, --doc-prose-max) and the grid centres
+   it: the column is min(720, available), which shrinks smoothly to the window on a phone and
+   never opens past the reading measure on a laptop. The examples share the band, so an example
+   caps at a 720 square — 1.5× its design size, and never smaller than ~300 until a 360px phone.
+
+   The rail (901px, below) is a separate axis and deliberately not merged with either number:
+   it is 101px of gutter, not a layout shape. Between 901 and 1279 the page is one column WITH
+   the rail, which is the intended reading view for a 13" laptop.
+   ════════════════════════════════════════════════════════════════════════════════════════════ */
+
+/* ≤1279 — ONE COLUMN, CAPPED AT THE READING MEASURE */
+@media (max-width: 1279px) {
+  /* one track, at most --doc-prose-max, centred in whatever the wrap has. justify-content is
+     what makes minmax() behave as a cap rather than a stretch: the track takes min(720, free). */
+  .wrap { grid-template-columns: minmax(0, var(--doc-prose-max)); justify-content: center; }
+  .wrap > *, .subnav { grid-column: 1 / -1; }
+  .sticky-section { grid-template-columns: 1fr; }
+  /* grid-row: auto undoes the desktop row span — on one column each block takes its own row in
+     SOURCE order, which is the phone reading order the source is written in. Leaving the span here
+     would make the demo overlap everything below it. */
+  .sticky-demo { position: static; grid-column: 1 / -1; grid-row: auto; align-self: auto; }
+  .flow { grid-column: 1 / -1; }
+  .sticky-section > .codeblock, .sticky-section > .code-solo { grid-column: 1 / -1; }
+  .example-block { grid-template-columns: 1fr; }
+  .example-media, .example-code { grid-column: 1 / -1; }
+  .example-media { margin-bottom: var(--doc-space-6); }
+}
+
+/* ≤900px: the desktop rail is replaced by the mobile top bar (docs-nav-v2.css).
+   Drop the reserved rail gutter, reserve the mobile bar's height at the top, and
+   remove the in-page pill/prev-next sub-nav (the "top nav bar") on mobile. */
+@media (max-width: 900px) {
+  body { padding-left: 0; padding-top: var(--doc-mnav-h); }
+  .subnav { display: none; }
+}
+
+/* ≤820 — phone. The sub-nav is already gone at 900; this is type and gutters. */
+@media (max-width: 820px) {
+  .subnav { flex-direction: column; align-items: stretch; }
+  .pill-track { overflow-x: auto; }
+  h1 { font-size: 2rem; }
+}
+
+/* ≤480 — the wrap's 32px side padding is the difference between a usable example and one under
+   its 300px floor: at a 360px window it leaves a 296 square, and 20px leaves 320. Nothing else
+   on the page is close enough to its floor to care, so this is the only thing the rule changes. */
+@media (max-width: 480px) {
+  .wrap { padding: 0 var(--doc-space-5); }
+}
+
+/* ═════════════════════════════════════════════════════════════════════════════════════════════
+   CHAPTER HEADERS — THE ONLY TWO VARIATIONS THERE ARE
+
+   The designer, 17 Aug 2026: "i want header behaviour to act the same in ALL CHAPTERS. there are only two
+   variations, with shrink and sticky, and without. thats it. i do not want to edit this again in
+   the future."
+
+     A. MORPH  — shrink + sticky.  .ch-runway + .sticky-section, driven by docs-chapter-header.js.
+     B. STATIC — a wide banner that scrolls away with the article.  .ch-banner, no JavaScript.
+
+   Both take their height from --doc-hero-h below, and both are a 3:4 PORTRAIT under 820px. A new
+   header picks one of the two and writes no geometry of its own. Do not hand-roll a third.
+   See the header block in docs-chapter-header.js for the full contract.
+
+   ── THE HEIGHT LAW ──────────────────────────────────────────────────────────────────────────
+   The designer, 16 Aug 2026: "responsive meaning not scaling down in height. not a jump in size, a fluid
+   change in width." So A BANNER HOLDS ITS HEIGHT AND ONLY ITS WIDTH FOLLOWS THE WINDOW.
+
+   Three terms, no breakpoints: 57vh so a short window gets a proportionate band; 515px so a tall
+   one does not get an absurd one; and 100vw / 1.9, which is INERT above about a 975 window and
+   below that eases the band down rather than leaving a narrow window a strip taller than it is
+   wide. Nothing here scales with the article column — that is what made config-object's banner
+   shrink in both dimensions on resize while every other header only narrowed.
+
+   THIS IS THE ONLY PLACE THE HEADER HEIGHT IS WRITTEN. The morph reads it back out of the
+   computed style rather than recomputing it in JS; see headerHeight() in docs-chapter-header.js. */
+:root { --doc-hero-h: clamp(200px, min(57vh, 100vw / 1.9), 515px); }
+
+/* ── THE MOBILE HEADER RATIO — ONE NUMBER, EVERY HEADER ──────────────────────────────────────
+   Below 820 a header stops taking --doc-hero-h and takes this instead: the width is the column
+   and the height follows the ratio. It was 1 / 1 until 18 Aug 2026, when the designer's mobile frames for
+   what-is-a-trigger came in at 493 × 642 and the question was whether that header was an exception
+   — "change the rule to 3:4". It is not an exception; it is the rule, so it lives here as a token
+   and not as a repeated literal, and a header that wants a different shape does not get one.
+
+   ⚠ NOT the same 1:1 as #chPreview above, which is the shape the MORPH LANDS ON — the left rail's
+   square, at desktop. That one is geometry of the two-column grid and does not move with this. */
+:root { --doc-hero-mobile-ar: 3 / 4; }
+
+/* ── A. MORPH ────────────────────────────────────────────────────────────────────────────────
+   The runway is an empty scroll zone the fixed banner is drawn over; its height is set once per
+   measure by the rig. margin-top clears the sticky sub-nav's fade tail. overflow-anchor is off
+   because the runway's height changes on resize and scroll anchoring would fight it — scoped with
+   :has() so pages without a morph header keep the browser default. */
+body:has(.ch-runway) { overflow-anchor: none; }
+.ch-runway { grid-column: 1 / -1; margin-top: var(--doc-space-10); }
+/* FIXED banner: a constant top-left corner, so only width/height animate → no vertical lag. */
+.tg-preview.ch-fixed { position: fixed; z-index: 60; margin: 0; will-change: width, height; }
+/* A morph header always LANDS on the 1:1 square of the left rail, so its example is square and the
+   8:5 .tg-preview default is wrong for it. The rig writes explicit width/height once it runs; this
+   is the correct shape for the first paint before it does. Every morph header uses the id #chPreview
+   (see the mount block on any of the five pages), which is what lets this live here and not there. */
+#chPreview { aspect-ratio: 1 / 1; }
+/* The breadcrumb is the flow's first child on these pages, so the h1 needs its margin back. */
+.sticky-section .flow > .breadcrumb + h1 { margin-top: var(--doc-flow-para); }
+
+/* ── B. STATIC ───────────────────────────────────────────────────────────────────────────────
+   A plain wide banner at the top of the page that scrolls away with the article, for an example
+   with no square form to dock into (what-is-a-trigger's board holds all five triggers at once).
+   No script: the height is correct on first paint. What changes with the width is the
+   COMPOSITION'S SPREAD, not its scale — that part lives inside the example. */
+.ch-banner { grid-column: 1 / -1; margin-top: var(--doc-space-10); margin-bottom: var(--doc-flow-block); }
+.ch-banner .tg-preview { aspect-ratio: auto; height: var(--doc-hero-h); }   /* .tg-preview is 8:5 by default */
+.wrap > .ch-banner + .breadcrumb + h1, .wrap > .breadcrumb + h1 { margin-top: var(--doc-flow-para); }
+
+/* ── THE GAP UNDER A HEADER IS ONE NUMBER, AND IT IS --doc-flow-block ───────────────────────────
+   The designer, 19 Aug 2026: "look at the first header in the doc, the padding there is too big, the others
+   are too small. lets find a middle ground - take size from design system."
+
+   Measured before changing anything, at 390 / 720 / 1000 / 1280 / 1536:
+     variation B (introduction, what-is-a-trigger)   112px below the banner
+     variation A parked in one column (six pages)      0px — the breadcrumb sat flush against it
+   Hence "too big" and "too small". They are now both --doc-flow-block (48px), which is the middle
+   of that range (its midpoint is 56) AND the token whose stated job is "around code / table /
+   example blocks — equal above & below". A chapter header IS an example block, so this is the
+   rhythm rung that already meant this gap; nothing new was invented.
+
+   THE 112 WAS TWO MARGINS NOBODY MEANT TO STACK: .ch-banner's own 48 plus the 64 from
+   `.wrap > .breadcrumb` at the top of this file. That 64 exists so a breadcrumb clears the sticky
+   sub-nav's fade tail WHEN IT IS THE FIRST THING ON THE PAGE. With a banner above it the clearance
+   is already there, so the 64 was pure accident — which is why it is cancelled here rather than
+   .ch-banner's margin being reduced to compensate. Compensating would have left two numbers that
+   only add up to the right answer together, and the next edit to either would break it.
+
+   Variation A's breadcrumb is inside .flow, so `.wrap > .breadcrumb` never matched it and it needs
+   no cancelling — it needs the gap ADDED, which happens in the one-column block below, because
+   that is the only band where its header sits above the article rather than beside it.
+
+   TOP PADDING IS DELIBERATELY UNTOUCHED here — the designer: "the top padding of the headers should stay
+   the same." Note it is NOT equal between the variations either (96 vs 56 at ≤820, 40 vs 0 above
+   it); that is a separate call, not an oversight of this one. */
+.wrap > .ch-banner + .breadcrumb { margin-top: 0; }
+
+/* ── THE HEADER'S TWO BREAKPOINTS, AND WHY THEY ARE NOT THE SAME ONE ─────────────────────────
+   These used to be one rule at 820. They are two different facts and they moved apart when the
+   grid collapse moved to 1280 (see RESPONSIVE — THE TWO NUMBERS above).
+
+     ≤1279  NOTHING MORPHS.  The morph shrinks a full-width banner INTO the left rail; below the
+            grid collapse there is no left rail, so there is nowhere to travel. Every header
+            is now variation B: a static wide banner at --doc-hero-h that scrolls away.
+     ≤820   AND IT IS 3:4 PORTRAIT.  The designer, 16 Aug 2026: "in mobile … the header ratio on mobile
+            should be square, no scroll animation. lets fix it for all headers and mark this
+            change going forward every time we design a header." — and 18 Aug 2026, shown the
+            493 × 642 mobile frames for what-is-a-trigger and asked whether they were an
+            exception to that: "change the rule to 3:4". So the standing rule is now PORTRAIT,
+            for every header, and the "no scroll animation" half is untouched.
+
+   Welding them together would break one end or the other: a 1:1 header at a 1279 window is
+   1114px tall, and a wide banner on a phone is the strip the square rule exists to prevent. So
+   between the two numbers a header holds its designed height and only narrows — which is exactly
+   the height law this file already states, applied to a laptop instead of a desktop.
+
+   STILL ONLY TWO VARIATIONS. The square is the phone form of the static banner, not a third
+   header. A morph page simply becomes a static one below 1280 and a portrait one below 820.
+
+   The rig carries the matching JS guard (MOBILE_Q / park() / refit()) because `!important`
+   cannot undo the inline transform it writes on .flow; these declarations are the belt to that
+   brace, so a resize across the breakpoint cannot leave a fixed banner stranded. park() also
+   removes .ch-fixed, which is why the shape below is written on #chPreview — the id every morph
+   header mounts on — and the .ch-fixed rules are the fallback for a parked-late or scriptless
+   paint. A wide composition letterboxes into the square and gains field above and below — the
+   trade for one consistent header shape on a phone. */
+@media (max-width: 1279px) {
+  .ch-runway { display: none !important; }
+  .sticky-demo { position: static !important; }
+  /* Below the collapse the parked header sits ABOVE the article, so it needs the same gap under it
+     that .ch-banner has — the one number, from the block above. Scoped to this band on purpose:
+     from 1280 up, .sticky-demo is the docked square in the left rail BESIDE the prose, and a
+     bottom margin there would push the rail's content out of line with the article for no reason. */
+  .sticky-demo { margin-bottom: var(--doc-flow-block); }
+
+  /* EXCEPT WHEN ITS CODE BLOCK IS DIRECTLY BELOW IT, where the rule above produced a 96px chasm.
+     The designer, 23 Aug 2026: "the scrollytelling example bootom gap from its code block seems to big
+     compared to the other visual examples. can you confirm?" — confirmed by measuring: 96px there
+     against 24px for every .example-media → .example-code pair on the site.
+
+     Two causes, and the second is the one that surprises. MARGINS DO NOT COLLAPSE BETWEEN GRID
+     ITEMS, so .sticky-demo's 48 bottom and .codeblock's 48 top SUMMED rather than overlapping —
+     which is the whole "space-above only" convention failing quietly the moment a block became a
+     grid item. And 48 was the wrong target anyway: a demo sitting directly above its own code is
+     the .example-media relationship, which is --doc-space-6 (24), not the 48 that separates a demo
+     from an article.
+
+     So: one gap, 24, and only in this arrangement. `:has()` is how "a demo with code directly under
+     it" gets said at all — there is no other way to select an element by what follows it, and the
+     stylesheet already relies on it (see body:has(.ch-runway)). */
+  .sticky-demo:has(+ .codeblock), .sticky-demo:has(+ .code-solo) { margin-bottom: 0; }
+  .sticky-demo + .codeblock, .sticky-demo + .code-solo { margin-top: var(--doc-space-6); }
+  /* the parked morph header, now a static wide banner — same height as .ch-banner's */
+  #chPreview { aspect-ratio: auto; height: var(--doc-hero-h); }
+  .tg-preview.ch-fixed {
+    position: static !important;
+    left: auto !important; top: auto !important;
+    width: auto !important; height: var(--doc-hero-h) !important;
+    aspect-ratio: auto !important;
+  }
+}
+/* ≤820 — EVERY EXAMPLE IS THE SAME SHAPE, not just the headers.
+   The designer, 20 Aug 2026: "some examples on mobile are still a square. they should all get the same
+   iframe vertical size we made."
+
+   They were not. Measured at a 390 phone: all six headers came out 350×467 (3/4) while all six
+   INLINE examples came out 350×350. The headers had been moved to --doc-hero-mobile-ar and the
+   inline ones left behind — because their shape came from a per-page `#somePreview
+   { aspect-ratio: 1 / 1 }` in an inline <style> in six different chapters. That is exactly the
+   drift the shared header rig exists to prevent, wearing a different hat. Those six are deleted and
+   the shape is stated here, once, for anything holding an example.
+
+   Plain .tg-preview is enough now that the default is 1/1. The three header rules below are the
+   same value and repeat it only because they must ALSO clear the explicit HEIGHT that --doc-hero-h
+   sets above 820 — a ratio cannot win against a height. */
+@media (max-width: 820px) {
+  .tg-preview { aspect-ratio: var(--doc-hero-mobile-ar); }
+  #chPreview { aspect-ratio: var(--doc-hero-mobile-ar); height: auto; }
+  .tg-preview.ch-fixed { height: auto !important; aspect-ratio: var(--doc-hero-mobile-ar) !important; }
+  .ch-banner .tg-preview { height: auto; aspect-ratio: var(--doc-hero-mobile-ar); }
+
+  /* ── ONE BANNER IS TALLER, AND IT IS A CLASS RATHER THAN PAGE CSS ─────────────────────────
+     The designer, 23 Aug 2026: "we can change the ration of the iframe to be slightly longer than the
+     rest of the examples its ok."
+
+     Why one example needs it. Named effects is the only example whose own navigation lives at
+     the BOTTOM of its frame, and Full screen · Code · Replay is drawn there — absolute px,
+     never scaling, a constant ~88px band up from the preview's bottom edge. In the other
+     thirteen that band is empty dot field; there it covered the effect names, the arrows and
+     all four category names. Measured at 390x844: the bar spanned y 475..529 against a name
+     plate at 464..486 and a category row at 508..527.
+
+     A taller box is what makes that free WITHOUT shrinking anything. The example's own design
+     is 493 x 748, i.e. 0.659 — narrower than 3/4 — so at 3/4 it was HEIGHT-bound and filled the
+     box exactly, leaving nothing for the bar. Past its own ratio it becomes WIDTH-bound and
+     stops growing, and the extra height is all margin. At 3/5 on a 390 phone the drawing goes
+     UP, 308x467 to 350x531, and 52px of clear field opens under it for the bar to sit on. The
+     alternative was shrinking the frame instead, which cost about a fifth of the drawing AND
+     broke the four category names onto two lines.
+
+     A modifier, not an inline <style> on the chapter: the six per-page `aspect-ratio` rules
+     described above are exactly what this file exists to have removed. A page names a variant;
+     the geometry stays here. */
+  .ch-banner--tall { --doc-hero-mobile-ar: 3 / 5; }
+}

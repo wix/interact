@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- version routing: chapters-v2/ is the current documentation. This must be the first
+       script on the page — it redirects a stale chapters/ page to its v2 twin and points
+       the sidebar at the current version of every chapter. -->
+  <script src="../design-system/docs/docs-v2-canonical.js?v=56"></script>
+  <title>The config object — @wix/interact docs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
+  <!-- shared design system: tokens → nav → chapter styles → v2 additions (order matters) -->
+  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=56" />
+  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=56" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=56" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=56" />
+  <!-- No page CSS. This chapter's header is variation A of the shared rig: the runway,
+       the fixed banner, the 1:1 dock and the mobile shape all live in docs-chapter.css,
+       and the only per-chapter decision — where the square releases — is the `release`
+       id in the mountChapterHeader() call at the end of <body>. A <style> block here
+       held a prose copy of that, describing rules the page no longer carries. -->
+</head>
+<body>
+
+  <div class="doc-shell">
+    <aside class="doc-sidebar"><div id="docsNav"></div></aside>
+
+    <div class="wrap has-prev">
+      <!-- chapter sub-nav -->
+      <div class="subnav">
+        <a class="nav-prev" href="final-result.html"><span class="arw">←</span> Previous chapter</a>
+        <div class="pillbar">
+          <div class="pill-track">
+            <a class="pill active" href="#overview">Overview</a>
+            <a class="pill" href="#structure">Structure</a>
+            <a class="pill" href="#fields">Fields</a>
+            <a class="pill" href="#example">Example</a>
+          </div>
+        </div>
+        <a class="pill-next" href="what-is-a-trigger.html">Next chapter <span class="arw">→</span></a>
+      </div>
+
+      <!-- HERO RUNWAY — the config-object example is this chapter's header. Empty scroll zone the
+           fixed banner is drawn over; scrolling through it shrinks the banner from full width into
+           the 1:1 left-column square, which then pins beside the article. -->
+      <div class="ch-runway" id="chRunway" aria-hidden="true"></div>
+
+      <!-- article: the demo docks in the left rail and stays pinned beside the whole section, so it
+           ends up next to its own config code block; it releases there. -->
+      <div class="sticky-section" id="chSection">
+        <div class="sticky-demo" id="chHome">
+          <div class="tg-preview" id="chPreview">
+            <!-- Full screen · Code · Replay are injected as host chrome by docs-example-controls.js. -->
+            <iframe class="tg-frame" src="../visual-examples/config-object-cards.html?v=56" data-vx-name="CONFIG OBJECT"
+                    title="Three named objects — Hexagon, Rectangle, Circles — gliding in on viewEnter" loading="eager"></iframe>
+          </div>
+        </div>
+        <div class="flow">
+      <!-- title -->
+      <div id="overview" class="breadcrumb">Configuration <span>›</span> <b>The config object</b></div>
+      <h1>The config object</h1>
+
+      <p class="lead"><span class="ic">InteractConfig</span> is the single object that describes every interaction on a page. You build the whole thing up front and hand it to <span class="ic">Interact.create()</span>, which wires up the triggers, observers, and timelines — or to <span class="ic">generate()</span>, which turns it into static CSS at build time.</p>
+
+      <p class="body">It has one required field, <span class="ic">interactions</span>, plus three optional registries of reusable pieces that those interactions reference by id.</p>
+
+      <!-- ═══ Structure ═══ -->
+      <h2 id="structure">Structure</h2>
+      <div class="code-solo">
+<pre><span class="hl-k">type</span> <span class="hl-t">InteractConfig</span> = {
+  <span class="hl-k">interactions</span>: <span class="hl-t">Interaction</span>[];                  <span class="hl-c">// REQUIRED</span>
+  <span class="hl-k">effects</span>?: <span class="hl-t">Record</span>&lt;string, <span class="hl-t">Effect</span>&gt;;            <span class="hl-c">// reusable, by effectId</span>
+  <span class="hl-k">sequences</span>?: <span class="hl-t">Record</span>&lt;string, <span class="hl-t">SequenceConfig</span>&gt;;  <span class="hl-c">// reusable, by sequenceId</span>
+  <span class="hl-k">conditions</span>?: <span class="hl-t">Record</span>&lt;string, <span class="hl-t">Condition</span>&gt;;      <span class="hl-c">// named; keys are the ids</span>
+};</pre>
+      </div>
+
+      <!-- ═══ Fields ═══ -->
+      <h2 id="fields">Fields</h2>
+      <div class="ptable">
+        <table>
+          <thead>
+            <tr><th class="p-name">Field</th><th class="p-type">Type</th><th class="p-default">Default</th><th class="p-desc">Description</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="p-name" data-label="Field"><code class="t">interactions</code></td>
+              <td class="p-type" data-label="Type"><code class="t">Interaction[]</code></td>
+              <td class="p-default" data-label="Default"><span class="none">—</span></td>
+              <td class="p-desc" data-label="Description"><b>Required.</b> Every interaction on the page. Each one binds a trigger on a source element to one or more effects.</td>
+            </tr>
+            <tr>
+              <td class="p-name" data-label="Field"><code class="t">effects</code></td>
+              <td class="p-type" data-label="Type"><code class="t">Record&lt;<wbr>string, Effect&gt;</code></td>
+              <td class="p-default" data-label="Default">omitted</td>
+              <td class="p-desc" data-label="Description">Reusable effects. The key is the <span class="ic">effectId</span> that an interaction, a sequence, or an <span class="ic">animationEnd</span> trigger refers to.</td>
+            </tr>
+            <tr>
+              <td class="p-name" data-label="Field"><code class="t">sequences</code></td>
+              <td class="p-type" data-label="Type"><code class="t">Record&lt;<wbr>string, SequenceConfig&gt;</code></td>
+              <td class="p-default" data-label="Default">omitted</td>
+              <td class="p-desc" data-label="Description">Reusable sequences. The key is the <span class="ic">sequenceId</span> that an interaction refers to.</td>
+            </tr>
+            <tr>
+              <td class="p-name" data-label="Field"><code class="t">conditions</code></td>
+              <td class="p-type" data-label="Type"><code class="t">Record&lt;<wbr>string, Condition&gt;</code></td>
+              <td class="p-default" data-label="Default">omitted</td>
+              <td class="p-desc" data-label="Description">Named conditions. The key is the id listed in a <span class="ic">conditions</span> array on an interaction, an effect, or a sequence.</td>
+            </tr>
+            <tr>
+              <td class="p-name" data-label="Field"><code class="t">$&lt;name&gt;</code></td>
+              <td class="p-type" data-label="Type"><code class="t">unknown</code></td>
+              <td class="p-default" data-label="Default">omitted</td>
+              <td class="p-desc" data-label="Description">Plugin config. Not a top-level key: a <span class="ic">$</span>-prefixed field sits on an individual interaction or effect and routes its value to the plugin registered under <span class="ic">&lt;name&gt;</span>. Interact never inspects the value, and it is the only unknown key <a href="https://github.com/wix/interact/tree/master/packages/interact-validate">@wix/interact-validate</a> accepts on an interaction or an effect. See <a href="plugins.html#field">Plugins</a>.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ═══ Interactions ═══ -->
+      <h2 id="interactions">Interactions</h2>
+      <p class="body">An interaction binds a trigger — <span class="ic">hover</span>, <span class="ic">click</span>, <span class="ic">interest</span>, <span class="ic">activate</span>, <span class="ic">viewEnter</span>, <span class="ic">viewProgress</span>, <span class="ic">pointerMove</span>, or <span class="ic">animationEnd</span> — on a source element to one or more effects that play in response. It is the only required part of a config: a config with no registries still works, a config with no interactions does nothing.</p>
+      <p class="body">See <a href="what-is-an-interaction.html">What is an interaction?</a></p>
+
+      <!-- ═══ Effects ═══ -->
+      <h2 id="effects">Effects</h2>
+      <p class="body">An effect is a single visual change applied to a target element when its interaction's trigger fires. Each effect carries exactly one of:</p>
+      <ul class="prose-list">
+        <li><span class="ic">namedEffect</span> — a registered named effect</li>
+        <li><span class="ic">keyframeEffect</span> — your own keyframes</li>
+        <li><span class="ic">customEffect</span> — an imperative per-frame callback</li>
+        <li><span class="ic">transition</span> or <span class="ic">transitionProperties</span> — a CSS style toggle</li>
+      </ul>
+      <p class="body">Declaring an effect inline on an interaction is fine. Putting it in the <span class="ic">effects</span> registry instead lets several interactions share one definition, and gives <span class="ic">animationEnd</span> an <span class="ic">effectId</span> to wait on.</p>
+      <p class="body">See <a href="what-are-effects.html">What are effects?</a></p>
+
+      <!-- ═══ Sequences ═══ -->
+      <h2 id="sequences">Sequences</h2>
+      <p class="body">A sequence coordinates several effects, optionally with staggered timing, so that they fire and are controlled as one orchestrated group instead of as separate effects.</p>
+      <p class="body">See <a href="what-is-a-sequence.html">What is a sequence?</a></p>
+
+      <!-- ═══ Conditions ═══ -->
+      <h2 id="conditions">Conditions</h2>
+      <p class="body">A condition is a named predicate that decides whether something applies. Two useful types are media and selector conditions.</p>
+      <ul class="prose-list">
+        <li><span class="ic">media</span> — a CSS media query, evaluated against the environment: <span class="ic">{ type: 'media', predicate: '(min-width: 768px)' }</span></li>
+        <li><span class="ic">selector</span> — a CSS selector, evaluated against the DOM: <span class="ic">{ type: 'selector', predicate: '.dark-theme *' }</span></li>
+      </ul>
+      <p class="body">Reference a media condition by id on an interaction, effect or sequence. To test whether a target matches a selector, put the selector condition on that effect.</p>
+      <p class="body">See <a href="understanding-conditions.html">Understanding conditions</a></p>
+
+      <!-- ═══ THE ONLY EXAMPLE ON THIS PAGE ═══ The designer, 16 Aug 2026: "i want the header example to be
+           the only example in this page. delete the new ones code block from doc page." So the
+           rewrite's own worked example — one interaction reaching all three registries by id — is
+           gone, and the header demo is the chapter's single example.
+
+           The config below is written the way she asked for: "the config can be written in a way that
+           clumps the cards together in the config and then only the variable that actually changes
+           (delay) is written seperatly." So the three names sit together in one list at the top, the
+           effect is declared ONCE, and `delay` is the only per-card value. That is also how the
+           example's own source actually reads — visual-examples/config-object-cards.html builds its
+           interactions with CARDS.map() — so the code block now matches the file it documents
+           instead of hand-expanding it into three near-identical blocks.
+
+           This block is also the morph's RELEASE ANCHOR (#chRelease) — the banner stops here, so the
+           demo lands beside the config that produces it. -->
+      <h2 id="example">Example</h2>
+      <p class="body">The demo beside this article keeps the structure as the subject, and it shows the registries earning their keep: <b>one effect, reused</b>. The glide is declared once in the top-level <span class="ic">effects</span> map as <span class="ic">glide-in</span>, and each of the three objects is an interaction that references it by <span class="ic">effectId</span>. The <span class="ic">key</span> on an interaction is the name printed on its card — matching a name in the picture to a <span class="ic">key</span> in the code is the whole point. The only value written per card is <span class="ic">delay</span>, set on the reference, which is what staggers them.</p>
+      <div class="codeblock" id="chRelease">
+        <div class="codetabs"><div class="codetabs-track">
+          <button class="codetab active" data-lang="config">Config</button>
+          <button class="codetab" data-lang="web">Markup</button>
+        </div></div>
+        <div class="codebody">
+<pre data-lang="config"><span class="hl-k">import</span> { Interact, <span class="hl-k">type</span> InteractConfig } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact/web'</span>;
+<span class="hl-k">import</span> { GlideIn } <span class="hl-k">from</span> <span class="hl-s">'@wix/motion-presets'</span>;
+
+<span class="hl-k">const</span> config: <span class="hl-t">InteractConfig</span> = {
+  <span class="hl-c">// ONE definition, reused by every card below.</span>
+  <span class="hl-k">effects</span>: {
+    <span class="hl-s">'glide-in'</span>: {
+      <span class="hl-k">namedEffect</span>: { <span class="hl-k">type</span>: <span class="hl-s">'GlideIn'</span>, <span class="hl-k">from</span>: <span class="hl-s">'bottom'</span> },
+      <span class="hl-k">duration</span>: <span class="hl-n">1200</span>,
+      <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+    },
+  },
+
+  <span class="hl-c">// One interaction per object. The `key` is the name printed on the card,</span>
+  <span class="hl-c">// and `delay` is the only thing that differs between them.</span>
+  <span class="hl-k">interactions</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'hexagon'</span>,
+      <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>,
+      <span class="hl-k">effects</span>: [{ <span class="hl-k">effectId</span>: <span class="hl-s">'glide-in'</span> }],
+    },
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'rectangle'</span>,
+      <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>,
+      <span class="hl-k">effects</span>: [{ <span class="hl-k">effectId</span>: <span class="hl-s">'glide-in'</span>, <span class="hl-k">delay</span>: <span class="hl-n">700</span> }],
+    },
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'circles'</span>,
+      <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>,
+      <span class="hl-k">effects</span>: [{ <span class="hl-k">effectId</span>: <span class="hl-s">'glide-in'</span>, <span class="hl-k">delay</span>: <span class="hl-n">1400</span> }],
+    },
+  ],
+};
+
+Interact.<span class="hl-k">registerEffects</span>({ GlideIn }); <span class="hl-c">// required before create() when using namedEffect</span>
+Interact.<span class="hl-k">create</span>(config);</pre>
+<pre data-lang="web" hidden><span class="hl-c">&lt;!-- each keyed element matches an interaction key above --&gt;</span>
+&lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"hexagon"</span>&gt;
+  &lt;<span class="hl-t">div</span> class=<span class="hl-s">"card"</span>&gt;…&lt;/<span class="hl-t">div</span>&gt;
+&lt;/<span class="hl-t">interact-element</span>&gt;
+
+&lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"rectangle"</span>&gt;
+  &lt;<span class="hl-t">div</span> class=<span class="hl-s">"card"</span>&gt;…&lt;/<span class="hl-t">div</span>&gt;
+&lt;/<span class="hl-t">interact-element</span>&gt;
+
+&lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"circles"</span>&gt;
+  &lt;<span class="hl-t">div</span> class=<span class="hl-s">"card"</span>&gt;…&lt;/<span class="hl-t">div</span>&gt;
+&lt;/<span class="hl-t">interact-element</span>&gt;</pre>
+        </div>
+      </div><!-- /.codeblock -->
+        </div><!-- /.flow -->
+      </div><!-- /.sticky-section — the demo releases at #chRelease, beside its own code -->
+
+      <!-- footer nav -->
+      <div class="footer-nav">
+        <div class="seealso">
+          <a href="what-is-an-interaction.html">↗ What is an interaction?</a>
+          <a href="what-are-effects.html">↗ What are effects?</a>
+          <a href="what-is-a-sequence.html">↗ What is a sequence?</a>
+          <a href="understanding-conditions.html">↗ Understanding conditions</a>
+        </div>
+        <nav class="chapter-nav">
+          <a class="chnav prev" href="final-result.html"><span class="arw">←</span> Previous chapter</a>
+          <a class="chnav next" href="what-is-a-trigger.html">Next chapter <span class="arw">→</span></a>
+        </nav>
+      </div>
+
+      <footer class="pg">@wix/interact · The config object</footer>
+    </div><!-- /.wrap -->
+  </div><!-- /.doc-shell -->
+
+  <!-- shared chapter behavior: code tabs + sub-nav sliding indicators -->
+  <script src="../design-system/docs/docs-chapter.js?v=56"></script>
+
+  <!-- host chrome for visual-examples/ previews: injects Full screen · Code · Replay over the iframe -->
+  <script src="../design-system/docs/docs-example-controls.js?v=56"></script>
+
+  <!-- left navigation menu. Hrefs are pointed at the current version of each chapter by
+       docs-v2-canonical.js, loaded in <head>. -->
+  <!-- deterministic touch scrolling for nested scrollers (the nav card, and every
+       example iframe). Must load BEFORE docs-nav-v2.js and docs-example-controls.js,
+       which are its two consumers. -->
+  <script src="../design-system/docs/docs-touch-scroll.js?v=56"></script>
+  <script src="../design-system/docs/docs-nav-v2.js?v=56"></script>
+  <script>
+    mountDocsNavV2(document.getElementById('docsNav'), {
+      activeSection: 'configuration',
+      activeChapter: 'config-object'
+    });
+  </script>
+
+  <!-- ═══ CHAPTER HEADER — variation A: shrink + sticky ═══════════════════════════════════════
+       One shared rig, one shared height law. Read the header block of docs-chapter-header.js for
+       the contract and for why there is no per-page copy of this any more: there used to be ten,
+       and the one line that drifted (config-object's banner height, which scaled with the article
+       column instead of holding) is exactly the bug that produced this file.
+
+       NOTHING about the motion or the responsive behaviour is chapter-specific. The single
+       editorial choice is #chRelease — the block the square releases top-aligned to, i.e. where
+       the prose takes over from the demo. -->
+  <script src="../design-system/docs/docs-chapter-header.js?v=56"></script>
+  <script>
+    mountChapterHeader({
+      preview: 'chPreview', home: 'chHome', section: 'chSection',
+      runway:  'chRunway',  release: 'chRelease'
+    });
+  </script>
+</body>
+</html>

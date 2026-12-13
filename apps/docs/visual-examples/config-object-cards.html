@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>config object — three named objects glide in — @wix/interact</title>
+  <style>html{background:#111111}</style>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&display=swap" rel="stylesheet" />
+  <!-- shared design system for visual-examples/ — units, dot field, type plates, colour -->
+  <link rel="stylesheet" href="visual-example.css?v=56" />
+  <style>
+    /* ═══════════════════════════════════════════════════════════════════════════════════════════
+       Designed in Figma (Interact-LP, "Frame 679" = node 2028-3610), a single 493 × 493 state.
+       Every measurement is the Figma value ÷ 4.93, with the Figma pixel in a trailing comment.
+
+       WHAT THE EXAMPLE TEACHES, and it is ONE thing: NAMING. Three objects, each on its own labelled
+       card — Hexagon, Rectangle, Circles — so the reader can match a name in the picture to a `key`
+       in the config beside it. The motion is deliberately plain (the code panel is the subject): the
+       three cards simply SLIDE IN, lightly staggered. This is the config-object chapter's cheapest
+       place to establish the label↔key convention the other iframe/code examples reuse.
+
+       This is the same interaction as the legacy examples/config-object-card-row (a staggered
+       viewEnter entrance) rebuilt on the set's design system and driven by the real library with the
+       `GlideIn` named effect (from @wix/motion-presets) — each card glides up from off the bottom of
+       the screen, staggered, with its bundled fade neutralised (the designer: no fade; see the script).
+
+       K = 1. The cards sit y 106 → 366 of 493 with the CONFIG OBJECT plate just above them, so there
+       is no clean room to scale into without crowding the plate; --vx-u stays equal to --vx-u0 and a
+       wide frame simply gains dot field either side (as hover-layers does for the same reason). The
+       stage is the design's own 493 square, centred, so the designer's balance survives exactly.
+       ═══════════════════════════════════════════════════════════════════════════════════════════ */
+
+    /* The stage: a 100u square centred by .vx-stage, overlaying the Figma frame 1:1. The cards are
+       placed inside it in --vx-u, so the whole composition scales as one and stays dead-centre. */
+    .co-stage { width: calc(var(--vx-u) * 100); height: calc(var(--vx-u) * 100); }
+
+    /* ── The cards ──────────────────────────────────────────────────────────────────────────────
+       Each card is a #111 panel with a 1px gold border: an OBJECT area on top (167.08 tall) and a
+       LABEL strip below (27.76 tall), divided by one hairline. Width 147.855; total 194.83. Opaque,
+       so a card in front punches the dot field — and its neighbour — out cleanly. */
+    /* Each card is TWO elements, the set's stable-parent / animated-child rule (invariants 5–6):
+       .co-slot is the observed SOURCE — a fixed box at the card's place that never moves, so
+       viewEnter can never re-fire as the card glides in; .co-card is the TARGET that GlideIn moves.
+       Without this the moving card is its own source, its motion into view re-triggers the observer,
+       and the two playbacks fight — a bad flicker. overflow is VISIBLE (not clip): the card glides in
+       from far below the slot, off the bottom of the SCREEN, and is clipped by the body's own edge —
+       not confined to the slot. */
+    .co-slot {
+      position: absolute;
+      width:  calc(var(--vx-u) * 29.991);   /* 147.855 */
+      height: calc(var(--vx-u) * 39.519);   /* 194.833 = object 167.075 + label 27.758 */
+      /* ONE stroke weight for the whole card — the border, the label divider and the shape outlines.
+         It is the design's 1px expressed in the object's unit (1 / 4.93 of a --vx-u), so it renders 1
+         CSS px at the design size and scales WITH the object. The shapes drop .vx-stroke (device-px
+         hairline) so their outlines scale the same way and read at the SAME weight as the border,
+         rather than a DPR-thinner hairline. */
+      --co-stroke: calc(var(--vx-u) / 4.93);
+    }
+    /* Tops differ — the composition is a loose fan, not a row. Stacking (front → back): Hexagon,
+       then Rectangle, then Circles. Rectangle overlaps Circles, and Hexagon overlaps Rectangle, so
+       both are lifted by z-index (Hexagon highest); Hexagon and Circles do not overlap. */
+    .co-slot--hex  { left: calc(var(--vx-u) *  9.180); top: calc(var(--vx-u) * 34.820); z-index: 3; }  /*  45.258, 171.662 */
+    .co-slot--rect { left: calc(var(--vx-u) * 35.786); top: calc(var(--vx-u) * 21.505); z-index: 2; }  /* 176.425, 106.018 */
+    .co-slot--circ { left: calc(var(--vx-u) * 61.663); top: calc(var(--vx-u) * 32.291); }  /* 303.996, 159.198 */
+    .co-card {
+      width: 100%; height: 100%;
+      background: var(--vx-bg);
+      border: var(--co-stroke) solid var(--vx-gold);
+      display: flex; flex-direction: column;
+      /* NB: no `opacity: 0` here — the card is hidden at the start by being off-screen (GlideIn), not
+         by opacity (its fade is neutralised in the script). The pre-load flash is covered by hiding
+         the whole stage until the script is ready (.co-stage below). */
+    }
+
+    /* Hide the cards until the entrance is wired — the plate and dot field (siblings) stay visible.
+       The script clears this the moment the animations are mounted, before it plays them, so the
+       cards go straight from hidden to sliding in with no flash of the arrived state. */
+    .co-stage[data-arming] { visibility: hidden; }
+
+    /* object area — fills the card above the label, centring the object */
+    .co-obj { flex: 1; display: flex; align-items: center; justify-content: center; overflow: visible; }
+    /* label strip — a hairline divider above it, the name centred. Title case (it mirrors a lowercase
+       `key`, not a plate), Geist 400 at 9.85, with the set's 9px legibility floor. */
+    .co-label {
+      flex: 0 0 calc(var(--vx-u) * 5.630);   /* 27.758 */
+      border-top: var(--co-stroke) solid var(--vx-gold);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 400;
+      font-size: max(9px, calc(var(--vx-u) * 1.998));   /* 9.851 @ 493 */
+      color: var(--vx-gold);
+      user-select: none;
+    }
+
+    /* ── The three objects, verbatim from the frame's vector exports ────────────────────────────
+       Hairlines are pinned to 1 device px (.vx-stroke), so scaling the composition never thickens an
+       outline — matching the 1px card borders. */
+    .co-hex-svg  { width: calc(var(--vx-u) * 19.466); height: calc(var(--vx-u) * 22.478); overflow: visible; }  /* 95.966 × 110.815 */
+    .co-rect-svg { width: calc(var(--vx-u) * 20.807); height: calc(var(--vx-u) * 25.862); overflow: visible; }  /* 102.58 × 127.5 */
+    .co-circ-svg { width: calc(var(--vx-u) * 14.342); height: calc(var(--vx-u) * 23.936); overflow: visible; }  /* 70.705 × 118.006 */
+
+    .co-fill    { fill: var(--vx-gold); }                                        /* filled hexagon / top circle */
+    .co-outline { fill: none;         stroke: var(--vx-gold); stroke-width: 1; } /* the two outer hexagons */
+    .co-disc    { fill: var(--vx-bg); stroke: var(--vx-gold); stroke-width: 1; } /* the two lower circles */
+    .co-rect-out{ fill: var(--vx-bg); stroke: var(--vx-gold); stroke-width: 1; } /* the outlined bar */
+  </style>
+</head>
+<body>
+  <div class="vx-field"></div>
+
+  <!-- The object: three labelled cards. Each is its own keyed interaction, so the config reads as a
+       short list of named objects — which is the whole point of this chapter. data-vx-object marks
+       the stage the harness must find dead-centre. -->
+  <div class="co-stage vx-stage" data-vx-object data-arming>
+
+    <!-- HEXAGON — three concentric hexagons: a filled centre inside a double outline. -->
+    <interact-element data-interact-key="hexagon">
+      <div class="co-slot co-slot--hex">
+        <div class="co-card">
+          <div class="co-obj">
+            <svg class="co-hex-svg" viewBox="0 0 95.966 110.815" fill="none" aria-hidden="true">
+              <polygon class="co-outline" points="47.983,0 95.966,27.704 95.966,83.111 47.983,110.815 0,83.111 0,27.704" />
+              <polygon class="co-outline" points="47.983,5.642 91.080,30.525 91.080,80.290 47.983,105.173 4.886,80.290 4.886,30.525" />
+              <polygon class="co-fill" points="47.983,11.194 86.274,33.301 86.274,77.514 47.983,99.621 9.692,77.514 9.692,33.301" />
+            </svg>
+          </div>
+          <div class="co-label">Hexagon</div>
+        </div>
+      </div>
+    </interact-element>
+
+    <!-- RECTANGLE — two long bars rotated −105°: an outlined one with a gold one laid across it. -->
+    <interact-element data-interact-key="rectangle">
+      <div class="co-slot co-slot--rect">
+        <div class="co-card">
+          <div class="co-obj">
+            <svg class="co-rect-svg" viewBox="0 0 102.58 127.5" fill="none" aria-hidden="true">
+              <rect class="co-rect-out" x="-22.779" y="49.433" width="111.551" height="38.432" transform="rotate(-105 32.997 68.649)" />
+              <rect class="co-fill" x="13.811" y="39.633" width="111.551" height="38.432" transform="rotate(-105 69.587 58.849)" />
+            </svg>
+          </div>
+          <div class="co-label">Rectangle</div>
+        </div>
+      </div>
+    </interact-element>
+
+    <!-- CIRCLES — three discs on a diagonal: two outlined below a filled one. -->
+    <interact-element data-interact-key="circles">
+      <div class="co-slot co-slot--circ">
+        <div class="co-card">
+          <div class="co-obj">
+            <svg class="co-circ-svg" viewBox="0 0 70.705 118.006" fill="none" aria-hidden="true">
+              <circle class="co-disc" cx="17.6767" cy="100.329" r="17.1767" />
+              <circle class="co-disc" cx="34.6748" cy="59.0029" r="17.1767" />
+              <circle class="co-fill" cx="53.0283" cy="17.6767" r="17.6767" />
+            </svg>
+          </div>
+          <div class="co-label">Circles</div>
+        </div>
+      </div>
+    </interact-element>
+  </div>
+
+  <span class="vx-tag vx-tag--left vx-row-1">CONFIG OBJECT</span>
+
+  <script type="module">
+    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
+    import { GlideIn } from 'https://esm.sh/@wix/motion-presets@1.1.0';
+
+    const BEAT = 600;          // the set's unit of time
+    const DUR  = BEAT * 2;     // 1200 — a long, unhurried glide (the designer: not too quick)
+    const STAGGER = 700;       // a substantial gap between cards, so they arrive one clearly at a time
+
+    /* ═══ THE SHAPE OF THIS CONFIG IS THE LESSON: ONE EFFECT, REUSED ═══════════════════════════
+       Structure given by a developer on the team (via the designer, 17 Aug 2026), whose point was: "what
+       is important in this example is to show reuse effect." So the glide is declared ONCE in the
+       top-level `effects` registry and each interaction references it by `effectId`. The only thing
+       written per card is the one value that actually differs — its `delay`, set on the ref.
+
+       It replaced a version that inlined the whole effect on all three interactions (built from a
+       CARDS.map()). That was three near-identical copies of one animation, which is the opposite of
+       what the chapter is about. PROVEN COSMETIC before it was changed: generate() emits byte-
+       identical CSS for both shapes — 2285 bytes each, same @keyframes, same easing, same fill, and
+       the same delays (1 / 700 / 1400 — the library floors a 0 delay to 1ms). Nothing about the
+       motion moved.
+
+       Each card is its OWN source AND target, which is exactly what the chapter teaches (a `key`
+       names one object) — and it is safe here because the trigger type is `once`, the default for
+       viewEnter: the entrance plays a single time and the trigger detaches rather than re-firing as
+       the slide moves the card.
+
+       The stagger is a per-ref `delay`, not a sequence: with only three DISTINCT named objects the
+       goal is to show three keys sharing one effect, not to teach stagger mechanics. */
+    const config = {
+      // ONE definition, reused by every card below.
+      effects: {
+        'glide-in': {
+          // GlideIn from the BOTTOM, starting 110vh down so each card begins fully OFF-SCREEN and
+          // glides up into place (the body's overflow: clip is the screen edge it comes in past).
+          namedEffect: { type: 'GlideIn', from: 'bottom', travel: { value: 110, unit: 'vh' } },
+          duration: DUR,
+          fill: 'both',
+        },
+      },
+      interactions: [
+        // selector TARGETs the card; the SOURCE stays the stable .co-slot (see CSS).
+        {
+          key: 'hexagon',
+          trigger: 'viewEnter',
+          effects: [{ effectId: 'glide-in', selector: '.co-card' }],
+        },
+        {
+          key: 'rectangle',
+          trigger: 'viewEnter',
+          effects: [{ effectId: 'glide-in', selector: '.co-card', delay: STAGGER }],      //  700
+        },
+        {
+          key: 'circles',
+          trigger: 'viewEnter',
+          effects: [{ effectId: 'glide-in', selector: '.co-card', delay: STAGGER * 2 }],  // 1400
+        },
+      ],
+    };
+
+    // registerEffects BEFORE generate()/create(), or the named effect silently no-ops.
+    Interact.registerEffects({ GlideIn });
+
+    const stage = document.querySelector('.co-stage');
+    const genStyle = document.head.appendChild(document.createElement('style'));
+    function mount() {
+      genStyle.textContent = generate(config, /* useFirstChild: web / interact-element */ true)
+        // GlideIn bundles an opacity fade (motion-fadeIn: 0% → the element's opacity). The designer wants NO
+        // fade, so redefine that keyframe to hold opacity at 1: the entrance is then a pure glide, and
+        // each card is "hidden" at the start only by being off-screen. Same keyframe name, declared
+        // later → this wins.
+        + '@keyframes motion-fadeIn { from { opacity: 1; } }';
+      Interact.create(config);
+      // The paused GlideIn now holds each card off-screen at its first frame, so it is safe to reveal
+      // the stage — the cards stay out of view until playEntrance starts them, with no flash.
+      stage.removeAttribute('data-arming');
+    }
+
+    /* Play the entrance directly — the same workaround the legacy config example documented: "in
+       this always-visible frame viewEnter can't observe an enter transition", so the library leaves
+       the three effects armed but PAUSED. We start them ourselves — the library's own generated
+       GlideIn animations, each with its own delay, so the staggered entrance plays out on load.
+
+       Because the SOURCE is the stable .co-slot (source ≠ target, once), the observer stays quiet
+       while the cards glide in, so nothing fights this playback — and generate() emits no hiding rule,
+       so the cards' pre-play hidden state is just the paused GlideIn holding its first keyframe
+       (off-screen), with the stage hidden for the instant before the module loads. The config the
+       reader sees stays the idiomatic thing (viewEnter + GlideIn, staggered). */
+    function playEntrance() {
+      document.getAnimations().forEach((a) => { try { a.currentTime = 0; a.play(); } catch (e) { /* not ready */ } });
+    }
+
+    mount();
+    requestAnimationFrame(playEntrance);
+
+    /* Replay (host chrome). Rebuild so a spent entrance can play again: unmount the cards while the
+       registry is intact, destroy(), cancel the held fill:'both' animations, remount, re-append, and
+       drive the enter once more. */
+    window.addEventListener('message', (e) => {
+      if ((e.data || {}).type !== 'replay') return;
+      const parents = [...document.querySelectorAll('interact-element')].map((el) => {
+        const kids = [...el.children];
+        el.replaceChildren();
+        return [el, kids];
+      });
+      Interact.destroy();
+      document.getAnimations().forEach((a) => a.cancel());
+      mount();
+      for (const [el, kids] of parents) el.append(...kids);
+      requestAnimationFrame(playEntrance);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- version routing: chapters-v2/ is the current documentation. This must be the first
+       script on the page — it redirects a stale chapters/ page to its v2 twin and points
+       the sidebar at the current version of every chapter. -->
+  <script src="../design-system/docs/docs-v2-canonical.js?v=56"></script>
+  <title>My first interaction — @wix/interact docs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
+  <!-- shared design system: tokens → nav → chapter styles → v2 additions (order matters) -->
+  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=56" />
+  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=56" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=56" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=56" />
+  <!-- No page CSS. The header is variation A of the two shared chapter headers, so every length it
+       needs — the runway, the fixed banner, the 1:1 landing, the mobile square — comes from the
+       header section of docs-chapter.css. See docs-chapter-header.js for the contract. -->
+</head>
+<body>
+
+  <div class="doc-shell">
+    <aside class="doc-sidebar"><div id="docsNav"></div></aside>
+
+    <div class="wrap has-prev">
+      <!-- chapter sub-nav -->
+      <div class="subnav">
+        <a class="nav-prev" href="installation.html"><span class="arw">←</span> Previous chapter</a>
+        <div class="pillbar">
+          <div class="pill-track">
+            <a class="pill active" href="#overview">Overview</a>
+            <a class="pill" href="#setup">Set up</a>
+            <a class="pill" href="#react">React</a>
+            <a class="pill" href="#web">Web Components</a>
+            <a class="pill" href="#vanilla">Vanilla JS</a>
+          </div>
+        </div>
+        <a class="pill-next" href="html-integration.html">Next chapter <span class="arw">→</span></a>
+      </div>
+
+      <!-- HERO RUNWAY — the welcome orbit is this chapter's header. Empty scroll zone the fixed
+           banner is drawn over; scrolling through it shrinks the banner into the 1:1 square that
+           docks in the left rail. -->
+      <div class="ch-runway" id="chRunway" aria-hidden="true"></div>
+
+      <!-- The square then pins beside the article for the WHOLE chapter and releases at #chRelease
+           on the footer nav — the designer, 17 Aug 2026: "this example should start as header an stay sticky
+           throgute the entire chapter." So unlike the other four morph chapters, whose anchor is the
+           block where the prose takes over from the demo, this one has no mid-chapter hand-off: the
+           reader is meant to be able to open the circle while reading any of the three entry-point
+           walkthroughs, because all three build exactly that circle. -->
+      <div class="sticky-section" id="chSection">
+        <div class="sticky-demo" id="chHome">
+          <div class="tg-preview" id="chPreview">
+            <!-- Full screen · Code · Replay are injected as host chrome by docs-example-controls.js,
+                 so the reader can read this example's real source next to the chapter's version of
+                 it. Keep the two in step. -->
+            <iframe class="tg-frame" src="../visual-examples/first-interaction-welcome-orbit.html?v=56" data-vx-name="FIRST INTERACTION"
+                    title="A circle labelled Click; clicking it opens the circle onto a turning ring of text reading Welcome to Interact"
+                    loading="eager"></iframe>
+          </div>
+        </div>
+        <div class="flow">
+      <!-- title -->
+      <div id="overview" class="breadcrumb">Getting started <span>›</span> <b>My first interaction</b></div>
+      <h1>My first interaction</h1>
+
+      <p class="lead">An interaction connects something the visitor does to something on the page that animates. This page builds the smallest complete one, and it is the circle beside you: clicking it opens an aperture onto a message that was there all along, and clicking it again closes it.</p>
+
+      <p class="body">The same interaction is built three times below, once per entry point, so you can follow the variant that matches your stack. Each variant runs through the same four steps: add the markup, define the config, create the runtime, clean up.</p>
+
+      <!-- ═══ Set up an interaction ═══ -->
+      <h2 id="setup">Set up an interaction</h2>
+      <p class="body">An interaction is a plain object with three parts:</p>
+      <ul class="prose-list">
+        <li><b>key</b> — the string that binds the interaction to an element on the page.</li>
+        <li><b>trigger</b> — what starts it.</li>
+        <li><b>effects</b> — an array of what animates, and for how long.</li>
+      </ul>
+      <p class="body">Interactions live in the <span class="ic">interactions</span> array of an <span class="ic">InteractConfig</span>, which you hand to <span class="ic">Interact.create()</span>. Nothing else is required: the <span class="ic">effects</span>, <span class="ic">sequences</span>, and <span class="ic">conditions</span> registries are optional and can stay out of the config until you need them.</p>
+
+      <h3>Types of triggers</h3>
+      <p class="body">Interact ships eight triggers: <span class="ic">hover</span> and <span class="ic">click</span>, their keyboard-accessible counterparts <span class="ic">interest</span> and <span class="ic">activate</span>, <span class="ic">viewEnter</span> for entrance animations, <span class="ic">viewProgress</span> and <span class="ic">pointerMove</span> for effects that follow scroll or pointer position, and <span class="ic">animationEnd</span> for chaining one effect after another. This page uses <span class="ic">click</span>, because a click works the same way on a mouse, a touch screen and a keyboard. See <a href="what-is-a-trigger.html">What is a trigger?</a></p>
+
+      <h3>Types of effects</h3>
+      <p class="body">An effect describes what animates. Pick exactly one kind per effect: <span class="ic">keyframeEffect</span> for keyframes you write yourself, <span class="ic">namedEffect</span> for a ready-made animation from <span class="ic">@wix/motion-presets</span>, <span class="ic">customEffect</span> for a callback you drive frame by frame, or <span class="ic">transition</span> / <span class="ic">transitionProperties</span> for CSS transitions between style states. This page uses <span class="ic">keyframeEffect</span>. See <a href="what-are-effects.html">What are effects?</a></p>
+
+      <p class="body">One element listens and a different one animates: every variant below keys the interaction to the <span class="ic">.orbit</span> wrapper and points its effect at the <span class="ic">.orbit-disc</span> inside it. See <a href="source-target.html">Source and target resolving</a>.</p>
+
+      <p class="body">All three variants share the same styles. The last three lines are the whole trick: the ring of text is a fixed-size child that is always there and always turning, and the disc clips it — so growing the disc does not animate the ring, it <i>uncovers</i> it.</p>
+      <div class="code-solo">
+<pre><span class="hl-t">.orbit</span> {                    <span class="hl-c">/* the click source — never animated */</span>
+  display: flex;
+  <span class="hl-c">/* clips hit testing too, so only the circle is clickable */</span>
+  border-radius: <span class="hl-n">50</span>%;
+  cursor: pointer;
+}
+
+<span class="hl-t">.orbit-disc</span> {               <span class="hl-c">/* the target — the aperture */</span>
+  width: <span class="hl-n">151</span>px;
+  height: <span class="hl-n">151</span>px;
+  border: <span class="hl-n">1</span>px solid <span class="hl-s">#ffd882</span>;
+  border-radius: <span class="hl-n">50</span>%;
+  background: <span class="hl-s">#111</span>;
+  <span class="hl-c">/* ← the reveal: the ring is outside this box until it grows */</span>
+  overflow: clip;
+}
+
+<span class="hl-t">.orbit-ring</span> {               <span class="hl-c">/* 311px, so it is hidden at 151 and fully shown at 311 */</span>
+  position: absolute;
+  inset: <span class="hl-n">50</span>% auto auto <span class="hl-n">50</span>%;
+  translate: <span class="hl-n">-50</span>% <span class="hl-n">-50</span>%;
+  width: <span class="hl-n">311</span>px;
+  height: <span class="hl-n">311</span>px;
+  animation: spin <span class="hl-n">18</span>s linear infinite;   <span class="hl-c">/* CSS, not Interact — see the note below */</span>
+}
+
+<span class="hl-k">@keyframes</span> spin { to { rotate: <span class="hl-n">360</span>deg; } }</pre>
+      </div>
+
+      <p class="note-line"><b>Note:</b> The ring's rotation is a plain CSS animation and deliberately not part of the interaction. It has no end state to unwind to, so putting an endless loop on a <span class="ic">triggerType: 'alternate'</span> timeline would give the library nothing to reverse. Interact animates one thing here: the size of the disc.</p>
+
+      <p class="note-line"><b>Note:</b> A <span class="ic">click</span> source that is not a native button needs two attributes from you before a keyboard can reach it: <span class="ic">role="button"</span> and <span class="ic">tabindex="0"</span>. Interact upgrades <span class="ic">click</span> to <a href="click-hover.html#a11y">activate</a> by default, so Enter and Space already fire the effect, but it does not make a click source focusable — that part is yours. So is the toggle's state, since Interact animates and nothing else: the live example sets <span class="ic">aria-pressed</span> as the aperture opens and closes.</p>
+
+      <!-- ═══ React ═══ -->
+      <h2 id="react">React <code class="t">(@wix/interact/react)</code></h2>
+
+      <h3>1. Add the markup</h3>
+      <p class="body">Wrap the element you want to bind in the <span class="ic">Interaction</span> component. It renders the tag you pass in <span class="ic">tagName</span> and sets <span class="ic">data-interact-key</span> from <span class="ic">interactKey</span>, so <span class="ic">&lt;Interaction tagName="div" interactKey="welcome-orbit"&gt;</span> renders a <span class="ic">&lt;div data-interact-key="welcome-orbit"&gt;</span>.</p>
+      <div class="code-solo">
+<pre><span class="hl-k">import</span> { Interaction } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact/react'</span>;
+
+<span class="hl-k">function</span> <span class="hl-t">LogoCard</span>() {
+  <span class="hl-k">return</span> (
+    <span class="hl-t">&lt;Interaction</span> <span class="hl-k">tagName</span>=<span class="hl-s">"div"</span> <span class="hl-k">interactKey</span>=<span class="hl-s">"welcome-orbit"</span> <span class="hl-k">className</span>=<span class="hl-s">"orbit"</span> <span class="hl-k">role</span>=<span class="hl-s">"button"</span> <span class="hl-k">tabIndex</span>={<span class="hl-n">0</span>}<span class="hl-t">&gt;</span>
+      <span class="hl-t">&lt;div</span> <span class="hl-k">className</span>=<span class="hl-s">"orbit-disc"</span><span class="hl-t">&gt;</span>
+        <span class="hl-t">&lt;svg</span> <span class="hl-k">className</span>=<span class="hl-s">"orbit-ring"</span><span class="hl-t">&gt;</span>…<span class="hl-t">&lt;/svg&gt;</span>
+        <span class="hl-t">&lt;span&gt;</span>Click<span class="hl-t">&lt;/span&gt;</span>
+      <span class="hl-t">&lt;/div&gt;</span>
+    <span class="hl-t">&lt;/Interaction&gt;</span>
+  );
+}</pre>
+      </div>
+
+      <h3>2. Define the config</h3>
+      <div class="code-solo">
+<pre><span class="hl-k">import type</span> { <span class="hl-t">InteractConfig</span> } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact/react'</span>;
+
+<span class="hl-k">const</span> config: <span class="hl-t">InteractConfig</span> = {
+  <span class="hl-k">interactions</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'welcome-orbit'</span>,   <span class="hl-c">// SOURCE — the wrapper, which is never animated</span>
+      <span class="hl-k">trigger</span>: <span class="hl-s">'click'</span>,
+      <span class="hl-k">effects</span>: [
+        {
+          <span class="hl-k">triggerType</span>: <span class="hl-s">'alternate'</span>, <span class="hl-c">// the next click plays it backwards</span>
+          <span class="hl-k">selector</span>: <span class="hl-s">'.orbit-disc'</span>, <span class="hl-c">// TARGET — the child that grows</span>
+          <span class="hl-k">keyframeEffect</span>: {
+            <span class="hl-k">name</span>: <span class="hl-s">'aperture'</span>,
+            <span class="hl-c">// width and height together, so the aperture stays a circle and opens
+            // evenly on all sides — the ring appears at once, not from one edge</span>
+            <span class="hl-k">keyframes</span>: [
+              { <span class="hl-k">width</span>: <span class="hl-s">'151px'</span>, <span class="hl-k">height</span>: <span class="hl-s">'151px'</span> },
+              { <span class="hl-k">width</span>: <span class="hl-s">'311px'</span>, <span class="hl-k">height</span>: <span class="hl-s">'311px'</span> },
+            ],
+          },
+          <span class="hl-k">duration</span>: <span class="hl-n">1200</span>,
+          <span class="hl-k">easing</span>: <span class="hl-s">'cubic-bezier(0.3, 0.7, 0.7, 1)'</span>,
+          <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+        },
+      ],
+    },
+  ],
+};</pre>
+      </div>
+      <p class="body"><span class="ic">fill: 'both'</span> keeps the last frame applied for as long as the aperture stays open, and the first frame once it has been closed again.</p>
+
+      <h3>3. Create the runtime</h3>
+      <p class="body">Call <span class="ic">Interact.create()</span> inside a <span class="ic">useEffect()</span> hook so it only ever runs in the browser, never during server rendering.</p>
+      <div class="code-solo">
+<pre><span class="hl-k">import</span> { useEffect } <span class="hl-k">from</span> <span class="hl-s">'react'</span>;
+<span class="hl-k">import</span> { Interact, Interaction } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact/react'</span>;
+
+<span class="hl-k">export default function</span> <span class="hl-t">App</span>() {
+  <span class="hl-k">useEffect</span>(() =&gt; {
+    Interact.<span class="hl-k">create</span>(config);
+  }, []);
+
+  <span class="hl-k">return</span> (
+    <span class="hl-t">&lt;Interaction</span> <span class="hl-k">tagName</span>=<span class="hl-s">"div"</span> <span class="hl-k">interactKey</span>=<span class="hl-s">"welcome-orbit"</span> <span class="hl-k">className</span>=<span class="hl-s">"orbit"</span> <span class="hl-k">role</span>=<span class="hl-s">"button"</span> <span class="hl-k">tabIndex</span>={<span class="hl-n">0</span>}<span class="hl-t">&gt;</span>
+      <span class="hl-t">&lt;div</span> <span class="hl-k">className</span>=<span class="hl-s">"orbit-disc"</span><span class="hl-t">&gt;</span>
+        <span class="hl-t">&lt;svg</span> <span class="hl-k">className</span>=<span class="hl-s">"orbit-ring"</span><span class="hl-t">&gt;</span>…<span class="hl-t">&lt;/svg&gt;</span>
+        <span class="hl-t">&lt;span&gt;</span>Click<span class="hl-t">&lt;/span&gt;</span>
+      <span class="hl-t">&lt;/div&gt;</span>
+    <span class="hl-t">&lt;/Interaction&gt;</span>
+  );
+}</pre>
+      </div>
+
+      <h3>4. Clean up</h3>
+      <p class="body">Keep the instance <span class="ic">Interact.create()</span> returns and destroy it from the effect's cleanup function, so the interaction is torn down when the component unmounts — and re-created cleanly when React remounts it in <span class="ic">&lt;StrictMode&gt;</span>.</p>
+      <div class="code-solo">
+<pre><span class="hl-k">useEffect</span>(() =&gt; {
+  <span class="hl-k">const</span> instance = Interact.<span class="hl-k">create</span>(config);
+
+  <span class="hl-k">return</span> () =&gt; instance.<span class="hl-k">destroy</span>();
+}, []);</pre>
+      </div>
+      <p class="result"><b>Result:</b> Clicking the circle opens it from 151&nbsp;px to 311&nbsp;px over 1,200&nbsp;ms, uncovering the ring of text; clicking it again plays the same animation backwards and the ring goes back behind the surface. Because <span class="ic">alternate</span> makes the second activation the close, the same two gestures work with a mouse, a finger or the Enter key.</p>
+
+      <!-- ═══ Web Components ═══ -->
+      <h2 id="web">Web Components <code class="t">(@wix/interact/web)</code></h2>
+
+      <h3>1. Add the markup</h3>
+      <p class="body">Wrap the content in <span class="ic">&lt;interact-element&gt;</span> and give it a <span class="ic">data-interact-key</span>. The element binds itself as soon as it connects to the DOM, so there is no binding call to write. It must contain at least one child element.</p>
+      <div class="code-solo">
+<pre><span class="hl-t">&lt;body&gt;</span>
+  <span class="hl-t">&lt;interact-element</span> <span class="hl-k">data-interact-key</span>=<span class="hl-s">"welcome-orbit"</span><span class="hl-t">&gt;</span>
+    <span class="hl-t">&lt;div</span> <span class="hl-k">class</span>=<span class="hl-s">"orbit"</span> <span class="hl-k">role</span>=<span class="hl-s">"button"</span> <span class="hl-k">tabindex</span>=<span class="hl-s">"0"</span><span class="hl-t">&gt;</span>
+      <span class="hl-t">&lt;div</span> <span class="hl-k">class</span>=<span class="hl-s">"orbit-disc"</span><span class="hl-t">&gt;</span>
+      <span class="hl-t">&lt;svg</span> <span class="hl-k">class</span>=<span class="hl-s">"orbit-ring"</span><span class="hl-t">&gt;</span>…<span class="hl-t">&lt;/svg&gt;</span>   <span class="hl-c">&lt;!-- the ring of text --&gt;</span>
+        <span class="hl-t">&lt;span&gt;</span>Click<span class="hl-t">&lt;/span&gt;</span>
+      <span class="hl-t">&lt;/div&gt;</span>
+    <span class="hl-t">&lt;/div&gt;</span>
+  <span class="hl-t">&lt;/interact-element&gt;</span>
+
+  <span class="hl-t">&lt;script</span> <span class="hl-k">type</span>=<span class="hl-s">"module"</span> <span class="hl-k">src</span>=<span class="hl-s">"./main.js"</span><span class="hl-t">&gt;&lt;/script&gt;</span>
+<span class="hl-t">&lt;/body&gt;</span></pre>
+      </div>
+
+      <h3>2. Define the config</h3>
+      <div class="code-solo">
+<pre><span class="hl-k">import type</span> { <span class="hl-t">InteractConfig</span> } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact/web'</span>;
+
+<span class="hl-k">const</span> config: <span class="hl-t">InteractConfig</span> = {
+  <span class="hl-k">interactions</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'welcome-orbit'</span>,   <span class="hl-c">// SOURCE — the wrapper, which is never animated</span>
+      <span class="hl-k">trigger</span>: <span class="hl-s">'click'</span>,
+      <span class="hl-k">effects</span>: [
+        {
+          <span class="hl-k">triggerType</span>: <span class="hl-s">'alternate'</span>, <span class="hl-c">// the next click plays it backwards</span>
+          <span class="hl-k">selector</span>: <span class="hl-s">'.orbit-disc'</span>, <span class="hl-c">// TARGET — the child that grows</span>
+          <span class="hl-k">keyframeEffect</span>: {
+            <span class="hl-k">name</span>: <span class="hl-s">'aperture'</span>,
+            <span class="hl-c">// width and height together, so the aperture stays a circle and opens
+            // evenly on all sides — the ring appears at once, not from one edge</span>
+            <span class="hl-k">keyframes</span>: [
+              { <span class="hl-k">width</span>: <span class="hl-s">'151px'</span>, <span class="hl-k">height</span>: <span class="hl-s">'151px'</span> },
+              { <span class="hl-k">width</span>: <span class="hl-s">'311px'</span>, <span class="hl-k">height</span>: <span class="hl-s">'311px'</span> },
+            ],
+          },
+          <span class="hl-k">duration</span>: <span class="hl-n">1200</span>,
+          <span class="hl-k">easing</span>: <span class="hl-s">'cubic-bezier(0.3, 0.7, 0.7, 1)'</span>,
+          <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+        },
+      ],
+    },
+  ],
+};</pre>
+      </div>
+
+      <h3>3. Create the runtime</h3>
+      <p class="body">Importing from <span class="ic">@wix/interact/web</span> is what registers the <span class="ic">&lt;interact-element&gt;</span> custom element; <span class="ic">Interact.create()</span> starts the runtime and returns the instance.</p>
+      <div class="code-solo">
+<pre><span class="hl-k">import</span> { Interact } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact/web'</span>;
+
+<span class="hl-k">const</span> instance = Interact.<span class="hl-k">create</span>(config);</pre>
+      </div>
+
+      <h3>4. Clean up</h3>
+      <p class="body">Hold on to the instance and call <span class="ic">instance.destroy()</span> when the markup goes away — on a client-side route change, for example. <span class="ic">Interact.destroy()</span> tears down every instance at once.</p>
+      <div class="code-solo">
+<pre>instance.<span class="hl-k">destroy</span>();</pre>
+      </div>
+      <p class="result"><b>Result:</b> The disc opens on the first click and closes on the next — the same interaction, bound a different way. Because <span class="ic">&lt;interact-element&gt;</span> binds on connect, markup added later — by a template, a partial, or another framework — starts working without any extra wiring. This is the entry point the example beside you uses.</p>
+
+      <!-- ═══ Vanilla JavaScript ═══ -->
+      <h2 id="vanilla">Vanilla JavaScript <code class="t">(@wix/interact)</code></h2>
+      <p class="body">The vanilla entry point leaves binding to you: call <span class="ic">add(element, key)</span> once the element exists in the DOM.</p>
+
+      <h3>1. Add the markup</h3>
+      <p class="body">No wrapper element is needed here — a plain container is enough.</p>
+      <div class="code-solo">
+<pre><span class="hl-t">&lt;body&gt;</span>
+  <span class="hl-t">&lt;div</span> <span class="hl-k">class</span>=<span class="hl-s">"orbit"</span> <span class="hl-k">role</span>=<span class="hl-s">"button"</span> <span class="hl-k">tabindex</span>=<span class="hl-s">"0"</span><span class="hl-t">&gt;</span>
+    <span class="hl-t">&lt;div</span> <span class="hl-k">class</span>=<span class="hl-s">"orbit-disc"</span><span class="hl-t">&gt;</span>
+      <span class="hl-t">&lt;svg</span> <span class="hl-k">class</span>=<span class="hl-s">"orbit-ring"</span><span class="hl-t">&gt;</span>…<span class="hl-t">&lt;/svg&gt;</span>   <span class="hl-c">&lt;!-- the ring of text --&gt;</span>
+      <span class="hl-t">&lt;span&gt;</span>Click<span class="hl-t">&lt;/span&gt;</span>
+    <span class="hl-t">&lt;/div&gt;</span>
+  <span class="hl-t">&lt;/div&gt;</span>
+
+  <span class="hl-t">&lt;script</span> <span class="hl-k">type</span>=<span class="hl-s">"module"</span> <span class="hl-k">src</span>=<span class="hl-s">"./main.js"</span><span class="hl-t">&gt;&lt;/script&gt;</span>
+<span class="hl-t">&lt;/body&gt;</span></pre>
+      </div>
+
+      <h3>2. Define the config</h3>
+      <div class="code-solo">
+<pre><span class="hl-k">import type</span> { <span class="hl-t">InteractConfig</span> } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact'</span>;
+
+<span class="hl-k">const</span> config: <span class="hl-t">InteractConfig</span> = {
+  <span class="hl-k">interactions</span>: [
+    {
+      <span class="hl-k">key</span>: <span class="hl-s">'welcome-orbit'</span>,   <span class="hl-c">// SOURCE — the wrapper, which is never animated</span>
+      <span class="hl-k">trigger</span>: <span class="hl-s">'click'</span>,
+      <span class="hl-k">effects</span>: [
+        {
+          <span class="hl-k">triggerType</span>: <span class="hl-s">'alternate'</span>, <span class="hl-c">// the next click plays it backwards</span>
+          <span class="hl-k">selector</span>: <span class="hl-s">'.orbit-disc'</span>, <span class="hl-c">// TARGET — the child that grows</span>
+          <span class="hl-k">keyframeEffect</span>: {
+            <span class="hl-k">name</span>: <span class="hl-s">'aperture'</span>,
+            <span class="hl-c">// width and height together, so the aperture stays a circle and opens
+            // evenly on all sides — the ring appears at once, not from one edge</span>
+            <span class="hl-k">keyframes</span>: [
+              { <span class="hl-k">width</span>: <span class="hl-s">'151px'</span>, <span class="hl-k">height</span>: <span class="hl-s">'151px'</span> },
+              { <span class="hl-k">width</span>: <span class="hl-s">'311px'</span>, <span class="hl-k">height</span>: <span class="hl-s">'311px'</span> },
+            ],
+          },
+          <span class="hl-k">duration</span>: <span class="hl-n">1200</span>,
+          <span class="hl-k">easing</span>: <span class="hl-s">'cubic-bezier(0.3, 0.7, 0.7, 1)'</span>,
+          <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+        },
+      ],
+    },
+  ],
+};</pre>
+      </div>
+
+      <h3>3. Create the runtime</h3>
+      <div class="code-solo">
+<pre><span class="hl-k">import</span> { Interact, add } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact'</span>;
+
+<span class="hl-k">const</span> instance = Interact.<span class="hl-k">create</span>(config);
+<span class="hl-k">const</span> orbit = document.<span class="hl-k">querySelector</span>&lt;<span class="hl-t">HTMLElement</span>&gt;(<span class="hl-s">'.orbit'</span>);
+
+<span class="hl-k">if</span> (orbit) {
+  <span class="hl-k">add</span>(orbit, <span class="hl-s">'welcome-orbit'</span>);
+}</pre>
+      </div>
+
+      <h3>4. Clean up</h3>
+      <p class="body"><span class="ic">remove(key)</span> unbinds a single key, which is what you want when one element disappears. <span class="ic">instance.destroy()</span> tears down everything the config bound.</p>
+      <div class="code-solo">
+<pre><span class="hl-k">import</span> { remove } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact'</span>;
+
+<span class="hl-k">remove</span>(<span class="hl-s">'welcome-orbit'</span>);
+instance.<span class="hl-k">destroy</span>();</pre>
+      </div>
+      <p class="result"><b>Result:</b> The same reveal runs, but you decide exactly when the element is bound — useful when the markup arrives from a fetch, a template engine, or another framework's render.</p>
+
+      <p class="note-line">The <b>Code</b> panel shows how the live example also keeps <span class="ic">aria-pressed</span> in sync and changes the playback rate so the disc closes in 480&nbsp;ms.</p>
+
+      <p class="note-line"><b>Tip:</b> Instead of writing your own keyframes, you can use <a href="named-effects.html">named effects</a> — ready-made animations from the <a href="https://github.com/wix/interact/tree/master/packages/motion-presets">@wix/motion-presets</a> package. Register them with <span class="ic">Interact.registerEffects()</span> before calling <span class="ic">Interact.create()</span>, then swap <span class="ic">keyframeEffect</span> for <span class="ic">namedEffect</span>.</p>
+        </div><!-- /.flow -->
+      </div><!-- /.sticky-section -->
+
+      <!-- footer nav — and the header's release anchor: the square rides pinned beside the article
+           all the way here, then releases top-aligned to this block and scrolls away with it. -->
+      <div class="footer-nav" id="chRelease">
+        <div class="seealso">
+          <a href="installation.html">↗ Installation and entry points</a>
+          <a href="html-integration.html">↗ HTML integration</a>
+          <a href="config-object.html">↗ The config object</a>
+          <a href="click-hover.html">↗ Click and hover</a>
+          <a href="source-target.html">↗ Source and target resolving</a>
+        </div>
+        <nav class="chapter-nav">
+          <a class="chnav prev" href="installation.html"><span class="arw">←</span> Previous chapter</a>
+          <a class="chnav next" href="html-integration.html">Next chapter <span class="arw">→</span></a>
+        </nav>
+      </div>
+
+      <footer class="pg">@wix/interact · My first interaction</footer>
+    </div><!-- /.wrap -->
+  </div><!-- /.doc-shell -->
+
+  <!-- shared chapter behavior: code tabs + sub-nav sliding indicators -->
+  <script src="../design-system/docs/docs-chapter.js?v=56"></script>
+
+  <!-- left navigation menu. Hrefs are pointed at the current version of each chapter by
+       docs-v2-canonical.js, loaded in <head>. -->
+  <!-- deterministic touch scrolling for nested scrollers (the nav card, and every
+       example iframe). Must load BEFORE docs-nav-v2.js and docs-example-controls.js,
+       which are its two consumers. -->
+  <script src="../design-system/docs/docs-touch-scroll.js?v=56"></script>
+  <script src="../design-system/docs/docs-nav-v2.js?v=56"></script>
+  <script>
+    mountDocsNavV2(document.getElementById('docsNav'), {
+      activeSection: 'getting-started',
+      activeChapter: 'first-interaction'
+    });
+  </script>
+
+  <!-- host chrome for visual-examples/ iframes (Full screen · Code · Replay) -->
+  <script src="../design-system/docs/docs-example-controls.js?v=56"></script>
+
+  <!-- ═══ CHAPTER HEADER — variation A: shrink + sticky ═══════════════════════════════════════
+       One shared rig, one shared height law; see docs-chapter-header.js for the contract and for why
+       no page carries a copy of this. The single chapter-specific choice is #chRelease, which here is
+       the footer nav rather than a mid-chapter block, so the demo stays beside the reader for the
+       whole chapter. -->
+  <script src="../design-system/docs/docs-chapter-header.js?v=56"></script>
+  <script>
+    mountChapterHeader({
+      preview: 'chPreview', home: 'chHome', section: 'chSection',
+      runway:  'chRunway',  release: 'chRelease'
+    });
+  </script>
+</body>
+</html>

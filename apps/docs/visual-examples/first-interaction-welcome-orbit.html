@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Click — the welcome orbit — @wix/interact</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <!-- 200 ExtraLight is the ring, 500 Medium is the "Click" label, 700 Bold is the trigger tag.
+       Three weights and no more — an unused weight in this URL is a font file downloaded for
+       nothing, and a MISSING one is worse than wrong: the browser synthesises it by smearing the
+       nearest real weight, which reads as a slightly-off design rather than as a bug. -->
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@200;500;700&display=swap" rel="stylesheet" />
+  <!-- The set's shared design system: the two units, the palette, the reset, the dot lattice, the
+       type plates. Linked first so everything below is either an override of it or this tile's own
+       object — nothing here restates a value it already owns. -->
+  <link rel="stylesheet" href="visual-example.css?v=56" />
+  <style>
+    /* ── The welcome orbit ─────────────────────────────────────────────────────────────────────
+       Figma source: Interact-LP, section "MY FIRST INERACTION" (2165:276) — re-cut again, and it
+       is now a different animation from the pill this folder's other file draws. TWO 493 × 493
+       tiles, two moments of one click:
+
+         MY FIRST INERACTION 11 (2179:14598)  Ellipse 217 at 171,171 — 151 × 151, #111111 fill and
+                                              a 1px #FFD882 stroke, a gold label (Geist Medium 20) dead centre
+         MY FIRST INERACTION 12 (2179:21734)  the same ellipse at 91,91 — 311 × 311, same fill,
+                                              same stroke, THE SAME WORD IN THE SAME PLACE, and a
+                                              gold ring of text reading WELCOME TO INTERACT twice
+                                              around the inside
+
+       Both circles are centred on 246.5,246.5 — the tile's own centre — so the disc GROWS ABOUT A
+       FIXED POINT: r 75.5 → r 155.5, an 80px edge travel, and nothing translates.
+
+       THE WORD IN THE MIDDLE IS THE ONE THING HERE NOT TAKEN FROM THE FRAME. Figma types it
+       "Hover", and it is an instruction rather than a caption — so when the trigger became `click`
+       (see the source note below for why) the word had to follow it, or the tile would be telling
+       every phone to do something it cannot. Everything else about the node is the design's: same
+       190,213 box, same Geist Medium 20, same #FFD882, same word in both frames.
+
+       THE LABEL IS THE SAME NODE IN BOTH FRAMES — 2179:18166 and 2179:25327, byte-identical: same
+       190,213 box, same Geist Medium 20, same #FFD882. So it is not animated at all. An earlier
+       cut of this section set it two lines tall at 32 and dropped it from the open frame, and this
+       file used to fade it out inside the first fifth of the gesture to match; that fade is gone.
+       The word now sits still while the aperture opens around it, which is why it had to shrink:
+       at 32 across two lines it would have been furniture in the middle of the ring, and at 20 on
+       one line it is a caption the ring has room to turn around. Measured on the tile's centre row,
+       the ring's ink stops at 130 and the frame's "Hover" runs 220 → 272 — about 90 units of black
+       between them on each side, so the two never crowd each other at any point in the ring's
+       rotation. "Click" sets narrower than "Hover" at the same size, so the swap can only widen that
+       gap; the clearance is not something the new word has to be re-checked against.
+
+       ── Why the ring is a child of the disc, not a sibling ─────────────────────────────────────
+       The brief is that the text has "always been there" and the growing circle uncovers it. The
+       measured geometry says that is not a metaphor, it is the construction:
+
+         ring ink lives between r 114.7 and r 137.6        (measured off the frame, see below)
+         closed disc's inner edge                r 74.5     — ring is 40px OUTSIDE it, invisible
+         open disc's inner edge                  r 154.5    — ring is 17px INSIDE it, fully shown
+
+       So one clip does the whole reveal. The ring is a fixed-size, always-spinning layer pinned to
+       the disc's centre, and the disc is `overflow: clip` with a 50% radius — the disc is a
+       WINDOW onto it, not a lid over it. Nothing about the text animates on the click: it does not
+       fade, scale or start; it is simply already there, already turning, and the aperture opens.
+       Both radii above are clearances rather than coincidences, so the ring can never be caught
+       half-clipped at either end of the gesture — only in the 1200ms between them, which is the
+       reveal itself.
+
+       Painting the ring on top of the disc's #111 and letting the disc sit on the tile's #111 is
+       what sells it: the covered part of the ring is not hidden by an object, it is behind a
+       surface the same colour as the page, so there is no edge anywhere to give the trick away.
+
+       Palette, reset, lattice and type plate all come from visual-example.css — this tile adds
+       only its own object. Its #111111 / #ffd882 sampled off the frames ARE --vx-bg / --vx-gold, so
+       nothing is restated here.
+
+       ── UNITS: the set's two, not this file's container query ──────────────────────────────────
+       An earlier cut of this tile owned its own square shell with `container-type: inline-size` and
+       authored every length in `cqw`. It scaled correctly and it was still the wrong mechanism: the
+       set's rule is that CHROME rides --vx-u0 (never grows past the largest square that fits) while
+       the OBJECT rides --vx-u, so a wide frame can be filled by the object without the type and the
+       lattice inflating with it. A container query cannot express that split — it has one unit for
+       everything — so a `cqw` tile in a banner-shaped frame either wastes the height or drags its
+       furniture up with the drawing.
+
+       The arithmetic is untouched by the move: `cqw` was 1/100th of a 493 tile and a --vx-u unit is
+       1% of the largest fitting square, i.e. 4.93px at 493. So every multiplier below is the SAME
+       number it was as a cqw value, and each still reads figmaPx / 4.93. */
+
+    /* K = 1.35 — the object grows on a wide frame, the chrome does not.
+       The tallest thing here is the OPEN disc at 63.0832u; at K it stands 85.1% of a banner's
+       height (437 of 513 in the chapter header), which leaves the ring a little under 40px of
+       clearance top and bottom and no chance of touching the edge. The ceiling is K = 1.585, where
+       the open aperture would exactly fill the height and the frame would crop it the moment the
+       reader opened it — the one state that must never clip, since it is the whole point.
+       On a square or taller frame min() picks 1vw, the two units are equal, and the composition is
+       byte-for-byte the design. */
+    :root { --vx-u: min(1vw, 1.35vh); }
+
+    /* ── The click source ──────────────────────────────────────────────────────────────────────
+       `.fo-hit` is the element the `click` trigger watches: a bare flex wrapper that HUGS the
+       disc, so the target is exactly the circle and nothing else at every moment of the
+       animation. It carries a 50% radius because border-radius clips hit testing too, and the
+       corners of a circle's box should not be clickable — without it the interaction would fire
+       from the empty diagonal outside the disc.
+
+       Why the source is a wrapper rather than the disc itself: the disc is an effect TARGET, and
+       keeping source and target as two elements means the trigger element's own box is never
+       something an effect has written to.
+
+       ── WHY CLICK, AND NOT THE HOVER THIS USED TO BE ───────────────────────────────────────────
+       Hover cost this tile a whole device class. With no hover-out to unwind the aperture on a
+       touch screen, the interaction had to be switched off there by a `(hover: hover)` condition —
+       so a reader on a phone got a circle that said "Hover" and did nothing at all. `click` with
+       `alternate` needs no exemption, because the second activation IS the close: one gesture out,
+       one gesture back, and the same on every input. The condition is therefore gone rather than
+       relaxed, and the tile now behaves identically on a phone and on a desktop.
+
+       And the aperture's growth is now simply the design. A click area may move however it likes,
+       because nothing is resting on it between activations — where a hover area must not, which is
+       what once made this circle's fixed-centre growth a requirement rather than a shape. That rule
+       is documented at length in the click-and-hover and source-and-target chapters, so it is no
+       longer restated here or in the chapter this tile heads.
+
+       ── SO IT IS A BUTTON, AND IT SAYS SO ──────────────────────────────────────────────────────
+       `role="button"` with an accessible name, `tabindex="0"`, `cursor: pointer`, and the shared
+       sheet's `.vx-stage:focus-visible` ring — the same four things this set's other click tile
+       gives its source, and the exact opposite of the hover version, which deliberately had none of
+       them because there was no press to promise.
+
+       THE TAB STOP HAS TO BE AUTHORED HERE, and that is the one non-obvious part. With
+       `allowA11yTriggers` at its default the library upgrades `click` to `activate` and binds
+       ['click', 'keydown'] — Enter fires, Space fires with its page scroll suppressed — so the
+       keyboard is handled for free. But it only assigns `tabIndex` for the `interest` upgrade's
+       focusin (2.8.8: `if (eventType === 'focusin') source.tabIndex = 0`), so a click source that is
+       not natively focusable would sit there listening for key events it can never receive.
+       `aria-pressed` is maintained by the script at the bottom for the neighbouring reason: the
+       library animates and publishes no state, so a toggle's state is the author's to announce.
+
+       It carries `.vx-stage`, so its dead-centre placement is the shared sheet's, not this file's —
+       `top/left 50%` with the offset on `translate` so `transform` stays free (the two properties
+       compose, where two transforms would replace each other). Centring is the one thing in this set
+       that is never re-implemented per example.
+
+       (A stray comment terminator used to sit in the middle of this block, and it took the whole
+       rule below with it: everything after it was parsed as part of `.fo-hit`'s selector, the
+       selector was invalid, and the rule was dropped in silence. The source spent that time as a
+       plain `display: block` box with square, live corners and no z-index. Verified with
+       getComputedStyle before and after — border-radius 0px, then 50%. Worth knowing as a failure
+       mode: a stray terminator in a `<style>` block does not warn, it deletes the next rule. Which
+       is also why the two characters are described here rather than typed.) */
+    .fo-hit {
+      display: flex;
+      border-radius: 50%;
+      z-index: 2;
+      cursor: pointer;
+      /* Touch housekeeping, for the phones this tile now works on: no grey flash over the circle as
+         it is tapped, and no 300ms double-tap-zoom wait before the activation lands. */
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    /* Ellipse 217 — the disc. Its at-rest paint is frame 1, stated here in CSS rather than left to
+       the animation's first keyframe, so the tile is correct before a line of script has run and
+       stays correct if the module fails to load.
+
+       Size is animated as `width`/`height`, not as `scale`. A scale would take the ring and the
+       words with it — the ring would grow out of the frame's fixed 253 orbit and the hairline
+       would thicken as the circle opened. The design keeps ring, type and stroke at one size in
+       both frames and changes only the aperture, so the aperture is what re-lays out.
+
+       `overflow: clip` + the 50% radius is the reveal (see the header note). Content is clipped at
+       the overflow clip edge — the PADDING box, i.e. just inside the stroke — so the ring can never
+       overlap the hairline on its way in.
+
+       `clip` and not `hidden`, which is this set's rule everywhere: `hidden` establishes a scroll
+       container. Here that would be invisible rather than fatal (this tile drives nothing off a
+       ViewTimeline), but a scrollport on the one element the library animates is a needless thing to
+       leave lying around, and `clip` honours border-radius identically. */
+    .fo-disc {
+      position: relative;
+      width:  calc(var(--vx-u) * 30.6288);                    /* 151 — frame 1 */
+      height: calc(var(--vx-u) * 30.6288);
+      /* 1 @ 493, scaling with the tile. The + 0.5px is not a fudge: Chrome FLOORS border-width to
+         whole pixels at computed-value time, so a measured 1.9996px border computes to 1px while
+         the type beside it keeps its fraction. Adding half a pixel before the floor turns it into
+         a round. max() holds the floor at 1 device px below a 493 tile, where the scaled value
+         would go sub-pixel and grey out. */
+      border: max(1px, calc(var(--vx-u) * 0.2028 + 0.5px)) solid var(--vx-gold);
+      border-radius: 50%;
+      background: var(--vx-bg);
+      overflow: clip;
+    }
+
+    /* ── The ring ──────────────────────────────────────────────────────────────────────────────
+       A fixed 311-unit square pinned to the disc's centre — the same box as the OPEN disc, so the
+       ring's own geometry never has to know which state it is in. It is centred on `translate`
+       and spun on `rotate`, which are separate CSS properties and therefore compose: the spin
+       turns the ring about its own centre without disturbing the centring.
+
+       Its size is stated in --vx-u, not %, on purpose. A percentage would resolve against the disc,
+       the ring's own parent and the one element here that is being animated — so the ring would
+       inflate along with the aperture and the reveal would never happen. It must stay the size the
+       frame draws it while the aperture around it changes, which means an absolute unit. */
+    .fo-ring {
+      position: absolute;
+      left: 50%; top: 50%;
+      translate: -50% -50%;
+      width:  calc(var(--vx-u) * 63.0832);                    /* 311 — the open disc's box */
+      height: calc(var(--vx-u) * 63.0832);
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    /* Geist ExtraLight 32, gold, no tracking — recovered rather than taken on trust, because this
+       set has been bitten by the export before (the WELCOME pill's 0.09em was dropped from the
+       node). Three measurements agree on 32-untracked here:
+
+         · a stem letter's ink (the L of WELCOME, sampled radially) runs r 114.7 → 137.6 — a 22.9
+           cap height, which is Geist ExtraLight's 0.6616 cap ratio at 32. Measure this on a stem
+           and not on the ring's outer extreme: the O's overshoot puts ink at 138.4 and would
+           talk you into a larger size
+         · Figma reports the text-path node as 253 across (r 126.5), and 253 is the CENTRELINE of
+           that ink band ((114.7 + 137.6) / 2 = 126.15), not its extent — so the path runs through
+           the middle of the caps and the baseline sits ~12 units inside it
+         · at 32 untracked, "WELCOME TO INTERACT " sets at 352.81, and the frame leaves a 20.3°
+           gap between the two repeats — 20.3° of the 126.5 orbit is 44.8 units, and
+           (794.8 − 2 × 352.81) / 2 = 44.6. Adding tracking closes that gap; the frame has it.
+
+       So the two repeats do NOT fill the circle, and the gaps are the design, not slack to be
+       tuned out. `textLength` is deliberately absent for the same reason — forcing a fit would
+       erase them. */
+    .fo-ring text {
+      font-family: 'Geist', system-ui, sans-serif;
+      font-weight: 200;
+      font-size: 32px;                       /* user units — the viewBox scales it with the tile */
+      fill: var(--vx-gold);
+      white-space: pre;
+    }
+
+    /* The spin. Clockwise, linear, and — this is the whole idea — ALWAYS RUNNING, open or closed.
+       It is not started by the interaction and not stopped by it; the disc simply opens onto a
+       loop that has been turning since load, which is what makes the text read as background the
+       circle was covering rather than as content the click produced. It also means there is no
+       stop to land: the loop has no end state to unwind to, so it is deliberately kept off the
+       `alternate` timeline below and out of the library's hands entirely.
+
+       18s is one revolution: 794.8 design px of orbit at ~44 px/s, a shade slower than the arrow
+       marquee in the pill next door, because a full ring of type reads busier than one glyph. */
+    @keyframes fo-spin { to { rotate: 360deg; } }
+    .fo-ring { animation: fo-spin 18000ms linear infinite; }
+
+    /* Reduced motion stops the ring but keeps the reveal: the aperture is the information here
+       (opening it shows you a hidden message) and the rotation is the decoration. Frozen at 0deg
+       the ring is exactly frame 2, so nothing is lost but the movement. */
+    @media (prefers-reduced-motion: reduce) {
+      .fo-ring { animation: none; }
+    }
+
+    /* "Click" — Geist MEDIUM 20, line-height 1.08, gold, dead centre: Figma's node is 113 × 67 at
+       190,213, whose centre is 246.5,246.5, the tile's own. Sentence case, one line, and the node
+       carries `capitalize` — so the markup holds the word (the trigger's name, since the trigger is
+       what the word is there to announce) and no CSS shouts it into caps.
+
+       MEDIUM 500, NOT the ExtraLight 200 everything else in this tile is set in. That is the one
+       weight in the file that breaks the pattern, so it is the one most likely to get "corrected"
+       back by eye or by copying the ring's rule — it is deliberate. The label is the only element
+       here that has to hold its own against the ring: at 20px it is the smallest type in the tile
+       and it sits in the middle of a 311-wide circle of 32px letters, where a hairline would go
+       transparent. The ring stays 200 because it is a decorative field; the label is the one thing
+       being said.
+
+       Untracked, and the box is loose: the node is 113 × 67 where the frame's word ("Hover") renders
+       INK of 53 × 14 (220 → 272 across the centre row, stems 2px). That is a fixed-size box with slack,
+       not a tracked run — the same tell as before, read the same way. (Contrast the WELCOME pill next
+       door, where the node's width EXCEEDED the glyph run and the difference was real tracking the
+       export had dropped. Ink width is what tells the two cases apart.) Centring is therefore done
+       from the node's CENTRE, which the ink agrees with, and never from its edges.
+
+       Absolutely positioned so it never participates in the disc's size — the disc's size is the
+       animation's business — and `nowrap` because the design sets it on one line and a narrow
+       moment in the growth must not be allowed to break it. */
+    .fo-label {
+      position: absolute;
+      left: 50%; top: 50%;
+      translate: -50% -50%;
+      font-weight: 500;                      /* Medium — the tile's one non-200 body weight */
+      font-size: max(9px, calc(var(--vx-u) * 4.0568));   /* 20 @ 493 */
+      line-height: 1.08;
+      text-align: center;
+      white-space: nowrap;
+      color: var(--vx-gold);
+      user-select: none;
+      pointer-events: none;
+    }
+
+    /* The trigger tag is the shared plate — .vx-tag .vx-tag--left .vx-row-1 — not a rule of its own.
+       Figma draws it at 25,29; the set's edge inset is 25.35 and row 1 is 28, so adopting the shared
+       positions moves it by less than half a design pixel and buys consistency with every other tile
+       in the set. Its Geist Bold 18.16 at −0.03em tracking on an opaque #111 plate is what .vx-tag
+       already is. (The frame's own plate is 177 wide against its own 187-wide label — narrower than
+       the text it holds, which is a slip in the file; the shared plate hugs, so the bug cannot
+       survive the port.) */
+  </style>
+</head>
+<body>
+
+  <!-- The set's layer stack, bottom to top: panel, dot field, object, chrome. All four classes come
+       from visual-example.css, so this tile's markup states its STRUCTURE and none of its geometry. -->
+  <div class="vx-frame">
+    <div class="vx-panel">
+      <div class="vx-field"></div>
+
+      <!-- A toggle button, not a picture: `aria-pressed` starts false — the aperture is closed on
+           load — and the script keeps it in step with the animation's direction from then on. The
+           name says what activating it does; the ring of text is described inside it because that is
+           the thing being revealed and there is nowhere else to say so. -->
+      <interact-element data-interact-key="fo-reveal">
+        <div class="vx-stage fo-hit" role="button" tabindex="0" aria-pressed="false"
+             aria-label="Open the welcome message: the circle opens onto a turning ring of text that reads Welcome to Interact">
+          <div class="fo-disc">
+
+            <!-- The orbit is r 126.5 about the ring's centre (155.5), drawn as two half-circle
+                 arcs because a path is what `textPath` needs and `<circle>` cannot be one. Both
+                 arcs use sweep-flag 1 — clockwise in SVG's y-down space — so the run passes over
+                 the top reading left-to-right with the glyphs' heads pointing outwards, exactly
+                 as the frame sets it.
+
+                 The tspan's dy="12.05" is the baseline offset: inside a `textPath`, y and dy are
+                 measured PERPENDICULAR to the path, so the glyphs ride 12.05 units INSIDE it —
+                 which puts the baseline at r 114.7 and the cap line at r 137.6. Those two numbers
+                 are measured off a stem letter in the frame (the L of WELCOME, radially sampled:
+                 114.7 → 137.6, a 22.9 band, which is Geist's 0.6616 cap ratio at 32) rather than
+                 taken from the ring's outer ink, whose extremes belong to the O's overshoot.
+
+                 It has to sit on a tspan (or on the `text`): Chrome silently IGNORES `dy` written
+                 on the `textPath` element itself — verified, the run renders at the path radius
+                 as if the attribute were absent, which is a 12-unit error that looks plausible on
+                 its own and only shows up against the frame.
+
+                 Note that the advance still runs along the 126.5 path, which is why the letters
+                 are spaced a touch wider than a plain r 114.7 layout would set them; that is
+                 Figma's behaviour, and reproducing it is what makes the two repeats land at the
+                 same angles as the frame — 160° of ink each, with a 20° gap between them.
+
+                 THE PATH STARTS WHERE THE FIRST W DOES — 49.77,86.05, which is 213.3° round the
+                 orbit, the upper-left point the frame begins at — rather than at the leftmost
+                 point with the text pushed round by `startOffset`. That is not cosmetic:
+                 `textPath` does NOT wrap, it CLIPS at the path's end, so a copy placed at 59.8%
+                 runs to 104.2% and loses its last two letters. Starting the path at the W puts
+                 the copies at 0% and 50%, ending at 44.4% and 94.4% — both comfortably inside,
+                 with the seam falling in one of the design's two gaps where there is no ink to
+                 cut. Where the ring appears to start is set by the path; `startOffset` only ever
+                 says "and the second one is exactly halfway round". -->
+            <svg class="fo-ring" viewBox="0 0 311 311" fill="none" aria-hidden="true">
+              <defs>
+                <path id="fo-orbit"
+                      d="M 49.77,86.05 A 126.5,126.5 0 1 1 261.23,224.95
+                                       A 126.5,126.5 0 1 1 49.77,86.05" />
+              </defs>
+              <text>
+                <textPath href="#fo-orbit" startOffset="0%"><tspan dy="12.05">WELCOME TO INTERACT</tspan></textPath>
+                <textPath href="#fo-orbit" startOffset="50%"><tspan dy="12.05">WELCOME TO INTERACT</tspan></textPath>
+              </text>
+            </svg>
+
+            <!-- Not a target of anything. It is a fixed child of the disc in both frames, so it
+                 rides the aperture's growth without being animated — the one still point the ring
+                 turns around. -->
+            <span class="fo-label">Click</span>
+          </div>
+        </div>
+      </interact-element>
+
+      <span class="vx-tag vx-tag--left vx-row-1">FIRST INTERACTION</span>
+    </div>
+  </div>
+
+  <!-- @wix/interact — one activation opens an aperture, the next one closes it again -->
+  <script type="module">
+    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
+
+    /* The trigger is `click`, written plainly rather than as `activate`, because with
+       `allowA11yTriggers` at its default (true) the library maps one onto the other: `click` binds
+       ['click', 'keydown'] and the keyboard is covered without the config saying so. Writing
+       `activate` here would be equally correct and is what this set's other click tile does — the
+       reason to write `click` in THIS file is that the chapter beside it is a reader's first
+       interaction and prints this config as its own, so the two should not differ by a word that
+       needs a paragraph to explain.
+
+       Two details of that mapping matter downstream:
+       · the plain click listener ignores clicks with no `pointerType`, which is exactly what a
+         browser synthesises from keyboard activation — so keydown is not a duplicate of it, it is
+         the only path a keyboard has
+       · `tabIndex` is not set for this upgrade (only for `interest`'s focusin), which is why the
+         markup carries `tabindex="0"` itself */
+
+    /* ── Timing ────────────────────────────────────────────────────────────────────────────────
+       BEAT = 600 is this set's unit of time: one discrete move. The aperture takes TWO of them.
+
+       One beat is the set's default for a single discrete move and it is what this started at,
+       but the reveal is not really the move — it is what the move UNCOVERS. What matters is the
+       time the disc's edge spends crossing the ring's 114.7 → 137.6 band, because that is the
+       whole animation as far as the eye is concerned; the rest of the growth happens over empty
+       black. That crossing is only 30.5% of the edge's 80px travel, so at one beat on the set's
+       usual overshoot curve it lasted 67ms — a cut, not a reveal. Two beats and the curve below
+       stretch it to ~315ms. Nothing else has to be staged against that any
+       more: the label is in both frames now, so the aperture is the only thing on the clock. */
+    const BEAT = 600;
+    const OPEN = BEAT * 2;                 // 1200 — slow enough to watch the ring surface
+
+    /* One easing, because there is now one thing moving. GLIDE is the aperture's, and it is NOT
+       this set's usual SNAP — cubic-bezier(0.34, 1.56, 0.64, 1) — for two reasons,
+       both of which come from what the disc is doing here rather than from taste:
+
+       · SNAP front-loads. It is 50% open in 154ms, which throws the edge across the ring's band
+         in 134ms of the 1200 and wastes the duration on the empty middle of the disc. GLIDE is
+         50% open at ~490ms and crosses the band in ~315ms, so the length is spent where the
+         letters are.
+       · SNAP OVERSHOOTS, and this animation is played backwards to close. An overrun that reads
+         as a settle on the way in reads as a WIND-UP on the way out: click to close and it
+         would swell 5% before collapsing. GLIDE's control points are inside [0,1], so it is
+         monotonic and the close is a plain retreat in both directions.
+
+       (There used to be a `linear` HOLD here as well, for the label fade's self-staged keyframes —
+       an effect that stages its own per-segment timing needs a `linear` effect-level easing or the
+       effect curve warps the offsets its keyframes sit at. No effect stages itself any more, so
+       the constant went with the fade rather than being left behind unused.) */
+    const GLIDE = 'cubic-bezier(0.3, 0.7, 0.7, 1)';
+
+    const config = {
+      interactions: [
+        {
+          key: 'fo-reveal',
+          trigger: 'click',                      // click + keydown, via the default a11y upgrade
+          // Each activation after the first reverses the disc's animation.
+          effects: [
+            { effectId: 'fo-open', selector: '.fo-disc', triggerType: 'alternate', fill: 'both' }
+          ]
+        }
+      ],
+
+      /* One effect owning the whole duration, which is what lets `alternate` reverse the gesture as
+         a unit. Nothing here animates a colour: the disc is #111 with a gold hairline in both
+         frames, and the ring is gold throughout — the tile changes size and nothing else.
+
+         There is deliberately NO effect on the ring. It is a fixed-size child of the disc, so the
+         disc's own clip does the reveal without the ring being told anything; and it is already
+         running its own infinite CSS spin, which must stay off this timeline because `alternate`
+         has nothing to reverse an endless animation into. */
+      effects: {
+        // Ellipse 217: 151 → 311 about a fixed centre. Width and height move together, so the
+        // aperture stays a circle at every frame and opens evenly on all sides — which is what
+        // makes the ring appear all at once rather than sweeping in from one edge.
+        'fo-open': {
+          keyframeEffect: { name: 'fo-open', keyframes: [
+            { width: 'calc(var(--vx-u) * 30.6288)', height: 'calc(var(--vx-u) * 30.6288)' },   /* 151 */
+            { width: 'calc(var(--vx-u) * 63.0832)', height: 'calc(var(--vx-u) * 63.0832)' }    /* 311 */
+          ] },
+          duration: OPEN, easing: GLIDE, fill: 'both'
+        }
+      }
+    };
+
+    const style = document.createElement('style');
+    style.textContent = generate(config, /* useFirstChild: web / interact-element */ true);
+    document.head.appendChild(style);
+    Interact.create(config);
+
+    const hit = document.querySelector('.fo-hit');
+
+    /* ── Closing faster than opening ───────────────────────────────────────────────────────────
+       `alternate` closes by calling `reverse()` on the same animation, so out is the mirror of in
+       — same 1200ms. Opening wants that length; closing does not. Coming back is not a reveal, it
+       is a dismissal, and a dismissal that takes as long as the reveal reads as reluctance.
+
+       CLOSE = 480 (BEAT × 0.8) is bought with playback RATE rather than a second timeline: one
+       animation, played out at 2.5×. That is the only way to get two speeds out of `alternate`
+       without leaving the library, and it keeps the two directions on the same curve — the close
+       is the open, run backwards and quickly, rather than a different move that happens to end
+       in the same place.
+
+       THIS IS WHERE THE CLICK VERSION DIFFERS MOST FROM THE HOVER ONE IT REPLACES. Hover knew the
+       direction from the EVENT — mouseenter meant open, mouseleave meant close — so each listener
+       could set its own rate blind, and the old code here did exactly that. A toggle has ONE event
+       for both directions, so the direction has to be read rather than assumed. It is read off the
+       animation itself rather than tracked in a variable here: a variable would be a second copy of
+       a state the library already owns, and it would drift the first time the two disagreed. So this
+       handler never chooses a direction, only a SPEED for the direction already set — read the sign,
+       restore the magnitude. It cannot fight the library, and it re-converges on the next
+       activation even if it ever did.
+
+       ORDER IS THE WHOLE DIFFICULTY, and getting it wrong fails in the worst way — silently, and
+       only on the close. The library's listener is bound inside `create()` so it runs first, but its
+       work is asynchronous twice over: `reverse()` awaits the group's `ready` before touching any
+       animation, and `reverse()` itself only sets a PENDING playback rate, which the browser applies
+       at the next frame. So for one frame after an activation, `playbackRate` still reads as the
+       PREVIOUS direction. Setting the rate inside the handler therefore does not merely read a stale
+       sign — it overwrites the pending direction the library just asked for, and the aperture opens,
+       then refuses to close, with no error anywhere. Measured that way round before it was measured
+       this way.
+
+       Hence one `requestAnimationFrame` first: animation frame callbacks run AFTER the frame's
+       "update animations and send events" step, so by then the pending rate has been applied and the
+       sign is the real one. The `await ready` after it is the belt to that braces — it is already
+       resolved in the normal case, and covers a `reverse()` still waiting on a measurement.
+
+       `updatePlaybackRate` rather than assigning `.playbackRate` — the seamless form, which
+       preserves the animation's current time as the rate changes, so the speed change one frame into
+       the close is invisible, and activating again mid-close picks the aperture up where it actually
+       is instead of jumping. */
+    const CLOSE = BEAT * 0.8;              // 480
+    const RATE  = OPEN / CLOSE;            // 2.5 — one timeline, two speeds
+
+    /* The disc is the only element the library animates, so it is the only one re-rated. `.fo-ring`
+       must never be added to this: its 18s spin is a CSS animation on the same `getAnimations()`
+       list, and re-rating it would make the orbit lurch backwards at 2.5× on every close. */
+    const disc = document.querySelector('.fo-disc');
+
+    async function settle() {
+      await new Promise(requestAnimationFrame);          // let the library's reverse() land first
+      const anims = disc.getAnimations();
+      if (!anims.length) return;
+      await Promise.all(anims.map(a => a.ready.catch(() => {})));
+      const opening = anims.every(a => a.playbackRate > 0);
+      anims.forEach(a => a.updatePlaybackRate(opening ? 1 : -RATE));
+
+      /* The library animates and publishes no state, so the toggle's state is this file's to
+         announce — and the direction just read off the animation is that state. */
+      hit.setAttribute('aria-pressed', String(opening));
+    }
+
+    /* The same two events the library itself acts on, filtered the same way: a click carrying a
+       `pointerType`, or Enter / Space. So this runs exactly once per activation, and never on one
+       the library ignored — a keyboard-synthesised click, which has no pointerType, reaches neither. */
+    hit.addEventListener('click', (e) => { if (e.pointerType) settle(); });
+    hit.addEventListener('keydown', (e) => {
+      if (e.code === 'Enter' || e.code === 'Space') settle();
+    });
+  </script>
+</body>
+</html>

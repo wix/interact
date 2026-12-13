@@ -432,7 +432,7 @@ yarn test
 
 ```bash
 yarn dev:website    # landing + examples (http://localhost:3000)
-yarn dev:docs       # documentation app
+yarn dev:docs       # documentation site (http://localhost:4173)
 yarn dev:demo       # test demo app
 yarn workspace @wix/interact-playground run dev   # interactive playground
 ```

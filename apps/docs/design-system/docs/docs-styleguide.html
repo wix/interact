@@ -1,0 +1,825 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Interact — Documentation Design System</title>
+
+  <!-- ═══════════════════════════════════════════════════════════════════════════════════════
+       THIS FILE LOADS THE REAL STYLESHEETS AND USES THE REAL CLASS NAMES.
+
+       That is the whole design of it, and it is a correction. The previous version re-implemented
+       every component inline — its own .note, its own .codeblock, its own type scale — so it was a
+       COPY of the design system rather than a view of it, and it drifted the moment either side
+       changed. By the time it was replaced it showed a gold-tinted NOTE card (neutral since
+       16 Aug 2026), a syntax palette with entirely different colours from the real .hl-* rules
+       (#468750 where the site paints #a6e3a1), a 21:9 hero with a gold-diamond motif that no
+       chapter has drawn since the examples moved into visual-examples/, and a left-rail rings demo
+       whose CSS had already been deleted.
+
+       So: the four stylesheets below are the ones a chapter page loads, in the same order, and
+       every demo on this page is marked up exactly as a chapter marks it up. A component cannot
+       look right here and wrong in a chapter, because it is the same CSS. If a demo breaks, the
+       component broke.
+
+       The only CSS in this file is the page's OWN chrome — the shell, the swatch grid, the demo
+       boxes and the spec captions, all prefixed .sg-. Nothing in that block may style a component.
+       ══════════════════════════════════════════════════════════════════════════════════════ -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <!-- all three families, exactly as a chapter loads them — Geist included, because the injected
+       example-control labels are set in it (see §2) -->
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="docs-tokens.css?v=56" />
+  <link rel="stylesheet" href="docs-nav-v2.css?v=56" />
+  <link rel="stylesheet" href="docs-chapter.css?v=56" />
+  <link rel="stylesheet" href="docs-chapter-v2.css?v=56" />
+
+  <style>
+    /* ── THE STYLEGUIDE'S OWN CHROME. Not part of the design system. ──────────────────────────
+       docs-chapter.css styles bare h1/h2/h3/p/table for chapter prose, which is exactly what we
+       want inside the demos and not what we want for this page's own headings — so the page
+       furniture is scoped under .sg-* and overrides the chapter rules where they collide. */
+
+    /* a chapter reserves 101px for the fixed icon rail; this page has no rail until §12 */
+    body { padding-left: 0; padding-top: 0; }
+    @media (max-width: 900px) { body { padding-top: 0; } }
+
+    .sg-page { max-width: 1100px; margin: 0 auto; padding: var(--doc-space-12) var(--doc-space-8) var(--doc-space-16); }
+    .sg-eyebrow { font-family: var(--font-mono); font-size: var(--doc-fs-xs); letter-spacing: .1em; text-transform: uppercase; color: var(--doc-gold); }
+    .sg-title { font-weight: 200; font-size: 44px; letter-spacing: -.03em; color: #fff; margin: 10px 0 14px; line-height: 1.1; }
+    .sg-intro { font-weight: 400; font-size: var(--doc-fs-base); line-height: 1.65; color: var(--doc-text-body); max-width: 68ch; }
+    .sg-intro + .sg-intro { margin-top: 12px; }
+    .sg-intro b { color: var(--doc-text); font-weight: 600; }
+    .sg-mono { font-family: var(--font-mono); color: var(--doc-gold); }
+
+    .sg-sec { margin-top: var(--doc-space-16); }
+    .sg-sh { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
+      border-bottom: 1px solid var(--doc-border); padding-bottom: 12px; margin-bottom: var(--doc-space-8); }
+    .sg-sh h2 { font-weight: 400; font-size: 30px; letter-spacing: -.02em; line-height: 1.2; color: #fff; margin: 0; }
+    .sg-sh .sg-tag { font-family: var(--font-mono); font-size: var(--doc-fs-sm); color: var(--doc-gold); }
+    .sg-sub { font-weight: 400; font-size: var(--doc-fs-lg); color: #fff; margin: var(--doc-space-10) 0 var(--doc-space-4); letter-spacing: -.01em; }
+    .sg-sub:first-child { margin-top: 0; }
+    .sg-sub .sg-note { font-family: var(--font-mono); font-size: 11px; color: var(--doc-text-muted); font-weight: 400; letter-spacing: 0; }
+    .sg-p { font-size: var(--doc-fs-sm); line-height: 1.7; color: var(--doc-text-body); max-width: 74ch; margin: 0 0 var(--doc-space-5); }
+    .sg-p b { color: var(--doc-text); font-weight: 600; }
+    .sg-p code, .sg-li code { font-family: var(--font-mono); font-size: .92em; color: var(--doc-gold); }
+    .sg-ul { margin: 0 0 var(--doc-space-5); padding-left: 1.2em; font-size: var(--doc-fs-sm); line-height: 1.7; color: var(--doc-text-body); max-width: 74ch; }
+    .sg-ul li { margin: 6px 0; }
+    .sg-ul li b { color: var(--doc-text); font-weight: 600; }
+
+    /* the box a live component sits in — dashed, darker than the page, so the component's own
+       surface is always distinguishable from the frame around it */
+    .sg-demo { border: 1px dashed var(--doc-border); border-radius: var(--doc-r-card);
+      padding: var(--doc-space-6); margin-bottom: var(--doc-space-5); background: #0d0d0d; }
+    .sg-demo > :first-child { margin-top: 0; }          /* kill the chapter's leading margin */
+    .sg-cap { font-family: var(--font-mono); font-size: 11px; line-height: 1.6;
+      color: var(--doc-text-muted); margin-bottom: var(--doc-space-4); }
+    .sg-cap b { color: var(--doc-gold); font-weight: 400; }
+
+    /* colour swatches */
+    .sg-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 14px; }
+    .sg-sw { border: 1px solid var(--doc-border); border-radius: var(--doc-r-inner); overflow: hidden; background: var(--doc-surface); }
+    .sg-sw .sg-chip { height: 68px; }
+    .sg-sw .sg-m { padding: 9px 11px; }
+    .sg-sw .sg-n { font-family: var(--font-mono); font-size: 11px; color: #fff; }
+    .sg-sw .sg-v { font-family: var(--font-mono); font-size: 10px; color: var(--doc-text-muted); margin-top: 2px; }
+    .sg-sw .sg-u { font-size: 10px; color: var(--doc-text-dim); margin-top: 3px; line-height: 1.4; }
+
+    /* two-column spec / render rows, used for type and for token lists */
+    .sg-row { border-bottom: 1px solid var(--doc-border); padding: var(--doc-space-6) 0;
+      display: grid; grid-template-columns: 230px 1fr; gap: var(--doc-space-6); align-items: start; }
+    .sg-row:last-child { border-bottom: none; }
+    .sg-meta { font-family: var(--font-mono); font-size: 11px; color: var(--doc-text-muted); line-height: 1.7; }
+    .sg-meta .sg-cls { color: var(--doc-gold); display: block; margin-bottom: 4px; }
+    .sg-render > :first-child { margin-top: 0; }        /* chapter classes carry top margins */
+    @media (max-width: 720px) { .sg-row { grid-template-columns: 1fr; gap: var(--doc-space-3); } }
+
+    /* vertical-rhythm bars */
+    .sg-flow { display: flex; flex-direction: column; gap: var(--doc-space-5); }
+    .sg-flow-row { display: flex; align-items: center; gap: var(--doc-space-6); }
+    .sg-flow-bar { width: 64px; flex: none; background: var(--doc-gold); border-radius: 3px; min-height: 2px; }
+    .sg-flow-meta { font-family: var(--font-mono); font-size: 12px; color: var(--doc-text-muted); }
+    .sg-flow-meta .sg-cls { color: var(--doc-gold); }
+
+    /* a scale readout that resolves a token live, so the page can never misquote it */
+    .sg-live { font-family: var(--font-mono); font-size: 12px; color: var(--doc-text-2);
+      background: var(--doc-surface); border: 1px solid var(--doc-border); border-radius: var(--doc-r-inner);
+      padding: 14px 16px; line-height: 1.9; }
+    .sg-live b { color: var(--doc-gold); font-weight: 400; }
+
+    /* the sticky sub-nav demo needs a scrollport of its own to be demonstrable */
+    .sg-scrollbox { height: 200px; overflow-y: auto; border: 1px solid var(--doc-border);
+      border-radius: var(--doc-r-inner); background: var(--doc-bg); padding: 0 18px; scrollbar-width: thin; }
+
+    /* §12 mounts the real nav, which is position:fixed inside .doc-sidebar — give it a
+       containing block so it stays inside its demo box instead of pinning to the viewport */
+    .sg-navbox { height: 560px; position: relative; overflow: hidden; transform: translateZ(0); }
+    .sg-navbox .doc-sidebar { position: absolute; height: 100%; }
+  </style>
+</head>
+<body>
+<div class="sg-page">
+
+  <div class="sg-eyebrow">Documentation</div>
+  <h1 class="sg-title">Docs Design System</h1>
+  <p class="sg-intro">The documentation-scoped language for <b>@wix/interact</b>, extracted from Figma
+    (Interact-LP · <span class="sg-mono">1210:218</span>). Warmer dark surfaces, a gold accent, and
+    three faces: Inter for the page, JetBrains Mono for code, Geist on anything drawn over a visual
+    example.</p>
+  <p class="sg-intro">This page <b>loads the real stylesheets and uses the real class names</b> —
+    <span class="sg-mono">docs-tokens.css</span> → <span class="sg-mono">docs-nav-v2.css</span> →
+    <span class="sg-mono">docs-chapter.css</span> → <span class="sg-mono">docs-chapter-v2.css</span>,
+    the same four a chapter loads, in the same order. Nothing below is a mock-up. If a component
+    renders wrong here, it renders wrong in every chapter.</p>
+  <p class="sg-intro">The current documentation is <b>chapters-v2/</b>. Components that only the
+    previous version used have been removed rather than documented — see
+    <span class="sg-mono">DOCS-DESIGN-SYSTEM.md</span> for what went and why.</p>
+
+  <!-- ═══ 1. COLOUR ═══════════════════════════════════════════════════════════════════════ -->
+  <section class="sg-sec">
+    <div class="sg-sh"><h2>1 · Colour</h2><span class="sg-tag">surfaces · borders · text · accent</span></div>
+    <p class="sg-p">Every chip is painted by the token it names, so the values are read live from
+      <span class="sg-mono">docs-tokens.css</span> and cannot be quoted wrong here.</p>
+
+    <h3 class="sg-sub">Surfaces</h3>
+    <div class="sg-swatches">
+      <div class="sg-sw"><div class="sg-chip" style="background:var(--doc-bg)"></div><div class="sg-m"><div class="sg-n">--doc-bg</div><div class="sg-v">#111111</div><div class="sg-u">page background</div></div></div>
+      <div class="sg-sw"><div class="sg-chip" style="background:var(--doc-surface)"></div><div class="sg-m"><div class="sg-n">--doc-surface</div><div class="sg-v">#1c1c1c</div><div class="sg-u">NOTE card, pills, chrome</div></div></div>
+      <div class="sg-sw"><div class="sg-chip" style="background:var(--doc-surface-2)"></div><div class="sg-m"><div class="sg-n">--doc-surface-2</div><div class="sg-v">#1e1e1e</div><div class="sg-u">example canvas, pill bar</div></div></div>
+      <div class="sg-sw"><div class="sg-chip" style="background:var(--doc-surface-raised)"></div><div class="sg-m"><div class="sg-n">--doc-surface-raised</div><div class="sg-v">#2f2f2f</div><div class="sg-u">active pill fill, inline code</div></div></div>
+      <div class="sg-sw"><div class="sg-chip" style="background:var(--doc-code-surface)"></div><div class="sg-m"><div class="sg-n">--doc-code-surface</div><div class="sg-v">gold @ 20%</div><div class="sg-u">code panels</div></div></div>
+    </div>
+
+    <h3 class="sg-sub">Borders</h3>
+    <div class="sg-swatches">
+      <div class="sg-sw"><div class="sg-chip" style="background:var(--doc-border)"></div><div class="sg-m"><div class="sg-n">--doc-border</div><div class="sg-v">#21211f</div><div class="sg-u">warm near-black rules</div></div></div>
+      <div class="sg-sw"><div class="sg-chip" style="background:var(--doc-hairline)"></div><div class="sg-m"><div class="sg-n">--doc-hairline</div><div class="sg-v">#ccc @ 20%</div><div class="sg-u">NOTE edge, Result rule</div></div></div>
+      <div class="sg-sw"><div class="sg-chip" style="background:var(--doc-border-strong)"></div><div class="sg-m"><div class="sg-n">--doc-border-strong</div><div class="sg-v">#fff @ 15%</div><div class="sg-u">modal container, hover</div></div></div>
+    </div>
+
+    <h3 class="sg-sub">Text</h3>
+    <div class="sg-swatches">
+      <div class="sg-sw"><div class="sg-chip" style="background:var(--doc-text)"></div><div class="sg-m"><div class="sg-n">--doc-text</div><div class="sg-v">#faf7f7</div><div class="sg-u">headings, emphasis</div></div></div>
+      <div class="sg-sw"><div class="sg-chip" style="background:var(--doc-text-2)"></div><div class="sg-m"><div class="sg-n">--doc-text-2</div><div class="sg-v">#efefef</div><div class="sg-u">bright secondary</div></div></div>
+      <div class="sg-sw"><div class="sg-chip" style="background:var(--doc-text-muted)"></div><div class="sg-m"><div class="sg-n">--doc-text-muted</div><div class="sg-v">#acacac</div><div class="sg-u">th, breadcrumb, captions</div></div></div>
+      <div class="sg-sw"><div class="sg-chip" style="background:var(--doc-text-body)"></div><div class="sg-m"><div class="sg-n">--doc-text-body</div><div class="sg-v">#a8a8a8</div><div class="sg-u">all running prose</div></div></div>
+      <div class="sg-sw"><div class="sg-chip" style="background:var(--doc-text-dim)"></div><div class="sg-m"><div class="sg-n">--doc-text-dim</div><div class="sg-v">#fff @ 40%</div><div class="sg-u">arrows, hints</div></div></div>
+    </div>
+
+    <h3 class="sg-sub">Accent <span class="sg-note">— gold is the only accent, and it is rationed</span></h3>
+    <div class="sg-swatches">
+      <div class="sg-sw"><div class="sg-chip" style="background:var(--doc-gold)"></div><div class="sg-m"><div class="sg-n">--doc-gold</div><div class="sg-v">#ffd882</div><div class="sg-u">code tabs, code.t, example labels</div></div></div>
+      <div class="sg-sw"><div class="sg-chip" style="background:var(--doc-gold-10)"></div><div class="sg-m"><div class="sg-n">--doc-gold-10</div><div class="sg-v">gold @ 10%</div><div class="sg-u">TODO tag background</div></div></div>
+      <div class="sg-sw"><div class="sg-chip" style="background:var(--doc-gold-deep-40)"></div><div class="sg-m"><div class="sg-n">--doc-gold-deep-40</div><div class="sg-v">#937b4d @ 40%</div><div class="sg-u">TODO dashed border</div></div></div>
+      <div class="sg-sw"><div class="sg-chip" style="background:var(--doc-gold-05); outline: 1px solid var(--doc-border); outline-offset: -1px;"></div><div class="sg-m"><div class="sg-n">--doc-gold-05</div><div class="sg-v">gold @ 5%</div><div class="sg-u"><b style="color:var(--doc-gold)">reserved — unused on purpose</b></div></div></div>
+    </div>
+    <p class="sg-p" style="margin-top:var(--doc-space-5)"><b>Prose links are not gold.</b> They take
+      the colour of the text around them and carry an underline instead — gold is reserved for code
+      identifiers (<code>code.t</code>), the active code tab, and the controls drawn over an
+      example. A page of gold links was the thing that made the earlier drafts read as decorated
+      rather than documentary.</p>
+    <p class="sg-p"><b>And callouts are not gold either.</b> <code>--doc-gold-05</code> above is
+      declared and deliberately unread: it was the NOTE card's tint until the designer ruled the accent out
+      of the callouts entirely on 16 Aug 2026. It is kept as the token to reach for <i>if</i> a
+      variant is ever approved — see §6.</p>
+  </section>
+
+  <!-- ═══ 2. TYPE ════════════════════════════════════════════════════════════════════════ -->
+  <section class="sg-sec">
+    <div class="sg-sh"><h2>2 · Typography</h2><span class="sg-tag">three families · two scales</span></div>
+
+    <h3 class="sg-sub">The three families</h3>
+    <div class="sg-row">
+      <div class="sg-meta"><span class="sg-cls">--font-sans</span>Inter · the page</div>
+      <div class="sg-render" style="font-family:var(--font-sans);font-size:22px;color:#fff">Headings, prose, pills, table headers</div>
+    </div>
+    <div class="sg-row">
+      <div class="sg-meta"><span class="sg-cls">--font-mono</span>JetBrains Mono · code &amp; labels</div>
+      <div class="sg-render" style="font-family:var(--font-mono);font-size:20px;color:#fff">Code blocks, inline code, NOTE labels</div>
+    </div>
+    <div class="sg-row">
+      <div class="sg-meta"><span class="sg-cls">--font-example</span>Geist · example chrome only</div>
+      <div class="sg-render">
+        <div style="font-family:var(--font-example);font-size:20px;color:#fff">Full screen · Code · Replay</div>
+        <p class="sg-p" style="margin:10px 0 0">The easy one to miss. Every file in
+          <span class="sg-mono">visual-examples/</span> is Geist-only, so the control labels the host
+          injects <b>over</b> an example are set in Geist to match the composition they sit on, not
+          the article around them. That is why a chapter page loads Geist even before it embeds an
+          example — see §9.</p>
+      </div>
+    </div>
+
+    <h3 class="sg-sub">Prose scale <span class="sg-note">— the real classes, rendered by docs-chapter.css</span></h3>
+    <p class="sg-p">Edit these five tokens in <span class="sg-mono">docs-tokens.css</span> §5b to
+      retune reading across every chapter at once. The right-hand column below is live markup, so
+      the sizes shown are whatever the tokens currently say.</p>
+    <div class="sg-row">
+      <div class="sg-meta"><span class="sg-cls">.breadcrumb</span>Inter 300 · --doc-fs-sm<br/>--doc-text-muted; <code>b</code> = weight 500, same colour</div>
+      <div class="sg-render"><div class="breadcrumb">Triggers › <b>What is a trigger?</b></div></div>
+    </div>
+    <div class="sg-row">
+      <div class="sg-meta"><span class="sg-cls">h1</span>Inter 500 · --doc-fs-h1 (47px)<br/>tracking -4% · lh 1.1 · --doc-text</div>
+      <div class="sg-render"><h1 style="margin:0">What is a trigger?</h1></div>
+    </div>
+    <div class="sg-row">
+      <div class="sg-meta"><span class="sg-cls">.lead</span>Inter 400 · --doc-fs-lead (21px)<br/>tracking -2% · lh 1.48 · --doc-text-body</div>
+      <div class="sg-render"><p class="lead" style="margin:0">A trigger is the event that starts — or continuously drives — an interaction.</p></div>
+    </div>
+    <div class="sg-row">
+      <div class="sg-meta"><span class="sg-cls">h2</span>Inter 600 · --doc-fs-h2 (26px)<br/>tracking -2% · lh 1.42 · --doc-text</div>
+      <div class="sg-render"><h2 style="margin:0">Trigger list and overview</h2></div>
+    </div>
+    <div class="sg-row">
+      <div class="sg-meta"><span class="sg-cls">h3</span>Inter 600 · --doc-fs-xl (20px)<br/>tracking -1% · lh 1.3</div>
+      <div class="sg-render"><h3 style="margin:0">Example: card entrance on scroll</h3></div>
+    </div>
+    <div class="sg-row">
+      <div class="sg-meta"><span class="sg-cls">p.body</span>Inter 400 · --doc-fs-body (16.4px)<br/>lh 1.5 · --doc-text-body · links underlined, inherit colour</div>
+      <div class="sg-render"><p class="body" style="margin:0">In Interact you don't wire up your own event listeners or observers. You describe <b>interactions</b> declaratively, and the runtime binds them — see <a href="#">the config object</a> for the full shape.</p></div>
+    </div>
+    <div class="sg-row">
+      <div class="sg-meta"><span class="sg-cls">.ic</span>inline code — JetBrains Mono · .88em<br/>--doc-surface-raised fill, white text</div>
+      <div class="sg-render"><p class="body" style="margin:0">Points at an element marked with <span class="ic">data-interact-key</span>.</p></div>
+    </div>
+    <div class="sg-row">
+      <div class="sg-meta"><span class="sg-cls">code.t</span>identifier in a table or heading<br/>JetBrains Mono · gold in a cell, --doc-text in a heading</div>
+      <div class="sg-render"><p class="body" style="margin:0">In a table cell: <code class="t">viewProgress</code> — and in a heading the same class goes neutral, so it reads as part of the words: <b style="font-size:20px">Vanilla JavaScript <code class="t" style="font-size:.9em">(@wix/interact)</code></b></p></div>
+    </div>
+    <div class="sg-row">
+      <div class="sg-meta"><span class="sg-cls">.note-head .lbl</span>JetBrains Mono 400 · --doc-fs-lg<br/>tracking wide · #fff</div>
+      <div class="sg-render"><span style="font-family:var(--font-mono);font-weight:400;font-size:var(--doc-fs-lg);letter-spacing:var(--doc-tracking-wide);color:#fff">WARNING</span></div>
+    </div>
+  </section>
+
+  <!-- ═══ 3. RHYTHM ══════════════════════════════════════════════════════════════════════ -->
+  <section class="sg-sec">
+    <div class="sg-sh"><h2>3 · Vertical rhythm</h2><span class="sg-tag">space-above only</span></div>
+    <p class="sg-p">Every block sets <b>margin-top and never margin-bottom</b>, so each token equals
+      exactly one rendered gap and nothing sums. The bars are drawn at the token's own height.</p>
+    <div class="sg-flow">
+      <div class="sg-flow-row"><div class="sg-flow-bar" style="height:var(--doc-flow-heading)"></div><div class="sg-flow-meta"><span class="sg-cls">--doc-flow-heading</span> 56px — heading → its intro text</div></div>
+      <div class="sg-flow-row"><div class="sg-flow-bar" style="height:var(--doc-flow-para)"></div><div class="sg-flow-meta"><span class="sg-cls">--doc-flow-para</span> 24px — paragraph → paragraph, and breadcrumb → h1</div></div>
+      <div class="sg-flow-row"><div class="sg-flow-bar" style="height:var(--doc-flow-lead)"></div><div class="sg-flow-meta"><span class="sg-cls">--doc-flow-lead</span> 48px — lead → body starts</div></div>
+      <div class="sg-flow-row"><div class="sg-flow-bar" style="height:var(--doc-flow-block)"></div><div class="sg-flow-meta"><span class="sg-cls">--doc-flow-block</span> 48px — around code / table / example blocks, equal above &amp; below</div></div>
+      <div class="sg-flow-row"><div class="sg-flow-bar" style="height:var(--doc-flow-section)"></div><div class="sg-flow-meta"><span class="sg-cls">--doc-flow-section</span> 96px — major section break (before h2 / NOTE / see-also)</div></div>
+    </div>
+    <p class="sg-p" style="margin-top:var(--doc-space-8)">There is no separate breadcrumb→heading
+      rung. A <span class="sg-mono">--doc-flow-label: 72px</span> used to be declared for it and no
+      chapter ever read it; the real gap is <code>--doc-flow-para</code>, and the breadcrumb's own
+      clearance from the sticky bar is <code>--doc-space-16</code>.</p>
+
+    <h3 class="sg-sub">Live preview <span class="sg-note">— real classes, real margins, nothing inline</span></h3>
+    <div class="sg-demo">
+      <div class="breadcrumb">Triggers › <b>What is a trigger?</b></div>
+      <h1>What is a trigger?</h1>
+      <p class="lead">A trigger is the event that starts — or continuously drives — an interaction.</p>
+      <p class="body">In Interact you describe interactions declaratively.</p>
+      <p class="body">Each interaction binds one trigger to one or more effects.</p>
+      <h2>Trigger list and overview</h2>
+      <p class="body">Interact ships with the triggers documented in this section.</p>
+    </div>
+  </section>
+
+  <!-- ═══ 4. LAYOUT ══════════════════════════════════════════════════════════════════════ -->
+  <section class="sg-sec">
+    <div class="sg-sh"><h2>4 · Layout</h2><span class="sg-tag">12 columns · two breakpoints</span></div>
+    <p class="sg-p">A 12-column grid inside <code>.wrap</code>, capped at
+      <code>--doc-content-max</code> (1600px), with a 101px gutter reserved on the left for the fixed
+      icon rail. The article runs <b>cols 5–11</b> (col 12 stays empty); a left-rail visual —
+      <code>.sticky-demo</code> for a docking header, <code>.example-media</code> for a worked
+      example — takes <b>cols 1–4</b>.</p>
+    <p class="sg-p"><b>There are exactly two layout numbers on this site, and both are derived, not
+      picked.</b> The full arithmetic is in the RESPONSIVE block of
+      <span class="sg-mono">docs-chapter.css</span>; the short version:</p>
+    <ul class="sg-ul">
+      <li><b>1280 — two columns become one.</b> A visual example stops showing its design below a
+        ~320px side, and prose needs ~600px of measure. Both floors land at a ~1225px window, so 1280
+        is the first round number where both columns still work.</li>
+      <li><b>720 — the one-column cap.</b> Collapsing to one column would otherwise hand the article
+        the whole wrap (1114px of line at a 1279 window), so the single track is
+        <code>minmax(0, --doc-prose-max)</code> and the grid centres it.</li>
+    </ul>
+    <p class="sg-p">Two further numbers exist and are deliberately <i>not</i> merged with those:
+      <b>900</b>, where the desktop icon rail is replaced by the mobile top bar (a gutter, not a
+      layout shape), and <b>820</b>, where a header becomes a square (§5).</p>
+    <div class="sg-live" id="sgLive">measuring…</div>
+  </section>
+
+  <!-- ═══ 5. HEADERS ═════════════════════════════════════════════════════════════════════ -->
+  <section class="sg-sec">
+    <div class="sg-sh"><h2>5 · Chapter headers</h2><span class="sg-tag">two variations, and only two</span></div>
+    <p class="sg-p">The designer, 17 Aug 2026: <i>"i want header behaviour to act the same in ALL CHAPTERS.
+      there are only two variations, with shrink and sticky, and without. thats it. i do not want to
+      edit this again in the future."</i></p>
+    <p class="sg-p">So a header is one of the two below and <b>writes no geometry of its own</b>: no
+      per-page header CSS, no per-page scroll handler, and above all no JS copy of the height. Both
+      variations take their height from a single declaration, and the morph rig reads that
+      declaration back out of the computed style rather than recomputing it.</p>
+    <p class="sg-p">This rule exists because the rig was once pasted into ten pages, and one copy
+      sized its banner from the <i>article column</i> (<code>flow.offsetWidth * 0.625</code>) instead
+      of the shared law — so that one header shrank in both dimensions on resize while the other nine
+      only narrowed. Invisible until you resized the window. <span class="sg-mono">vx-headers.mjs</span>
+      now fails the build on any of those patterns.</p>
+
+    <h3 class="sg-sub">The height law <span class="sg-note">— --doc-hero-h, and it lives in docs-chapter.css, not the tokens</span></h3>
+    <p class="sg-p">The designer, 16 Aug 2026: <i>"responsive meaning not scaling down in height. not a jump
+      in size, a fluid change in width."</i> <b>A banner holds its height and only its width follows
+      the window.</b> Three terms, no breakpoints: <code>57vh</code> so a short window gets a
+      proportionate band, <code>515px</code> so a tall one does not get an absurd one, and
+      <code>100vw / 1.9</code>, inert above about a 975px window and below that easing the band down
+      rather than leaving a narrow window a strip taller than it is wide.</p>
+    <div class="sg-live" id="sgHero">measuring…</div>
+
+    <h3 class="sg-sub">A · Morph — shrink + sticky <span class="sg-note">— .ch-runway + one mountChapterHeader() call</span></h3>
+    <p class="sg-p">A full-width banner drawn over an empty scroll runway. Scrolling retracts its
+      right edge toward a static top-left corner and eases its height down until it is the 1:1 square
+      of the left rail; it then pins beside the article and releases top-aligned to a named anchor.
+      The two end states, at real size:</p>
+    <div class="sg-demo">
+      <div class="sg-cap"><b>start</b> — full width, height <code>--doc-hero-h</code></div>
+      <div class="ch-banner" style="margin:0"><div class="tg-preview"></div></div>
+      <div class="sg-cap" style="margin:var(--doc-space-6) 0 var(--doc-space-4)"><b>settled</b> — the 1:1 square of cols 1–4, pinned beside the article</div>
+      <div style="max-width:300px"><div class="tg-preview" id="chPreview"></div></div>
+    </div>
+    <p class="sg-p">Used by viewenter, viewprogress, click-hover, pointermove, config-object and
+      first-interaction. The release anchor is the one thing that legitimately differs per chapter —
+      it is where the prose takes over from the demo — and it is pinned <b>by id</b>, never
+      positionally, so a later content edit cannot silently move it.</p>
+
+    <h3 class="sg-sub">B · Static — a wide banner that scrolls away <span class="sg-note">— .ch-banner, no JavaScript at all</span></h3>
+    <p class="sg-p">For an example with no square form to dock into — what-is-a-trigger's board holds
+      all five triggers at once, so there is nothing to shrink to. The height is correct on first
+      paint with no script running, which is the point of this variation. What changes with the width
+      is the <b>composition's spread, not its scale</b>, and that part lives inside the example.</p>
+    <div class="sg-demo">
+      <div class="sg-cap"><b>.ch-banner &gt; .tg-preview</b> — height <code>--doc-hero-h</code>, 8:5 default overridden</div>
+      <div class="ch-banner" style="margin:0"><div class="tg-preview"></div></div>
+    </div>
+
+    <h3 class="sg-sub">The header's two breakpoints, and why they are not one</h3>
+    <ul class="sg-ul">
+      <li><b>≤1279 — nothing morphs.</b> The morph shrinks a banner <i>into</i> the left rail; below
+        the grid collapse there is no rail, so there is nowhere to travel. Every header becomes
+        variation B.</li>
+      <li><b>≤820 — and it is a square.</b> The designer, 16 Aug 2026: <i>"in mobile … the header ratio on
+        mobile should be square, no scroll animation."</i></li>
+    </ul>
+    <p class="sg-p">Welding them into one number breaks an end: a 1:1 header at a 1279 window is
+      1114px tall, and a wide banner on a phone is the strip the square rule exists to prevent. So
+      between the two numbers a header holds its designed height and only narrows.
+      <b>This is still two variations</b> — the square is the phone form of the static banner, not a
+      third header. A morph page simply becomes a static one below 1280 and a square one below 820.</p>
+  </section>
+
+  <!-- ═══ 6. CALLOUTS + RESULT ═══════════════════════════════════════════════════════════ -->
+  <section class="sg-sec">
+    <div class="sg-sh"><h2>6 · Callouts &amp; Result</h2><span class="sg-tag">one card · one rule</span></div>
+    <p class="sg-p">The designer, 16 Aug 2026: <i>"i dont want the gold at all. all these boxes should look
+      the same, the heading is what changes."</i></p>
+    <p class="sg-p">So there is <b>one card and no visual modifiers</b>. Note, Tip, Warning and
+      Critical are the same <code>.note</code> — same surface, same hairline, same white icon, same
+      mono label. What tells them apart is the word in <code>.note-head .lbl</code>: no tint, no
+      coloured edge, no per-type glyph. The <code>.note--tip</code> / <code>--warning</code> /
+      <code>--critical</code> class names stay in the markup as semantic markers and are
+      intentionally inert.</p>
+
+    <div class="sg-demo">
+      <div class="sg-cap"><b>.note-wrap &gt; .note.note--warning</b></div>
+      <div class="note-wrap" style="margin:0">
+        <div class="note note--warning">
+          <div class="note-head">
+            <svg class="note-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.1732 12.3C1.06603 12.1144 1.06603 11.8856 1.17321 11.7L6.3268 2.77372C6.43397 2.58808 6.63205 2.47372 6.84641 2.47372H17.1536C17.3679 2.47372 17.566 2.58808 17.6732 2.77372L22.8268 11.7C22.934 11.8856 22.934 12.1144 22.8268 12.3L17.6732 21.2263C17.566 21.4119 17.3679 21.5263 17.1536 21.5263H6.84641C6.63205 21.5263 6.43397 21.4119 6.32679 21.2263L1.1732 12.3Z"/><path d="M12 8L12 12"/><path d="M12 16.01L12.01 15.9989"/></svg>
+            <span class="lbl">WARNING</span>
+          </div>
+          <p>Give every <span class="ic">keyframeEffect</span> a unique <span class="ic">name</span> within the config, so its generated <span class="ic">keyframes</span> rule does not collide with another effect.</p>
+        </div>
+      </div>
+    </div>
+    <div class="sg-demo">
+      <div class="sg-cap"><b>.note-wrap &gt; .note.note--critical</b> — identical box, different word</div>
+      <div class="note-wrap" style="margin:0">
+        <div class="note note--critical">
+          <div class="note-head">
+            <svg class="note-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.1732 12.3C1.06603 12.1144 1.06603 11.8856 1.17321 11.7L6.3268 2.77372C6.43397 2.58808 6.63205 2.47372 6.84641 2.47372H17.1536C17.3679 2.47372 17.566 2.58808 17.6732 2.77372L22.8268 11.7C22.934 11.8856 22.934 12.1144 22.8268 12.3L17.6732 21.2263C17.566 21.4119 17.3679 21.5263 17.1536 21.5263H6.84641C6.63205 21.5263 6.43397 21.4119 6.32679 21.2263L1.1732 12.3Z"/><path d="M12 8L12 12"/><path d="M12 16.01L12.01 15.9989"/></svg>
+            <span class="lbl">CRITICAL</span>
+          </div>
+          <p>Never animate a property that triggers layout on every frame. Use <span class="ic">transform</span> and <span class="ic">opacity</span>.</p>
+        </div>
+      </div>
+    </div>
+
+    <h3 class="sg-sub">Policy: Note and Tip stay inline <span class="sg-note">— because the rewrite carries 101 callouts</span></h3>
+    <p class="sg-p">Only <b>Warning</b> and <b>Critical</b> become cards. Note and Tip are
+      <code>p.note-line</code> with a leading <code>&lt;b&gt;</code>. The card is the interruption,
+      so it has to stay rare — 101 cards would make the pages unreadable.</p>
+    <div class="sg-demo">
+      <div class="sg-cap"><b>p.note-line</b> — matches p.body exactly</div>
+      <p class="note-line" style="margin:0"><b>Note:</b> Each trigger has its own chapter with its full options and examples.</p>
+    </div>
+
+    <h3 class="sg-sub">p.result <span class="sg-note">— 77 of these in the current documentation</span></h3>
+    <p class="sg-p">The most repeated element in the rewrite, and in the previous version it was
+      <code>p.body</code> with a <code>&lt;b&gt;</code> that didn't brighten — so the outcome of every
+      example read as ordinary prose. A rule down its left edge makes it scannable: on a long
+      reference page you can find every result without reading around it. The rule is
+      <code>--doc-hairline</code>, <b>not gold</b>; the accent is the brightened label alone.</p>
+    <div class="sg-demo">
+      <div class="sg-cap"><b>p.result</b></div>
+      <p class="result" style="margin:0"><b>Result:</b> Clicking the circle opens it from 151&nbsp;px to 311&nbsp;px over 1,200&nbsp;ms, uncovering the ring of text; clicking it again plays the same animation backwards. Because <span class="ic">alternate</span> makes the second activation the close, the same two gestures work with a mouse, a finger or the Enter key.</p>
+    </div>
+
+    <h3 class="sg-sub">.prose-list</h3>
+    <div class="sg-demo">
+      <div class="sg-cap"><b>ul.prose-list</b> / <b>ol.prose-list</b> — <code>li b</code> brightens</div>
+      <ul class="prose-list" style="margin:0">
+        <li><b>trigger</b> — the event that starts or drives the interaction.</li>
+        <li><b>effects</b> — what happens, as an array so one trigger can drive many.</li>
+        <li><b>conditions</b> — when the interaction is allowed to bind at all.</li>
+      </ul>
+    </div>
+
+    <h3 class="sg-sub">.todo <span class="sg-note">— editorial placeholder, flagged for cleanup</span></h3>
+    <div class="sg-demo">
+      <div class="todo" style="margin:0">Confirm whether <span class="ic">composite: 'add'</span> is supported on transition effects before documenting it.</div>
+    </div>
+  </section>
+
+  <!-- ═══ 7. CODE ════════════════════════════════════════════════════════════════════════ -->
+  <section class="sg-sec">
+    <div class="sg-sh"><h2>7 · Code blocks</h2><span class="sg-tag">tabbed · solo · syntax palette</span></div>
+
+    <h3 class="sg-sub">Tabbed <span class="sg-note">— Figma "Frame 618" · one panel, tabs float top-right</span></h3>
+    <p class="sg-p">The gold indicator glides and stretches to the active tab on the spring easing
+      (<code>--doc-ease-spring</code>, ~0.44s), and the track clips its overshoot at the edges so the
+      fill never crosses the bar's idle margin. Active tab text goes dark over the gold. Click
+      through them:</p>
+    <div class="sg-demo">
+      <div class="codeblock" id="sgCb" style="margin:0">
+        <div class="codetabs"><div class="codetabs-track"><button class="codetab active" data-lang="web">Web</button><button class="codetab" data-lang="react">React</button><button class="codetab" data-lang="js">Vanilla JS</button></div></div>
+        <div class="codebody">
+<pre data-lang="web">&lt;<span class="hl-t">interact-element</span> <span class="hl-k">data-interact-key</span>=<span class="hl-s">"hero"</span>&gt;
+  &lt;div class=<span class="hl-s">"card"</span>&gt;…&lt;/div&gt;
+&lt;/<span class="hl-t">interact-element</span>&gt;</pre>
+<pre data-lang="react" hidden>&lt;<span class="hl-t">Interaction</span> <span class="hl-k">interactKey</span>=<span class="hl-s">"hero"</span>&gt;
+  &lt;div className=<span class="hl-s">"card"</span>&gt;…&lt;/div&gt;
+&lt;/<span class="hl-t">Interaction</span>&gt;</pre>
+<pre data-lang="js" hidden><span class="hl-k">import</span> { <span class="hl-t">Interact</span> } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact'</span>;
+<span class="hl-t">Interact</span>.create(config);   <span class="hl-c">// binds every key in the config</span></pre>
+        </div>
+      </div>
+    </div>
+
+    <h3 class="sg-sub">Solo <span class="sg-note">— .code-solo · no border, for a single snippet</span></h3>
+    <div class="sg-demo">
+      <div class="code-solo" style="margin:0">
+<pre>{
+  <span class="hl-k">key</span>: <span class="hl-s">'my-element'</span>,
+  <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>,
+  <span class="hl-k">effects</span>: [{ <span class="hl-k">effectId</span>: <span class="hl-s">'fade-in'</span> }],   <span class="hl-c">// one trigger, many effects</span>
+  <span class="hl-k">duration</span>: <span class="hl-n">1200</span>,
+}</pre>
+      </div>
+    </div>
+
+    <h3 class="sg-sub">Syntax palette <span class="sg-note">— Catppuccin Mocha, matching the Code panel's editor theme</span></h3>
+    <div class="sg-demo">
+      <div class="sg-cap">painted by the real <b>.hl-*</b> rules in docs-chapter.css</div>
+      <div class="code-solo" style="margin:0">
+<pre><span class="hl-k">.hl-k</span>  keyword / property   mauve   #cba6f7
+<span class="hl-s">.hl-s</span>  string               green   #a6e3a1
+<span class="hl-t">.hl-t</span>  type / class         sky     #89dceb
+<span class="hl-n">.hl-n</span>  number               peach   #fab387
+<span class="hl-c">.hl-c</span>  comment (italic)     overlay #6c7086
+base text                    #cdd6f4</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 8. TABLES ══════════════════════════════════════════════════════════════════════ -->
+  <section class="sg-sec">
+    <div class="sg-sh"><h2>8 · Tables</h2><span class="sg-tag">reference · parameter</span></div>
+
+    <h3 class="sg-sub">Reference table <span class="sg-note">— bare &lt;table&gt;, first cell links with a hover-in glyph</span></h3>
+    <div class="sg-demo">
+      <table style="margin:0">
+        <thead><tr><th>Trigger</th><th>Fires when…</th></tr></thead>
+        <tbody>
+          <tr><td><a class="trig" href="#"><span class="lk"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14 11.9976C14 9.5059 11.683 7 8.85714 7C8.52241 7 7.41904 7.00001 7.14286 7.00001C4.30254 7.00001 2 9.23752 2 11.9976C2 14.376 3.70973 16.3664 6 16.8714C6.36756 16.9525 6.75006 16.9952 7.14286 16.9952" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 11.9976C10 14.4893 12.317 16.9952 15.1429 16.9952C15.4776 16.9952 16.581 16.9952 16.8571 16.9952C19.6975 16.9952 22 14.7577 22 11.9976C22 9.6192 20.2903 7.62884 18 7.12383C17.6324 7.04278 17.2499 6.99999 16.8571 6.99999" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><code class="t">viewEnter</code></a></td><td>the element scrolls into the viewport</td></tr>
+          <tr><td><a class="trig" href="#"><span class="lk"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14 11.9976C14 9.5059 11.683 7 8.85714 7C8.52241 7 7.41904 7.00001 7.14286 7.00001C4.30254 7.00001 2 9.23752 2 11.9976C2 14.376 3.70973 16.3664 6 16.8714C6.36756 16.9525 6.75006 16.9952 7.14286 16.9952" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 11.9976C10 14.4893 12.317 16.9952 15.1429 16.9952C15.4776 16.9952 16.581 16.9952 16.8571 16.9952C19.6975 16.9952 22 14.7577 22 11.9976C22 9.6192 20.2903 7.62884 18 7.12383C17.6324 7.04278 17.2499 6.99999 16.8571 6.99999" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><code class="t">pointerMove</code></a></td><td>continuously, mapped to the cursor's position</td></tr>
+        </tbody>
+      </table>
+      <p class="sg-cap" style="margin:var(--doc-space-4) 0 0">hover a name — the gold link glyph slides in from the left and the name underlines</p>
+    </div>
+
+    <h3 class="sg-sub">Parameter table <span class="sg-note">— .ptable · 55 of these in the current documentation</span></h3>
+    <p class="sg-p">A Name / Type / Default / Description table has nowhere to go on a narrow
+      viewport, so <code>.ptable</code> wraps it in its own <code>overflow-x</code> scroller with a
+      styled thin thumb, gives the Default cell a muted mono treatment, and — below the breakpoints —
+      restacks each row as labelled lines using the <code>data-label</code> the chapter supplies.
+      <b>Narrow this window</b> to watch it change behaviour.</p>
+    <div class="sg-demo">
+      <div class="ptable" style="margin:0">
+        <table>
+          <thead><tr><th class="p-name">Field</th><th class="p-type">Type</th><th class="p-default">Default</th><th class="p-desc">Description</th></tr></thead>
+          <tbody>
+            <tr><td class="p-name"><code class="t">duration</code></td><td class="p-type" data-label="Type"><code class="t">number</code></td><td class="p-default" data-label="Default"><i>required</i></td><td class="p-desc">Playback length in milliseconds.</td></tr>
+            <tr><td class="p-name"><code class="t">easing</code></td><td class="p-type" data-label="Type"><code class="t">string</code></td><td class="p-default" data-label="Default">'linear'</td><td class="p-desc">CSS easing string, or a named easing from <span class="ic">@wix/motion</span>.</td></tr>
+            <tr><td class="p-name"><code class="t">fill</code></td><td class="p-type" data-label="Type"><code class="t">'none'&nbsp;| 'forwards'&nbsp;| 'backwards'&nbsp;| 'both'</code></td><td class="p-default" data-label="Default">'none'</td><td class="p-desc">Which end state persists outside the active period.</td></tr>
+            <tr><td class="p-name"><code class="t">iterations</code></td><td class="p-type" data-label="Type"><code class="t">number</code></td><td class="p-default" data-label="Default">1</td><td class="p-desc">How many times to repeat. <span class="ic">Infinity</span> loops forever.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 9. EXAMPLES ════════════════════════════════════════════════════════════════════ -->
+  <section class="sg-sec">
+    <div class="sg-sh"><h2>9 · Embedded examples</h2><span class="sg-tag">.tg-preview · injected host chrome</span></div>
+    <p class="sg-p">An example is an <b>iframe onto a self-contained file in
+      <span class="sg-mono">visual-examples/</span></b>, never inline markup. Each of those files is a
+      493×493 composition with its own stylesheet, its own units and Geist type; the chapter supplies
+      only the frame.</p>
+    <p class="sg-p"><b>The controls are host chrome and the example never draws them.</b>
+      <span class="sg-mono">docs-example-controls.js</span> finds every <code>.tg-preview</code> whose
+      iframe <code>src</code> contains <code>visual-examples/</code>, adds <code>.vx-host</code>, and
+      injects the Full screen · Code · Replay cluster plus one shared modal. Three consequences worth
+      knowing, all silent failures:</p>
+    <ul class="sg-ul">
+      <li>The folder must stay named exactly <code>visual-examples</code> — the gate reads the raw
+        attribute, so <code>visual-examples-v2/</code> loses the cluster with no error.</li>
+      <li>The wrapper class must stay <code>.tg-preview</code>.</li>
+      <li>The cluster is sized in <code>cqmin</code> against the preview, so it stays measured off the
+        <i>shorter</i> edge and never balloons as a banner widens — the host mirroring the example
+        set's own "chrome never grows" rule.</li>
+    </ul>
+    <p class="sg-p">The cluster below is the real one, injected onto a real example at the bottom of
+      this page. <b>Try all three buttons</b> — Code fetches the file's actual source, which needs
+      this page served over <code>http://</code>, not <code>file://</code>.</p>
+    <div class="sg-demo">
+      <div class="sg-cap"><b>.tg-preview &gt; iframe.tg-frame</b> — cluster and modal injected at runtime</div>
+      <div class="tg-preview" style="aspect-ratio:1/1;max-width:493px;margin:0 auto">
+        <iframe class="tg-frame" src="../../visual-examples/hover-modes.html?v=56"
+                title="Hover example: layered plates that lift and separate while the pointer rests on the stack"
+                loading="lazy"></iframe>
+      </div>
+    </div>
+
+    <h3 class="sg-sub">Worked example block <span class="sg-note">— .example-block · demo in cols 1–4, its code in 5–11</span></h3>
+    <p class="sg-p">A self-contained two-column row, so a demo aligns with its own code regardless of
+      the surrounding prose. Intro and <code>p.result</code> paragraphs stay <i>outside</i> it, in
+      normal flow.</p>
+
+    <h3 class="sg-sub">Placeholder slot <span class="sg-note">— .ph-slot · a briefed example that is not built yet</span></h3>
+    <p class="sg-p">Sits inside a normal <code>.tg-preview</code> so the real iframe is a one-line
+      swap later, and so the slot is already the right size and radius. It is square from the start,
+      because every file in <span class="sg-mono">visual-examples/</span> is a 493 square and the 8:5
+      default only ever made sense as the wide form of a morphing banner.</p>
+    <div class="sg-demo">
+      <div class="tg-preview" style="aspect-ratio:1/1;max-width:320px;margin:0 auto">
+        <div class="ph-slot">
+          <span class="todo-tag">TODO</span>
+          <div class="ph-note">viewEnter → reveal the headline, animate the image, stagger the cards.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 10. SUB-NAV ════════════════════════════════════════════════════════════════════ -->
+  <section class="sg-sec">
+    <div class="sg-sh"><h2>10 · Chapter sub-nav</h2><span class="sg-tag">sticky · sliding indicator · scrim</span></div>
+    <p class="sg-p">Prev (left, only when a previous chapter exists) · pill bar (centre) · Next
+      (right). Prev and Next are <b>arrow-only rounded squares</b> — the chapter label stays in the
+      DOM as the accessible name but is collapsed with <code>font-size: 0</code>, so only the glyph
+      shows. Click the pills:</p>
+    <div class="sg-demo">
+      <div class="subnav" id="sgSubnav" style="position:static;padding:0">
+        <a class="nav-prev" href="#" style="display:inline-flex"><span class="arw">←</span> Previous chapter</a>
+        <span class="pillbar"><span class="pill-track"><a class="pill active" href="#">Overview</a><a class="pill" href="#">Trigger list</a><a class="pill" href="#">Combining triggers</a></span></span>
+        <a class="pill-next" href="#">Next chapter <span class="arw">→</span></a>
+      </div>
+    </div>
+
+    <h3 class="sg-sub">Sliding indicator <span class="sg-note">— shared behaviour: sub-nav pills and code tabs</span></h3>
+    <p class="sg-p">One absolutely-positioned fill sits <b>behind</b> the tabs inside an inner track
+      wrapper. The active tab's colour changes and the fill slides via
+      <code>transform: translateX()</code> plus width/height on <code>--doc-ease-spring</code>, so it
+      glides <i>and stretches</i>. The track has <code>overflow: hidden</code> and the tab radius, so
+      the spring overshoot is clipped at the edges and never crosses the bar's idle margin. First
+      placement uses an <code>.init</code> guard so nothing slides on load, it repositions on resize,
+      and <code>prefers-reduced-motion</code> collapses it to a fade. Sub-nav fill is
+      <code>--doc-surface-raised</code>; the code tabs' is solid <code>--doc-gold</code>.</p>
+
+    <h3 class="sg-sub">Page-colour scrim <span class="sg-note">— scroll the box</span></h3>
+    <p class="sg-p">The band sits on a solid <code>--doc-bg</code>, and a fade tail
+      (<code>.subnav::after</code>, 32px) extends the page colour <i>below</i> the bar into the gap
+      above the content. Content scrolling up dissolves through the tail before it reaches the solid
+      bar; the tail stays well inside the 64px content offset, so at-rest content is never dimmed.</p>
+    <div class="sg-demo">
+      <div class="sg-scrollbox">
+        <div class="subnav" style="top:0">
+          <span class="pillbar"><span class="pill-track"><a class="pill active" href="#">Overview</a><a class="pill" href="#">Details</a></span></span>
+        </div>
+        <p class="body">Scroll this box and watch each line dissolve into the page colour as it passes beneath the pill bar, rather than sliding under a hard edge.</p>
+        <p class="body">The fade is contained within the sticky band, so the first line below the bar is always fully readable at rest.</p>
+        <p class="body">It spans the full content width, masking the text column and the left-rail visual column identically.</p>
+        <p class="body">Because it is pure page background, it reads as the content simply fading away — no visible plate behind the bar.</p>
+        <p class="body">Keep scrolling to see more lines rise, fade and disappear at the top.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 11. FOOTER ═════════════════════════════════════════════════════════════════════ -->
+  <section class="sg-sec">
+    <div class="sg-sh"><h2>11 · Footer nav</h2><span class="sg-tag">see-also · prev / next</span></div>
+    <p class="sg-p">Full 12-column width with a top rule: see-also links left, Prev + Next pills
+      right. Both states are driven by the single <code>.has-prev</code> class on <code>.wrap</code> —
+      on the first chapter, Previous greys to <code>opacity .35</code> and stops taking pointer
+      events.</p>
+    <div class="sg-demo">
+      <div class="sg-cap"><b>with a previous chapter</b> — .has-prev on the wrap</div>
+      <div class="has-prev">
+        <div class="footer-nav" style="margin:0">
+          <div class="seealso"><a href="#">↗ viewEnter</a><a href="#">↗ viewProgress</a><a href="#">↗ pointerMove</a><a href="#">↗ click &amp; hover</a></div>
+          <nav class="chapter-nav">
+            <a class="chnav prev" href="#"><span class="arw">←</span> Previous chapter</a>
+            <a class="chnav next" href="#">Next chapter <span class="arw">→</span></a>
+          </nav>
+        </div>
+      </div>
+    </div>
+    <div class="sg-demo">
+      <div class="sg-cap"><b>first chapter</b> — no .has-prev, Previous greyed and inert</div>
+      <div class="footer-nav" style="margin:0">
+        <div class="seealso"><a href="#">↗ Installation</a><a href="#">↗ My first interaction</a></div>
+        <nav class="chapter-nav">
+          <a class="chnav prev"><span class="arw">←</span> Previous chapter</a>
+          <a class="chnav next" href="#">Next chapter <span class="arw">→</span></a>
+        </nav>
+      </div>
+    </div>
+    <div class="sg-demo">
+      <div class="sg-cap"><b>footer.pg</b> — the meta line</div>
+      <footer class="pg" style="padding:0">@wix/interact — documentation.</footer>
+    </div>
+  </section>
+
+  <!-- ═══ 12. NAV ════════════════════════════════════════════════════════════════════════ -->
+  <section class="sg-sec">
+    <div class="sg-sh"><h2>12 · Navigation menu</h2><span class="sg-tag">docs-nav-v2 · desktop + mobile</span></div>
+    <p class="sg-p">The always-visible <b>icon rail</b> (101px, <code>--doc-nav-rail-bg</code>) holds
+      the top-level sections, each a rounded chip with an Iconoir line glyph and a 12px label; the
+      active or hovered chip goes gold, marked by a sliding rail indicator. The <b>chapter panel</b>
+      (260px, <code>--doc-nav-panel-bg</code>) is a hover-revealed overlay — it floats over the
+      content and does not push layout, stays open while the pointer is over the rail or the panel,
+      and closes ~180ms after leaving. Chapter data lives in the <code>SECTIONS</code> array in
+      <span class="sg-mono">docs-nav-v2.js</span>; mount with
+      <code>mountDocsNavV2(el, { activeSection, activeChapter })</code>.</p>
+    <p class="sg-p"><b>Which version each link points at is not decided here.</b>
+      <span class="sg-mono">docs-v2-canonical.js</span> rewrites the table at the moment
+      docs-nav-v2.js publishes it, so every sidebar in both folders points at the current version of
+      each chapter. Migrating a chapter is one entry in that file's <code>MIGRATED</code> array — no
+      page needs editing, and nothing else in the tree may carry a copy of that list.</p>
+    <div class="sg-demo sg-navbox">
+      <aside class="doc-sidebar"><div id="sgNav"></div></aside>
+    </div>
+    <p class="sg-cap">Hover a rail icon to reveal that section's chapters. This is the exact component every chapter page mounts.</p>
+
+    <h3 class="sg-sub">Mobile navigation <span class="sg-note">— ≤900px, replacing both the rail and the pill sub-nav</span></h3>
+    <p class="sg-p">Below 900px the desktop rail and the in-page pill sub-nav are both hidden. A fixed
+      top bar (<code>--doc-mnav-h</code>, 56px) becomes a single button: menu glyph + the current
+      chapter name, ellipsised + chevron. Tapping it opens a floating menu card — inset on all sides,
+      not full-screen — with the same panel background, border, radius and staggered spring reveal as
+      the desktop panel, listing every section and all of its chapters. Chapter names there are a
+      <b>read-only overview and intentionally not links</b> (product decision). Dismiss via the
+      button, the backdrop, or <code>Esc</code>; page scroll locks while open
+      (<code>html.dnm-lock</code>).</p>
+    <div class="sg-demo" style="display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start">
+      <div style="width:360px;max-width:100%;height:620px;border:1px solid var(--doc-border);border-radius:28px;overflow:hidden;background:var(--doc-bg);box-shadow:0 24px 60px rgba(0,0,0,.5);flex:none">
+        <iframe src="preview-mobile-nav.html?v=56" title="Mobile navigation — live component preview at phone width" style="width:100%;height:100%;border:0;display:block" loading="lazy"></iframe>
+      </div>
+      <p class="sg-p" style="flex:1 1 240px;min-width:220px">The preview is the live component, shown
+        <b>open</b> over faux page content — try closing and reopening it.</p>
+    </div>
+  </section>
+
+</div>
+
+<script>
+  /* ── the styleguide's own demo wiring. The sliding-indicator LOGIC is the same shape as
+     docs-chapter.js's; it is repeated here only because docs-chapter.js expects a chapter's
+     ids, and a wrong-looking indicator on this page would be worse than a few lines of setup. */
+  function slide(scope, trackSel, itemSel, indClass) {
+    var track = scope.querySelector(trackSel);
+    var items = Array.prototype.slice.call(scope.querySelectorAll(itemSel));
+    if (!track || !items.length) return null;
+    var ind = document.createElement('span'); ind.className = indClass + ' init';
+    var fill = document.createElement('span'); fill.className = indClass + '-fill';
+    ind.appendChild(fill); track.appendChild(ind);
+    function move(el) {
+      if (!el) return;
+      ind.style.width = el.offsetWidth + 'px'; ind.style.height = el.offsetHeight + 'px';
+      ind.style.top = el.offsetTop + 'px'; ind.style.transform = 'translateX(' + el.offsetLeft + 'px)';
+      ind.classList.add('on');
+    }
+    move(scope.querySelector(itemSel + '.active'));
+    requestAnimationFrame(function () { ind.classList.remove('init'); });
+    window.addEventListener('resize', function () { move(scope.querySelector(itemSel + '.active')); }, { passive: true });
+    return { items: items, move: move };
+  }
+
+  /* code tabs — switch the visible <pre> as well */
+  (function () {
+    var cb = document.getElementById('sgCb');
+    var s = slide(cb, '.codetabs-track', '.codetab', 'codetab-indicator');
+    if (!s) return;
+    s.items.forEach(function (t) {
+      t.addEventListener('click', function () {
+        var lang = t.dataset.lang;
+        s.items.forEach(function (x) { x.classList.toggle('active', x === t); });
+        cb.querySelectorAll('.codebody pre').forEach(function (p) { p.hidden = p.dataset.lang !== lang; });
+        s.move(t);
+      });
+    });
+  })();
+
+  /* sub-nav pills */
+  (function () {
+    var bar = document.querySelector('#sgSubnav .pillbar');
+    if (!bar) return;
+    var s = slide(bar, '.pill-track', '.pill', 'pill-indicator');
+    if (!s) return;
+    s.items.forEach(function (p) {
+      p.addEventListener('click', function (e) {
+        e.preventDefault();
+        s.items.forEach(function (x) { x.classList.toggle('active', x === p); });
+        s.move(p);
+      });
+    });
+  })();
+
+  /* ── live readouts, so §4 and §5 can never misquote a token ──────────────────────────────
+     --doc-hero-h is a clamp() of viewport units, so getComputedStyle hands back the unresolved
+     token string. A throwaway element with that height resolves it exactly — the same trick
+     docs-chapter-header.js uses to keep the height defined in exactly one place. */
+  (function () {
+    function resolve(expr) {
+      var probe = document.createElement('div');
+      probe.style.cssText = 'position:absolute;left:-9999px;top:0;width:0;visibility:hidden;' +
+                            'pointer-events:none;height:' + expr;
+      document.body.appendChild(probe);
+      var h = probe.getBoundingClientRect().height;
+      probe.parentNode.removeChild(probe);
+      return h;
+    }
+    function paint() {
+      var vw = window.innerWidth, vh = window.innerHeight;
+      var wrap = Math.min(1600, vw - 101), content = wrap - 64;
+      var col = (content - 528) / 12;
+      var live = document.getElementById('sgLive');
+      if (live) {
+        var band = vw > 1279 ? 'two columns' : (vw > 900 ? 'one column, with the rail' : 'one column, mobile bar');
+        live.innerHTML =
+          'viewport <b>' + vw + ' × ' + vh + '</b> → ' + band + '<br/>' +
+          'wrap min(1600, vw − 101) = <b>' + Math.round(wrap) + '</b>' +
+          ' · content <b>' + Math.round(content) + '</b>' +
+          ' · column <b>' + col.toFixed(1) + '</b><br/>' +
+          (vw > 1279
+            ? 'left-rail visual 4col + 144 = <b>' + Math.round(4 * col + 144) + '</b>' +
+              ' · article 7col + 288 = <b>' + Math.round(7 * col + 288) + '</b>' +
+              '  <span style="color:var(--doc-text-dim)">(floors: 320 and 600)</span>'
+            : 'single track min(--doc-prose-max, available) = <b>' +
+              Math.min(720, content) + '</b>  <span style="color:var(--doc-text-dim)">(capped at the reading measure)</span>');
+      }
+      var hero = document.getElementById('sgHero');
+      if (hero) {
+        var h = resolve('var(--doc-hero-h)');
+        var terms = [
+          ['200px  (floor)', 200],
+          ['57vh', 0.57 * vh],
+          ['100vw / 1.9', vw / 1.9],
+          ['515px  (ceiling)', 515]
+        ];
+        hero.innerHTML = '--doc-hero-h resolves to <b>' + Math.round(h) + 'px</b> at ' + vw + ' × ' + vh +
+          '<br/><span style="color:var(--doc-text-dim)">clamp(200px, min(57vh, 100vw / 1.9), 515px) — terms right now:</span><br/>' +
+          terms.map(function (t) {
+            return '&nbsp;&nbsp;' + t[0] + ' = ' + Math.round(t[1]) + 'px';
+          }).join('<br/>') +
+          '<br/><span style="color:var(--doc-text-dim)">resize the window — the height changes fluidly and never scales with the article column</span>';
+      }
+    }
+    paint();
+    window.addEventListener('resize', paint, { passive: true });
+  })();
+</script>
+
+<!-- the real navigation menu -->
+<script src="docs-nav-v2.js?v=56"></script>
+<script>
+  mountDocsNavV2(document.getElementById('sgNav'), { activeSection: 'triggers', activeChapter: 'click-hover' });
+</script>
+<!-- the real example-control injector: finds the .tg-preview in §9 and draws the cluster + modal.
+     Loaded last, after the preview it enhances, exactly as a chapter loads it. -->
+<script src="docs-example-controls.js?v=56"></script>
+</body>
+</html>
