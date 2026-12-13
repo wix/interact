@@ -432,19 +432,9 @@
         {
           key: 'fo-reveal',
           trigger: 'click',                      // click + keydown, via the default a11y upgrade
-          triggerType: 'alternate',              // the first activation plays forward and every one
-                                                 // after it reverses, so the aperture closes the
-                                                 // way it opened and the ring goes back behind the
-                                                 // surface. No condition gates this interaction:
-                                                 // that is the point of the trigger change — a
-                                                 // toggle has a close on every device, so there is
-                                                 // no input the tile has to be switched off for
-          // One effect, one target. The label used to be a second target here, faded out inside
-          // the first fifth of the gesture because the open frame did not contain it. The frame
-          // contains it now, so the effect is not shortened or re-timed — it is DELETED, and the
-          // label goes back to being plain static markup with no animation on it at all.
+          // Each activation after the first reverses the disc's animation.
           effects: [
-            { effectId: 'fo-open', selector: '.fo-disc', fill: 'both' }
+            { effectId: 'fo-open', selector: '.fo-disc', triggerType: 'alternate', fill: 'both' }
           ]
         }
       ],

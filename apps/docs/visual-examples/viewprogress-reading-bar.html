@@ -222,14 +222,10 @@
       ],
       effects: {
         'reading-meter': {
-          rangeStart: { name: 'cover', offset: { value: 0, unit: 'percentage' } },
-          rangeEnd:   { name: 'cover', offset: { value: 100, unit: 'percentage' } },
           fill: 'both',
           customEffect: (element, progress) => { drawMeter(progress); }
         },
         'disc-deck': {
-          rangeStart: { name: 'cover', offset: { value: 0, unit: 'percentage' } },
-          rangeEnd:   { name: 'cover', offset: { value: 100, unit: 'percentage' } },
           fill: 'both',
           customEffect: (element, progress) => { drawDeck(progress); }
         }

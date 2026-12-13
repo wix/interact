@@ -195,13 +195,16 @@
           <button class="codetab" data-lang="css">CSS</button>
         </div></div>
         <div class="codebody">
-<pre data-lang="config"><span class="hl-c">// A Mouse preset's `travel` is the HALF-travel: the preset maps pointer
+<pre data-lang="config"><span class="hl-k">import</span> { Interact, type InteractConfig } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact/web'</span>;
+<span class="hl-k">import</span> { AiryMouse, BlobMouse, SkewMouse } <span class="hl-k">from</span> <span class="hl-s">'@wix/motion-presets'</span>;
+
+<span class="hl-c">// A Mouse preset's `travel` is the HALF-travel: the preset maps pointer
 // progress 0..1 onto -travel..+travel, so the value is what the layer
 // reaches at an edge and 0 is the middle of the board. In vmin, so it
 // tracks the tile at every size without measuring anything in script.</span>
-<span class="hl-k">const</span> px = (n) =&gt; <span class="hl-s">`${(n * 100 / 493).toFixed(3)}vmin`</span>;
+<span class="hl-k">const</span> px = (n: number) =&gt; <span class="hl-s">`${(n * 100 / 493).toFixed(3)}vmin`</span>;
 
-<span class="hl-k">const</span> config = {
+<span class="hl-k">const</span> config: InteractConfig = {
   <span class="hl-c">// Switched off where there is no hovering pointer, so the board rests
   // at a complete drawing on a touch screen instead of half a pose.</span>
   <span class="hl-k">conditions</span>: {
@@ -242,9 +245,12 @@
   ],
 };
 
-<span class="hl-c">// registerEffects() MUST run before create(). A namedEffect whose `type`
-// was never registered does not throw — it silently never animates.</span>
-<span class="hl-t">Interact</span>.registerEffects(presets);
+<span class="hl-c">// Keep each preset’s schema available to the validator.</span>
+Interact.<span class="hl-k">registerEffects</span>({
+  AiryMouse: { web: AiryMouse, ...AiryMouse },
+  BlobMouse: { web: BlobMouse, ...BlobMouse },
+  SkewMouse: { web: SkewMouse, ...SkewMouse },
+});
 <span class="hl-t">Interact</span>.create(config);</pre>
 <pre data-lang="web" hidden><span class="hl-c">&lt;!-- Each layer is an ANCHOR (zero-size, the effect's target) wrapping a
      SHAPE (the tilted ellipse, which no effect ever touches). --&gt;</span>
@@ -380,7 +386,6 @@
   },
 };
 
-<span class="hl-t">Interact</span>.registerEffects(presets);
 <span class="hl-t">Interact</span>.create(config);</pre>
 <pre data-lang="web" hidden><span class="hl-c">&lt;!-- One marker holds the POSITION; the nine cells are its children. Both travel
      effects target .pm-marker, so their translates compose there. --&gt;</span>
@@ -413,7 +418,7 @@
       <h3 id="ex-custom">Example: custom effect</h3>
       <p class="body">Use a <span class="ic">customEffect</span> when the behavior depends on data that keyframes cannot express, such as pointer velocity, or when the intended effect requires JS (such as updating a canvas, SVGs, etc).</p>
       <p class="body">Here that JS is a small physics engine. Thirteen smiley faces hang from a bar on strings of thirteen different lengths, and the <span class="ic">customEffect</span> does nothing but feed the pointer's path into it: the swing, the twist, a face lighting solid gold as it is pulled aside, and the blink as the pointer crosses it are all the simulation, not the trigger. Because a pendulum's period grows with its string, one sweep scatters the rig permanently out of phase — the drift is physics, not a staggered delay.</p>
-      <p class="body">Two things make this a <span class="ic">customEffect</span> rather than a preset: it reads pointer <b>velocity</b>, which no keyframe can see, and it redraws an SVG every frame, which CSS cannot drive. Note there is no <span class="ic">registerEffects</span> call — that is only for named effects; a custom effect is just a function. As always, it targets a child of the keyed board, so the hit area the pointer is measured against never moves.</p>
+      <p class="body">The callback reads pointer velocity and redraws the SVG. Register <span class="ic">CustomMouse</span> from <span class="ic">@wix/motion-presets</span> before calling <span class="ic">Interact.create()</span>. Interact uses that factory to pass both coordinates to your <span class="ic">customEffect</span>. The keyed board stays still while its child SVG moves.</p>
       <div class="example-block">
         <div class="example-media">
           <div class="tg-preview" id="pmSmileyPreview"><iframe class="tg-frame" src="../visual-examples/pointermove-smiley-mobile.html?v=55" data-vx-name="POINTER MOVE" title="A hanging mobile of thirteen smiley faces that swing when the pointer sweeps through them" loading="lazy"></iframe></div>
@@ -426,10 +431,13 @@
           <button class="codetab" data-lang="css">CSS</button>
         </div></div>
         <div class="codebody">
-<pre data-lang="config"><span class="hl-c">// pointerMove hands the customEffect the pointer's progress on BOTH axes
+<pre data-lang="config"><span class="hl-k">import</span> { Interact, type InteractConfig } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact/web'</span>;
+<span class="hl-k">import</span> { CustomMouse } <span class="hl-k">from</span> <span class="hl-s">'@wix/motion-presets'</span>;
+
+<span class="hl-c">// pointerMove hands the customEffect the pointer's progress on BOTH axes
 // (0..1 of the hit area) plus its velocity. Here it drives a physics loop
 // of thirteen pendulums — behaviour no keyframe or preset can express.</span>
-<span class="hl-k">const</span> config = {
+<span class="hl-k">const</span> config: InteractConfig = {
   <span class="hl-k">interactions</span>: [
     {
       <span class="hl-k">key</span>: <span class="hl-s">'sm-mobile'</span>,          <span class="hl-c">// SOURCE — the 493 board, and it never moves</span>
@@ -455,8 +463,7 @@
   ],
 };
 
-<span class="hl-c">// no registerEffects() — that is only for named effects; a custom
-// effect is just a function the library calls with the progress.</span>
+Interact.<span class="hl-k">registerEffects</span>({ CustomMouse: { web: CustomMouse } });
 <span class="hl-t">Interact</span>.create(config);</pre>
 <pre data-lang="web" hidden><span class="hl-c">&lt;!-- The SOURCE is the board (first child → interact-element). The
      customEffect targets the SVG inside it via `selector`, so the
@@ -495,12 +502,12 @@
       <!-- ═══ Working with presets ═══ -->
       <h2 id="presets">Working with presets</h2>
       <p class="body">For two-dimensional pointer animations, prefer a registered mouse <b>named effect</b> over hand-written keyframes. Pointer timelines do not exist in CSS, and composing both axes accurately from separate keyframe animations is fiddly, so mouse named effects update the target's styles from JavaScript and emit their own CSS transition for the smoothing options.</p>
-      <p class="body"><span class="ic">@wix/motion-presets</span> ships a mouse library with <span class="ic">AiryMouse</span>, <span class="ic">BlobMouse</span>, <span class="ic">BlurMouse</span>, <span class="ic">BounceMouse</span>, <span class="ic">CustomMouse</span>, <span class="ic">ScaleMouse</span>, <span class="ic">SkewMouse</span>, <span class="ic">SpinMouse</span>, <span class="ic">SwivelMouse</span>, <span class="ic">Tilt3DMouse</span>, <span class="ic">Track3DMouse</span>, and <span class="ic">TrackMouse</span>. Register them once, then name one in <span class="ic">namedEffect.type</span>:</p>
+      <p class="body"><span class="ic">@wix/motion-presets</span> ships a mouse library with <span class="ic">AiryMouse</span>, <span class="ic">BlobMouse</span>, <span class="ic">BlurMouse</span>, <span class="ic">BounceMouse</span>, <span class="ic">ScaleMouse</span>, <span class="ic">SkewMouse</span>, <span class="ic">SpinMouse</span>, <span class="ic">SwivelMouse</span>, <span class="ic">Tilt3DMouse</span>, <span class="ic">Track3DMouse</span>, and <span class="ic">TrackMouse</span>. Register the presets you need and use their names in <span class="ic">namedEffect.type</span>. In TypeScript, put the mouse factory in <span class="ic">web</span> and spread its properties to preserve the validation schema.</p>
       <div class="code-solo">
 <pre><span class="hl-k">import</span> { Interact } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact'</span>;
-<span class="hl-k">import</span> * <span class="hl-k">as</span> presets <span class="hl-k">from</span> <span class="hl-s">'@wix/motion-presets'</span>;
+<span class="hl-k">import</span> { TrackMouse } <span class="hl-k">from</span> <span class="hl-s">'@wix/motion-presets'</span>;
 
-Interact.<span class="hl-k">registerEffects</span>(presets);</pre>
+Interact.<span class="hl-k">registerEffects</span>({ TrackMouse: { web: TrackMouse, ...TrackMouse } });</pre>
       </div>
 
       <!-- footer nav -->

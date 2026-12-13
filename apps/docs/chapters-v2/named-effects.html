@@ -104,7 +104,7 @@
         <li><b>Ongoing (13):</b> <code class="t">Bounce</code>, <code class="t">Breathe</code>, <code class="t">Cross</code>, <code class="t">Flash</code>, <code class="t">Flip</code>, <code class="t">Fold</code>, <code class="t">Jello</code>, <code class="t">Poke</code>, <code class="t">Pulse</code>, <code class="t">Rubber</code>, <code class="t">Spin</code>, <code class="t">Swing</code>, <code class="t">Wiggle</code></li>
         <li><b>Mouse (11):</b> <code class="t">AiryMouse</code>, <code class="t">BlobMouse</code>, <code class="t">BlurMouse</code>, <code class="t">BounceMouse</code>, <code class="t">ScaleMouse</code>, <code class="t">SkewMouse</code>, <code class="t">SpinMouse</code>, <code class="t">SwivelMouse</code>, <code class="t">Tilt3DMouse</code>, <code class="t">Track3DMouse</code>, <code class="t">TrackMouse</code></li>
       </ul>
-      <p class="note-line"><b>Note:</b> The mouse category exports one more name, <span class="ic">CustomMouse</span>, which is deliberately left out of the list above. It is not a preset in the usual sense — it carries no motion of its own. It is the base class the other mouse presets extend, exposed as an extension point for direct <span class="ic">@wix/motion</span> use, and it renders whatever a <span class="ic">customEffect</span> callback in its options does. An Interact effect cannot carry a <span class="ic">namedEffect</span> and a <span class="ic">customEffect</span> at the same time (the two are mutually exclusive payloads), so <span class="ic">CustomMouse</span> has nothing to run when it is used through Interact. For a hand-written pointer effect, use a <a href="custom-effects.html">custom effect</a> on <span class="ic">pointerMove</span> instead.</p>
+      <p class="note-line"><span class="ic">CustomMouse</span> provides the runtime for a <a href="custom-effects.html#pointer">custom pointer effect</a>. Register it before <span class="ic">Interact.create()</span> and supply your callback in <span class="ic">customEffect</span>. Leave <span class="ic">namedEffect</span> off that effect.</p>
 
       <div class="note-wrap">
         <div class="note note--warning">
@@ -112,7 +112,7 @@
             <svg class="note-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.1732 12.3C1.06603 12.1144 1.06603 11.8856 1.17321 11.7L6.3268 2.77372C6.43397 2.58808 6.63205 2.47372 6.84641 2.47372H17.1536C17.3679 2.47372 17.566 2.58808 17.6732 2.77372L22.8268 11.7C22.934 11.8856 22.934 12.1144 22.8268 12.3L17.6732 21.2263C17.566 21.4119 17.3679 21.5263 17.1536 21.5263H6.84641C6.63205 21.5263 6.43397 21.4119 6.32679 21.2263L1.1732 12.3Z"/><path d="M12 8L12 12"/><path d="M12 16.01L12.01 15.9989"/></svg>
             <span class="lbl">WARNING</span>
           </div>
-          <p><span class="ic">@wix/motion-presets</span> also exports a set of experimental background-scroll presets — <span class="ic">BgCloseUp</span>, <span class="ic">BgFade</span>, <span class="ic">BgFadeBack</span>, <span class="ic">BgFake3D</span>, <span class="ic">BgPan</span>, <span class="ic">BgParallax</span>, <span class="ic">BgPullBack</span>, <span class="ic">BgReveal</span>, <span class="ic">BgRotate</span>, <span class="ic">BgSkew</span>, <span class="ic">BgZoom</span> and <span class="ic">ImageParallax</span>. They are marked <b>not production ready</b> in source, are unsupported, and may change or disappear without notice. <span class="ic">import * as presets from '@wix/motion-presets'</span> pulls them into the registry along with everything else, so register selectively if you want to keep them out.</p>
+          <p><span class="ic">@wix/motion-presets</span> also exports a set of experimental background-scroll presets — <span class="ic">BgCloseUp</span>, <span class="ic">BgFade</span>, <span class="ic">BgFadeBack</span>, <span class="ic">BgFake3D</span>, <span class="ic">BgPan</span>, <span class="ic">BgParallax</span>, <span class="ic">BgPullBack</span>, <span class="ic">BgReveal</span>, <span class="ic">BgRotate</span>, <span class="ic">BgSkew</span>, <span class="ic">BgZoom</span> and <span class="ic">ImageParallax</span>. They are marked <b>not production ready</b> in source, are unsupported, and may change or disappear without notice. Register individual presets to keep these experimental effects out of the registry.</p>
         </div>
       </div>
 
@@ -128,19 +128,12 @@
       </div>
 
       <h3>2. Register the presets you use</h3>
-      <p class="body">Registering tells Interact which presets exist. Import selectively (smaller bundles) or register everything:</p>
+      <p class="body">Import and register the presets your config uses. This keeps unused presets out of the bundle. For mouse presets, see <a href="pointermove.html#presets">Working with presets</a>.</p>
       <div class="code-solo">
-<pre><span class="hl-c">// Selective — recommended</span>
-<span class="hl-k">import</span> { Interact } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact'</span>;
+<pre><span class="hl-k">import</span> { Interact } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact'</span>;
 <span class="hl-k">import</span> { FadeIn, BounceIn } <span class="hl-k">from</span> <span class="hl-s">'@wix/motion-presets'</span>;
 
-Interact.<span class="hl-k">registerEffects</span>({ FadeIn, BounceIn });
-
-<span class="hl-c">// Everything — this also registers the experimental Bg* presets</span>
-<span class="hl-k">import</span> { Interact } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact'</span>;
-<span class="hl-k">import</span> * <span class="hl-k">as</span> presets <span class="hl-k">from</span> <span class="hl-s">'@wix/motion-presets'</span>;
-
-Interact.<span class="hl-k">registerEffects</span>(presets);</pre>
+Interact.<span class="hl-k">registerEffects</span>({ FadeIn, BounceIn });</pre>
       </div>
 
       <div class="note-wrap">
@@ -178,7 +171,7 @@ Interact.<span class="hl-k">registerEffects</span>({ FadeIn });
         <div class="codebody">
 <pre data-lang="react"><span class="hl-c">// React — @wix/interact/react</span>
 <span class="hl-k">import</span> React, { useEffect } <span class="hl-k">from</span> <span class="hl-s">'react'</span>;
-<span class="hl-k">import</span> { Interact, Interaction, InteractConfig } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact/react'</span>;
+<span class="hl-k">import</span> { Interact, Interaction, <span class="hl-k">type</span> InteractConfig } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact/react'</span>;
 <span class="hl-k">import</span> { FadeIn } <span class="hl-k">from</span> <span class="hl-s">'@wix/motion-presets'</span>;
 
 Interact.<span class="hl-k">registerEffects</span>({ FadeIn });
@@ -208,12 +201,12 @@ Interact.<span class="hl-k">registerEffects</span>({ FadeIn });
 
 <span class="hl-k">export default</span> App;</pre>
 <pre data-lang="web" hidden><span class="hl-c">// Custom elements — @wix/interact/web</span>
-<span class="hl-k">import</span> { Interact } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact/web'</span>;
+<span class="hl-k">import</span> { Interact, <span class="hl-k">type</span> InteractConfig } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact/web'</span>;
 <span class="hl-k">import</span> { FadeIn } <span class="hl-k">from</span> <span class="hl-s">'@wix/motion-presets'</span>;
 
 Interact.<span class="hl-k">registerEffects</span>({ FadeIn });
 
-<span class="hl-k">const</span> config = {
+<span class="hl-k">const</span> config: <span class="hl-t">InteractConfig</span> = {
   <span class="hl-k">interactions</span>: [
     {
       <span class="hl-k">key</span>: <span class="hl-s">'hero'</span>,
@@ -223,18 +216,14 @@ Interact.<span class="hl-k">registerEffects</span>({ FadeIn });
   ],
 };
 
-Interact.<span class="hl-k">create</span>(config);
-
-<span class="hl-t">&lt;interact-element</span> <span class="hl-k">data-interact-key</span>=<span class="hl-s">"hero"</span><span class="hl-t">&gt;</span>
-  <span class="hl-t">&lt;h1&gt;</span>Welcome<span class="hl-t">&lt;/h1&gt;</span>
-<span class="hl-t">&lt;/interact-element&gt;</span></pre>
+Interact.<span class="hl-k">create</span>(config);</pre>
 <pre data-lang="vanilla" hidden><span class="hl-c">// Vanilla — @wix/interact</span>
-<span class="hl-k">import</span> { Interact, add } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact'</span>;
+<span class="hl-k">import</span> { Interact, add, <span class="hl-k">type</span> InteractConfig } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact'</span>;
 <span class="hl-k">import</span> { FadeIn } <span class="hl-k">from</span> <span class="hl-s">'@wix/motion-presets'</span>;
 
 Interact.<span class="hl-k">registerEffects</span>({ FadeIn });
 
-<span class="hl-k">const</span> config = {
+<span class="hl-k">const</span> config: <span class="hl-t">InteractConfig</span> = {
   <span class="hl-k">interactions</span>: [
     {
       <span class="hl-k">key</span>: <span class="hl-s">'hero'</span>,
@@ -249,10 +238,10 @@ Interact.<span class="hl-k">create</span>(config);
 <span class="hl-c">// Bind the element to its key after it exists in the DOM.</span>
 <span class="hl-c">// add() is a standalone export, not a method on the instance.</span>
 <span class="hl-k">const</span> hero = document.<span class="hl-k">querySelector</span>(<span class="hl-s">'.hero'</span>);
-<span class="hl-k">add</span>(hero, <span class="hl-s">'hero'</span>);</pre>
+<span class="hl-k">if</span> (hero <span class="hl-k">instanceof</span> <span class="hl-t">HTMLElement</span>) <span class="hl-k">add</span>(hero, <span class="hl-s">'hero'</span>);</pre>
         </div>
       </div>
-      <p class="result"><b>Result:</b> the hero heading is hidden until it scrolls into view, then fades up to full opacity over one second and stays there.</p>
+      <p class="result">Wrap the hero in <span class="ic">&lt;interact-element data-interact-key="hero"&gt;</span> for the web version. In vanilla JS, use an element with the <span class="ic">.hero</span> class. With <a href="html-integration.html#fouc">generated CSS</a> in place, the hero stays hidden until it enters the viewport, then fades in over one second.</p>
 
       <!-- ═══ Configuring ═══ -->
       <h2 id="configure">Configuring a named effect</h2>
@@ -318,15 +307,7 @@ Interact.<span class="hl-k">create</span>(config);
       <h2 id="scroll">Scroll presets (viewProgress)</h2>
       <p class="body">Progress is driven by scroll position, not by time, so a scroll preset takes no <span class="ic">duration</span>. Use <span class="ic">rangeStart</span> and <span class="ic">rangeEnd</span> on the effect to control the active scroll window.</p>
 
-      <div class="note-wrap">
-        <div class="note note--critical">
-          <div class="note-head">
-            <svg class="note-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.1732 12.3C1.06603 12.1144 1.06603 11.8856 1.17321 11.7L6.3268 2.77372C6.43397 2.58808 6.63205 2.47372 6.84641 2.47372H17.1536C17.3679 2.47372 17.566 2.58808 17.6732 2.77372L22.8268 11.7C22.934 11.8856 22.934 12.1144 22.8268 12.3L17.6732 21.2263C17.566 21.4119 17.3679 21.5263 17.1536 21.5263H6.84641C6.63205 21.5263 6.43397 21.4119 6.32679 21.2263L1.1732 12.3Z"/><path d="M12 8L12 12"/><path d="M12 16.01L12.01 15.9989"/></svg>
-            <span class="lbl">CRITICAL</span>
-          </div>
-          <p>Every scroll preset (<span class="ic">*Scroll</span>) except <span class="ic">ParallaxScroll</span> MUST include a <span class="ic">range</span> option — <span class="ic">'in'</span> (ends at the idle state), <span class="ic">'out'</span> (starts from the idle state) or <span class="ic">'continuous'</span> (passes through the idle state). Prefer <span class="ic">'continuous'</span>. <span class="ic">ParallaxScroll</span> takes no <span class="ic">range</span>: it always passes through the idle state.</p>
-        </div>
-      </div>
+      <p class="body">For scroll presets other than <span class="ic">ParallaxScroll</span>, the optional <span class="ic">range</span> setting controls how the movement relates to the resting state. Use <span class="ic">'in'</span> to end there, <span class="ic">'out'</span> to start there or <span class="ic">'continuous'</span> to pass through it. Omitting <span class="ic">range</span> uses the preset’s default. <span class="ic">ParallaxScroll</span> always passes through the resting state and takes no <span class="ic">range</span>.</p>
 
       <div class="note-wrap">
         <div class="note note--warning">

@@ -56,7 +56,7 @@
         <li>it <b>tilts in 3D toward the cursor</b> (<a href="pointermove.html">pointerMove</a>, driven from the surrounding section),</li>
         <li>and it <b>scales up on hover</b> (<a href="click-hover.html">hover</a>).</li>
       </ul>
-      <p class="body">Each behavior is its own interaction, and all three effects target <span class="ic">feature-card</span>.</p>
+      <p class="body">All three effects target <span class="ic">feature-card</span>. The <span class="ic">card-hit</span> wrapper gives hover a stable area. Register <span class="ic">ParallaxScroll</span> before generating CSS and creating the runtime.</p>
       <p class="note-line"><b>Tip:</b> For a 3D tilt like the one below, put <span class="ic">perspective()</span> inside the keyframes' <span class="ic">transform</span> value rather than setting the CSS <span class="ic">perspective</span> property on an ancestor. Reach for the CSS property only when several children need to share the same perspective-origin.</p>
 
       <h3 id="ex-card">Example: a card that reacts to scroll, pointer, and hover at once</h3>
@@ -79,6 +79,7 @@
         {
           <span class="hl-k">key</span>: <span class="hl-s">'feature-card'</span>,
           <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'ParallaxScroll'</span> },
+          <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
           <span class="hl-k">rangeStart</span>: { name: <span class="hl-s">'entry'</span> },
           <span class="hl-k">rangeEnd</span>: { name: <span class="hl-s">'exit'</span> },
         },
@@ -109,9 +110,9 @@
         },
       ],
     },
-    <span class="hl-c">// 3. Hover — the card lifts and scales.</span>
+    <span class="hl-c">// 3. Hover — the hit area stays still while the card scales.</span>
     {
-      <span class="hl-k">key</span>: <span class="hl-s">'feature-card'</span>,
+      <span class="hl-k">key</span>: <span class="hl-s">'card-hit'</span>,
       <span class="hl-k">trigger</span>: <span class="hl-s">'hover'</span>,
       <span class="hl-k">conditions</span>: [<span class="hl-s">'hover-device'</span>],
       <span class="hl-k">effects</span>: [
@@ -134,8 +135,12 @@
 };</pre>
 <pre data-lang="web" hidden>&lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"showcase"</span>&gt;
   &lt;<span class="hl-t">section</span> class=<span class="hl-s">"showcase"</span>&gt;
-    &lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"feature-card"</span>&gt;
-      &lt;<span class="hl-t">article</span> class=<span class="hl-s">"feature-card"</span>&gt;...&lt;/<span class="hl-t">article</span>&gt;
+    &lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"card-hit"</span>&gt;
+      &lt;<span class="hl-t">div</span> class=<span class="hl-s">"card-hit"</span>&gt;
+        &lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"feature-card"</span>&gt;
+          &lt;<span class="hl-t">article</span> class=<span class="hl-s">"feature-card"</span>&gt;...&lt;/<span class="hl-t">article</span>&gt;
+        &lt;/<span class="hl-t">interact-element</span>&gt;
+      &lt;/<span class="hl-t">div</span>&gt;
     &lt;/<span class="hl-t">interact-element</span>&gt;
   &lt;/<span class="hl-t">section</span>&gt;
 &lt;/<span class="hl-t">interact-element</span>&gt;</pre>

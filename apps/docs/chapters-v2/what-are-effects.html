@@ -157,7 +157,7 @@
       </div>
 
       <h3>triggerType — playback behaviour</h3>
-      <p class="body"><span class="ic">triggerType</span> decides what repeated firings of the trigger mean. It defaults to <span class="ic">'alternate'</span> for <span class="ic">hover</span>, <span class="ic">click</span>, <span class="ic">interest</span> and <span class="ic">activate</span>, and to <span class="ic">'once'</span> for <span class="ic">viewEnter</span> and <span class="ic">animationEnd</span>.</p>
+      <p class="body"><span class="ic">triggerType</span> decides what repeated firings of the trigger mean. It defaults to <span class="ic">'alternate'</span> for <span class="ic">hover</span>, <span class="ic">click</span>, <span class="ic">interest</span> and <span class="ic">activate</span>, and to <span class="ic">'once'</span> for <span class="ic">viewEnter</span>. Although <span class="ic">animationEnd</span> also defaults to <span class="ic">'once'</span>, its listener stays attached and plays the effect on each matching event.</p>
       <div class="ptable">
         <table>
           <thead><tr><th class="p-name">triggerType</th><th>hover / interest</th><th>click / activate</th><th>viewEnter</th></tr></thead>
@@ -206,8 +206,8 @@
       <p class="body">Driven continuously by progress rather than time. Used with <span class="ic">viewProgress</span> (scroll) and <span class="ic">pointerMove</span>.</p>
       <div class="code-solo">
 <pre>{
-  <span class="hl-k">rangeStart</span>?: <span class="hl-t">RangeOffset</span>; <span class="hl-c">// REQUIRED for viewProgress</span>
-  <span class="hl-k">rangeEnd</span>?: <span class="hl-t">RangeOffset</span>;   <span class="hl-c">// REQUIRED for viewProgress</span>
+  <span class="hl-k">rangeStart</span>?: <span class="hl-t">RangeOffset</span>; <span class="hl-c">// viewProgress default: cover 0%</span>
+  <span class="hl-k">rangeEnd</span>?: <span class="hl-t">RangeOffset</span>;   <span class="hl-c">// default: 100% of the start range</span>
   <span class="hl-c">// default 'linear', which is what you usually want for scroll</span>
   <span class="hl-k">easing</span>?: <span class="hl-t">string</span>;
   <span class="hl-c">// default 1; do not use Infinity on a scrub effect</span>
@@ -396,7 +396,7 @@
   <span class="hl-k">trigger</span>: <span class="hl-s">'hover'</span>,
   <span class="hl-k">effects</span>: [
     {
-      <span class="hl-k">keyframeEffect</span>: { name: <span class="hl-s">'grow'</span>, keyframes: [{ transform: <span class="hl-s">'scale(1)'</span> }, { transform: <span class="hl-s">'scale(1.05)'</span> }] },
+      <span class="hl-k">keyframeEffect</span>: { name: <span class="hl-s">'brighten'</span>, <span class="hl-k">keyframes</span>: [{ <span class="hl-k">opacity</span>: <span class="hl-n">0.8</span> }, { <span class="hl-k">opacity</span>: <span class="hl-n">1</span> }] },
       <span class="hl-k">triggerType</span>: <span class="hl-s">'alternate'</span>,
       <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
       <span class="hl-k">duration</span>: <span class="hl-n">200</span>,
@@ -494,28 +494,28 @@
 
       <!-- ═══ Chaining ═══ -->
       <h2 id="chaining">Chaining with animationEnd</h2>
-      <p class="body">Start one effect when another finishes. Give the first effect an <span class="ic">effectId</span>, then reference it from an <a href="animationend.html">animationEnd</a> trigger.</p>
+      <p class="body">Define the first animation in the top-level <span class="ic">effects</span> registry. Reference its id from both the entrance and the <a href="animationend.html">animationEnd</a> trigger. Place the tagline outside the logo so its own completion event cannot bubble back to the logo.</p>
       <div class="code-solo">
 <pre><span class="hl-k">const</span> config: <span class="hl-t">InteractConfig</span> = {
+  <span class="hl-k">effects</span>: {
+    <span class="hl-s">'logo-entrance'</span>: {
+      <span class="hl-k">keyframeEffect</span>: {
+        <span class="hl-k">name</span>: <span class="hl-s">'logo-in'</span>,
+        <span class="hl-k">keyframes</span>: [
+          { opacity: <span class="hl-n">0</span>, transform: <span class="hl-s">'scale(0.8)'</span> },
+          { opacity: <span class="hl-n">1</span>, transform: <span class="hl-s">'scale(1)'</span> },
+        ],
+      },
+      <span class="hl-k">duration</span>: <span class="hl-n">600</span>,
+      <span class="hl-k">easing</span>: <span class="hl-s">'cubic-bezier(0.34, 1.56, 0.64, 1)'</span>,
+      <span class="hl-k">fill</span>: <span class="hl-s">'backwards'</span>,
+    },
+  },
   <span class="hl-k">interactions</span>: [
     {
       <span class="hl-k">key</span>: <span class="hl-s">'logo'</span>,
       <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>,
-      <span class="hl-k">effects</span>: [
-        {
-          <span class="hl-k">keyframeEffect</span>: {
-            <span class="hl-k">name</span>: <span class="hl-s">'logo-in'</span>,
-            <span class="hl-k">keyframes</span>: [
-              { opacity: <span class="hl-n">0</span>, transform: <span class="hl-s">'scale(0.8)'</span> },
-              { opacity: <span class="hl-n">1</span>, transform: <span class="hl-s">'scale(1)'</span> },
-            ],
-          },
-          <span class="hl-k">duration</span>: <span class="hl-n">600</span>,
-          <span class="hl-k">easing</span>: <span class="hl-s">'cubic-bezier(0.34, 1.56, 0.64, 1)'</span>,
-          <span class="hl-k">fill</span>: <span class="hl-s">'backwards'</span>,
-          <span class="hl-k">effectId</span>: <span class="hl-s">'logo-entrance'</span>,
-        },
-      ],
+      <span class="hl-k">effects</span>: [{ effectId: <span class="hl-s">'logo-entrance'</span> }],
     },
     {
       <span class="hl-k">key</span>: <span class="hl-s">'logo'</span>, <span class="hl-c">// SOURCE</span>

@@ -47,14 +47,14 @@
 
       <p class="body">Install the package and compare the entry points on <a href="installation.html">Installation and entry points</a>; this page picks up once it is installed.</p>
 
-      <p class="note-line"><b>Note:</b> <span class="ic">@wix/motion</span> is a runtime dependency of <span class="ic">@wix/interact</span> — your package manager installs it for you, so you never add it yourself. <a href="named-effects.html">Named effects</a> are the exception: they live in the optional <span class="ic">@wix/motion-presets</span> package, which you install alongside Interact.</p>
+      <p class="note-line">Your package manager installs <span class="ic">@wix/motion</span> with Interact. Install <span class="ic">@wix/motion-presets</span> for the built-in <a href="named-effects.html">named effects</a> and for <a href="custom-effects.html#pointer">custom pointer effects</a>.</p>
 
       <!-- ═══ The integration lifecycle ═══ -->
       <h2 id="lifecycle">The integration lifecycle</h2>
-      <p class="body">Regardless of the entry point, every integration follows the same four steps — the second one only when your config uses named effects:</p>
+      <p class="body">All three entry points follow the same lifecycle. You can skip registration when your config needs no presets.</p>
       <ol class="prose-list">
         <li><b>Define a config</b> — an <a href="config-object.html">InteractConfig</a> object describing your interactions.</li>
-        <li><b>Register named effects</b> <i>(optional)</i> — if your config uses <span class="ic">namedEffect</span>, call <span class="ic">Interact.registerEffects(...)</span> <b>before</b> the next two steps. Both <span class="ic">generate()</span> and <span class="ic">Interact.create()</span> read the effects registry at the moment they run. See <a href="#presets">Named effects</a>.</li>
+        <li><b>Register presets</b> — call <span class="ic">Interact.registerEffects(...)</span> before <a href="#presets">generating CSS and creating the runtime</a>. Include each preset used by <span class="ic">namedEffect</span> and register <span class="ic">CustomMouse</span> for a <span class="ic">pointerMove</span> callback.</li>
         <li><b>Generate CSS</b> — call <span class="ic">generate(config, options)</span> at build time or on the server, and inject the result into <span class="ic">&lt;head&gt;</span>. This prepares <span class="ic">@keyframes</span>, view-timeline declarations, transitions, and — for entrance animations — prevents a flash of unstyled content (FOUC).</li>
         <li><b>Create the runtime</b> — call <span class="ic">Interact.create(config)</span> on the client to start observing triggers and running effects.</li>
       </ol>
@@ -128,8 +128,6 @@
       <p class="body">The <span class="ic">@wix/interact/web</span> entry point registers the <span class="ic">&lt;interact-element&gt;</span> custom element. Wrap each interactive region in <span class="ic">&lt;interact-element&gt;</span> and give it a <span class="ic">data-interact-key</span> that matches your interaction's <span class="ic">key</span>. Binding happens automatically when the element connects — no manual <span class="ic">add()</span> call needed.</p>
       <div class="code-solo">
 <pre><span class="hl-k">import</span> { Interact, generate, <span class="hl-k">type</span> <span class="hl-t">InteractConfig</span> } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact/web'</span>;
-<span class="hl-c">// Optional — only if your config uses namedEffect</span>
-<span class="hl-k">import</span> * <span class="hl-k">as</span> presets <span class="hl-k">from</span> <span class="hl-s">'@wix/motion-presets'</span>;
 
 <span class="hl-k">const</span> config: <span class="hl-t">InteractConfig</span> = {
   <span class="hl-k">interactions</span>: [
@@ -148,9 +146,6 @@
     },
   ],
 };
-
-<span class="hl-c">// Optional — register named effects before generate()/create()</span>
-Interact.<span class="hl-k">registerEffects</span>(presets);
 
 <span class="hl-c">// Render CSS (e.g. during SSR) — web keeps the `useFirstChild: true` default</span>
 <span class="hl-k">const</span> interactCSS = <span class="hl-k">generate</span>(config, { <span class="hl-k">useFirstChild</span>: <span class="hl-k">true</span> });
@@ -191,14 +186,14 @@ Interact.<span class="hl-k">create</span>(config);</pre>
       <div class="code-solo">
 <pre><span class="hl-t">&lt;script</span> <span class="hl-k">type</span>=<span class="hl-s">"module"</span><span class="hl-t">&gt;</span>
   <span class="hl-k">import</span> { Interact, generate } <span class="hl-k">from</span> <span class="hl-s">'https://esm.sh/@wix/interact@2/web'</span>;
-  <span class="hl-c">// optional — for namedEffect</span>
-  <span class="hl-k">import</span> * <span class="hl-k">as</span> presets <span class="hl-k">from</span> <span class="hl-s">'https://esm.sh/@wix/motion-presets@1'</span>;
+  <span class="hl-c">// For a config that uses FadeIn</span>
+  <span class="hl-k">import</span> { FadeIn } <span class="hl-k">from</span> <span class="hl-s">'https://esm.sh/@wix/motion-presets@1'</span>;
 
   <span class="hl-k">const</span> config = {
     <span class="hl-c">/* your InteractConfig */</span>
   };
 
-  Interact.<span class="hl-k">registerEffects</span>(presets); <span class="hl-c">// only needed when using namedEffect</span>
+  Interact.<span class="hl-k">registerEffects</span>({ FadeIn });
 
   document.head.<span class="hl-k">insertAdjacentHTML</span>(
     <span class="hl-s">'beforeend'</span>,
@@ -377,7 +372,8 @@ document.head.<span class="hl-k">insertAdjacentHTML</span>(
 <span class="hl-k">const</span> instance = Interact.<span class="hl-k">create</span>(config);
 
 <span class="hl-c">// 3. Bind each element to its key</span>
-<span class="hl-k">add</span>(document.<span class="hl-k">querySelector</span>(<span class="hl-s">'.hero'</span>), <span class="hl-s">'hero'</span>);</pre>
+<span class="hl-k">const</span> hero = document.<span class="hl-k">querySelector</span>(<span class="hl-s">'.hero'</span>);
+<span class="hl-k">if</span> (hero <span class="hl-k">instanceof</span> <span class="hl-t">HTMLElement</span>) <span class="hl-k">add</span>(hero, <span class="hl-s">'hero'</span>);</pre>
       </div>
       <div class="code-solo">
 <pre><span class="hl-t">&lt;section</span> <span class="hl-k">class</span>=<span class="hl-s">"hero"</span><span class="hl-t">&gt;</span>
@@ -416,9 +412,9 @@ document.head.<span class="hl-k">insertAdjacentHTML</span>(
       <p class="body"><span class="ic">namedEffect</span> animations ship in <span class="ic">@wix/motion-presets</span> and have to be registered before Interact can resolve them:</p>
       <div class="code-solo">
 <pre><span class="hl-k">import</span> { Interact } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact/web'</span>;
-<span class="hl-k">import</span> * <span class="hl-k">as</span> presets <span class="hl-k">from</span> <span class="hl-s">'@wix/motion-presets'</span>;
+<span class="hl-k">import</span> { FadeIn, ParallaxScroll } <span class="hl-k">from</span> <span class="hl-s">'@wix/motion-presets'</span>;
 
-Interact.<span class="hl-k">registerEffects</span>(presets);</pre>
+Interact.<span class="hl-k">registerEffects</span>({ FadeIn, ParallaxScroll });</pre>
       </div>
       <p class="body">Three rules matter when wiring this into a build:</p>
       <ul class="prose-list">
@@ -500,7 +496,8 @@ Interact.<span class="hl-k">registerEffects</span>(presets);</pre>
 Interact.<span class="hl-k">create</span>(headerConfig, { <span class="hl-k">configIndex</span>: <span class="hl-n">0</span> });
 Interact.<span class="hl-k">create</span>(pageConfig, { <span class="hl-k">configIndex</span>: <span class="hl-n">1</span> });</pre>
       </div>
-      <p class="body">With an index, the generated names are suffixed by it (<span class="ic">--anm-c1-0</span>, <span class="ic">--trigger-c1-0</span>), and each config's lists and <span class="ic">timeline-scope</span> include those of the configs before it — so two configs that target the same element play their animations together. Effects and sequences without an <span class="ic">effectId</span> or <span class="ic">sequenceId</span> get index-suffixed derived ids as well (<span class="ic">eff-c1-0-0</span>), and those ids name their keyframes and states. That is why the runtime needs the same index as the CSS.</p>
+      <p class="body">With an index, the generated names are suffixed by it (<span class="ic">--anm-c1-0</span>, <span class="ic">--trigger-c1-0</span>), and each config's lists and <span class="ic">timeline-scope</span> include those of the configs before it. Effects and sequences without an <span class="ic">effectId</span> or <span class="ic">sequenceId</span> get index-suffixed derived ids as well (<span class="ic">eff-c1-0-0</span>), and those ids name their keyframes and states. That is why the runtime needs the same index as the CSS.</p>
+      <p class="body"><b>Use distinct element keys across configs.</b> <span class="ic">configIndex</span> separates generated CSS names. At runtime, Interact looks up each key in the first instance that contains it. To bind multiple interactions to one element, put them in the same config.</p>
       <p class="note-line"><b>Note:</b> A page with a single config needs no <span class="ic">configIndex</span>.</p>
 
       <h3>Embedding the generated CSS</h3>
@@ -585,7 +582,7 @@ Interact.<span class="hl-k">create</span>(pageConfig, { <span class="hl-k">confi
             <tr>
               <td class="p-name" data-label="Value"><code class="t">done</code></td>
               <td class="p-desc" data-label="Set when">The animation finishes, or a CSS-driven animation is aborted.</td>
-              <td class="p-desc" data-label="Consequence">Both rules stop matching; the element retains whatever the animation's <span class="ic">fill</span> leaves in place.</td>
+              <td class="p-desc" data-label="Consequence">Both rules stop matching. A CSS entrance returns to the element’s resting styles.</td>
             </tr>
           </tbody>
         </table>
@@ -602,7 +599,9 @@ Interact.<span class="hl-k">create</span>(pageConfig, { <span class="hl-k">confi
       <p class="body">Everything else — <span class="ic">repeat</span>, <span class="ic">alternate</span>, <span class="ic">state</span>, and any <span class="ic">viewEnter</span> effect that animates a different element — gets no guard rule, and the target renders in its natural state until the animation runs.</p>
       <p class="body">If that first frame would be visibly wrong, apply the starting keyframe yourself and set <span class="ic">fill: 'both'</span> so the animation holds both ends of the range:</p>
       <div class="code-solo">
-<pre><span class="hl-t">&lt;div</span> <span class="hl-k">data-interact-key</span>=<span class="hl-s">"card"</span> <span class="hl-k">style</span>=<span class="hl-s">"opacity: 0"</span><span class="hl-t">&gt;</span>…<span class="hl-t">&lt;/div&gt;</span></pre>
+<pre><span class="hl-t">&lt;div</span> <span class="hl-k">data-interact-key</span>=<span class="hl-s">"card"</span><span class="hl-t">&gt;</span>
+  <span class="hl-t">&lt;div</span> <span class="hl-k">data-interact-key</span>=<span class="hl-s">"card-content"</span> <span class="hl-k">style</span>=<span class="hl-s">"opacity: 0"</span><span class="hl-t">&gt;</span>…<span class="hl-t">&lt;/div&gt;</span>
+<span class="hl-t">&lt;/div&gt;</span></pre>
       </div>
       <div class="code-solo">
 <pre><span class="hl-c">// inside interactions[]</span>
@@ -613,6 +612,7 @@ Interact.<span class="hl-k">create</span>(pageConfig, { <span class="hl-k">confi
     {
       <span class="hl-k">duration</span>: <span class="hl-n">600</span>,
       <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+      <span class="hl-k">key</span>: <span class="hl-s">'card-content'</span>,
       <span class="hl-k">triggerType</span>: <span class="hl-s">'repeat'</span>,
       <span class="hl-k">keyframeEffect</span>: {
         <span class="hl-k">name</span>: <span class="hl-s">'fadeIn'</span>,
@@ -622,7 +622,7 @@ Interact.<span class="hl-k">create</span>(pageConfig, { <span class="hl-k">confi
   ],
 }</pre>
       </div>
-      <p class="result"><b>Result:</b> the card is transparent from first paint, fades in each time it scrolls into view, and stays transparent between repeats instead of flashing to full opacity.</p>
+      <p class="result"><b>Result:</b> the card content is transparent from first paint, fades in each time it scrolls into view, and stays transparent between repeats instead of flashing to full opacity.</p>
       <p class="note-line"><b>Note:</b> Scroll-driven effects (<span class="ic">viewProgress</span>) need no FOUC handling. Their progress is bound to scroll position, so the first painted frame is already the correct one.</p>
       <p class="note-line"><b>Note:</b> A named view timeline is visible only to its source element and that element's descendants. When a <span class="ic">viewProgress</span> effect targets some other element — a sibling of the source, for example — <span class="ic">generate()</span> also lists the timeline in a <span class="ic">:root { timeline-scope: … }</span> rule, so the target can bind to it.</p>
       <p class="note-line"><b>Note:</b> <span class="ic">generate()</span> covers the whole config, not just entrance triggers. Always embed its output, even on a page that only uses <span class="ic">hover</span> and <span class="ic">click</span>.</p>
@@ -646,7 +646,7 @@ Interact.<span class="hl-k">create</span>(pageConfig, { <span class="hl-k">confi
               <td class="p-name" data-label="Member"><code class="t">Interact.<wbr>registerEffects<wbr>(effects)</code></td>
               <td class="p-type" data-label="Type"><code class="t">void</code></td>
               <td class="p-default" data-label="Default"><span class="none">—</span></td>
-              <td class="p-desc" data-label="Description">Registers <span class="ic">namedEffect</span> presets into the effects registry. Call before <span class="ic">generate()</span> and <span class="ic">create()</span> when using named effects.</td>
+              <td class="p-desc" data-label="Description">Registers <span class="ic">namedEffect</span> presets into the effects registry. Call before <span class="ic">generate()</span> and <span class="ic">create()</span> when using named effects. Register <span class="ic">CustomMouse</span> for custom pointer effects.</td>
             </tr>
             <tr>
               <td class="p-name" data-label="Member"><code class="t">Interact.<wbr>setup<wbr>(options)</code></td>

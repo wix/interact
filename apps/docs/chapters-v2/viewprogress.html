@@ -108,15 +108,16 @@
 {
   <span class="hl-k">key</span>: <span class="hl-s">'article'</span>,
   <span class="hl-k">trigger</span>: <span class="hl-s">'viewProgress'</span>,
-  <span class="hl-k">effects</span>: [
-    <span class="hl-c">/* … */</span>
-  ],
+  <span class="hl-k">effects</span>: [{
+    <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+    <span class="hl-k">keyframeEffect</span>: { <span class="hl-k">name</span>: <span class="hl-s">'article-fade'</span>, <span class="hl-k">keyframes</span>: [{ <span class="hl-k">opacity</span>: <span class="hl-n">0.5</span> }, { <span class="hl-k">opacity</span>: <span class="hl-n">1</span> }] },
+  }],
 }</pre>
       </div>
 
       <!-- ═══ Effect options ═══ -->
       <h2 id="options">Effect options</h2>
-      <p class="body">The scroll window that maps to progress 0 → 1 is defined <b>per effect</b> with <span class="ic">rangeStart</span> and <span class="ic">rangeEnd</span>. Each is a named range plus an offset:</p>
+      <p class="body">For keyframe and named effects, the optional <span class="ic">rangeStart</span> and <span class="ic">rangeEnd</span> set the scroll window that maps to progress 0–1. Each boundary has a range name and an offset. The example below shows the defaults.</p>
       <div class="code-solo">
 <pre><span class="hl-c">// inside an effect</span>
 <span class="hl-k">rangeStart</span>: { <span class="hl-k">name</span>: <span class="hl-s">'cover'</span>, <span class="hl-k">offset</span>: { <span class="hl-k">unit</span>: <span class="hl-s">'percentage'</span>, <span class="hl-k">value</span>: <span class="hl-n">0</span> } },
@@ -167,6 +168,8 @@
 
       <!-- ═══ Caveats ═══ -->
       <h2 id="caveats">Caveats</h2>
+      <h3>Custom scroll effects</h3>
+      <p class="body">In Interact 2.8.8, native <span class="ic">ViewTimeline</span> ignores <span class="ic">rangeStart</span> and <span class="ic">rangeEnd</span> on a <span class="ic">customEffect</span>. Use the default full pass and <a href="custom-effects.html#ex-draw">remap progress in the callback</a> for a shorter window.</p>
       <h3 id="caveat">overflow: hidden breaks the timeline</h3>
 
       <div class="note-wrap">
@@ -204,7 +207,7 @@
            progress-bar config is not carried. The intro keeps the doc's opening sentence and then
            describes THIS demo. -->
       <h2 id="examples">Example: a reading-progress bar with a live percentage</h2>
-      <p class="body">A single <span class="ic">viewProgress</span> interaction can drive several effects from the same scroll position. The demo pinned beside this chapter is exactly that: one interaction on the scrolling rail scrubs two <span class="ic">customEffect</span>s — the reading meter (a knob riding the track, plus the live percentage) and the deck of circles that park on the centre line and fan out.</p>
+      <p class="body">One <span class="ic">viewProgress</span> interaction on the rail drives the deck of circles and the reading meter. The deck uses the rail as its target. The meter has a separate key because only the last matching effect for a given target binds. The snippet shows the meter logic. Open <b>Code</b> on the demo for the full <span class="ic">drawDeck</span> implementation.</p>
       <!-- the example's code — the pinned square releases at the TOP of this block (the morph
            script measures it), handing off as the code arrives rather than riding its full height -->
       <div class="codeblock" id="chRelease">
@@ -214,33 +217,27 @@
           <button class="codetab" data-lang="css">CSS</button>
         </div></div>
         <div class="codebody">
-<pre data-lang="config"><span class="hl-k">const</span> range = (value) =&gt; ({ name: <span class="hl-s">'cover'</span>, offset: { unit: <span class="hl-s">'percentage'</span>, value } });
-
-<span class="hl-k">const</span> config = {
+<pre data-lang="config"><span class="hl-k">const</span> config = {
   <span class="hl-k">interactions</span>: [
     {
       <span class="hl-k">key</span>: <span class="hl-s">'reading-rail'</span>, <span class="hl-c">// SOURCE — the rail's pass through the scroll container</span>
       <span class="hl-k">trigger</span>: <span class="hl-s">'viewProgress'</span>,
       <span class="hl-k">effects</span>: [
-        { effectId: <span class="hl-s">'reading-meter'</span> }, <span class="hl-c">// the knob + the live percentage</span>
-        { effectId: <span class="hl-s">'disc-deck'</span> },     <span class="hl-c">// the circles parking and fanning out</span>
+        { key: <span class="hl-s">'reading-meter'</span>, effectId: <span class="hl-s">'reading-meter'</span> }, <span class="hl-c">// the knob + the live percentage</span>
+        { effectId: <span class="hl-s">'disc-deck'</span> }, <span class="hl-c">// the circles parking and fanning out</span>
       ],
     },
   ],
   <span class="hl-k">effects</span>: {
     <span class="hl-s">'reading-meter'</span>: {
-      <span class="hl-k">rangeStart</span>: range(<span class="hl-n">0</span>),
-      <span class="hl-k">rangeEnd</span>: range(<span class="hl-n">100</span>),
       <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
       <span class="hl-k">customEffect</span>: (element, progress) =&gt; {
-        <span class="hl-c">// --p drives the knob's position in CSS; the label is written directly</span>
-        document.body.style.setProperty(<span class="hl-s">'--p'</span>, progress);
-        pct.textContent = <span class="hl-s">`${Math.round(progress * 100)}%`</span>;
+        <span class="hl-k">const</span> p = progress ?? <span class="hl-n">0</span>;
+        element.style.setProperty(<span class="hl-s">'--p'</span>, String(p));
+        element.querySelector(<span class="hl-s">'#pct'</span>).textContent = <span class="hl-s">`${Math.round(p * 100)}%`</span>;
       },
     },
     <span class="hl-s">'disc-deck'</span>: {
-      <span class="hl-k">rangeStart</span>: range(<span class="hl-n">0</span>),
-      <span class="hl-k">rangeEnd</span>: range(<span class="hl-n">100</span>),
       <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
       <span class="hl-k">customEffect</span>: (element, progress) =&gt; drawDeck(progress),
     },
@@ -259,28 +256,35 @@
   &lt;/<span class="hl-t">div</span>&gt;
 &lt;/<span class="hl-t">div</span>&gt;
 
-&lt;<span class="hl-t">div</span> class=<span class="hl-s">"meter"</span>&gt;                 <span class="hl-c">&lt;!-- fixed above the scrolling content --&gt;</span>
-  &lt;<span class="hl-t">div</span> class=<span class="hl-s">"meter-track"</span>&gt;
-    &lt;<span class="hl-t">div</span> class=<span class="hl-s">"meter-knob"</span>&gt;&lt;<span class="hl-t">span</span> id=<span class="hl-s">"pct"</span>&gt;0%&lt;/<span class="hl-t">span</span>&gt;&lt;/<span class="hl-t">div</span>&gt;
+&lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"reading-meter"</span>&gt;
+  &lt;<span class="hl-t">div</span> class=<span class="hl-s">"meter"</span>&gt;                 <span class="hl-c">&lt;!-- fixed above the scrolling content --&gt;</span>
+    &lt;<span class="hl-t">div</span> class=<span class="hl-s">"meter-track"</span>&gt;
+      &lt;<span class="hl-t">div</span> class=<span class="hl-s">"meter-knob"</span>&gt;&lt;<span class="hl-t">span</span> id=<span class="hl-s">"pct"</span>&gt;0%&lt;/<span class="hl-t">span</span>&gt;&lt;/<span class="hl-t">div</span>&gt;
+    &lt;/<span class="hl-t">div</span>&gt;
   &lt;/<span class="hl-t">div</span>&gt;
-&lt;/<span class="hl-t">div</span>&gt;</pre>
-<pre data-lang="css" hidden><span class="hl-c">/* overflow-x is `clip`, never `hidden` — `hidden` would establish a second
-   scroll container and silently kill the ViewTimeline */</span>
+&lt;/<span class="hl-t">interact-element</span>&gt;</pre>
+<pre data-lang="css" hidden><span class="hl-t">body</span> { margin: 0; }
+<span class="hl-t">interact-element</span> { display: contents; }
 <span class="hl-t">.viewport</span> {
+  height: 100vh;
   overflow-y: auto;
   overflow-x: clip;
 }
+<span class="hl-t">.rail</span> { position: relative; height: 500vh; }
 
 <span class="hl-c">/* the subject, inset one scrollport height at each end of the rail */</span>
 <span class="hl-t">.span</span> {
+  left: 0; right: 0;
   position: absolute;
   top: 100vh;
   bottom: 100vh;
 }
-
-<span class="hl-c">/* the effect only writes --p; CSS turns it into the knob's position */</span>
+<span class="hl-t">.meter</span> { position: fixed; left: 1rem; top: 10vh; --p: 0; --knob-h: 2rem; }
+<span class="hl-t">.meter-track</span> { position: relative; height: 80vh; border-left: 1px solid; }
 <span class="hl-t">.meter-knob</span> {
-  top: calc((1 - <span class="hl-k">var</span>(--p)) * (100% - <span class="hl-k">var</span>(--knob-h)));
+  position: absolute;
+  height: var(--knob-h);
+  top: calc((1 - var(--p)) * (100% - var(--knob-h)));
 }</pre>
         </div>
       </div>
@@ -291,14 +295,14 @@
       <h2 id="presets">Working with scroll presets</h2>
       <p class="body"><span class="ic">@wix/motion-presets</span> ships ready-made scroll effects — every preset whose name ends in <span class="ic">Scroll</span> (<span class="ic">FadeScroll</span>, <span class="ic">ParallaxScroll</span>, <span class="ic">RevealScroll</span>, <span class="ic">GrowScroll</span>, <span class="ic">SlideScroll</span>, <span class="ic">BlurScroll</span>, and more). Use them via <span class="ic">namedEffect</span>, just like any other named effect.</p>
 
-      <h3>Scroll presets require range</h3>
-      <p class="body">Scroll presets have one required option: <b>range</b>, which declares how the animation relates to the element's <b>idle state</b> — its natural, at-rest layout and styling:</p>
+      <h3>Choosing a preset range</h3>
+      <p class="body">The optional <span class="ic">range</span> field inside <span class="ic">namedEffect</span> determines how a scroll preset moves relative to the element’s resting state. It is independent of the scroll window on the effect.</p>
       <ul class="prose-list">
         <li><b>'in'</b> — the animation <b>ends</b> at the idle state. The element animates <i>into</i> its natural look as it enters.</li>
         <li><b>'out'</b> — the animation <b>starts</b> from the idle state. The element animates <i>away</i> from its natural look as it exits.</li>
         <li><b>'continuous'</b> — the animation <b>passes through</b> the idle state, animating from one side, through the natural look, and out the other.</li>
       </ul>
-      <p class="body">Omit <span class="ic">range</span> and the preset falls back to its own default rather than the one you meant — nothing reports that, so set it explicitly. Supply a value outside these three and it is invalid; <span class="ic">@wix/interact-validate</span> reports it as <span class="ic">NAMED_EFFECT_INVALID_PARAM</span>. <span class="ic">ParallaxScroll</span> is the one exception: it takes no <span class="ic">range</span> and always passes through the idle state.</p>
+      <p class="body">Omitting <span class="ic">range</span> uses the preset’s own default. For registered presets that support this option, <span class="ic">@wix/interact-validate</span> reports invalid values as <span class="ic">NAMED_EFFECT_INVALID_PARAM</span>. <span class="ic">ParallaxScroll</span> always passes through the resting state and takes no <span class="ic">range</span> option.</p>
       <p class="body">The same preset produces different behaviour depending on <span class="ic">range</span>. Fading in on entry:</p>
       <div class="code-solo">
 <pre><span class="hl-c">// inside interactions[] — 'in': fades in as the panel enters, settling at its natural state</span>
@@ -413,10 +417,7 @@
   ],
   <span class="hl-k">effects</span>: {
     <span class="hl-s">'disc-spiral'</span>: {
-      <span class="hl-c">// `cover` rather than `contain`: the subject is inset one scrollport height</span>
-      <span class="hl-c">// at each end, so cover 0 → 100% already maps onto scrollTop 0 → max.</span>
-      <span class="hl-k">rangeStart</span>: { name: <span class="hl-s">'cover'</span>, offset: { unit: <span class="hl-s">'percentage'</span>, value: <span class="hl-n">0</span> } },
-      <span class="hl-k">rangeEnd</span>:   { name: <span class="hl-s">'cover'</span>, offset: { unit: <span class="hl-s">'percentage'</span>, value: <span class="hl-n">100</span> } },
+      <span class="hl-c">// The inset subject maps the default full pass onto the entire scroll distance.</span>
       <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
       <span class="hl-c">// one effect places all nine circles — see the Effect tab</span>
       <span class="hl-k">customEffect</span>: (element, progress) =&gt; draw(progress),

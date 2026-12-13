@@ -53,7 +53,7 @@
 
       <!-- ═══ 1. Inline or reusable ═══ -->
       <h2 id="inline">1. Choose inline or reusable</h2>
-      <p class="body">For a one-off stagger, define the sequence directly inside the interaction's <span class="ic">sequences</span> array:</p>
+      <p class="body">Register <a href="named-effects.html">FadeIn</a> before generating CSS and creating the runtime. With the <span class="ic">card-fade</span> effect defined below, define the sequence directly inside the interaction's <span class="ic">sequences</span> array:</p>
       <div class="code-solo">
 <pre><span class="hl-c">// inside interactions[]</span>
 {
@@ -73,6 +73,14 @@
 <pre><span class="hl-k">import type</span> { InteractConfig } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact'</span>;
 
 <span class="hl-k">const</span> config: <span class="hl-t">InteractConfig</span> = {
+  <span class="hl-k">effects</span>: {
+    <span class="hl-s">'card-fade'</span>: {
+      <span class="hl-k">duration</span>: <span class="hl-n">600</span>,
+      <span class="hl-k">easing</span>: <span class="hl-s">'ease-out'</span>,
+      <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+      <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'FadeIn'</span> },
+    },
+  },
   <span class="hl-k">sequences</span>: {
     <span class="hl-s">'cards-in'</span>: {
       <span class="hl-k">offset</span>: <span class="hl-n">120</span>,
@@ -105,12 +113,15 @@
       <span class="hl-c">// or 'repeat' | 'once' | 'state'</span>
       <span class="hl-k">triggerType</span>: <span class="hl-s">'alternate'</span>,
       <span class="hl-k">offset</span>: <span class="hl-n">80</span>,
-      <span class="hl-k">effects</span>: [ <span class="hl-c">/* ... */</span> ],
+      <span class="hl-k">effects</span>: [{
+        <span class="hl-k">duration</span>: <span class="hl-n">250</span>, <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+        <span class="hl-k">keyframeEffect</span>: { <span class="hl-k">name</span>: <span class="hl-s">'menu-reveal'</span>, <span class="hl-k">keyframes</span>: [{ <span class="hl-k">opacity</span>: <span class="hl-n">0.5</span> }, { <span class="hl-k">opacity</span>: <span class="hl-n">1</span> }] },
+      }],
     },
   ],
 }</pre>
       </div>
-      <p class="body">For <span class="ic">viewEnter</span> and <span class="ic">animationEnd</span>, the same <span class="ic">triggerType</span> values apply and <span class="ic">'once'</span> is the default, with the usual rule: if any effect in the sequence shares its key with the source element, use <span class="ic">triggerType: 'once'</span> only.</p>
+      <p class="body">For <span class="ic">viewEnter</span>, <span class="ic">triggerType</span> defaults to <span class="ic">'once'</span>. Use that mode when an effect in the sequence shares the source key. An <span class="ic">animationEnd</span> handler plays the sequence on each matching event, so keep unrelated animations off the source and its descendants.</p>
 
       <!-- ═══ 3. Stagger a list ═══ -->
       <h2 id="stagger">3. Stagger a list</h2>

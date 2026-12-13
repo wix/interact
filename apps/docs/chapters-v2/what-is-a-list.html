@@ -47,7 +47,7 @@
       <h1>What is a list?</h1>
 
       <p class="lead">A <b>list</b> is Interact's way of applying a single interaction definition to a whole collection of sibling elements at once — the children of a container — instead of writing a separate interaction for each one.</p>
-      <p class="body">You point an interaction at a container with the <b>listContainer</b> property. Interact then finds that container, treats each of its children as a participant, and fans the trigger and effect out across all of them. Crucially, it keeps doing this as the DOM changes: children added later animate automatically, and removed children are cleaned up.</p>
+      <p class="body">You point an interaction at a container with the <b>listContainer</b> property. Interact then finds that container, treats each of its children as a participant, and fans the trigger and effect out across all of them.</p>
       <div class="codeblock">
         <div class="codetabs"><div class="codetabs-track">
           <button class="codetab active" data-lang="config">Config</button>
@@ -78,18 +78,18 @@
     &lt;<span class="hl-t">article</span> class=<span class="hl-s">"card"</span>&gt;One&lt;/<span class="hl-t">article</span>&gt;
     &lt;<span class="hl-t">article</span> class=<span class="hl-s">"card"</span>&gt;Two&lt;/<span class="hl-t">article</span>&gt;
     &lt;<span class="hl-t">article</span> class=<span class="hl-s">"card"</span>&gt;Three&lt;/<span class="hl-t">article</span>&gt;
-    <span class="hl-c">&lt;!-- add more anytime — they animate automatically --&gt;</span>
+    <span class="hl-c">&lt;!-- include all the cards before binding this entrance --&gt;</span>
   &lt;/<span class="hl-t">div</span>&gt;
 &lt;/<span class="hl-t">interact-element</span>&gt;</pre>
         </div>
       </div>
-      <p class="body">Without a list, that would be one interaction per card. With a list, it's one definition that covers all of them — however many there are, now or later.</p>
+      <p class="body">One definition covers every card present when Interact binds the gallery. For cards that arrive later, see <a href="#dynamic">dynamic content</a>.</p>
 
       <!-- ═══ Why lists exist ═══ -->
       <h2 id="why">Why lists exist</h2>
       <ul class="prose-list">
         <li><b>One definition, many elements.</b> Describe the behavior once; it applies to every item in the container.</li>
-        <li><b>Dynamic content.</b> Interact watches the container and applies interactions to items added later, and cleans up items that are removed — no re-wiring. This is what makes lists ideal for feeds, search results, carts, and infinite scroll.</li>
+        <li><b>Dynamic content.</b> Interact observes direct additions and removals. One button can animate the current set of cards, including those added later.</li>
         <li><b>Consistency.</b> Every item behaves identically because they share one definition.</li>
         <li><b>Staggering.</b> Lists are the foundation for staggered, one-after-another animations (see <a href="what-is-a-sequence.html">sequences</a>).</li>
       </ul>
@@ -108,7 +108,10 @@
   <span class="hl-c">// of .menu's children, only the enabled ones</span>
   <span class="hl-k">selector</span>: <span class="hl-s">'.menu &gt; .enabled'</span>,
   <span class="hl-k">trigger</span>: <span class="hl-s">'hover'</span>,
-  <span class="hl-k">effects</span>: [ <span class="hl-c">/* ... */</span> ],
+  <span class="hl-k">effects</span>: [{
+    <span class="hl-k">selector</span>: <span class="hl-s">'.menu &gt; .enabled'</span>, <span class="hl-k">duration</span>: <span class="hl-n">250</span>, <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
+    <span class="hl-k">keyframeEffect</span>: { <span class="hl-k">name</span>: <span class="hl-s">'menu-highlight'</span>, <span class="hl-k">keyframes</span>: [{ <span class="hl-k">opacity</span>: <span class="hl-n">0.5</span> }, { <span class="hl-k">opacity</span>: <span class="hl-n">1</span> }] },
+  }],
 }</pre>
       </div>
 
@@ -159,41 +162,42 @@
       </div>
 
       <!-- ═══ Dynamic content ═══ -->
-      <h2 id="dynamic">Dynamic content is automatic</h2>
-      <p class="body">When you use <span class="ic">listContainer</span>, Interact sets up a <span class="ic">MutationObserver</span> on the container and tracks its children. Append a new child and it gets the interaction; remove one and it's cleaned up.</p>
-      <p class="body">For <a href="viewenter.html">viewEnter</a> entrance animations on a list that grows (for example, loading more items), use <span class="ic">triggerType: 'repeat'</span> so each newly added item plays its entrance as it appears:</p>
+      <h2 id="dynamic">Dynamic content</h2>
+      <p class="body">Interact uses a <span class="ic">MutationObserver</span> to track direct children. For example, a button keyed <span class="ic">show</span> can animate every post inside <span class="ic">.feed-items</span>, including posts appended after setup. Here the list is on the effect only.</p>
       <div class="code-solo">
 <pre>{
-  <span class="hl-k">key</span>: <span class="hl-s">'feed'</span>,
-  <span class="hl-k">listContainer</span>: <span class="hl-s">'.feed'</span>,
-  <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>,
+  <span class="hl-k">key</span>: <span class="hl-s">'show'</span>,
+  <span class="hl-k">trigger</span>: <span class="hl-s">'click'</span>,
   <span class="hl-k">effects</span>: [
     {
-      <span class="hl-k">listContainer</span>: <span class="hl-s">'.feed'</span>,
+      <span class="hl-k">key</span>: <span class="hl-s">'feed'</span>,
+      <span class="hl-k">listContainer</span>: <span class="hl-s">'.feed-items'</span>,
       <span class="hl-k">triggerType</span>: <span class="hl-s">'repeat'</span>,
+      <span class="hl-k">duration</span>: <span class="hl-n">400</span>,
+      <span class="hl-k">fill</span>: <span class="hl-s">'backwards'</span>,
       <span class="hl-k">keyframeEffect</span>: {
         <span class="hl-k">name</span>: <span class="hl-s">'slide-in'</span>,
         <span class="hl-k">keyframes</span>: [
-          { opacity: <span class="hl-s">'0'</span>, transform: <span class="hl-s">'translateY(20px)'</span> },
-          { opacity: <span class="hl-s">'1'</span>, transform: <span class="hl-s">'translateY(0)'</span> },
+          { <span class="hl-k">opacity</span>: <span class="hl-n">0</span>, <span class="hl-k">transform</span>: <span class="hl-s">'translateY(16px)'</span> },
+          { <span class="hl-k">opacity</span>: <span class="hl-n">1</span>, <span class="hl-k">transform</span>: <span class="hl-s">'translateY(0)'</span> },
         ],
       },
-      <span class="hl-k">duration</span>: <span class="hl-n">400</span>,
     },
   ],
 }</pre>
       </div>
+      <p class="note-line">When both the trigger and the effect use the same list, Interact 2.8.8 can pair a new source with the first target. For independent entrances on appended posts, see <a href="using-lists.html#ex-feed">the growing feed example</a>.</p>
 
       <!-- ═══ Lists and sequences ═══ -->
       <h2 id="sequences">Lists and sequences</h2>
-      <p class="body">A list applies the <i>same</i> effect to every item, all firing together. To make items animate <b>one after another</b> (a staggered cascade) combine a list with a <b>sequence</b>: the sequence's <span class="ic">offset</span> spaces each item's start, and its <span class="ic">offsetEasing</span> shapes how that spacing is distributed. New items added to the DOM rejoin the sequence with recalculated offsets.</p>
+      <p class="body">With one shared trigger, a list of targets animates together. With a trigger per item, each can fire independently. To make items animate <b>one after another</b> (a staggered cascade) combine a list with a <b>sequence</b>: the sequence's <span class="ic">offset</span> spaces each item's start, and its <span class="ic">offsetEasing</span> shapes how that spacing is distributed. New items added to the DOM rejoin the sequence with recalculated offsets.</p>
 
       <!-- ═══ Key points ═══ -->
       <h2 id="points">Key points</h2>
       <ul class="prose-list">
-        <li><span class="ic">listContainer</span> is resolved relative to the keyed element, so structure your markup as <span class="ic">&lt;interact-element key&gt;</span> → container → items.</li>
-        <li>Prefer <b>one container</b> over many separate keys for large or dynamic lists — it's a single observer and a single definition, not one per item.</li>
-        <li><span class="ic">selector</span> targets a single child <i>within a root</i>; <span class="ic">listContainer</span> fans an interaction <i>across many children</i>. They compose (<span class="ic">listContainer</span> + <span class="ic">selector</span> = "a child inside each item").</li>
+        <li><span class="ic">listContainer</span> is resolved relative to the keyed element, so structure your markup as <span class="ic">&lt;interact-element data-interact-key="gallery"&gt;</span> → container → items.</li>
+        <li>One container needs only one mutation observer, even when it holds many items.</li>
+        <li><span class="ic">selector</span> selects every matching descendant of the root, or of the first matching <span class="ic">listContainer</span> when both are set. Without a selector, a list targets its direct children. When pairing items with descendants, give each item one match so their positions line up.</li>
       </ul>
 
       <!-- footer nav -->

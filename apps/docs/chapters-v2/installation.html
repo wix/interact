@@ -61,11 +61,11 @@
       <p class="body">Register the presets once, before creating an Interact instance:</p>
       <div class="code-solo">
 <pre><span class="hl-k">import</span> { Interact } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact/web'</span>;
-<span class="hl-k">import</span> * <span class="hl-k">as</span> presets <span class="hl-k">from</span> <span class="hl-s">'@wix/motion-presets'</span>;
+<span class="hl-k">import</span> { FadeIn } <span class="hl-k">from</span> <span class="hl-s">'@wix/motion-presets'</span>;
 
-Interact.<span class="hl-k">registerEffects</span>(presets);</pre>
+Interact.<span class="hl-k">registerEffects</span>({ FadeIn });</pre>
       </div>
-      <p class="body">You do not need this package when you use only <span class="ic">keyframeEffect</span> or <span class="ic">customEffect</span>.</p>
+      <p class="body">Keyframes and custom callbacks for time or scroll effects work without this package. A <a href="custom-effects.html#pointer">custom pointer callback</a> uses <span class="ic">CustomMouse</span> from <span class="ic">@wix/motion-presets</span>. Register it before <span class="ic">Interact.create()</span>.</p>
 
       <!-- ═══ Entry points ═══ -->
       <h2 id="entry">Entry points</h2>

@@ -143,12 +143,12 @@
 
       <!-- ═══ Conditions ═══ -->
       <h2 id="conditions">Conditions</h2>
-      <p class="body">A condition is a named predicate that decides whether something applies. There are two types:</p>
+      <p class="body">A condition is a named predicate that decides whether something applies. Two useful types are media and selector conditions.</p>
       <ul class="prose-list">
         <li><span class="ic">media</span> — a CSS media query, evaluated against the environment: <span class="ic">{ type: 'media', predicate: '(min-width: 768px)' }</span></li>
-        <li><span class="ic">selector</span> — a CSS selector, evaluated against the DOM: <span class="ic">{ type: 'selector', predicate: '.dark-theme &amp;' }</span></li>
+        <li><span class="ic">selector</span> — a CSS selector, evaluated against the DOM: <span class="ic">{ type: 'selector', predicate: '.dark-theme *' }</span></li>
       </ul>
-      <p class="body">Conditions are attached by id: to an interaction (gating the whole trigger), to an individual effect (skipping just that effect), or to a sequence. Every id listed must pass.</p>
+      <p class="body">Reference a media condition by id on an interaction, effect or sequence. To test whether a target matches a selector, put the selector condition on that effect.</p>
       <p class="body">See <a href="understanding-conditions.html">Understanding conditions</a></p>
 
       <!-- ═══ THE ONLY EXAMPLE ON THIS PAGE ═══ The designer, 16 Aug 2026: "i want the header example to be
@@ -174,10 +174,10 @@
           <button class="codetab" data-lang="web">Markup</button>
         </div></div>
         <div class="codebody">
-<pre data-lang="config"><span class="hl-k">import</span> { Interact } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact/web'</span>;
+<pre data-lang="config"><span class="hl-k">import</span> { Interact, <span class="hl-k">type</span> InteractConfig } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact/web'</span>;
 <span class="hl-k">import</span> { GlideIn } <span class="hl-k">from</span> <span class="hl-s">'@wix/motion-presets'</span>;
 
-<span class="hl-k">const</span> config = {
+<span class="hl-k">const</span> config: <span class="hl-t">InteractConfig</span> = {
   <span class="hl-c">// ONE definition, reused by every card below.</span>
   <span class="hl-k">effects</span>: {
     <span class="hl-s">'glide-in'</span>: {

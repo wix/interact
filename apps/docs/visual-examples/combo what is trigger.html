@@ -1333,9 +1333,9 @@
        effect ids, same durations and curves. -->
   <script type="module">
     import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
-    import * as presets from 'https://esm.sh/@wix/motion-presets@1.1.0';
+    import { CustomMouse } from 'https://esm.sh/@wix/motion-presets@1.1.0';
 
-    Interact.registerEffects(presets);   // required before a pointerMove customEffect can run
+    Interact.registerEffects({ CustomMouse: { web: CustomMouse } });   // required before a pointerMove customEffect can run
     Interact.allowA11yTriggers = true;   // required for `interest` (pointer + keyboard focus)
 
     const root  = document.documentElement;
@@ -1863,8 +1863,6 @@
 
         // VIEW PROGRESS — the whole scene from one scrubbed progress value.
         'disc-spiral': {
-          rangeStart: { name: 'cover', offset: { value: 0, unit: 'percentage' } },
-          rangeEnd:   { name: 'cover', offset: { value: 100, unit: 'percentage' } },
           fill: 'both',
           customEffect: (element, progress) => { drawSpiral(progress); }
         }

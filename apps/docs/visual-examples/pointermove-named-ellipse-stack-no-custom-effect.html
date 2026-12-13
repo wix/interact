@@ -338,12 +338,13 @@
   <!-- @wix/interact — one interaction, three named effects, no animation code ------------------>
   <script type="module">
     import { Interact } from 'https://esm.sh/@wix/interact@2.8.8/web';
-    import * as presets from 'https://esm.sh/@wix/motion-presets@1.1.0';
+    import { AiryMouse, BlobMouse, SkewMouse } from 'https://esm.sh/@wix/motion-presets@1.1.0';
 
-    // registerEffects() MUST run before Interact.create(). A namedEffect whose `type` was never
-    // registered does not throw — it simply never animates, which is a silent failure worth
-    // spending one import on avoiding.
-    Interact.registerEffects(presets);
+    Interact.registerEffects({
+      AiryMouse: { web: AiryMouse, ...AiryMouse },
+      BlobMouse: { web: BlobMouse, ...BlobMouse },
+      SkewMouse: { web: SkewMouse, ...SkewMouse },
+    });
 
     // ── Distances, and why they are in vmin ─────────────────────────────────────────────────────
     // A Mouse preset's `travel` is the HALF-travel: the preset maps pointer progress 0..1 onto

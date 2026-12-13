@@ -83,7 +83,11 @@
 {
   <span class="hl-k">key</span>: <span class="hl-s">'my-element'</span>,    <span class="hl-c">// which element (its data-interact-key)</span>
   <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>, <span class="hl-c">// the event that fires the effects</span>
-  <span class="hl-k">effects</span>: [{ <span class="hl-k">effectId</span>: <span class="hl-s">'fade-in'</span> }],
+  <span class="hl-k">effects</span>: [{
+    <span class="hl-k">duration</span>: <span class="hl-n">400</span>,
+    <span class="hl-k">fill</span>: <span class="hl-s">'backwards'</span>,
+    <span class="hl-k">keyframeEffect</span>: { <span class="hl-k">name</span>: <span class="hl-s">'fade-in'</span>, <span class="hl-k">keyframes</span>: [{ <span class="hl-k">opacity</span>: <span class="hl-n">0</span> }, { <span class="hl-k">opacity</span>: <span class="hl-n">1</span> }] },
+  }],
 }</pre>
     </div>
 

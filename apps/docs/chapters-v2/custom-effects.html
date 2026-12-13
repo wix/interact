@@ -87,7 +87,7 @@
         <li>The callback receives exactly these two arguments, and its return value is ignored.</li>
         <li><span class="ic">customEffect</span> is mutually exclusive with <span class="ic">namedEffect</span> and <span class="ic">keyframeEffect</span>. An effect must define exactly one of the three.</li>
       </ul>
-      <p class="body">Every other effect option still applies: <span class="ic">key</span>, <span class="ic">selector</span>, <span class="ic">conditions</span>, and <span class="ic">effectId</span> on any effect; <span class="ic">duration</span>, <span class="ic">delay</span>, <span class="ic">easing</span>, <span class="ic">fill</span>, and <span class="ic">triggerType</span> on time effects; <span class="ic">rangeStart</span>, <span class="ic">rangeEnd</span>, and <span class="ic">centeredToTarget</span> on scrub effects.</p>
+      <p class="body">A custom effect uses the same targeting and condition fields as other effects. Use <span class="ic">duration</span> and <span class="ic">easing</span> for time effects, or <span class="ic">centeredToTarget</span> for pointer movement. For scroll windows, <a href="#ex-draw">map the progress inside the callback</a>.</p>
       <p class="note-line"><b>Note:</b> A <span class="ic">customEffect</span> holds a function, so a config that uses one is no longer JSON-serializable. If your config has to travel as JSON — stored in a CMS, sent over the wire, or produced by a model — stay with <span class="ic">namedEffect</span>, <span class="ic">keyframeEffect</span>, and transition effects, and keep <span class="ic">customEffect</span> for configs authored directly in JavaScript or TypeScript.</p>
 
       <!-- ═══ The progress argument ═══ -->
@@ -146,7 +146,7 @@
 
       <!-- ═══ viewProgress ═══ -->
       <h2 id="scroll">Custom effects with viewProgress</h2>
-      <p class="body">For <span class="ic">viewProgress</span> the effect is a scrub effect. <span class="ic">progress</span> is still a <span class="ic">number | null</span>, but it is driven by scroll position rather than by time, so it moves backwards when the visitor scrolls up. Use <span class="ic">rangeStart</span> and <span class="ic">rangeEnd</span> to choose which part of the scroll maps to 0–1; see <a href="viewprogress.html">scroll-driven animations</a> for the range names and offsets.</p>
+      <p class="body">On <span class="ic">viewProgress</span>, the callback receives a number or <span class="ic">null</span>. Scrolling back reverses progress. In Interact 2.8.8, native <span class="ic">ViewTimeline</span> uses the full pass for a <span class="ic">customEffect</span>, even if you set <span class="ic">rangeStart</span> and <span class="ic">rangeEnd</span>. For the same result with and without native support, leave both unset and map the progress yourself. This example maps 10%–90% to 0–1 and clamps the values at both ends.</p>
 
       <h3 id="ex-draw">Example: drawing an SVG line as the visitor scrolls</h3>
       <div class="codeblock">
@@ -164,13 +164,12 @@
       <span class="hl-k">effects</span>: [
         {
           <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
-          <span class="hl-k">rangeStart</span>: { name: <span class="hl-s">'cover'</span>, offset: { unit: <span class="hl-s">'percentage'</span>, value: <span class="hl-n">10</span> } },
-          <span class="hl-k">rangeEnd</span>: { name: <span class="hl-s">'cover'</span>, offset: { unit: <span class="hl-s">'percentage'</span>, value: <span class="hl-n">90</span> } },
           <span class="hl-k">customEffect</span>: (element, progress) =&gt; {
             <span class="hl-k">const</span> path = element.<span class="hl-k">querySelector</span>(<span class="hl-s">'.chart-path'</span>) <span class="hl-k">as</span> <span class="hl-t">SVGPathElement</span> | <span class="hl-k">null</span>;
             <span class="hl-k">if</span> (!path) <span class="hl-k">return</span>;
 
-            <span class="hl-k">const</span> drawn = progress === <span class="hl-k">null</span> ? <span class="hl-n">0</span> : progress;
+            <span class="hl-k">const</span> drawn = progress === <span class="hl-k">null</span> ? <span class="hl-n">0</span>
+              : Math.min(<span class="hl-n">1</span>, Math.max(<span class="hl-n">0</span>, (progress - <span class="hl-n">0.1</span>) / <span class="hl-n">0.8</span>));
             path.style.strokeDashoffset = <span class="hl-t">String</span>(<span class="hl-n">100</span> * (<span class="hl-n">1</span> - drawn));
           },
         },
@@ -196,6 +195,7 @@
 
       <!-- ═══ pointerMove ═══ -->
       <h2 id="pointer">Custom effects with pointerMove</h2>
+      <p class="body">Register <span class="ic">CustomMouse</span> from <span class="ic">@wix/motion-presets</span> before creating the runtime. Interact uses that factory to deliver pointer updates to your callback. The <span class="ic">web</span> field accepts the factory in strict TypeScript.</p>
       <p class="body"><a href="pointermove.html">pointerMove</a> hands the callback a 2D progress object instead of a number. This is the <span class="ic">Progress</span> type from <span class="ic">@wix/motion</span>:</p>
       <div class="code-solo">
 <pre><span class="hl-k">type</span> <span class="hl-t">Progress</span> = {
@@ -224,7 +224,12 @@
           <button class="codetab" data-lang="web">Markup</button>
         </div></div>
         <div class="codebody">
-<pre data-lang="config"><span class="hl-k">const</span> config: <span class="hl-t">InteractConfig</span> = {
+<pre data-lang="config"><span class="hl-k">import</span> { Interact, type InteractConfig } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact/web'</span>;
+<span class="hl-k">import</span> { CustomMouse } <span class="hl-k">from</span> <span class="hl-s">'@wix/motion-presets'</span>;
+
+Interact.<span class="hl-k">registerEffects</span>({ CustomMouse: { web: CustomMouse } });
+
+<span class="hl-k">const</span> config: <span class="hl-t">InteractConfig</span> = {
   <span class="hl-k">interactions</span>: [
     {
       <span class="hl-k">key</span>: <span class="hl-s">'card'</span>,
@@ -232,6 +237,7 @@
       <span class="hl-k">params</span>: { hitArea: <span class="hl-s">'self'</span> },
       <span class="hl-k">effects</span>: [
         {
+          <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
           <span class="hl-k">customEffect</span>: (element, progress) =&gt; {
             <span class="hl-k">const</span> canvas = element <span class="hl-k">as</span> <span class="hl-t">HTMLCanvasElement</span>;
             <span class="hl-k">const</span> ctx = canvas.<span class="hl-k">getContext</span>(<span class="hl-s">'2d'</span>);
@@ -253,7 +259,9 @@
       ],
     },
   ],
-};</pre>
+};
+
+Interact.<span class="hl-k">create</span>(config);</pre>
 <pre data-lang="web" hidden>&lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"card"</span>&gt;
   &lt;<span class="hl-t">canvas</span> class=<span class="hl-s">"card-glow"</span> width=<span class="hl-s">"600"</span> height=<span class="hl-s">"400"</span>&gt;&lt;/<span class="hl-t">canvas</span>&gt;
 &lt;/<span class="hl-t">interact-element</span>&gt;</pre>
@@ -266,7 +274,7 @@
       <p class="body">When a time effect or a <span class="ic">viewProgress</span> effect is cancelled, the runtime calls the callback one final time with <span class="ic">progress === null</span>. Treat that as your reset hook. It fires when:</p>
       <ul class="prose-list">
         <li>The interaction is torn down — the keyed element is disconnected, or <span class="ic">Interact.destroy()</span> runs.</li>
-        <li>An effect with <span class="ic">triggerType: 'repeat'</span> rewinds, such as a hover that ends or a click that restarts the animation.</li>
+        <li>A <span class="ic">repeat</span> hover is cancelled on leave. Restarting a <span class="ic">repeat</span> click rewinds to 0 without cancelling.</li>
       </ul>
       <p class="body">Use it to clear inline styles, restore text content, reset CSS custom properties, and return the element to a neutral visual state.</p>
 

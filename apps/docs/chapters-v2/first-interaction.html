@@ -135,7 +135,7 @@
 
 <span class="hl-k">function</span> <span class="hl-t">LogoCard</span>() {
   <span class="hl-k">return</span> (
-    <span class="hl-t">&lt;Interaction</span> <span class="hl-k">tagName</span>=<span class="hl-s">"div"</span> <span class="hl-k">interactKey</span>=<span class="hl-s">"welcome-orbit"</span> <span class="hl-k">className</span>=<span class="hl-s">"orbit"</span><span class="hl-t">&gt;</span>
+    <span class="hl-t">&lt;Interaction</span> <span class="hl-k">tagName</span>=<span class="hl-s">"div"</span> <span class="hl-k">interactKey</span>=<span class="hl-s">"welcome-orbit"</span> <span class="hl-k">className</span>=<span class="hl-s">"orbit"</span> <span class="hl-k">role</span>=<span class="hl-s">"button"</span> <span class="hl-k">tabIndex</span>={<span class="hl-n">0</span>}<span class="hl-t">&gt;</span>
       <span class="hl-t">&lt;div</span> <span class="hl-k">className</span>=<span class="hl-s">"orbit-disc"</span><span class="hl-t">&gt;</span>
         <span class="hl-t">&lt;svg</span> <span class="hl-k">className</span>=<span class="hl-s">"orbit-ring"</span><span class="hl-t">&gt;</span>…<span class="hl-t">&lt;/svg&gt;</span>
         <span class="hl-t">&lt;span&gt;</span>Click<span class="hl-t">&lt;/span&gt;</span>
@@ -154,9 +154,9 @@
     {
       <span class="hl-k">key</span>: <span class="hl-s">'welcome-orbit'</span>,   <span class="hl-c">// SOURCE — the wrapper, which is never animated</span>
       <span class="hl-k">trigger</span>: <span class="hl-s">'click'</span>,
-      <span class="hl-k">triggerType</span>: <span class="hl-s">'alternate'</span>, <span class="hl-c">// the next click plays it backwards</span>
       <span class="hl-k">effects</span>: [
         {
+          <span class="hl-k">triggerType</span>: <span class="hl-s">'alternate'</span>, <span class="hl-c">// the next click plays it backwards</span>
           <span class="hl-k">selector</span>: <span class="hl-s">'.orbit-disc'</span>, <span class="hl-c">// TARGET — the child that grows</span>
           <span class="hl-k">keyframeEffect</span>: {
             <span class="hl-k">name</span>: <span class="hl-s">'aperture'</span>,
@@ -190,7 +190,7 @@
   }, []);
 
   <span class="hl-k">return</span> (
-    <span class="hl-t">&lt;Interaction</span> <span class="hl-k">tagName</span>=<span class="hl-s">"div"</span> <span class="hl-k">interactKey</span>=<span class="hl-s">"welcome-orbit"</span> <span class="hl-k">className</span>=<span class="hl-s">"orbit"</span><span class="hl-t">&gt;</span>
+    <span class="hl-t">&lt;Interaction</span> <span class="hl-k">tagName</span>=<span class="hl-s">"div"</span> <span class="hl-k">interactKey</span>=<span class="hl-s">"welcome-orbit"</span> <span class="hl-k">className</span>=<span class="hl-s">"orbit"</span> <span class="hl-k">role</span>=<span class="hl-s">"button"</span> <span class="hl-k">tabIndex</span>={<span class="hl-n">0</span>}<span class="hl-t">&gt;</span>
       <span class="hl-t">&lt;div</span> <span class="hl-k">className</span>=<span class="hl-s">"orbit-disc"</span><span class="hl-t">&gt;</span>
         <span class="hl-t">&lt;svg</span> <span class="hl-k">className</span>=<span class="hl-s">"orbit-ring"</span><span class="hl-t">&gt;</span>…<span class="hl-t">&lt;/svg&gt;</span>
         <span class="hl-t">&lt;span&gt;</span>Click<span class="hl-t">&lt;/span&gt;</span>
@@ -219,7 +219,7 @@
       <div class="code-solo">
 <pre><span class="hl-t">&lt;body&gt;</span>
   <span class="hl-t">&lt;interact-element</span> <span class="hl-k">data-interact-key</span>=<span class="hl-s">"welcome-orbit"</span><span class="hl-t">&gt;</span>
-    <span class="hl-t">&lt;div</span> <span class="hl-k">class</span>=<span class="hl-s">"orbit"</span><span class="hl-t">&gt;</span>
+    <span class="hl-t">&lt;div</span> <span class="hl-k">class</span>=<span class="hl-s">"orbit"</span> <span class="hl-k">role</span>=<span class="hl-s">"button"</span> <span class="hl-k">tabindex</span>=<span class="hl-s">"0"</span><span class="hl-t">&gt;</span>
       <span class="hl-t">&lt;div</span> <span class="hl-k">class</span>=<span class="hl-s">"orbit-disc"</span><span class="hl-t">&gt;</span>
       <span class="hl-t">&lt;svg</span> <span class="hl-k">class</span>=<span class="hl-s">"orbit-ring"</span><span class="hl-t">&gt;</span>…<span class="hl-t">&lt;/svg&gt;</span>   <span class="hl-c">&lt;!-- the ring of text --&gt;</span>
         <span class="hl-t">&lt;span&gt;</span>Click<span class="hl-t">&lt;/span&gt;</span>
@@ -240,9 +240,9 @@
     {
       <span class="hl-k">key</span>: <span class="hl-s">'welcome-orbit'</span>,   <span class="hl-c">// SOURCE — the wrapper, which is never animated</span>
       <span class="hl-k">trigger</span>: <span class="hl-s">'click'</span>,
-      <span class="hl-k">triggerType</span>: <span class="hl-s">'alternate'</span>, <span class="hl-c">// the next click plays it backwards</span>
       <span class="hl-k">effects</span>: [
         {
+          <span class="hl-k">triggerType</span>: <span class="hl-s">'alternate'</span>, <span class="hl-c">// the next click plays it backwards</span>
           <span class="hl-k">selector</span>: <span class="hl-s">'.orbit-disc'</span>, <span class="hl-c">// TARGET — the child that grows</span>
           <span class="hl-k">keyframeEffect</span>: {
             <span class="hl-k">name</span>: <span class="hl-s">'aperture'</span>,
@@ -286,7 +286,7 @@
       <p class="body">No wrapper element is needed here — a plain container is enough.</p>
       <div class="code-solo">
 <pre><span class="hl-t">&lt;body&gt;</span>
-  <span class="hl-t">&lt;div</span> <span class="hl-k">class</span>=<span class="hl-s">"orbit"</span><span class="hl-t">&gt;</span>
+  <span class="hl-t">&lt;div</span> <span class="hl-k">class</span>=<span class="hl-s">"orbit"</span> <span class="hl-k">role</span>=<span class="hl-s">"button"</span> <span class="hl-k">tabindex</span>=<span class="hl-s">"0"</span><span class="hl-t">&gt;</span>
     <span class="hl-t">&lt;div</span> <span class="hl-k">class</span>=<span class="hl-s">"orbit-disc"</span><span class="hl-t">&gt;</span>
       <span class="hl-t">&lt;svg</span> <span class="hl-k">class</span>=<span class="hl-s">"orbit-ring"</span><span class="hl-t">&gt;</span>…<span class="hl-t">&lt;/svg&gt;</span>   <span class="hl-c">&lt;!-- the ring of text --&gt;</span>
       <span class="hl-t">&lt;span&gt;</span>Click<span class="hl-t">&lt;/span&gt;</span>
@@ -306,9 +306,9 @@
     {
       <span class="hl-k">key</span>: <span class="hl-s">'welcome-orbit'</span>,   <span class="hl-c">// SOURCE — the wrapper, which is never animated</span>
       <span class="hl-k">trigger</span>: <span class="hl-s">'click'</span>,
-      <span class="hl-k">triggerType</span>: <span class="hl-s">'alternate'</span>, <span class="hl-c">// the next click plays it backwards</span>
       <span class="hl-k">effects</span>: [
         {
+          <span class="hl-k">triggerType</span>: <span class="hl-s">'alternate'</span>, <span class="hl-c">// the next click plays it backwards</span>
           <span class="hl-k">selector</span>: <span class="hl-s">'.orbit-disc'</span>, <span class="hl-c">// TARGET — the child that grows</span>
           <span class="hl-k">keyframeEffect</span>: {
             <span class="hl-k">name</span>: <span class="hl-s">'aperture'</span>,
@@ -351,7 +351,7 @@ instance.<span class="hl-k">destroy</span>();</pre>
       </div>
       <p class="result"><b>Result:</b> The same reveal runs, but you decide exactly when the element is bound — useful when the markup arrives from a fetch, a template engine, or another framework's render.</p>
 
-      <p class="note-line"><b>Note:</b> The live example beside you is this config exactly, plus two things around it that are past the scope of a first interaction and both visible in its <b>Code</b> panel: the button semantics from the note above, and a playback rate applied after <span class="ic">create()</span>, so the circle closes in 480&nbsp;ms rather than mirroring the 1,200&nbsp;ms opening. Neither changes the interaction.</p>
+      <p class="note-line">The <b>Code</b> panel shows how the live example also keeps <span class="ic">aria-pressed</span> in sync and changes the playback rate so the disc closes in 480&nbsp;ms.</p>
 
       <p class="note-line"><b>Tip:</b> Instead of writing your own keyframes, you can use <a href="named-effects.html">named effects</a> — ready-made animations from the <a href="https://github.com/wix/interact/tree/master/packages/motion-presets">@wix/motion-presets</a> package. Register them with <span class="ic">Interact.registerEffects()</span> before calling <span class="ic">Interact.create()</span>, then swap <span class="ic">keyframeEffect</span> for <span class="ic">namedEffect</span>.</p>
         </div><!-- /.flow -->

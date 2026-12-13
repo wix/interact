@@ -55,7 +55,7 @@
       <!-- ═══ How it works ═══ -->
       <h2 id="how">How it works</h2>
       <p class="body">The link between the two animations is an <span class="ic">effectId</span>. Interact attaches an <span class="ic">animationend</span> listener to the <b>source element</b> — the element named by the interaction's <span class="ic">key</span> — and plays this interaction's effects when that event fires.</p>
-      <p class="body">If the awaited <span class="ic">effectId</span> resolves in the top-level <span class="ic">effects</span> registry to a CSS-backed time effect, the handler also filters the event: it ignores an <span class="ic">animationend</span> whose animation name or effect id does not belong to that effect, and ignores events while that animation is still running.</p>
+      <p class="body">While Interact can find the awaited CSS animation on the source, it filters events by animation name or effect id and ignores events while that animation is running. Once the animation is removed, events from descendants can also start the next step. See <a href="#caveats">Caveats</a>.</p>
 
       <!-- ═══ Trigger parameters ═══ -->
       <h2 id="params">Trigger parameters</h2>
@@ -72,8 +72,8 @@
 
       <!-- ═══ Effect-level options ═══ -->
       <h2 id="options">Effect-level options</h2>
-      <p class="body"><span class="ic">animationEnd</span> starts time effects, so the effects in its <span class="ic">effects</span> array take the usual time-effect options — <span class="ic">duration</span>, <span class="ic">delay</span>, <span class="ic">easing</span>, <span class="ic">fill</span>, <span class="ic">iterations</span>, <span class="ic">alternate</span>, <span class="ic">reversed</span>, <span class="ic">composite</span>, and <span class="ic">triggerType</span>. See <a href="keyframe-effects.html">time and scrub effects</a>.</p>
-      <p class="body">Give a started effect its own <span class="ic">effectId</span> if you want a further step to wait for it. That is all chaining is: each link is a new <span class="ic">animationEnd</span> interaction keyed to the element the previous step animated.</p>
+      <p class="body">Each matching event calls <span class="ic">play()</span> on the next time effect or sequence. Use <a href="keyframe-effects.html">time-effect options</a> such as <span class="ic">duration</span>, <span class="ic">delay</span> and <span class="ic">fill</span> to control playback. The <span class="ic">animationEnd</span> listener does not use <span class="ic">triggerType</span> to limit how often it fires.</p>
+      <p class="body">To chain another step, define the preceding effect in <span class="ic">config.effects</span> and use its registry key as <span class="ic">params.effectId</span> on the next interaction.</p>
 
       <!-- ═══ Caveats ═══ -->
       <h2 id="caveats">Caveats</h2>
@@ -165,24 +165,21 @@
 <pre data-lang="web" hidden>&lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"panel"</span>&gt;
   &lt;<span class="hl-t">section</span> class=<span class="hl-s">"panel"</span>&gt;
     &lt;<span class="hl-t">h2</span>&gt;Pricing&lt;/<span class="hl-t">h2</span>&gt;
-    &lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"panel-label"</span>&gt;
-      &lt;<span class="hl-t">p</span> class=<span class="hl-s">"panel__label"</span>&gt;Updated monthly&lt;/<span class="hl-t">p</span>&gt;
-    &lt;/<span class="hl-t">interact-element</span>&gt;
   &lt;/<span class="hl-t">section</span>&gt;
+&lt;/<span class="hl-t">interact-element</span>&gt;
+&lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"panel-label"</span>&gt;
+  &lt;<span class="hl-t">p</span> class=<span class="hl-s">"panel__label"</span>&gt;Updated monthly&lt;/<span class="hl-t">p</span>&gt;
 &lt;/<span class="hl-t">interact-element</span>&gt;</pre>
-<pre data-lang="css" hidden><span class="hl-t">.panel</span> {
-  opacity: <span class="hl-n">0</span>;
-}
-
-<span class="hl-t">.panel__label</span> {
+<pre data-lang="css" hidden><span class="hl-t">.panel__label</span> {
   opacity: <span class="hl-n">0</span>;
 }</pre>
         </div>
       </div>
-      <p class="result"><b>Result:</b> the panel rises and fades in as it scrolls into view. Only once that 400 ms animation has finished does the label underneath begin its own 250 ms fade, so the visitor reads the two steps as one deliberate sequence instead of two animations competing for attention. Because <span class="ic">panel-enter</span> lives in the <span class="ic">effects</span> registry, other animations finishing on the panel are ignored.</p>
+      <p class="result">The panel fades in over 400 ms, then the label fades in over 250 ms. The two wrappers are siblings so the label’s <span class="ic">animationend</span> cannot bubble to the panel and restart the label.</p>
+      <p class="note-line">Embed the <a href="html-integration.html#fouc">generated CSS</a> before first paint. The entrance guard hides the panel initially. Leave its resting opacity at 1 so it stays visible after the guard and animation are removed.</p>
 
       <h3 id="ex-third-step">Example: adding a third step</h3>
-      <p class="body">Chain further by keying the next <span class="ic">animationEnd</span> interaction to the element the previous step animated and waiting on that step's <span class="ic">effectId</span>.</p>
+      <p class="body">Define a time effect named <span class="ic">cta-enter</span> in the same registry and give the CTA a separate sibling wrapper keyed <span class="ic">panel-cta</span>. Chain further by keying the next <span class="ic">animationEnd</span> interaction to the element the previous step animated and waiting on that step's <span class="ic">effectId</span>.</p>
       <div class="code-solo">
 <pre><span class="hl-c">// inside interactions[]</span>
 {

@@ -46,7 +46,7 @@
       <div id="overview" class="breadcrumb">Sequences and lists <span>›</span> <b>Using lists</b></div>
       <h1>Using lists</h1>
 
-      <p class="lead">Most real interfaces repeat a shape many times: product grids, feeds, galleries, navigation menus, search results. Wiring an interaction to each item by hand is tedious and breaks the moment the data changes. Interact solves this with <b>lists</b> — you point one interaction at a <i>container</i>, and Interact applies the behavior to every child, keeps it in sync as items are added or removed, and can stagger them into a sequence.</p>
+      <p class="lead">Most real interfaces repeat a shape many times: product grids, feeds, galleries, navigation menus, search results. Wiring an interaction to each item by hand is tedious and breaks the moment the data changes. Interact solves this with <b>lists</b> — you point one interaction at a <i>container</i>, and Interact applies the behavior to every child, observes direct additions and removals, and can stagger them into a sequence.</p>
 
       <!-- ═══ Three properties ═══ -->
       <h2 id="properties">The three properties that define a list</h2>
@@ -56,8 +56,8 @@
           <thead><tr><th class="p-name">Property</th><th class="p-desc">What it does</th></tr></thead>
           <tbody>
             <tr><td class="p-name"><code class="t">listContainer</code></td><td class="p-desc" data-label="What it does">A CSS selector, resolved <b>within the interaction's root element</b>, that finds the container holding the items. This is what turns an interaction into a list.</td></tr>
-            <tr><td class="p-name"><code class="t">selector</code></td><td class="p-desc" data-label="What it does">Optional. With <span class="ic">listContainer</span>, Interact runs <span class="ic">querySelectorAll(selector)</span> <b>inside the container</b> and treats each match as the target. Without it, every <b>direct child</b> of the container is a target.</td></tr>
-            <tr><td class="p-name"><code class="t">listItemSelector</code></td><td class="p-desc" data-label="What it does">Optional. Narrows which direct children count as list items when Interact generates CSS (for transition / state effects). Use it when the container also holds elements that are not items.</td></tr>
+            <tr><td class="p-name"><code class="t">selector</code></td><td class="p-desc" data-label="What it does">Optional. On initial binding, Interact runs <span class="ic">querySelectorAll(selector)</span> <b>inside the container</b> and treats each match as the target. For an added item it uses <span class="ic">querySelector(selector)</span> inside that item. Without a selector, every <b>direct child</b> of the container is a target.</td></tr>
+            <tr><td class="p-name"><code class="t">listItemSelector</code></td><td class="p-desc" data-label="What it does">Optional. Restricts the generated CSS and state styles to matching children. All direct children still participate at runtime.</td></tr>
           </tbody>
         </table>
       </div>
@@ -65,7 +65,7 @@
       <!-- ═══ Key points ═══ -->
       <h2 id="points">Key points</h2>
       <ol class="prose-list">
-        <li><b><span class="ic">listContainer</span> is not inherited from the interaction to its effects.</b> If the trigger uses <span class="ic">listContainer</span>, each effect that should also operate per item must repeat it (and <span class="ic">selector</span>, if used). An effect without <span class="ic">listContainer</span> falls back to normal single-element selection.</li>
+        <li><b><span class="ic">listContainer</span> is not inherited from the interaction to its effects.</b> If the trigger uses <span class="ic">listContainer</span>, each effect that should also operate per item must repeat it and set its own selector if needed. An effect without <span class="ic">listContainer</span> falls back to normal key or selector resolution.</li>
         <li>The container selector is resolved <b>relative to the interaction's root element</b> (the element identified by <span class="ic">key</span>), not the whole document. With the Web Components entry that root is the <span class="ic">&lt;interact-element&gt;</span>; the container must live inside it.</li>
       </ol>
 
@@ -118,7 +118,7 @@ Interact.<span class="hl-k">create</span>(config);</pre>
 &lt;/<span class="hl-t">interact-element</span>&gt;</pre>
         </div>
       </div>
-      <p class="result"><b>Result:</b> Each <span class="ic">&lt;li&gt;</span> now fades and slides up independently as the list scrolls into view. Add a fifth <span class="ic">&lt;li&gt;</span> to the markup and it animates too — no config change required.</p>
+      <p class="result"><b>Result:</b> Each <span class="ic">&lt;li&gt;</span> now fades and slides up independently as the list scrolls into view. Add a fifth <span class="ic">&lt;li&gt;</span> before binding and it animates too — no config change required.</p>
       <p class="note-line"><b>Tip:</b> Avoid a flash of unstyled content (FOUC). For entrance effects, pass the config through <span class="ic">generate(config, { useFirstChild: true })</span> and inject the returned CSS into <span class="ic">&lt;head&gt;</span> so items start hidden before JavaScript runs. <span class="ic">useFirstChild</span> defaults to <span class="ic">true</span>, which is the mode that matches the <span class="ic">&lt;interact-element&gt;</span> markup used here; pass <span class="ic">false</span> when the keyed element itself is the animation target (vanilla JS or React). See <a href="html-integration.html#fouc">preventing FOUC</a>.</p>
 
       <!-- ═══ Inside each item ═══ -->
@@ -136,7 +136,6 @@ Interact.<span class="hl-k">create</span>(config);</pre>
 {
   <span class="hl-k">key</span>: <span class="hl-s">'gallery'</span>,
   <span class="hl-k">listContainer</span>: <span class="hl-s">'.gallery-grid'</span>,
-  <span class="hl-k">selector</span>: <span class="hl-s">'.gallery-item'</span>, <span class="hl-c">// trigger on each item</span>
   <span class="hl-k">trigger</span>: <span class="hl-s">'interest'</span>, <span class="hl-c">// accessible hover (pointer + keyboard)</span>
   <span class="hl-k">effects</span>: [
     {
@@ -159,11 +158,11 @@ Interact.<span class="hl-k">create</span>(config);</pre>
 }</pre>
 <pre data-lang="web" hidden>&lt;<span class="hl-t">interact-element</span> data-interact-key=<span class="hl-s">"gallery"</span>&gt;
   &lt;<span class="hl-t">div</span> class=<span class="hl-s">"gallery-grid"</span>&gt;
-    &lt;<span class="hl-t">figure</span> class=<span class="hl-s">"gallery-item"</span>&gt;
+    &lt;<span class="hl-t">figure</span> class=<span class="hl-s">"gallery-item"</span> tabindex=<span class="hl-s">"0"</span>&gt;
       &lt;<span class="hl-t">img</span> src=<span class="hl-s">"1.jpg"</span> alt=<span class="hl-s">""</span> /&gt;
       &lt;<span class="hl-t">figcaption</span> class=<span class="hl-s">"overlay"</span>&gt;View&lt;/<span class="hl-t">figcaption</span>&gt;
     &lt;/<span class="hl-t">figure</span>&gt;
-    &lt;<span class="hl-t">figure</span> class=<span class="hl-s">"gallery-item"</span>&gt;
+    &lt;<span class="hl-t">figure</span> class=<span class="hl-s">"gallery-item"</span> tabindex=<span class="hl-s">"0"</span>&gt;
       &lt;<span class="hl-t">img</span> src=<span class="hl-s">"2.jpg"</span> alt=<span class="hl-s">""</span> /&gt;
       &lt;<span class="hl-t">figcaption</span> class=<span class="hl-s">"overlay"</span>&gt;View&lt;/<span class="hl-t">figcaption</span>&gt;
     &lt;/<span class="hl-t">figure</span>&gt;
@@ -172,36 +171,32 @@ Interact.<span class="hl-k">create</span>(config);</pre>
         </div>
       </div>
       <p class="result"><b>Result:</b> Pointing at a gallery card — or reaching it with the keyboard — scales that card's image from 1 to 1.08 over 300 ms, easing out. The caption and the rest of the card stay put.</p>
-      <p class="body">The interaction's <span class="ic">selector</span> and the effect's <span class="ic">selector</span> are independent — the trigger element and the animated element can differ within the same item.</p>
+      <p class="body">The trigger uses each direct child. The effect’s <span class="ic">selector</span> matches one image per child, so the sources and targets line up by index.</p>
 
       <!-- ═══ Dynamic lists ═══ -->
-      <h2 id="dynamic">Dynamic lists: additions and removals are automatic</h2>
-      <p class="body">This is the part that makes lists worth using. When an interaction (or effect) declares a <span class="ic">listContainer</span>, Interact attaches a <span class="ic">MutationObserver</span> to that container. From then on:</p>
-      <ul class="prose-list">
-        <li><b>Appending</b> a direct child to the container applies the list's interactions and effects to the new item automatically.</li>
-        <li><b>Removing</b> a direct child cleans up its listeners and removes it from any sequences.</li>
-      </ul>
-      <p class="body">You do <b>not</b> need to call any imperative "add item" API — mutating the DOM is enough.</p>
+      <h2 id="dynamic">Dynamic lists</h2>
+      <p class="body">Interact observes direct children of a <span class="ic">listContainer</span>. A <a href="what-is-a-list.html#dynamic">shared trigger with a list of targets</a> picks up new targets when you append them. Removing a child cleans up its bindings.</p>
+      <p class="note-line">In Interact 2.8.8, using the same list for both sources and targets can pair an appended source with the first existing target. With a <span class="ic">viewEnter</span> entrance, this can replay the first row and leave the new row hidden.</p>
 
-      <h3 id="ex-feed">Example: a feed that animates posts appended after load</h3>
+      <h3 id="ex-feed">Independent entrances for a growing feed</h3>
+      <p class="body">For an entrance per post, give each post its own <span class="ic">&lt;interact-element&gt;</span>. The key pattern <span class="ic">post[]</span> matches distinct keys such as <span class="ic">post[1]</span> and <span class="ic">post[2]</span>. Each wrapper binds when it connects, so this example needs no <span class="ic">listContainer</span>.</p>
       <div class="code-solo">
-<pre><span class="hl-k">const</span> config = {
+<pre><span class="hl-k">import</span> { Interact, <span class="hl-k">type</span> InteractConfig } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact/web'</span>;
+
+<span class="hl-k">const</span> <span class="hl-k">config</span>: InteractConfig = {
   <span class="hl-k">interactions</span>: [
     {
-      <span class="hl-k">key</span>: <span class="hl-s">'feed'</span>,
-      <span class="hl-k">listContainer</span>: <span class="hl-s">'.feed-items'</span>,
+      <span class="hl-k">key</span>: <span class="hl-s">'post[]'</span>,
       <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>,
       <span class="hl-k">effects</span>: [
         {
-          <span class="hl-k">key</span>: <span class="hl-s">'feed'</span>,
-          <span class="hl-k">listContainer</span>: <span class="hl-s">'.feed-items'</span>,
-          <span class="hl-c">// re-arm so late arrivals animate too</span>
-          <span class="hl-k">triggerType</span>: <span class="hl-s">'repeat'</span>,
+          <span class="hl-k">duration</span>: <span class="hl-n">400</span>,
+          <span class="hl-k">fill</span>: <span class="hl-s">'backwards'</span>,
           <span class="hl-k">keyframeEffect</span>: {
             <span class="hl-k">name</span>: <span class="hl-s">'slide-in'</span>,
             <span class="hl-k">keyframes</span>: [
-              { opacity: <span class="hl-n">0</span>, transform: <span class="hl-s">'translateY(16px)'</span> },
-              { opacity: <span class="hl-n">1</span>, transform: <span class="hl-s">'translateY(0)'</span> },
+              { <span class="hl-k">opacity</span>: <span class="hl-n">0</span>, <span class="hl-k">transform</span>: <span class="hl-s">'translateY(16px)'</span> },
+              { <span class="hl-k">opacity</span>: <span class="hl-n">1</span>, <span class="hl-k">transform</span>: <span class="hl-s">'translateY(0)'</span> },
             ],
           },
         },
@@ -210,14 +205,21 @@ Interact.<span class="hl-k">create</span>(config);</pre>
   ],
 };
 
-Interact.<span class="hl-k">create</span>(config);
+Interact.create(config);
 
-<span class="hl-c">// Later — the new node animates automatically:</span>
-document.<span class="hl-k">querySelector</span>(<span class="hl-s">'.feed-items'</span>).<span class="hl-k">appendChild</span>(<span class="hl-k">makeItem</span>(<span class="hl-s">'New post'</span>));</pre>
+function appendPost(<span class="hl-k">id</span>: number, <span class="hl-k">title</span>: string) {
+  <span class="hl-k">const</span> wrapper = document.createElement(<span class="hl-s">'interact-element'</span>);
+  wrapper.dataset.interactKey = `post[${id}]`;
+  <span class="hl-k">const</span> post = document.createElement(<span class="hl-s">'article'</span>);
+  post.textContent = title;
+  wrapper.append(post);
+  document.querySelector(<span class="hl-s">'.feed-items'</span>)?.append(wrapper);
+}
+
+appendPost(<span class="hl-n">1</span>, <span class="hl-s">'First post'</span>);
+appendPost(<span class="hl-n">2</span>, <span class="hl-s">'New post'</span>);</pre>
       </div>
-      <p class="result"><b>Result:</b> The posts already in <span class="ic">.feed-items</span> slide up into place as the feed scrolls into view. A post appended afterwards plays the same entrance when it appears — the <span class="ic">appendChild</span> call is the only code you write for it.</p>
-      <p class="note-line"><b>Note:</b> Only <b>direct children</b> of the container are tracked. Wrapping items in an extra layer moves them out of view of the observer.</p>
-      <p class="note-line"><b>Tip:</b> Use <span class="ic">triggerType: 'repeat'</span> on the effect when items arrive after the initial trigger fired (infinite scroll, "load more", live feeds), so the animation is armed to run again rather than only once.</p>
+      <p class="result">Start with an empty <span class="ic">&lt;div class="feed-items"&gt;&lt;/div&gt;</span>. Each post slides into place the first time it enters the viewport. Use a unique ID for every post you append.</p>
 
       <!-- footer nav -->
       <div class="footer-nav">

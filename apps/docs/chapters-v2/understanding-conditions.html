@@ -73,12 +73,12 @@
       <span class="hl-k">key</span>: <span class="hl-s">'product-card'</span>,
       <span class="hl-k">trigger</span>: <span class="hl-s">'hover'</span>,
       <span class="hl-k">conditions</span>: [<span class="hl-s">'desktop'</span>], <span class="hl-c">// only runs on viewports ≥ 1024px</span>
-      <span class="hl-k">effects</span>: [{ effectId: <span class="hl-s">'lift'</span> }],
+      <span class="hl-k">effects</span>: [{ <span class="hl-k">effectId</span>: <span class="hl-s">'lift'</span>, <span class="hl-k">selector</span>: <span class="hl-s">'.card-body'</span> }],
     },
   ],
 };</pre>
       </div>
-      <p class="note-line"><b>Note:</b> Conditions never <i>cause</i> an interaction — a trigger does. They only decide whether a triggered interaction is permitted to run in the current environment.</p>
+      <p class="note-line"><b>Note:</b> Here the pointer stays over the product card while its <span class="ic">.card-body</span> child moves. Conditions never <i>cause</i> an interaction — a trigger does. They only decide whether a triggered interaction is permitted to run in the current environment.</p>
 
       <!-- ═══ Defining ═══ -->
       <h2 id="defining">Defining conditions</h2>
@@ -87,7 +87,7 @@
         <table>
           <thead><tr><th class="p-name">Field</th><th class="p-type">Type</th><th class="p-default">Default</th><th class="p-desc">Description</th></tr></thead>
           <tbody>
-            <tr><td class="p-name"><code class="t">type</code></td><td class="p-type" data-label="Type"><code class="t">'media'&nbsp;| 'selector'</code></td><td class="p-default" data-label="Default"><i>required</i></td><td class="p-desc">How the condition is evaluated: <span class="ic">'media'</span> against the viewport, <span class="ic">'selector'</span> against the element.</td></tr>
+            <tr><td class="p-name"><code class="t">type</code></td><td class="p-type" data-label="Type"><code class="t">'media'&nbsp;| 'selector'&nbsp;| 'container'</code></td><td class="p-default" data-label="Default"><i>required</i></td><td class="p-desc">How the condition is evaluated: <span class="ic">'media'</span> against the viewport, <span class="ic">'selector'</span> against the element. The schema accepts <span class="ic">'container'</span>, but Interact 2.8.8 does not evaluate container queries.</td></tr>
             <tr><td class="p-name"><code class="t">predicate</code></td><td class="p-type" data-label="Type"><code class="t">string</code></td><td class="p-default" data-label="Default"><i>required</i></td><td class="p-desc">The media query or CSS selector to test, matching the <span class="ic">type</span>.</td></tr>
           </tbody>
         </table>
@@ -121,7 +121,7 @@
 
       <!-- ═══ Selector conditions ═══ -->
       <h2 id="selector">Selector conditions</h2>
-      <p class="body">A selector condition scopes an interaction or effect to when the element matches a CSS selector. Use it to make interactions depend on a state class (for example, only animate while an element carries <span class="ic">.is-active</span>, or when a <span class="ic">.dark-mode</span> theme is applied).</p>
+      <p class="body">Use a selector condition on an <b>effect</b> to test its target. For example, a hover can start a glow only when the link has the class <span class="ic">.is-active</span>. Putting this condition on the interaction does not gate its ordinary effects.</p>
       <div class="code-solo">
 <pre><span class="hl-c">// inside InteractConfig</span>
 <span class="hl-k">conditions</span>: {
@@ -131,18 +131,17 @@
   {
     <span class="hl-k">key</span>: <span class="hl-s">'menu-item'</span>,
     <span class="hl-k">trigger</span>: <span class="hl-s">'hover'</span>,
-    <span class="hl-k">conditions</span>: [<span class="hl-s">'is-active'</span>], <span class="hl-c">// only when the element matches .is-active</span>
-    <span class="hl-k">effects</span>: [{ effectId: <span class="hl-s">'glow'</span> }],
+    <span class="hl-k">effects</span>: [{ effectId: <span class="hl-s">'glow'</span>, conditions: [<span class="hl-s">'is-active'</span>] }],
   },
 ],</pre>
       </div>
-      <p class="body">Each predicate is wrapped in CSS <span class="ic">:is(...)</span> and applied to the selector Interact generates for the element, so the rule takes effect only while the element matches. Because it's expressed in CSS, it updates live as the element's classes or attributes change — there is no listener to register and no config to re-create.</p>
+      <p class="body">Generated CSS wraps each predicate in <span class="ic">:is(...)</span> and responds to class changes. The runtime also tests the target with <span class="ic">Element.matches()</span>. Event handlers check when the event fires. Pointer and scroll handlers check when they attach, so changing a class alone does not attach a skipped handler.</p>
 
       <h3>The &amp; placeholder</h3>
-      <p class="body">A selector predicate may contain <span class="ic">&amp;</span>, which stands for the element's own generated selector. It behaves exactly like the nesting selector in CSS:</p>
+      <p class="body">During CSS generation, Interact substitutes the target selector for <span class="ic">&amp;</span>. The runtime passes the predicate to <span class="ic">matches()</span> without that substitution. Use a complete selector such as <span class="ic">.theme-dark *</span> when a handler must check an ancestor.</p>
       <ul class="prose-list">
-        <li><b>Without <span class="ic">&amp;</span></b> — the predicate is appended to the element's selector, forming a compound selector. The keyed element itself has to match.</li>
-        <li><b>With <span class="ic">&amp;</span></b> — every <span class="ic">&amp;</span> in the predicate is replaced by the element's selector, and the result becomes the whole selector. Use this for contextual rules, such as "only when this element sits inside a <span class="ic">.theme-dark</span> ancestor".</li>
+        <li><b>Without <span class="ic">&amp;</span></b> — the predicate is appended to the element's selector, forming a compound selector. The target itself has to match.</li>
+        <li><b>With <span class="ic">&amp;</span></b> — every <span class="ic">&amp;</span> in the predicate is replaced by the element's selector, and the result becomes the whole selector. This substitution applies only to generated CSS.</li>
       </ul>
       <p class="body">For an element keyed <span class="ic">menu-item</span>, whose base selector is <span class="ic">[data-interact-key="menu-item"]</span>:</p>
       <div class="ptable">
@@ -150,8 +149,8 @@
           <thead><tr><th class="p-name">Predicate</th><th>Resulting selector</th><th class="p-desc">Matches when</th></tr></thead>
           <tbody>
             <tr><td class="p-name"><code class="t">.is-active</code></td><td data-label="Resulting selector"><code class="t">[data-interact-key="menu-item"]:is(.is-active)</code></td><td class="p-desc" data-label="Matches when">the element itself carries <span class="ic">.is-active</span></td></tr>
-            <tr><td class="p-name"><code class="t">.theme-dark&nbsp;&amp;</code></td><td data-label="Resulting selector"><code class="t">:is(.theme-dark [data-interact-key="menu-item"])</code></td><td class="p-desc" data-label="Matches when">the element has a <span class="ic">.theme-dark</span> ancestor</td></tr>
-            <tr><td class="p-name"><code class="t">&amp;:nth-child(odd)</code></td><td data-label="Resulting selector"><code class="t">:is([data-interact-key="menu-item"]:nth-child(odd))</code></td><td class="p-desc" data-label="Matches when">the element is an odd-numbered child</td></tr>
+            <tr><td class="p-name"><code class="t">.theme-dark *</code></td><td data-label="Resulting selector"><code class="t">[data-interact-key="menu-item"]:is(.theme-dark *)</code></td><td class="p-desc" data-label="Matches when">the element has a <span class="ic">.theme-dark</span> ancestor</td></tr>
+            <tr><td class="p-name"><code class="t">:nth-child(odd)</code></td><td data-label="Resulting selector"><code class="t">[data-interact-key="menu-item"]:is(:nth-child(odd))</code></td><td class="p-desc" data-label="Matches when">the element is an odd-numbered child</td></tr>
           </tbody>
         </table>
       </div>
@@ -162,7 +161,7 @@
             <svg class="note-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.1732 12.3C1.06603 12.1144 1.06603 11.8856 1.17321 11.7L6.3268 2.77372C6.43397 2.58808 6.63205 2.47372 6.84641 2.47372H17.1536C17.3679 2.47372 17.566 2.58808 17.6732 2.77372L22.8268 11.7C22.934 11.8856 22.934 12.1144 22.8268 12.3L17.6732 21.2263C17.566 21.4119 17.3679 21.5263 17.1536 21.5263H6.84641C6.63205 21.5263 6.43397 21.4119 6.32679 21.2263L1.1732 12.3Z"/><path d="M12 8L12 12"/><path d="M12 16.01L12.01 15.9989"/></svg>
             <span class="lbl">WARNING</span>
           </div>
-          <p>A predicate with no <span class="ic">&amp;</span> is appended, not nested. <span class="ic">.theme-dark</span> on its own means "this element has class <span class="ic">theme-dark</span>", not "this element is inside <span class="ic">.theme-dark</span>". Add <span class="ic">&amp;</span> whenever you mean an ancestor or sibling relationship.</p>
+          <p>Use <span class="ic">.theme-dark</span> to match a target that has the class itself. Use <span class="ic">.theme-dark *</span> to match a target inside an ancestor with that class.</p>
         </div>
       </div>
 
@@ -175,7 +174,7 @@
         <div class="codebody">
 <pre data-lang="config"><span class="hl-k">const</span> config: <span class="hl-t">InteractConfig</span> = {
   <span class="hl-k">conditions</span>: {
-    <span class="hl-s">'dark-theme'</span>: { type: <span class="hl-s">'selector'</span>, predicate: <span class="hl-s">'.theme-dark &amp;'</span> },
+    <span class="hl-s">'dark-theme'</span>: { type: <span class="hl-s">'selector'</span>, predicate: <span class="hl-s">'.theme-dark *'</span> },
   },
   <span class="hl-k">effects</span>: {
     <span class="hl-k">glow</span>: {
@@ -195,8 +194,7 @@
     {
       <span class="hl-k">key</span>: <span class="hl-s">'menu-item'</span>,
       <span class="hl-k">trigger</span>: <span class="hl-s">'hover'</span>,
-      <span class="hl-k">conditions</span>: [<span class="hl-s">'dark-theme'</span>],
-      <span class="hl-k">effects</span>: [{ effectId: <span class="hl-s">'glow'</span> }],
+      <span class="hl-k">effects</span>: [{ effectId: <span class="hl-s">'glow'</span>, conditions: [<span class="hl-s">'dark-theme'</span>] }],
     },
   ],
 };</pre>
@@ -205,11 +203,11 @@
 &lt;/<span class="hl-t">nav</span>&gt;</pre>
         </div>
       </div>
-      <p class="result"><b>Result:</b> Hovering the link makes it glow, but only while it sits inside a <span class="ic">.theme-dark</span> ancestor. A theme switcher that adds or removes <span class="ic">theme-dark</span> on the <span class="ic">&lt;nav&gt;</span> turns the glow on and off immediately — no config change, and nothing to re-create.</p>
+      <p class="result">With the vanilla entry point, bind the link using <span class="ic">add(link, 'menu-item')</span>. Hovering or focusing it starts the glow only when the link has a <span class="ic">.theme-dark</span> ancestor.</p>
 
       <!-- ═══ Where they apply ═══ -->
       <h2 id="where">Where conditions can be applied</h2>
-      <p class="body">Reference conditions by ID from a <span class="ic">conditions: string[]</span> array at three levels. <b>All listed conditions must pass</b> (they combine with AND).</p>
+      <p class="body">Media conditions can gate any of the three levels below. Reference them by id in a <span class="ic">conditions: string[]</span> array. All listed media conditions must match. For selector conditions, use the effect placement shown above.</p>
       <div class="ptable">
         <table>
           <thead><tr><th class="p-name">Level</th><th class="p-desc">Effect when it fails</th></tr></thead>
@@ -228,9 +226,21 @@
   <span class="hl-c">// interaction-level: gates everything below</span>
   <span class="hl-k">conditions</span>: [<span class="hl-s">'desktop'</span>],
   <span class="hl-k">effects</span>: [
-    { effectId: <span class="hl-s">'reveal'</span> },
+    {
+      <span class="hl-k">duration</span>: <span class="hl-n">400</span>,
+      <span class="hl-k">fill</span>: <span class="hl-s">'backwards'</span>,
+      <span class="hl-k">keyframeEffect</span>: { <span class="hl-k">name</span>: <span class="hl-s">'reveal'</span>, <span class="hl-k">keyframes</span>: [{ <span class="hl-k">opacity</span>: <span class="hl-n">0</span> }, { <span class="hl-k">opacity</span>: <span class="hl-n">1</span> }] },
+    },
     <span class="hl-c">// effect-level: gates only this effect</span>
-    { effectId: <span class="hl-s">'extra'</span>, conditions: [<span class="hl-s">'prefers-motion'</span>] },
+    {
+      <span class="hl-k">conditions</span>: [<span class="hl-s">'prefers-motion'</span>],
+      <span class="hl-k">duration</span>: <span class="hl-n">400</span>,
+      <span class="hl-k">fill</span>: <span class="hl-s">'backwards'</span>,
+      <span class="hl-k">keyframeEffect</span>: {
+        <span class="hl-k">name</span>: <span class="hl-s">'extra'</span>,
+        <span class="hl-k">keyframes</span>: [{ <span class="hl-k">transform</span>: <span class="hl-s">'translateY(8px)'</span> }, { <span class="hl-k">transform</span>: <span class="hl-s">'translateY(0)'</span> }],
+      },
+    },
   ],
 },</pre>
       </div>

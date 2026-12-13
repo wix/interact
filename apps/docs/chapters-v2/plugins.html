@@ -90,7 +90,7 @@ Interact.<span class="hl-k">use</span>(<span class="hl-s">'myPlugin'</span>, (va
 
       <!-- ═══ The $<name> field ═══ -->
       <h2 id="field">The $&lt;name&gt; field</h2>
-      <p class="body">Plugin configuration lives in fields whose names start with <span class="ic">$</span>. The rest of the field name is the registered plugin name, so <span class="ic">$splitText</span> routes to the plugin registered as <span class="ic">splitText</span>. Because <span class="ic">$</span> is a valid identifier start in JavaScript, TypeScript, and JSON, the key needs no quotes.</p>
+      <p class="body">Plugin configuration lives in fields whose names start with <span class="ic">$</span>. The rest of the field name is the registered plugin name, so <span class="ic">$splitText</span> routes to the plugin registered as <span class="ic">splitText</span>. JavaScript and TypeScript allow the unquoted key <span class="ic">$splitText</span>. JSON requires double quotes around every key, including <span class="ic">"$splitText"</span>.</p>
       <p class="body">The value is opaque. Interact passes it through untouched, so it can be any shape the plugin understands.</p>
       <p class="body">A <span class="ic">$</span> field is valid on an <b>interaction</b> and on an <b>effect</b>, and its placement decides which element the plugin acts on:</p>
       <div class="ptable">
@@ -108,7 +108,11 @@ Interact.<span class="hl-k">use</span>(<span class="hl-s">'myPlugin'</span>, (va
   <span class="hl-k">key</span>: <span class="hl-s">'hero'</span>,
   <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>,
   <span class="hl-k">$myPlugin</span>: { any: <span class="hl-s">'value'</span> },
-  <span class="hl-k">effects</span>: [{ effectId: <span class="hl-s">'fade-in'</span> }],
+  <span class="hl-k">effects</span>: [{
+    <span class="hl-k">duration</span>: <span class="hl-n">400</span>,
+    <span class="hl-k">fill</span>: <span class="hl-s">'backwards'</span>,
+    <span class="hl-k">keyframeEffect</span>: { <span class="hl-k">name</span>: <span class="hl-s">'fade-in'</span>, <span class="hl-k">keyframes</span>: [{ <span class="hl-k">opacity</span>: <span class="hl-n">0</span> }, { <span class="hl-k">opacity</span>: <span class="hl-n">1</span> }] },
+  }],
 }</pre>
       </div>
 

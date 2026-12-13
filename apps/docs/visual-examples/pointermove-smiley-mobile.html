@@ -238,8 +238,8 @@
   <!-- @wix/interact — one pointerMove interaction sweeps the whole rig ------------------------->
   <script type="module">
     import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
-    import * as presets from 'https://esm.sh/@wix/motion-presets@1.1.0';
-    Interact.registerEffects(presets);   // required before a pointerMove customEffect can run
+    import { CustomMouse } from 'https://esm.sh/@wix/motion-presets@1.1.0';
+    Interact.registerEffects({ CustomMouse: { web: CustomMouse } });   // required before a pointerMove customEffect can run
 
     const board   = document.querySelector('.sm-board');   // the 493 square: interaction source + drag surface
     const svg     = document.querySelector('.sm-mobile');
