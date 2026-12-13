@@ -49,7 +49,7 @@ Where a chapter needs a demo, it embeds one:
 
 ```html
 <div class="tg-preview" style="aspect-ratio: 1/1">
-  <iframe src="../visual-examples/hover-modes.html?v=55"
+  <iframe src="../visual-examples/hover-modes.html?v=56"
           data-vx-name="HOVER"
           title="The four hover trigger types — alternate, repeat, once and state — on one object">
   </iframe>
@@ -76,7 +76,7 @@ copy the height into a page — it lives in `--doc-hero-h` in `docs-chapter.css`
 Every link to a shared file, and every example iframe, carries a version query:
 
 ```html
-<link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=55" />
+<link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=56" />
 ```
 
 It exists to defeat the browser cache. The files are served without cache headers, so a browser that
@@ -87,7 +87,7 @@ Bumping it is a find-and-replace, from this folder:
 
 ```bash
 grep -o '?v=[0-9]*' chapters-v2/introduction.html | head -1   # the current number
-grep -rl '?v=55' chapters-v2 design-system visual-examples | xargs sed -i '' 's/?v=55/?v=56/g'
+git grep -lzF '?v=56' -- chapters-v2 design-system visual-examples | xargs -0 sed -i '' 's/?v=56/?v=57/g'
 ```
 
 ## What it fetches at runtime

@@ -6,16 +6,16 @@
   <!-- version routing: chapters-v2/ is the current documentation. This must be the first
        script on the page — it redirects a stale chapters/ page to its v2 twin and points
        the sidebar at the current version of every chapter. -->
-  <script src="../design-system/docs/docs-v2-canonical.js?v=55"></script>
+  <script src="../design-system/docs/docs-v2-canonical.js?v=56"></script>
   <title>Installation and entry points — @wix/interact docs</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
   <!-- shared design system: tokens → nav → chapter styles → v2 additions (order matters) -->
-  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=55" />
-  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=55" />
-  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=55" />
-  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=55" />
+  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=56" />
+  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=56" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=56" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=56" />
 </head>
 <body>
 
@@ -161,15 +161,15 @@ Interact.<span class="hl-k">registerEffects</span>({ FadeIn });</pre>
   </div><!-- /.doc-shell -->
 
   <!-- shared chapter behavior: code tabs + sub-nav sliding indicators -->
-  <script src="../design-system/docs/docs-chapter.js?v=55"></script>
+  <script src="../design-system/docs/docs-chapter.js?v=56"></script>
 
   <!-- left navigation menu. Hrefs are pointed at the current version of each chapter by
        docs-v2-canonical.js, loaded in <head>. -->
   <!-- deterministic touch scrolling for nested scrollers (the nav card, and every
        example iframe). Must load BEFORE docs-nav-v2.js and docs-example-controls.js,
        which are its two consumers. -->
-  <script src="../design-system/docs/docs-touch-scroll.js?v=55"></script>
-  <script src="../design-system/docs/docs-nav-v2.js?v=55"></script>
+  <script src="../design-system/docs/docs-touch-scroll.js?v=56"></script>
+  <script src="../design-system/docs/docs-nav-v2.js?v=56"></script>
   <script>
     mountDocsNavV2(document.getElementById('docsNav'), {
       activeSection: 'getting-started',
@@ -179,6 +179,6 @@ Interact.<span class="hl-k">registerEffects</span>({ FadeIn });</pre>
 
   <!-- host chrome for visual-examples/ iframes (Full screen · Code · Replay).
        Harmless on a page with no example yet — it early-returns. -->
-  <script src="../design-system/docs/docs-example-controls.js?v=55"></script>
+  <script src="../design-system/docs/docs-example-controls.js?v=56"></script>
 </body>
 </html>

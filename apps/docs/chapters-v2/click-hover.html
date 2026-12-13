@@ -6,16 +6,16 @@
   <!-- version routing: chapters-v2/ is the current documentation. This must be the first
        script on the page — it redirects a stale chapters/ page to its v2 twin and points
        the sidebar at the current version of every chapter. -->
-  <script src="../design-system/docs/docs-v2-canonical.js?v=55"></script>
+  <script src="../design-system/docs/docs-v2-canonical.js?v=56"></script>
   <title>Click and hover — @wix/interact docs</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
   <!-- shared design system: tokens → nav → chapter styles → v2 additions (order matters) -->
-  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=55" />
-  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=55" />
-  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=55" />
-  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=55" />
+  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=56" />
+  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=56" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=56" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=56" />
   <style>
     /* All three of this chapter's demos are visual-examples/ squares, and .tg-preview defaults to
        the 8:5 header ratio, so each needs the 1:1 override. Ported from chapters/click-hover.html. */
@@ -71,7 +71,7 @@
           <div class="tg-preview" id="chPreview">
             <!-- Full screen · Code · Replay are injected as host chrome by
                  docs-example-controls.js, so no controls are hand-authored here. -->
-            <iframe class="tg-frame" src="../visual-examples/hover-modes.html?v=55" data-vx-name="HOVER"
+            <iframe class="tg-frame" src="../visual-examples/hover-modes.html?v=56" data-vx-name="HOVER"
                     title="The four hover trigger types — alternate, repeat, once and state — on one object"
                     loading="eager"></iframe>
           </div>
@@ -206,7 +206,7 @@
       <p class="body">One hover, eleven effects. The keyed element is <span class="ic">.hl-hit</span> — a box the exact size of the <em>finished</em> card, which never itself animates — and every effect reaches a descendant through <span class="ic">selector</span>, so nothing the pointer is standing on can move out from under it. The card grows up out of a bottom edge that never moves, four layers open from the edge nearest each of them, the toggle travels and turns, and each numeral fades in as its shape settles. All of it is <span class="ic">alternate</span>, the hover default, so leaving unwinds the whole build in reverse from wherever it had got to.</p>
       <div class="example-block">
         <div class="example-media">
-          <div class="tg-preview" id="hoverLayersPreview"><iframe class="tg-frame" src="../visual-examples/hover-layers.html?v=55" data-vx-name="HOVER · LAYERS" title="A card that builds itself in layers while hovered" loading="lazy"></iframe></div>
+          <div class="tg-preview" id="hoverLayersPreview"><iframe class="tg-frame" src="../visual-examples/hover-layers.html?v=56" data-vx-name="HOVER · LAYERS" title="A card that builds itself in layers while hovered" loading="lazy"></iframe></div>
         </div>
         <div class="example-code">
       <div class="codeblock">
@@ -376,7 +376,7 @@
       <div class="sticky-section">
         <div class="sticky-demo">
           <div class="tg-preview" id="clickHexPreview">
-            <iframe class="tg-frame" src="../visual-examples/click%20example/click-hexagon.html?v=55" data-vx-name="CLICK"
+            <iframe class="tg-frame" src="../visual-examples/click%20example/click-hexagon.html?v=56" data-vx-name="CLICK"
                     title="Three nested hexagons; click to play a quarter turn, with one mode per triggerType"
                     loading="lazy"></iframe>
           </div>
@@ -543,19 +543,19 @@
   </div><!-- /.doc-shell -->
 
   <!-- shared chapter behavior: code tabs + sub-nav sliding indicators -->
-  <script src="../design-system/docs/docs-chapter.js?v=55"></script>
+  <script src="../design-system/docs/docs-chapter.js?v=56"></script>
 
   <!-- host chrome for visual-examples/ previews: injects Full screen · Code · Replay over each iframe.
        It lazy-loads its own CodeMirror for the Code panel, so nothing is linked in the head. -->
-  <script src="../design-system/docs/docs-example-controls.js?v=55"></script>
+  <script src="../design-system/docs/docs-example-controls.js?v=56"></script>
 
   <!-- left navigation menu. Hrefs are pointed at the current version of each chapter by
        docs-v2-canonical.js, loaded in <head>. -->
   <!-- deterministic touch scrolling for nested scrollers (the nav card, and every
        example iframe). Must load BEFORE docs-nav-v2.js and docs-example-controls.js,
        which are its two consumers. -->
-  <script src="../design-system/docs/docs-touch-scroll.js?v=55"></script>
-  <script src="../design-system/docs/docs-nav-v2.js?v=55"></script>
+  <script src="../design-system/docs/docs-touch-scroll.js?v=56"></script>
+  <script src="../design-system/docs/docs-nav-v2.js?v=56"></script>
   <script>
     mountDocsNavV2(document.getElementById('docsNav'), {
       activeSection: 'triggers',
@@ -572,7 +572,7 @@
        NOTHING about the motion or the responsive behaviour is chapter-specific. The single
        editorial choice is #chRelease — the block the square releases top-aligned to, i.e. where
        the prose takes over from the demo. -->
-  <script src="../design-system/docs/docs-chapter-header.js?v=55"></script>
+  <script src="../design-system/docs/docs-chapter-header.js?v=56"></script>
   <script>
     mountChapterHeader({
       preview: 'chPreview', home: 'chHome', section: 'chSection',

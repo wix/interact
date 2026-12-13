@@ -6,17 +6,17 @@
   <!-- version routing: chapters-v2/ is the current documentation. This must be the first
        script on the page — it redirects a stale chapters/ page to its v2 twin and points
        the sidebar at the current version of every chapter. -->
-  <script src="../design-system/docs/docs-v2-canonical.js?v=55"></script>
+  <script src="../design-system/docs/docs-v2-canonical.js?v=56"></script>
   <title>What is a trigger? — @wix/interact docs</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <!-- Geist 400/700 is the visual-examples face; the injected control cluster's labels need it -->
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
   <!-- shared design system: tokens → nav → chapter styles → v2 additions (order matters) -->
-  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=55" />
-  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=55" />
-  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=55" />
-  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=55" />
+  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=56" />
+  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=56" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=56" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=56" />
   <!-- ═══ CHAPTER HEADER — variation B: static wide banner, NO JavaScript ═══════════════════
        The designer, 13 Aug 2026: "remember this example is a wide header with no shrinking and sticky
        animations." This chapter deliberately does not use the shrink + sticky rig the other five
@@ -61,7 +61,7 @@
          `loading="eager"`: it is above the fold and its viewEnter block starts on load. -->
     <div class="ch-banner">
       <div class="tg-preview" id="tgPreview">
-        <iframe id="tgFrame" class="tg-frame" src="../visual-examples/combo%20what%20is%20trigger.html?v=55" data-vx-name="TRIGGERS"
+        <iframe id="tgFrame" class="tg-frame" src="../visual-examples/combo%20what%20is%20trigger.html?v=56" data-vx-name="TRIGGERS"
                 title="One board showing all five triggers at once: a bead following the pointer, a hexagon that opens on click, a creature crawling in on view enter, a deck of cards fanning on hover, and nine circles driven by scroll"
                 loading="eager"></iframe>
       </div>
@@ -134,15 +134,15 @@
   </div><!-- /.doc-shell -->
 
   <!-- shared chapter behavior: code tabs + sub-nav sliding indicators -->
-  <script src="../design-system/docs/docs-chapter.js?v=55"></script>
+  <script src="../design-system/docs/docs-chapter.js?v=56"></script>
 
   <!-- left navigation menu. Hrefs are pointed at the current version of each chapter by
        docs-v2-canonical.js, loaded in <head>. -->
   <!-- deterministic touch scrolling for nested scrollers (the nav card, and every
        example iframe). Must load BEFORE docs-nav-v2.js and docs-example-controls.js,
        which are its two consumers. -->
-  <script src="../design-system/docs/docs-touch-scroll.js?v=55"></script>
-  <script src="../design-system/docs/docs-nav-v2.js?v=55"></script>
+  <script src="../design-system/docs/docs-touch-scroll.js?v=56"></script>
+  <script src="../design-system/docs/docs-nav-v2.js?v=56"></script>
   <script>
     mountDocsNavV2(document.getElementById('docsNav'), {
       activeSection: 'triggers',
@@ -156,7 +156,7 @@
 
        The Code panel FETCHES the example's source, so this page has to be served over http:// —
        file:// blocks it. -->
-  <script src="../design-system/docs/docs-example-controls.js?v=55"></script>
+  <script src="../design-system/docs/docs-example-controls.js?v=56"></script>
 
 </body>
 </html>
