@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&display=swap" rel="stylesheet" />
   <!-- shared design system for visual-examples/ — units, dot field, type plates, colour -->
-  <link rel="stylesheet" href="visual-example.css?v=54" />
+  <link rel="stylesheet" href="visual-example.css?v=55" />
   <style>
     /* ---------------------------------------------------------------------
        Designed in Figma (Interact-LP, frame "Frame 657" = node 1973-39332), which stacks
@@ -355,7 +355,7 @@
   <p class="vx-hint">Scroll to see behaviour</p>
 
   <script type="module">
-    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.5.2/web';
+    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
 
     const BEAT = 600;                                    // the set's unit of time
     const SNAP = 'cubic-bezier(0.34, 1.56, 0.64, 1)';    // everything that travels
@@ -446,6 +446,8 @@
 
     const genStyle = document.head.appendChild(document.createElement('style'));
     const hosts = [...document.querySelectorAll('interact-element')];
+    /* each host's children as authored, before the library writes to them — Replay mounts copies */
+    const pristine = hosts.map((el) => [...el.children].map((c) => c.cloneNode(true)));
 
     function mount() {
       genStyle.textContent = generate(config, /* useFirstChild: web / interact-element */ true);
@@ -483,41 +485,29 @@
     paintChrome();
 
     /* Replay — the host chrome posts this. A spent `once` has to become unspent, so the
-       example is rebuilt from scratch rather than rewound. Unmount before destroy(), or
-       <interact-element>'s disconnectedCallback cannot find its instance; and destroy()
-       rather than remove(), which leaves the registry populated.
+       example is rebuilt from scratch rather than rewound: destroy(), give every host fresh
+       children, mount again. destroy() rather than remove(), which leaves the registry
+       populated.
 
        THE ORDER OF THESE STEPS IS THE WHOLE THING, and three of them are easy to get wrong:
 
-       - Cancel FIRST, while the triangles are still attached. `document.getAnimations()`
-         only reports animations whose target is in the document, so cancelling after the
-         detach silently cancels nothing and the spent animations survive the rebuild.
-       - Re-append BEFORE mount(). `Interact.create` resolves every `selector` against the
-         live DOM, so mounting while the children are detached finds nothing — it logs
-         "No elements found for selector …" for all thirty and section 1, which is already
-         in view, never fires: its three triangles stay at scale(0) and only the resting one
-         paints. Sections 2–4 escaped it because their trigger fires when the reader scrolls
-         to them, long after the children are back.
+       - destroy() FIRST, while the children are still attached. The library finds what it
+         bound by querying the live DOM, so a teardown around detached children unbinds
+         nothing, and every Replay stacks one more set of animations on sections 2–4.
+       - FRESH COPIES, not the same nodes put back. On @wix/interact 2.8.8 a section whose
+         `once` effects have played is not observed afresh when the same node is bound
+         again, so section 1, which is already in view, never fires: its three triangles
+         stay at scale(0) and only the resting one paints. A copy has never been observed,
+         and it carries nothing the last run wrote. The <interact-element> hosts stay where
+         they are — create() connects every host it finds in the document.
        - `behavior: 'instant'`, not `'auto'`. `auto` defers to CSS, and .canvas sets
          `scroll-behavior: smooth`, so the canvas was still travelling when mount() ran and
          whether section 1 was in view when Interact.create measured came down to timing.
-         `instant` puts scrollTop at 0 first.
-
-       Do NOT try to replace the <interact-element> hosts with fresh clones — the obvious
-       defence against stale library state, and it cannot be done quietly. Inserted after
-       destroy(), the clone's connectedCallback finds no instance and warns; inserted before,
-       it connects to the dying instance and its controller keeps `connected: true`, which
-       the next create() silently skips. mount() handles that flag directly instead. */
+         `instant` puts scrollTop at 0 first. */
     window.addEventListener('message', (e) => {
       if ((e.data || {}).type !== 'replay') return;
-      document.getAnimations().forEach((a) => a.cancel());
-      const kids = hosts.map((el) => {
-        const c = [...el.children];
-        el.replaceChildren();
-        return c;
-      });
       Interact.destroy();
-      hosts.forEach((el, i) => el.append(...kids[i]));
+      hosts.forEach((el, i) => el.replaceChildren(...pristine[i].map((c) => c.cloneNode(true))));
       canvas.scrollTo({ top: 0, behavior: 'instant' });
       mount();
       paintChrome();

@@ -6,16 +6,16 @@
   <!-- version routing: chapters-v2/ is the current documentation. This must be the first
        script on the page — it redirects a stale chapters/ page to its v2 twin and points
        the sidebar at the current version of every chapter. -->
-  <script src="../design-system/docs/docs-v2-canonical.js?v=54"></script>
+  <script src="../design-system/docs/docs-v2-canonical.js?v=55"></script>
   <title>What are effects? — @wix/interact docs</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
   <!-- shared design system: tokens → nav → chapter styles → v2 additions (order matters) -->
-  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=54" />
-  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=54" />
-  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=54" />
-  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=55" />
+  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=55" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=55" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=55" />
 </head>
 <body>
 
@@ -102,11 +102,13 @@
   <span class="hl-k">effectId</span>?: <span class="hl-t">string</span>;
   <span class="hl-c">// ids from the conditions map; all must pass or the effect is skipped</span>
   <span class="hl-k">conditions</span>?: <span class="hl-t">string</span>[];
+  <span class="hl-c">// what the effect does for users who prefer reduced motion; default 'collapse'</span>
+  <span class="hl-k">reducedMotionPolicy</span>?: <span class="hl-s">'collapse'</span> | <span class="hl-s">'ignore'</span> | <span class="hl-s">'cancel'</span> | <span class="hl-t">string</span>;
   <span class="hl-c">// CSS selector to refine the target to a child element</span>
   <span class="hl-k">selector</span>?: <span class="hl-t">string</span>;
   <span class="hl-c">// CSS selector for a list container (stagger across its children)</span>
   <span class="hl-k">listContainer</span>?: <span class="hl-t">string</span>;
-  <span class="hl-c">// filter which children of listContainer are targeted</span>
+  <span class="hl-c">// narrow the CSS written for the list to matching children</span>
   <span class="hl-k">listItemSelector</span>?: <span class="hl-t">string</span>;
   <span class="hl-c">// animation effects only</span>
   <span class="hl-k">composite</span>?: <span class="hl-s">'replace'</span> | <span class="hl-s">'add'</span> | <span class="hl-s">'accumulate'</span>;
@@ -222,8 +224,6 @@
   <span class="hl-k">centeredToTarget</span>?: <span class="hl-t">boolean</span>;
   <span class="hl-c">// ms, smoothing on progress jumps (pointerMove inertia)</span>
   <span class="hl-k">transitionDuration</span>?: <span class="hl-t">number</span>;
-  <span class="hl-c">// ms, delay on that smoothing (pointerMove)</span>
-  <span class="hl-k">transitionDelay</span>?: <span class="hl-t">number</span>;
   <span class="hl-k">transitionEasing</span>?: <span class="hl-s">'linear'</span> | <span class="hl-s">'hardBackOut'</span> | <span class="hl-s">'easeOut'</span> | <span class="hl-s">'elastic'</span> | <span class="hl-s">'bounce'</span>;
   <span class="hl-c">// + exactly one payload</span>
 }</pre>
@@ -414,7 +414,7 @@
   <span class="hl-k">effects</span>: [
     {
       <span class="hl-k">key</span>: <span class="hl-s">'mobile-menu'</span>, <span class="hl-c">// TARGET</span>
-      <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'SlideIn'</span>, direction: <span class="hl-s">'bottom'</span> }, <span class="hl-c">// top | right | bottom | left</span>
+      <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'SlideIn'</span>, from: <span class="hl-s">'bottom'</span> }, <span class="hl-c">// top | right | bottom | left</span>
       <span class="hl-k">triggerType</span>: <span class="hl-s">'alternate'</span>,
       <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
       <span class="hl-k">duration</span>: <span class="hl-n">300</span>,
@@ -524,7 +524,7 @@
       <span class="hl-k">effects</span>: [
         {
           <span class="hl-k">key</span>: <span class="hl-s">'tagline'</span>, <span class="hl-c">// TARGET</span>
-          <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'SlideIn'</span>, direction: <span class="hl-s">'top'</span> },
+          <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'SlideIn'</span>, from: <span class="hl-s">'top'</span> },
           <span class="hl-k">duration</span>: <span class="hl-n">400</span>,
           <span class="hl-k">fill</span>: <span class="hl-s">'backwards'</span>,
         },
@@ -584,12 +584,11 @@
 
       <!-- ═══ Reduced motion ═══ -->
       <h2 id="reduced">Reduced motion</h2>
-      <p class="body">Provide a gentler alternative for users who prefer reduced motion: gate the full animation behind <span class="ic">(prefers-reduced-motion: no-preference)</span> and offer a calmer fallback for <span class="ic">reduce</span>. <a href="understanding-conditions.html">Conditions</a> on an effect skip just that effect when they don't pass.</p>
+      <p class="body">For users who prefer reduced motion, every effect collapses by default: it plays with a duration of 0, so the element jumps to its end state. Looping effects and scroll- or pointer-driven effects have no end state, so they are dropped. Set <span class="ic">reducedMotionPolicy</span> on an effect to choose something else — <span class="ic">'ignore'</span> to play it as authored, <span class="ic">'cancel'</span> to drop it, or the id of an entry in the <span class="ic">effects</span> map to swap in a calmer animation:</p>
       <div class="code-solo">
 <pre><span class="hl-k">const</span> config: <span class="hl-t">InteractConfig</span> = {
-  <span class="hl-k">conditions</span>: {
-    <span class="hl-s">'motion-ok'</span>: { type: <span class="hl-s">'media'</span>, predicate: <span class="hl-s">'(prefers-reduced-motion: no-preference)'</span> },
-    <span class="hl-s">'reduced-motion'</span>: { type: <span class="hl-s">'media'</span>, predicate: <span class="hl-s">'(prefers-reduced-motion: reduce)'</span> },
+  <span class="hl-k">effects</span>: {
+    <span class="hl-s">'soft-fade'</span>: { namedEffect: { type: <span class="hl-s">'FadeIn'</span> }, duration: <span class="hl-n">400</span>, fill: <span class="hl-s">'backwards'</span> },
   },
   <span class="hl-k">interactions</span>: [
     {
@@ -597,27 +596,21 @@
       <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>,
       <span class="hl-k">effects</span>: [
         {
-          <span class="hl-c">// full motion — only when the user has NOT requested reduced motion</span>
-          <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'SlideIn'</span>, direction: <span class="hl-s">'bottom'</span> },
+          <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'SlideIn'</span>, from: <span class="hl-s">'bottom'</span> },
           <span class="hl-k">duration</span>: <span class="hl-n">600</span>,
           <span class="hl-k">fill</span>: <span class="hl-s">'backwards'</span>,
-          <span class="hl-k">conditions</span>: [<span class="hl-s">'motion-ok'</span>],
-        },
-        {
-          <span class="hl-c">// gentle fallback — only when the user prefers reduced motion</span>
-          <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'FadeIn'</span> },
-          <span class="hl-k">duration</span>: <span class="hl-n">400</span>,
-          <span class="hl-k">fill</span>: <span class="hl-s">'backwards'</span>,
-          <span class="hl-k">conditions</span>: [<span class="hl-s">'reduced-motion'</span>],
+          <span class="hl-c">// users who prefer reduced motion get the fade instead</span>
+          <span class="hl-k">reducedMotionPolicy</span>: <span class="hl-s">'soft-fade'</span>,
         },
       ],
     },
   ],
 };</pre>
       </div>
-      <p class="body">You can also force this globally:</p>
+      <p class="body">The same field on a sequence or an interaction is the default for everything inside it, and <span class="ic">Interact.setup({ reducedMotionPolicy })</span> sets it for every instance. <a href="understanding-conditions.html#reduced">Reduced motion</a> in Understanding conditions has the full rules.</p>
+      <p class="body">To apply the reduced-motion outcome regardless of the OS setting:</p>
       <div class="code-solo">
-<pre><span class="hl-t">Interact</span>.forceReducedMotion = <span class="hl-k">matchMedia</span>(<span class="hl-s">'(prefers-reduced-motion: reduce)'</span>).matches;</pre>
+<pre><span class="hl-t">Interact</span>.<span class="hl-k">setup</span>({ <span class="hl-k">forceReducedMotion</span>: <span class="hl-k">true</span> });</pre>
       </div>
 
       <!-- ═══ Timing and easing reference ═══ -->
@@ -689,15 +682,15 @@
   </div><!-- /.doc-shell -->
 
   <!-- shared chapter behavior: code tabs + sub-nav sliding indicators -->
-  <script src="../design-system/docs/docs-chapter.js?v=54"></script>
+  <script src="../design-system/docs/docs-chapter.js?v=55"></script>
 
   <!-- left navigation menu. Hrefs are pointed at the current version of each chapter by
        docs-v2-canonical.js, loaded in <head>. -->
   <!-- deterministic touch scrolling for nested scrollers (the nav card, and every
        example iframe). Must load BEFORE docs-nav-v2.js and docs-example-controls.js,
        which are its two consumers. -->
-  <script src="../design-system/docs/docs-touch-scroll.js?v=54"></script>
-  <script src="../design-system/docs/docs-nav-v2.js?v=54"></script>
+  <script src="../design-system/docs/docs-touch-scroll.js?v=55"></script>
+  <script src="../design-system/docs/docs-nav-v2.js?v=55"></script>
   <script>
     mountDocsNavV2(document.getElementById('docsNav'), {
       activeSection: 'effects',
@@ -707,6 +700,6 @@
 
   <!-- host chrome for visual-examples/ iframes (Full screen · Code · Replay).
        Harmless on a page with no example yet — it early-returns. -->
-  <script src="../design-system/docs/docs-example-controls.js?v=54"></script>
+  <script src="../design-system/docs/docs-example-controls.js?v=55"></script>
 </body>
 </html>

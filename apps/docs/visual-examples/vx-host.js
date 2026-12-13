@@ -38,7 +38,7 @@
   function hostWidth() {
     try {
       return window.parent !== window ? window.parent.innerWidth : window.innerWidth;
-    } catch (e) {
+    } catch {
       return null;          // cross-origin — see the file:// note in apply()
     }
   }
@@ -91,5 +91,5 @@
     if (window.parent !== window) {
       window.parent.addEventListener('resize', apply, { passive: true });
     }
-  } catch (e) { /* cross-origin — our own resize is enough */ }
+  } catch { /* cross-origin — our own resize is enough */ }
 })();

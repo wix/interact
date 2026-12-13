@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="visual-example.css?v=54" />
+  <link rel="stylesheet" href="visual-example.css?v=55" />
   <style>
     /* ══ COMBO BOARD — "what is trigger combo" ═══════════════════════════════════════════════════
        Figma Interact-LP, frame 2088:126251 ("what is trigger combo"), 1837 x 995.
@@ -996,8 +996,8 @@
     .sc-rail { position: relative; height: calc(2 * var(--sc-vh) + var(--sc-span-run)); }
     /* The ViewTimeline subject, inset from both ends of the rail by exactly one scrollport. That
        inset is what makes the default `cover 0% -> 100%` line up precisely with scrollTop 0 -> max
-       — @wix/interact 2.5.2 ignores `rangeStart: { name: 'contain' }`, so this is the way to get
-       "how far through the content am I" without bespoke range maths. */
+       — @wix/interact 2.8.8 does not apply `rangeStart` / `rangeEnd` to a `customEffect`, so this
+       is the way to get "how far through the content am I" without bespoke range maths. */
     .sc-span { position: absolute; left: 0; right: 0; top: var(--sc-vh); bottom: var(--sc-vh); }
 
     /* ── Frame 519, the Full screen / Code / Replay bar: NOT DRAWN ──────────────────────────
@@ -1155,7 +1155,7 @@
        the header is loading and i can see th desktop version of this example for a second."
        Here it runs before the first element of <body> is parsed, so the first paint is already the
        right layout. It touches only document.documentElement, which exists this early. -->
-  <script src="vx-host.js?v=54"></script>
+  <script src="vx-host.js?v=55"></script>
 </head>
 <body>
 
@@ -1332,8 +1332,8 @@
        any of the three changed in the merge — same keys, same triggers, same selectors, same
        effect ids, same durations and curves. -->
   <script type="module">
-    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.5.2/web';
-    import * as presets from 'https://esm.sh/@wix/motion-presets';
+    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
+    import * as presets from 'https://esm.sh/@wix/motion-presets@1.1.0';
 
     Interact.registerEffects(presets);   // required before a pointerMove customEffect can run
     Interact.allowA11yTriggers = true;   // required for `interest` (pointer + keyboard focus)

@@ -6,16 +6,16 @@
   <!-- version routing: chapters-v2/ is the current documentation. This must be the first
        script on the page — it redirects a stale chapters/ page to its v2 twin and points
        the sidebar at the current version of every chapter. -->
-  <script src="../design-system/docs/docs-v2-canonical.js?v=54"></script>
+  <script src="../design-system/docs/docs-v2-canonical.js?v=55"></script>
   <title>Effects array and cascading logic — @wix/interact docs</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
   <!-- shared design system: tokens → nav → chapter styles → v2 additions (order matters) -->
-  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=54" />
-  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=54" />
-  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=54" />
-  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=55" />
+  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=55" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=55" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=55" />
 </head>
 <body>
 
@@ -165,17 +165,19 @@
           <span class="hl-k">conditions</span>: [<span class="hl-s">'desktop'</span>],
         },
         <span class="hl-c">// Accessibility override — wins wherever the user asked for reduced motion.</span>
+        <span class="hl-c">// 'ignore' lets it play its own short fade; without it the effect would collapse.</span>
         {
           <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'FadeIn'</span> },
           <span class="hl-k">duration</span>: <span class="hl-n">200</span>,
           <span class="hl-k">conditions</span>: [<span class="hl-s">'reduced-motion'</span>],
+          <span class="hl-k">reducedMotionPolicy</span>: <span class="hl-s">'ignore'</span>,
         },
       ],
     },
   ],
 };</pre>
       </div>
-      <p class="result"><b>Result:</b> All three effects target the same panel, but only the ones whose conditions match are applied — and their order defines the cascade. Because a later applicable effect overrides an earlier one, place broad defaults first and the higher-priority overrides last. For everything you can express with conditions, see <a href="understanding-conditions.html">understanding conditions</a>.</p>
+      <p class="result"><b>Result:</b> All three effects target the same panel, but only the ones whose conditions match are applied — and their order defines the cascade. Because a later applicable effect overrides an earlier one, place broad defaults first and the higher-priority overrides last. For everything you can express with conditions, see <a href="understanding-conditions.html">understanding conditions</a>; for the shorter way to swap an effect under reduced motion, see <a href="understanding-conditions.html#reduced">reduced motion</a>.</p>
 
       <!-- footer nav -->
       <div class="footer-nav">
@@ -197,15 +199,15 @@
   </div><!-- /.doc-shell -->
 
   <!-- shared chapter behavior: code tabs + sub-nav sliding indicators -->
-  <script src="../design-system/docs/docs-chapter.js?v=54"></script>
+  <script src="../design-system/docs/docs-chapter.js?v=55"></script>
 
   <!-- left navigation menu. Hrefs are pointed at the current version of each chapter by
        docs-v2-canonical.js, loaded in <head>. -->
   <!-- deterministic touch scrolling for nested scrollers (the nav card, and every
        example iframe). Must load BEFORE docs-nav-v2.js and docs-example-controls.js,
        which are its two consumers. -->
-  <script src="../design-system/docs/docs-touch-scroll.js?v=54"></script>
-  <script src="../design-system/docs/docs-nav-v2.js?v=54"></script>
+  <script src="../design-system/docs/docs-touch-scroll.js?v=55"></script>
+  <script src="../design-system/docs/docs-nav-v2.js?v=55"></script>
   <script>
     mountDocsNavV2(document.getElementById('docsNav'), {
       activeSection: 'interactions',
@@ -215,6 +217,6 @@
 
   <!-- host chrome for visual-examples/ iframes (Full screen · Code · Replay).
        Harmless on a page with no example yet — it early-returns. -->
-  <script src="../design-system/docs/docs-example-controls.js?v=54"></script>
+  <script src="../design-system/docs/docs-example-controls.js?v=55"></script>
 </body>
 </html>

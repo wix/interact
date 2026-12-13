@@ -6,16 +6,16 @@
   <!-- version routing: chapters-v2/ is the current documentation. This must be the first
        script on the page — it redirects a stale chapters/ page to its v2 twin and points
        the sidebar at the current version of every chapter. -->
-  <script src="../design-system/docs/docs-v2-canonical.js?v=54"></script>
+  <script src="../design-system/docs/docs-v2-canonical.js?v=55"></script>
   <title>What is a list? — @wix/interact docs</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
   <!-- shared design system: tokens → nav → chapter styles → v2 additions (order matters) -->
-  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=54" />
-  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=54" />
-  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=54" />
-  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=55" />
+  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=55" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=55" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=55" />
 </head>
 <body>
 
@@ -99,15 +99,14 @@
       <ul class="prose-list">
         <li><b>listContainer</b> — a CSS selector for the container element, resolved <i>within</i> the keyed <span class="ic">&lt;interact-element&gt;</span>. So the keyed element wraps the container, and the container holds the items. <b>This is what establishes a list.</b></li>
         <li><b>Items</b> — by default, the container's <b>immediate children</b>.</li>
-        <li><b>listItemSelector</b> — an optional filter that narrows the list to the children matching it (<span class="ic">.container &gt; .listItemSelector</span>). Omit it and every immediate child participates; provide it (for example <span class="ic">.active</span>) to include only those children.</li>
+        <li><b>listItemSelector</b> — optional. It narrows the CSS that Interact writes for the list — the output of <span class="ic">generate()</span> and the style rules of state effects — to the children matching it (<span class="ic">.container &gt; .listItemSelector</span>). It does not filter the items: every immediate child still gets the trigger and the effect.</li>
       </ul>
-      <p class="body">Together, <span class="ic">listContainer</span> defines the list and <span class="ic">listItemSelector</span> refines which of its children take part:</p>
+      <p class="body">To act on only some of a container's children, skip the list and select them directly with <span class="ic">selector</span>:</p>
       <div class="code-solo">
 <pre>{
   <span class="hl-k">key</span>: <span class="hl-s">'menu'</span>,
-  <span class="hl-k">listContainer</span>: <span class="hl-s">'.menu'</span>,
   <span class="hl-c">// of .menu's children, only the enabled ones</span>
-  <span class="hl-k">listItemSelector</span>: <span class="hl-s">'.enabled'</span>,
+  <span class="hl-k">selector</span>: <span class="hl-s">'.menu &gt; .enabled'</span>,
   <span class="hl-k">trigger</span>: <span class="hl-s">'hover'</span>,
   <span class="hl-k">effects</span>: [ <span class="hl-c">/* ... */</span> ],
 }</pre>
@@ -120,7 +119,7 @@
           <thead><tr><th class="p-name">Mechanism</th><th>Targets multiple elements?</th><th class="p-desc">A managed list?</th></tr></thead>
           <tbody>
             <tr><td class="p-name"><code class="t">listContainer</code></td><td data-label="Targets multiple elements?">The container's children.</td><td class="p-desc" data-label="A managed list?">Dynamic tracking + stagger.</td></tr>
-            <tr><td class="p-name"><code class="t">listContainer</code> + <code class="t">listItemSelector</code></td><td data-label="Targets multiple elements?">A filtered subset of children.</td><td class="p-desc" data-label="A managed list?">Yes (filtered).</td></tr>
+            <tr><td class="p-name"><code class="t">listContainer</code> + <code class="t">listItemSelector</code></td><td data-label="Targets multiple elements?">The same children — only the CSS Interact writes is narrowed.</td><td class="p-desc" data-label="A managed list?">Dynamic tracking + stagger.</td></tr>
             <tr><td class="p-name"><code class="t">selector</code> only</td><td data-label="Targets multiple elements?"><span class="ic">querySelectorAll</span> matches.</td><td class="p-desc" data-label="A managed list?">Static — no tracking, no coordination.</td></tr>
           </tbody>
         </table>
@@ -217,15 +216,15 @@
   </div><!-- /.doc-shell -->
 
   <!-- shared chapter behavior: code tabs + sub-nav sliding indicators -->
-  <script src="../design-system/docs/docs-chapter.js?v=54"></script>
+  <script src="../design-system/docs/docs-chapter.js?v=55"></script>
 
   <!-- left navigation menu. Hrefs are pointed at the current version of each chapter by
        docs-v2-canonical.js, loaded in <head>. -->
   <!-- deterministic touch scrolling for nested scrollers (the nav card, and every
        example iframe). Must load BEFORE docs-nav-v2.js and docs-example-controls.js,
        which are its two consumers. -->
-  <script src="../design-system/docs/docs-touch-scroll.js?v=54"></script>
-  <script src="../design-system/docs/docs-nav-v2.js?v=54"></script>
+  <script src="../design-system/docs/docs-touch-scroll.js?v=55"></script>
+  <script src="../design-system/docs/docs-nav-v2.js?v=55"></script>
   <script>
     mountDocsNavV2(document.getElementById('docsNav'), {
       activeSection: 'sequences-lists',
@@ -235,6 +234,6 @@
 
   <!-- host chrome for visual-examples/ iframes (Full screen · Code · Replay).
        Harmless on a page with no example yet — it early-returns. -->
-  <script src="../design-system/docs/docs-example-controls.js?v=54"></script>
+  <script src="../design-system/docs/docs-example-controls.js?v=55"></script>
 </body>
 </html>

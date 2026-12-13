@@ -88,14 +88,14 @@
            what `combo what is trigger` needs — it has three internal scrollers, and picking the
            largest in the document moved a panel the reader was not touching. */
         window.docsTouchScroll.document(doc);
-      } catch (e) { /* cross-origin or file:// — leave the page exactly as it was */ }
+      } catch { /* cross-origin or file:// — leave the page exactly as it was */ }
     }
 
     frame.addEventListener('load', attach);
     /* An eager iframe can already be loaded by the time this script runs at the end of <body>, in
        which case the load event has been and gone and attach() would never fire. */
     try { if (frame.contentDocument && frame.contentDocument.readyState === 'complete') attach(); }
-    catch (e) { /* not readable — the load listener above is the only path, and it is enough */ }
+    catch { /* not readable — the load listener above is the only path, and it is enough */ }
   }
 
   /* ---- the cluster: one label bar + three olive icon buttons ---- */
@@ -131,7 +131,7 @@
   /* Replay: the house pattern — every new-batch example listens for this message and resets
      its own animation in place (no iframe reload, so no flash). */
   function replay(frame) {
-    try { frame.contentWindow.postMessage({ type: 'replay' }, '*'); } catch (e) {}
+    try { frame.contentWindow.postMessage({ type: 'replay' }, '*'); } catch { /* the frame is already detached */ }
   }
 
   /* ---- one shared modal, reusing the existing .ex-modal styling ---- */
@@ -176,7 +176,7 @@
         if (frame.contentDocument && window.docsTouchScroll) {
           window.docsTouchScroll.document(frame.contentDocument, { chain: false });
         }
-      } catch (e) { /* cross-origin or file:// — native behaviour, as before */ }
+      } catch { /* cross-origin or file:// — native behaviour, as before */ }
     });
     var preview    = overlay.querySelector('.ex-preview');
     var codeP      = overlay.querySelector('.ex-code');

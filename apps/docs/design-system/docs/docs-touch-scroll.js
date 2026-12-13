@@ -239,7 +239,7 @@
       while (samples.length > 2 && e.timeStamp - samples[0].t > SAMPLE_W) samples.shift();
     }, { passive: false });
 
-    var end = function (e) {
+    var end = function () {
       var el = target;
       target = null; decided = false;
       if (!el || samples.length < 2) return;
@@ -268,7 +268,7 @@
       /* o.chain === false for a frame whose host cannot scroll anyway — the modal, which locks the
          page behind it. Chaining there would move a page the reader cannot see. */
       if (!o || o.chain !== false) {
-        try { if (win.parent !== win && win.parent.document) host = win.parent; } catch (e) { host = null; }
+        try { if (win.parent !== win && win.parent.document) host = win.parent; } catch { host = null; }
       }
       attach(doc, {
         claimDocument: true,

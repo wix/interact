@@ -6,16 +6,16 @@
   <!-- version routing: chapters-v2/ is the current documentation. This must be the first
        script on the page — it redirects a stale chapters/ page to its v2 twin and points
        the sidebar at the current version of every chapter. -->
-  <script src="../design-system/docs/docs-v2-canonical.js?v=54"></script>
+  <script src="../design-system/docs/docs-v2-canonical.js?v=55"></script>
   <title>What is a sequence? — @wix/interact docs</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
   <!-- shared design system: tokens → nav → chapter styles → v2 additions (order matters) -->
-  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=54" />
-  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=54" />
-  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=54" />
-  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=55" />
+  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=55" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=55" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=55" />
 </head>
 <body>
 
@@ -88,6 +88,7 @@
             <tr><td class="p-name"><code class="t">offsetEasing</code></td><td class="p-type" data-label="Type"><code class="t">string&nbsp;| (p: number) =&gt; number</code></td><td class="p-default" data-label="Default">'linear'</td><td class="p-desc">Shapes how the offsets are distributed across the participants — front-loaded, back-loaded, or evenly. Accepts a named easing, a <span class="ic">cubic-bezier()</span>, or a function.</td></tr>
             <tr><td class="p-name"><code class="t">sequenceId</code></td><td class="p-type" data-label="Type"><code class="t">string</code></td><td class="p-default" data-label="Default">generated</td><td class="p-desc">The id used to reference the sequence from an interaction and to cache it at runtime. When omitted, Interact generates one.</td></tr>
             <tr><td class="p-name"><code class="t">conditions</code></td><td class="p-type" data-label="Type"><code class="t">string[]</code></td><td class="p-default" data-label="Default">[]</td><td class="p-desc">Ids from <span class="ic">config.conditions</span> that gate the whole sequence. They also cascade down to every effect inside it.</td></tr>
+            <tr><td class="p-name"><code class="t">reducedMotionPolicy</code></td><td class="p-type" data-label="Type"><code class="t">'collapse'&nbsp;| 'ignore'&nbsp;| 'cancel'&nbsp;| string</code></td><td class="p-default" data-label="Default">inherited</td><td class="p-desc">The default for the sequence's effects under reduced motion. It also decides the stagger: <span class="ic">offset</span> collapses to 0 unless this resolves to <span class="ic">'ignore'</span>. See <a href="understanding-conditions.html#reduced">Reduced motion</a>.</td></tr>
             <tr><td class="p-name"><code class="t">triggerType</code></td><td class="p-type" data-label="Type"><code class="t">'once'&nbsp;| 'repeat'&nbsp;| 'alternate'&nbsp;| 'state'</code></td><td class="p-default" data-label="Default">the trigger's default</td><td class="p-desc">Playback behaviour for the sequence. Set on the sequence, it overrides <span class="ic">triggerType</span> on the effects inside it.</td></tr>
           </tbody>
         </table>
@@ -126,7 +127,7 @@
       <span class="hl-k">duration</span>: <span class="hl-n">600</span>,
       <span class="hl-k">easing</span>: <span class="hl-s">'ease-out'</span>,
       <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
-      <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'FloatIn'</span>, direction: <span class="hl-s">'bottom'</span> },
+      <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'FloatIn'</span>, from: <span class="hl-s">'bottom'</span> },
     },
   },
 
@@ -202,15 +203,15 @@
   </div><!-- /.doc-shell -->
 
   <!-- shared chapter behavior: code tabs + sub-nav sliding indicators -->
-  <script src="../design-system/docs/docs-chapter.js?v=54"></script>
+  <script src="../design-system/docs/docs-chapter.js?v=55"></script>
 
   <!-- left navigation menu. Hrefs are pointed at the current version of each chapter by
        docs-v2-canonical.js, loaded in <head>. -->
   <!-- deterministic touch scrolling for nested scrollers (the nav card, and every
        example iframe). Must load BEFORE docs-nav-v2.js and docs-example-controls.js,
        which are its two consumers. -->
-  <script src="../design-system/docs/docs-touch-scroll.js?v=54"></script>
-  <script src="../design-system/docs/docs-nav-v2.js?v=54"></script>
+  <script src="../design-system/docs/docs-touch-scroll.js?v=55"></script>
+  <script src="../design-system/docs/docs-nav-v2.js?v=55"></script>
   <script>
     mountDocsNavV2(document.getElementById('docsNav'), {
       activeSection: 'sequences-lists',
@@ -220,6 +221,6 @@
 
   <!-- host chrome for visual-examples/ iframes (Full screen · Code · Replay).
        Harmless on a page with no example yet — it early-returns. -->
-  <script src="../design-system/docs/docs-example-controls.js?v=54"></script>
+  <script src="../design-system/docs/docs-example-controls.js?v=55"></script>
 </body>
 </html>

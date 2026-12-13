@@ -62,8 +62,8 @@ look like unrelated animation bugs — `repeat` easing back to 0 instead of cutt
 `once` never applying its end state, `state` reversing instead of pausing.
 
 **Order matters twice over:**
-- Unmount *before* `destroy()`, or `<interact-element>`'s own `disconnectedCallback`
-  can no longer find its instance and logs `Instance for key … not found`.
+- Unmount *before* `destroy()`, so `<interact-element>`'s own `disconnectedCallback`
+  still finds its instance and unbinds the element itself.
 - `Interact.create()` *before* mounting, so the fresh controller connects to an
   already-registered key.
 

@@ -11,7 +11,7 @@
    until she resized her browser — twice, across two sessions. Prose in a reference did not catch it.
    This does.
 
-   Run from the repo root:   node .claude/skills/visual-example-design/assets/vx-headers.mjs
+   Run from apps/docs:        node .claude/skills/visual-example-design/assets/vx-headers.mjs
    Exit code 1 on any violation, so it can gate a commit.
 
    WHAT IT ENFORCES
@@ -162,7 +162,7 @@ for (const dir of CHAPTER_DIRS) {
 }
 
 /* ── report ────────────────────────────────────────────────────────────────────────────────── */
-if (!headerPages) { console.error('vx-headers: no header pages found — run me from the repo root'); process.exit(1); }
+if (!headerPages) { console.error('vx-headers: no header pages found — run me from apps/docs'); process.exit(1); }
 if (fail.length) {
   console.error(`\nvx-headers: ${fail.length} violation${fail.length > 1 ? 's' : ''} ` +
                 `across ${headerPages} header pages\n`);

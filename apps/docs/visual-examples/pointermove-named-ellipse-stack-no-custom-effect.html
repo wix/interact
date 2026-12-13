@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&display=swap" rel="stylesheet" />
   <!-- shared design system for visual-examples/ — units, dot field, type plates, colour -->
-  <link rel="stylesheet" href="visual-example.css?v=54" />
+  <link rel="stylesheet" href="visual-example.css?v=55" />
   <style>
     /* ── The ellipse stack, in named effects only ──────────────────────────────────────────────
        Every moving value in this file is a Mouse preset in the @wix/interact config at the bottom,
@@ -272,7 +272,7 @@
        the header is loading and i can see th desktop version of this example for a second."
        Here it runs before the first element of <body> is parsed, so the first paint is already the
        right layout. It touches only document.documentElement, which exists this early. -->
-  <script src="vx-host.js?v=54"></script>
+  <script src="vx-host.js?v=55"></script>
 </head>
 <body>
   <div class="vx-frame">
@@ -337,8 +337,8 @@
 
   <!-- @wix/interact — one interaction, three named effects, no animation code ------------------>
   <script type="module">
-    import { Interact } from 'https://esm.sh/@wix/interact@2.5.2/web';
-    import * as presets from 'https://esm.sh/@wix/motion-presets';
+    import { Interact } from 'https://esm.sh/@wix/interact@2.8.8/web';
+    import * as presets from 'https://esm.sh/@wix/motion-presets@1.1.0';
 
     // registerEffects() MUST run before Interact.create(). A namedEffect whose `type` was never
     // registered does not throw — it simply never animates, which is a silent failure worth
@@ -346,8 +346,8 @@
     Interact.registerEffects(presets);
 
     // ── Distances, and why they are in vmin ─────────────────────────────────────────────────────
-    // A Mouse preset's `distance` is the HALF-travel: the preset maps pointer progress 0..1 onto
-    // -distance..+distance, so the value is what the layer reaches at an edge and 0 is the middle
+    // A Mouse preset's `travel` is the HALF-travel: the preset maps pointer progress 0..1 onto
+    // -travel..+travel, so the value is what the layer reaches at an edge and 0 is the middle
     // of the board. With K = 1, --vx-u resolves to min(1vw, 1vh) — so 1vmin IS one unit of the
     // stylesheet's own scale, and one design px of the 493 frame is 100/493 = 0.20284vmin. Nothing
     // is measured in script, so nothing goes stale on a resize.
@@ -386,7 +386,7 @@
           params: { hitArea: 'self' },
 
           effects: [
-            /* RING — AiryMouse. Translate by ±distance on both axes, plus rotate by an angle
+            /* RING — AiryMouse. Translate by ±travel on both axes, plus rotate by an angle
                ramped linearly across pointer x: at x = 0.5 both are zero, which is frame 1.
                45 px of half-travel is the smallest of the three, and it is what makes the stack
                read as depth rather than as three things leaving at once.
@@ -401,12 +401,12 @@
                it resolves to atan2(0, 0) + 90 — so its rest pose is a quarter turn, not frame 1. */
             {
               selector: '.ne-ring',
-              namedEffect: { type: 'AiryMouse', inverted: false, distance: px(45), angle: 90, axis: 'both' },
+              namedEffect: { type: 'AiryMouse', inverted: false, travel: px(45), angle: 90, direction: 'both' },
               transitionDuration: 320,
               transitionEasing: 'easeOut',
             },
 
-            /* SOLID — BlobMouse. Translate by ±distance, then scale x by pointer x and y by
+            /* SOLID — BlobMouse. Translate by ±travel, then scale x by pointer x and y by
                pointer y INDEPENDENTLY, each from 1 in the middle to `scale` at either edge.
 
                The independent axes are the reason for BlobMouse over ScaleMouse, whose single
@@ -415,7 +415,7 @@
                ends of that run — the last frame's disc is 0.42 of the first frame's major axis. */
             {
               selector: '.ne-solid',
-              namedEffect: { type: 'BlobMouse', inverted: false, distance: px(170), scale: 0.42 },
+              namedEffect: { type: 'BlobMouse', inverted: false, travel: px(170), scale: 0.42 },
               transitionDuration: 200,
               transitionEasing: 'easeOut',
             },
@@ -424,13 +424,13 @@
                shear, which is what sends this layer up-left while the other two go down-right —
                the counter-move the frames draw.
 
-               With axis 'both' the preset also damps each skew by how far the OTHER axis is from
+               With direction 'both' the preset also damps each skew by how far the OTHER axis is from
                the middle, so the shear peaks on the diagonals and vanishes on the centre lines
                rather than piling up. 25deg is the half-shear; frame 2's lines sit 27.6deg off
                their rest angle, which is the same order. */
             {
               selector: '.ne-hatch',
-              namedEffect: { type: 'SkewMouse', inverted: true, distance: px(130), angle: 25, axis: 'both' },
+              namedEffect: { type: 'SkewMouse', inverted: true, travel: px(130), angle: 25, direction: 'both' },
               transitionDuration: 420,
               transitionEasing: 'easeOut',
             },

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&display=swap" rel="stylesheet" />
   <!-- shared design system for visual-examples/ — units, dot field, type plates, colour -->
-  <link rel="stylesheet" href="visual-example.css?v=54" />
+  <link rel="stylesheet" href="visual-example.css?v=55" />
   <style>
     /* ═══════════════════════════════════════════════════════════════════════════════════════════
        Designed in Figma (Interact-LP, "Frame 679" = node 2028-3610), a single 493 × 493 state.
@@ -165,8 +165,8 @@
   <span class="vx-tag vx-tag--left vx-row-1">CONFIG OBJECT</span>
 
   <script type="module">
-    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.5.2/web';
-    import { GlideIn } from 'https://esm.sh/@wix/motion-presets@1.0.4';
+    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
+    import { GlideIn } from 'https://esm.sh/@wix/motion-presets@1.1.0';
 
     const BEAT = 600;          // the set's unit of time
     const DUR  = BEAT * 2;     // 1200 — a long, unhurried glide (the designer: not too quick)
@@ -198,7 +198,7 @@
         'glide-in': {
           // GlideIn from the BOTTOM, starting 110vh down so each card begins fully OFF-SCREEN and
           // glides up into place (the body's overflow: clip is the screen edge it comes in past).
-          namedEffect: { type: 'GlideIn', direction: 'bottom', distance: { value: 110, unit: 'vh' } },
+          namedEffect: { type: 'GlideIn', from: 'bottom', travel: { value: 110, unit: 'vh' } },
           duration: DUR,
           fill: 'both',
         },

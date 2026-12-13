@@ -3,7 +3,7 @@
 Load the interactor skill for anything non-trivial. The house pattern:
 
 ```js
-import { Interact, generate } from 'https://esm.sh/@wix/interact@2.5.2/web';
+import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
 const config = { interactions: [...], effects: {...} };
 const style = document.createElement('style');
 style.textContent = generate(config, /* useFirstChild: web */ true);
@@ -54,8 +54,9 @@ Six things bite, all learned the hard way:
 
 1. **`overflow: clip`, never `hidden`.** `hidden` establishes a scroll container
    and silently kills the ViewTimeline. Applies to `html`/`body` too.
-2. **`rangeStart: { name: 'contain' }` is ignored** by `@wix/interact@2.5.2` — the
-   scrub runs on `cover` regardless. To map a scroller's full range, inset the
+2. **`rangeStart` / `rangeEnd` are ignored on a `customEffect`** by `@wix/interact@2.8.8` —
+   the scrub runs on `cover 0% → 100%` regardless, `name: 'contain'` included. Keyframe and
+   named effects honour them. To map a scroller's full range, inset the
    timeline subject from both ends of the content by exactly one scrollport
    height; then the default `cover 0% → 100%` lands precisely on
    `scrollTop 0 → max`.
@@ -65,9 +66,9 @@ Six things bite, all learned the hard way:
    **`offset` is ignored too — the whole range declaration is.** Measured on
    `index-mobile` in real Chrome over CDP: with
    `rangeStart: { name: 'cover', offset: { value: 35.714, unit: 'percentage' } }` and a matching
-   `rangeEnd`, progress still arrived as raw `cover 0% → 100%`, running **0.3571 → 0.6426** across
+   `rangeEnd`, progress still arrived as raw `cover 0% → 100%`, running **0.3571 → 0.6427** across
    the travel instead of 0 → 1 — the animation played its middle third and never reached its end
-   state. So treat the scrub as *always* raw `cover`, and when the travel is not one scrollport,
+   state. So treat a `customEffect` scrub as *always* raw `cover`, and when the travel is not one scrollport,
    **remap inside the effect** rather than declaring a range the runtime discards:
    ```js
    const P0 = PORT_VH / (RAIL_VH + PORT_VH);   // raw cover progress at scrollTop 0

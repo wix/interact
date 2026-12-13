@@ -10,7 +10,7 @@
        because the giant A–J letters need a hairline weight (150) that Geist doesn't ship. -->
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@100..700&display=swap" rel="stylesheet" />
   <!-- shared design system for visual-examples/ — units, dot field, type plates, colour -->
-  <link rel="stylesheet" href="visual-example.css?v=54" />
+  <link rel="stylesheet" href="visual-example.css?v=55" />
   <style>
     /* ---------------------------------------------------------------------
        Designed in Figma (Interact-LP, frames 632 / 633 / 634) as a 1:1 square.
@@ -148,18 +148,20 @@
     </div>
   </div>
 
-  <div class="win-box meter">
-    <div class="meter-track">
-      <div class="meter-knob" id="knob"><span id="pct">0%</span></div>
+  <interact-element data-interact-key="reading-meter">
+    <div class="win-box meter">
+      <div class="meter-track">
+        <div class="meter-knob" id="knob"><span id="pct">0%</span></div>
+      </div>
     </div>
-  </div>
+  </interact-element>
 
   <p class="vx-tag vx-tag--centre vx-row-1 eyebrow">Scroll down <span aria-hidden="true">↓</span></p>
 
   <!-- @wix/interact — ONE viewProgress range scrubs two effects:
        the reading meter (knob + live percentage) and the circle deck. -->
   <script type="module">
-    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.5.2/web';
+    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
 
     const viewport = document.getElementById('viewport');
     const rail     = document.getElementById('rail');
@@ -215,7 +217,8 @@
     const config = {
       interactions: [
         { key: 'reading-rail', trigger: 'viewProgress',
-          effects: [{ effectId: 'reading-meter' }, { effectId: 'disc-deck' }] }
+          // an interaction binds one effect per target, so the meter is a target of its own
+          effects: [{ key: 'reading-meter', effectId: 'reading-meter' }, { effectId: 'disc-deck' }] }
       ],
       effects: {
         'reading-meter': {

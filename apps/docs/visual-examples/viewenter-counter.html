@@ -11,7 +11,7 @@
        numerals. No Inter needed — reading the design node showed the figures are Geist Thin. -->
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@100;400;700&display=swap" rel="stylesheet" />
   <!-- shared design system for visual-examples/ — units, dot field, type plates, colour -->
-  <link rel="stylesheet" href="visual-example.css?v=54" />
+  <link rel="stylesheet" href="visual-example.css?v=55" />
   <style>
     /* ---------------------------------------------------------------------
        Designed in Figma (Interact-LP, frame "Frame 661" = node 1976-57325), which stacks three
@@ -148,7 +148,7 @@
   <p class="vx-sr" id="srValue" role="status" aria-live="polite">0</p>
 
   <script type="module">
-    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.5.2/web';
+    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
 
     const BEAT = 600;                                   // the set's unit of time
     const TARGET = 9999;                                // the design's end value
@@ -208,8 +208,8 @@
     mount();
 
     /* Replay — the host chrome posts this. A `once`-or-spent viewEnter cannot be re-armed in
-       place, so rebuild. Unmount BEFORE destroy(), or <interact-element>'s own
-       disconnectedCallback can no longer find its instance and logs a warning. */
+       place, so rebuild. Unmount BEFORE destroy(), so <interact-element>'s own
+       disconnectedCallback still finds its instance and unbinds the element itself. */
     window.addEventListener('message', (e) => {
       if ((e.data || {}).type !== 'replay') return;
       host.replaceChildren();

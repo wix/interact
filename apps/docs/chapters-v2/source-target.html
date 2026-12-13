@@ -6,16 +6,16 @@
   <!-- version routing: chapters-v2/ is the current documentation. This must be the first
        script on the page — it redirects a stale chapters/ page to its v2 twin and points
        the sidebar at the current version of every chapter. -->
-  <script src="../design-system/docs/docs-v2-canonical.js?v=54"></script>
+  <script src="../design-system/docs/docs-v2-canonical.js?v=55"></script>
   <title>Source and target resolving — @wix/interact docs</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
   <!-- shared design system: tokens → nav → chapter styles → v2 additions (order matters) -->
-  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=54" />
-  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=54" />
-  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=54" />
-  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=55" />
+  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=55" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=55" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=55" />
 </head>
 <body>
 
@@ -100,7 +100,7 @@
   <span class="hl-k">selector</span>?: <span class="hl-t">string</span>;
   <span class="hl-c">// treat a container's children as a list</span>
   <span class="hl-k">listContainer</span>?: <span class="hl-t">string</span>;
-  <span class="hl-c">// filter which children participate</span>
+  <span class="hl-c">// narrow the CSS written for the list to matching children</span>
   <span class="hl-k">listItemSelector</span>?: <span class="hl-t">string</span>;
 };</pre>
       </div>
@@ -357,27 +357,28 @@
         </div>
       </div>
       <p class="result"><b>Result:</b> Every direct child of <span class="ic">.gallery-grid</span> gets its own hover interaction, independently. Items added or removed later are tracked automatically.</p>
-      <p class="body"><span class="ic">listItemSelector</span> is an <b>optional</b> filter. Use it only when a subset of the container's children should participate — for example, animating only the <span class="ic">.active</span> items:</p>
+      <p class="body"><span class="ic">listItemSelector</span> is <b>optional</b>. It narrows the CSS that Interact writes for the list — the output of <span class="ic">generate()</span> and the style rules of state effects — to the children that match it (<span class="ic">.steps &gt; .active</span>). It is not a filter on the elements Interact binds: the trigger still attaches to every direct child of the container, and the effect still runs on each of them.</p>
+      <p class="body">To bind only a subset of the children — for example, animating only the <span class="ic">.active</span> items — select them with <span class="ic">selector</span> instead:</p>
       <div class="code-solo">
 <pre><span class="hl-c">// inside interactions[]</span>
 {
   <span class="hl-k">key</span>: <span class="hl-s">'steps'</span>,
-  <span class="hl-k">listContainer</span>: <span class="hl-s">'.steps'</span>,
-  <span class="hl-c">// only .active children become sources/targets</span>
-  <span class="hl-k">listItemSelector</span>: <span class="hl-s">'.active'</span>,
+  <span class="hl-c">// only the .active children of .steps become sources…</span>
+  <span class="hl-k">selector</span>: <span class="hl-s">'.steps &gt; .active'</span>,
   <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>,
   <span class="hl-k">effects</span>: [
     {
       <span class="hl-k">key</span>: <span class="hl-s">'steps'</span>,
-      <span class="hl-k">listContainer</span>: <span class="hl-s">'.steps'</span>,
-      <span class="hl-k">listItemSelector</span>: <span class="hl-s">'.active'</span>,
+      <span class="hl-c">// …and each one is its own target</span>
+      <span class="hl-k">selector</span>: <span class="hl-s">'.steps &gt; .active'</span>,
       <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'FadeIn'</span> },
       <span class="hl-k">duration</span>: <span class="hl-n">500</span>,
     },
   ],
 }</pre>
       </div>
-      <p class="body">When <span class="ic">listItemSelector</span> is omitted, <b>all</b> immediate children of the container participate. When you combine <span class="ic">listContainer</span> with <span class="ic">selector</span> instead, Interact runs <span class="ic">querySelector</span> inside each direct child of the container — handy for animating one specific element within every list item.</p>
+      <p class="body">A <span class="ic">selector</span> is matched once, when the interaction is added, so children that arrive later are not picked up — that tracking is what a list adds. See <a href="what-is-a-list.html#container">a list vs. a plain multi-select</a>.</p>
+      <p class="body">Combine <span class="ic">listContainer</span> with <span class="ic">selector</span> to reach inside the items: Interact runs <span class="ic">querySelectorAll</span> inside the container and binds every match — handy for animating one specific element within every list item. Sources pair with targets by position — the first item drives the first match — so give every item exactly one match.</p>
       <p class="body">Lists are also the foundation for staggered, coordinated animations. For the full picture — mutation tracking, staggered entrances, and using <span class="ic">listContainer</span> inside sequences — see <a href="using-lists.html">using lists</a> and <a href="using-sequences.html">using sequences</a>.</p>
 
       <!-- ═══ Recap ═══ -->
@@ -388,20 +389,22 @@
           <ul class="prose-list">
             <li>On the <b>interaction</b>, <span class="ic">key</span> is required.</li>
             <li>On the <b>effect</b>, use the effect's own <span class="ic">key</span>; if omitted, fall back to the referenced registry entry's key (for an <span class="ic">EffectRef</span>), and finally to the interaction's key.</li>
-            <li>Resolve that key to a root element: the element registered for the key (React / Vanilla), or its first child (Web <span class="ic">&lt;interact-element&gt;</span>).</li>
+            <li>Resolve that key to a root element: the element registered for the key (React / Vanilla), or the <span class="ic">&lt;interact-element&gt;</span> that carries it (Web).</li>
           </ul>
         </li>
-        <li><b>If <span class="ic">listContainer</span> is set</b>, find the container inside the root, then pick the elements within it:
+        <li><b>If <span class="ic">listContainer</span> is set</b>, find the container — the first element inside the root that matches it — then pick the elements within it:
           <ul class="prose-list">
-            <li>with <span class="ic">listItemSelector</span> → every descendant matching <span class="ic">listItemSelector</span>;</li>
-            <li>with <span class="ic">selector</span> → <span class="ic">querySelector</span> within each direct child of the container;</li>
-            <li>alone → every direct child of the container.</li>
+            <li>with <span class="ic">selector</span> → every element inside the container that matches <span class="ic">selector</span>, via <span class="ic">querySelectorAll</span>;</li>
+            <li>alone → every direct child of the container;</li>
+            <li><span class="ic">listItemSelector</span> changes neither set — it only narrows the CSS that Interact writes.</li>
           </ul>
         </li>
-        <li><b>Else if <span class="ic">selector</span> is set</b>, use <span class="ic">querySelector</span> within the root to select the first matching descendant.</li>
+        <li><b>Else if <span class="ic">selector</span> is set</b>, use <span class="ic">querySelectorAll</span> within the root to select every matching descendant.</li>
         <li><b>Else</b>, use the root itself (React / Vanilla) or the root's first child (Web).</li>
       </ol>
+      <p class="note-line"><b>Note:</b> A <span class="ic">selector</span> or <span class="ic">listContainer</span> that matches nothing resolves to no element. Interact logs a console warning and does not fall back to the root, so the interaction or effect is not attached.</p>
       <p class="body">The resulting element(s) become the <b>source</b> when the identifier is on an interaction, or the <b>target</b> when it is on an effect. Two identifiers that are equal across all four fields resolve to the same element(s); any difference makes them distinct.</p>
+      <p class="body">When the source and the target are both refined with <span class="ic">selector</span> or <span class="ic">listContainer</span>, they pair by position: the first source drives the first target, the second drives the second, and so on. When only one of them is refined, every source drives the single target, or the single source drives every target.</p>
 
       <!-- footer nav -->
       <div class="footer-nav">
@@ -423,15 +426,15 @@
   </div><!-- /.doc-shell -->
 
   <!-- shared chapter behavior: code tabs + sub-nav sliding indicators -->
-  <script src="../design-system/docs/docs-chapter.js?v=54"></script>
+  <script src="../design-system/docs/docs-chapter.js?v=55"></script>
 
   <!-- left navigation menu. Hrefs are pointed at the current version of each chapter by
        docs-v2-canonical.js, loaded in <head>. -->
   <!-- deterministic touch scrolling for nested scrollers (the nav card, and every
        example iframe). Must load BEFORE docs-nav-v2.js and docs-example-controls.js,
        which are its two consumers. -->
-  <script src="../design-system/docs/docs-touch-scroll.js?v=54"></script>
-  <script src="../design-system/docs/docs-nav-v2.js?v=54"></script>
+  <script src="../design-system/docs/docs-touch-scroll.js?v=55"></script>
+  <script src="../design-system/docs/docs-nav-v2.js?v=55"></script>
   <script>
     mountDocsNavV2(document.getElementById('docsNav'), {
       activeSection: 'interactions',
@@ -441,6 +444,6 @@
 
   <!-- host chrome for visual-examples/ iframes (Full screen · Code · Replay).
        Harmless on a page with no example yet — it early-returns. -->
-  <script src="../design-system/docs/docs-example-controls.js?v=54"></script>
+  <script src="../design-system/docs/docs-example-controls.js?v=55"></script>
 </body>
 </html>

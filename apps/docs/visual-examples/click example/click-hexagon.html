@@ -179,7 +179,7 @@
        and the paint change between them. `activate`, not `click`: it covers the pointer and the
        keyboard together, which is what the role="button" / tabindex on the stage is there for. -->
   <script type="module">
-    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.5.2/web';
+    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
 
     const BEAT = 600;                                    // one ring's 90°, shared by all four modes
     const SNAP = 'cubic-bezier(0.34, 1.56, 0.64, 1)';    // same snap as the repo's other rot90s
@@ -379,7 +379,7 @@
       //    semantics. Loading a mode directly by hash always looked right, which is exactly why
       //    it survived the first round of testing.
       //    Unmount BEFORE destroy(), so <interact-element>'s own disconnectedCallback can still
-      //    find its instance — the other way round it logs "Instance for key … not found".
+      //    find its instance and unbind the element itself.
       if (current) {
         host.replaceChildren();
         Interact.destroy();

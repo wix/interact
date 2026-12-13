@@ -247,7 +247,7 @@
 
     try {
       Object.defineProperty(sections, '__docsV2Patched', { value: true, enumerable: false });
-    } catch (e) { sections.__docsV2Patched = true; }
+    } catch { sections.__docsV2Patched = true; }
 
     return sections;
   }
@@ -269,7 +269,7 @@
         get: function () { return store; },
         set: function (value) { store = patch(value); }
       });
-    } catch (e) {
+    } catch {
       /* Can't intercept: leave the table alone and let a page call DOCS_V2.patchNav() itself
          between docs-nav-v2.js and mountDocsNavV2(). */
     }

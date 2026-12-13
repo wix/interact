@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="visual-example.css?v=54" />
+  <link rel="stylesheet" href="visual-example.css?v=55" />
   <style>
     /* ── Hover trigger types, one file ──────────────────────────────────────────────────────────
        This merges the two built hover examples into a single document that switches between them in
@@ -736,7 +736,7 @@
        the header is loading and i can see th desktop version of this example for a second."
        Here it runs before the first element of <body> is parsed, so the first paint is already the
        right layout. It touches only document.documentElement, which exists this early. -->
-  <script src="vx-host.js?v=54"></script>
+  <script src="vx-host.js?v=55"></script>
 </head>
 <body>
 
@@ -913,7 +913,7 @@
   <p class="vx-hint vx-hint--mobile">This trigger type is not supported on mobile</p>
 
   <script type="module">
-    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.5.2/web';
+    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
 
     // `interest` needs this flag to register at all; with no focusable element inside the tile it
     // only ever means the pointer. Nothing in either mode answers a click or a key.
@@ -1322,9 +1322,8 @@
     // ── Switching mode safely ─────────────────────────────────────────────────────────────────
     // The order here is load-bearing, all of it from SKILL.md → "Switching mode safely":
     //
-    //   · UNMOUNT FIRST, while the registry is still intact — otherwise <interact-element>'s own
-    //     disconnectedCallback can no longer find its instance and logs "Instance for key … not
-    //     found".
+    //   · UNMOUNT FIRST, while the registry is still intact, so <interact-element>'s own
+    //     disconnectedCallback still finds its instance and unbinds the element itself.
     //   · Interact.destroy(), and `remove(key)` is NOT a substitute: it unbinds the element but
     //     leaves the registry populated, so a second create() for the same key does not replace the
     //     first. Every later mode then silently inherits the FIRST mode's playback semantics — the

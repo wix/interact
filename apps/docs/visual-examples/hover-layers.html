@@ -12,7 +12,7 @@
        viewProgress precedent of borrowing Inter for a hairline. -->
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap" rel="stylesheet" />
   <!-- shared design system for visual-examples/ — units, dot field, type plates, colour -->
-  <link rel="stylesheet" href="visual-example.css?v=54" />
+  <link rel="stylesheet" href="visual-example.css?v=55" />
   <style>
     /* ═══════════════════════════════════════════════════════════════════════════════════════════
        Designed in Figma (Interact-LP, "Frame 676" = node 1998-14355), which stacks four 493 × 493
@@ -192,7 +192,7 @@
        the header is loading and i can see th desktop version of this example for a second."
        Here it runs before the first element of <body> is parsed, so the first paint is already the
        right layout. It touches only document.documentElement, which exists this early. -->
-  <script src="vx-host.js?v=54"></script>
+  <script src="vx-host.js?v=55"></script>
 </head>
 <body>
   <div class="vx-field"></div>
@@ -234,7 +234,7 @@
   <p class="vx-hint vx-hint--mobile">This trigger type is not supported on mobile</p>
 
   <script type="module">
-    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.5.2/web';
+    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
 
     // `interest` is hover, and the a11y upgrade makes focus behave the same — which is why the hit
     // box is a real focusable button rather than a bare div.

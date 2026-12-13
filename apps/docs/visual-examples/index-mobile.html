@@ -9,7 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@100;400;700&display=swap" rel="stylesheet">
 <!-- The set's shared design system: palette, reset, and THE DOT LATTICE. Linked first so everything
      below is either an override of it or this hero's own artwork. -->
-<link rel="stylesheet" href="visual-example.css?v=54">
+<link rel="stylesheet" href="visual-example.css?v=55">
 <style>
   /* ── THE SCROLLER IS AN INNER ELEMENT, NOT THE DOCUMENT ─────────────────────────────────────
      The designer, 18–19 Aug 2026: faint light rectangles at the top and bottom of the hero, "only inside the
@@ -314,7 +314,7 @@
 </div><!-- /.viewport -->
 
 <script type="module">
-import { Interact, generate } from 'https://esm.sh/@wix/interact@2.5.2/web';
+import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
 
 (function(){
 "use strict";
@@ -1267,13 +1267,13 @@ let velBoost = 0;          // 0..~3, decays back to 0
    This hero deliberately travels 80vh, LESS than a port, so that recipe cannot express it: it would
    need a subject of -20vh. The rail itself is therefore the subject and the range is offset instead.
 
-   ⚠ AND THE RANGE IS REMAPPED HERE, NOT DECLARED. @wix/interact 2.5.2 IGNORES `offset` on
-   rangeStart/rangeEnd exactly as interact.md records it ignoring `name: 'contain'` — measured on this
-   file in real Chrome over CDP: with both offsets declared, progress still arrived as raw
-   `cover 0% -> 100%`, running 0.3571 -> 0.6426 across the travel instead of 0 -> 1. The unfold played
-   only its middle third and never reached the ring. So the offsets are gone (declaring values the
-   runtime discards is worse than not declaring them — the next reader would trust them) and the
-   window is applied inside the effect.
+   ⚠ AND THE RANGE IS REMAPPED HERE, NOT DECLARED. ON A `customEffect`, @wix/interact 2.8.8 IGNORES
+   `offset` on rangeStart/rangeEnd exactly as interact.md records it ignoring `name: 'contain'` —
+   measured on this file in a real browser: with both offsets declared, progress still arrived as
+   raw `cover 0% -> 100%`, running 0.3571 -> 0.6427 across the travel instead of 0 -> 1. The unfold
+   played only its middle third and never reached the ring. So the offsets are gone (declaring
+   values the runtime discards is worse than not declaring them — the next reader would trust them)
+   and the window is applied inside the effect.
 
    The two constants are where scrollTop 0 and scrollTop max fall inside the rail's own cover range.
    For a subject of height S at the top of the document in a port of height P, cover runs from

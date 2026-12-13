@@ -14,7 +14,7 @@
   <!-- The set's shared design system: the two units, the palette, the reset, the dot lattice, the
        type plates. Linked first so everything below is either an override of it or this tile's own
        object — nothing here restates a value it already owns. -->
-  <link rel="stylesheet" href="visual-example.css?v=54" />
+  <link rel="stylesheet" href="visual-example.css?v=55" />
   <style>
     /* ── The welcome orbit ─────────────────────────────────────────────────────────────────────
        Figma source: Interact-LP, section "MY FIRST INERACTION" (2165:276) — re-cut again, and it
@@ -131,7 +131,7 @@
        `allowA11yTriggers` at its default the library upgrades `click` to `activate` and binds
        ['click', 'keydown'] — Enter fires, Space fires with its page scroll suppressed — so the
        keyboard is handled for free. But it only assigns `tabIndex` for the `interest` upgrade's
-       focusin (read out of 2.5.2: `E === "focusin" && (e.tabIndex = 0)`), so a click source that is
+       focusin (2.8.8: `if (eventType === 'focusin') source.tabIndex = 0`), so a click source that is
        not natively focusable would sit there listening for key events it can never receive.
        `aria-pressed` is maintained by the script at the bottom for the neighbouring reason: the
        library animates and publishes no state, so a toggle's state is the author's to announce.
@@ -377,7 +377,7 @@
 
   <!-- @wix/interact — one activation opens an aperture, the next one closes it again -->
   <script type="module">
-    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.5.2/web';
+    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
 
     /* The trigger is `click`, written plainly rather than as `activate`, because with
        `allowA11yTriggers` at its default (true) the library maps one onto the other: `click` binds

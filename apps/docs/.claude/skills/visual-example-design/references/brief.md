@@ -94,7 +94,7 @@ Three things that took measuring, all worth knowing before touching this file ag
   just asked for: the aperture opens and then silently refuses to close. Measured that way round
   first.
 - **The tab stop is the author's.** `allowA11yTriggers` (default true) maps `click` to `activate` and
-  binds `['click', 'keydown']`, but 2.5.2 only assigns `tabIndex` for `interest`'s focusin — so a
+  binds `['click', 'keydown']`, but 2.8.8 only assigns `tabIndex` for `interest`'s focusin — so a
   click source that is not natively focusable listens for key events it can never receive. The tile
   carries `role="button" tabindex="0"` and publishes `aria-pressed` itself.
 
@@ -814,9 +814,9 @@ the trigger and the scroll→progress mapping; the loop owns the physics.
 
 Two things to know before touching it again, both measured in real Chrome over CDP:
 
-- **The range is remapped in the effect, not declared.** 2.5.2 ignores `offset` on
-  rangeStart/rangeEnd as thoroughly as it ignores `name: 'contain'` — declared, progress still
-  arrived as raw `cover`, 0.3571 → 0.6426, so the unfold played its middle third and never reached
+- **The range is remapped in the effect, not declared.** On a `customEffect`, 2.8.8 ignores `offset`
+  on rangeStart/rangeEnd as thoroughly as it ignores `name: 'contain'` — declared, progress still
+  arrived as raw `cover`, 0.3571 → 0.6427, so the unfold played its middle third and never reached
   the ring. Written up in interact.md; the offsets are deleted rather than left in place lying.
 - **Verified faithful, not just working.** The pre-conversion file and the converted one were driven
   to the same five scroll offsets and compared on two stable signals: the faces' collective bbox

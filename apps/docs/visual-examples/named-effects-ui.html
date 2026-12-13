@@ -14,7 +14,7 @@
        <body> it would arrive after the first paint and the frame would visibly switch layout a beat
        after appearing. The designer, 23 Aug 2026: "when opening what is trigger page, the header is loading
        and i can see th desktop version of this example for a second." -->
-  <script src="vx-host.js?v=54"></script>
+  <script src="vx-host.js?v=55"></script>
 
   <!-- ── ONE SIGNAL FOR THE MOUSE GATE ──────────────────────────────────────────────────────────
        The designer, 23 Aug 2026: "the mouse category on mobile should not be operational and should recieve
@@ -79,8 +79,9 @@
        What each side passes its presets differs, and deliberately so. The Mouse side tunes: a Mouse
        preset has to be fitted to a 771 x 369 stage or it either leaves the box or does not move, so
        its options are chosen and its reasoning is written down beside them. The Entrance side passes
-       exactly ONE preset option, `direction`, and only because the entrance has to travel the way the
-       arrow points; every other option of all nineteen is left at the preset's own default, so what
+       only what AIMS a preset — its `from`, `pivot` or `direction`, whichever it has — and only
+       because the entrance has to travel the way the arrow points; every other option of all
+       nineteen is left at the preset's own default, so what
        the frame demonstrates is the reference's own definition of each effect rather than this file's
        opinion of it. Four of the nineteen have no directional option at all and are left undirected
        rather than helped along by a second effect stacked underneath — see the ENTRANCE block in the
@@ -1137,15 +1138,15 @@
        All three are --ne-disc square and all three share one centre, so they share a transform-origin
        and their transforms compose about the stack's centre. There are three of them because the
        stage is 769 x 367 — more than twice as wide as it is tall — while every Mouse preset drives
-       BOTH axes off a single `distance`. One target therefore means the short axis caps the long one,
+       BOTH axes off a single `travel`. One target therefore means the short axis caps the long one,
        and the smiley can only ever use a narrow band up the middle of the stage.
 
-       The presets' own answer is `axis`, which gates a preset to 'horizontal' or 'vertical'. So the
-       job is split three ways, one per box, all three from the SAME preset:
+       The presets' own answer is `direction`, which gates a preset to 'horizontal' or 'vertical'. So
+       the job is split three ways, one per box, all three from the SAME preset:
 
-         .ne-layer   axis 'horizontal', the width's distance, character zeroed  -> translateX only
-         .ne-shift   axis 'vertical',   the height's distance, character zeroed -> translateY only
-         .ne-disc    distance 0, the character at full strength                 -> rotate/scale/skew
+         .ne-layer   direction 'horizontal', the width's travel, character zeroed  -> translateX only
+         .ne-shift   direction 'vertical',   the height's travel, character zeroed -> translateY only
+         .ne-disc    travel 0, the character at full strength                      -> rotate/scale/skew
 
        which composes to the disc's own gesture at the position (dx, dy), with the two travels fitted
        to their own axis: roughly +/-300 design px across against +/-120 up, out of one named effect,
@@ -1166,7 +1167,7 @@
        Targets, not zero-size anchors — which is how the ellipse-stack tiles in POINTER MOVE are
        built. Two reasons, both specific to this composition: the shapes are CIRCLES and all three are
        the same size, so a box centred on the stack's centre already pivots where a scale or a skew
-       needs it to; and a box makes `distance` expressible as a PERCENTAGE of it, which is the only
+       needs it to; and a box makes `travel` expressible as a PERCENTAGE of it, which is the only
        unit that tracks --ne-p with nothing measured in script and nothing to go stale on a resize.
        Against a zero-size anchor a percentage resolves to zero.
 
@@ -1238,8 +1239,8 @@
 
        Why only these three presets. Every other Mouse preset TRAVELS, and the travel is what pulls
        the stack apart: three depths and three lags turn one concentric smiley into a spread the
-       pointer is dragging around. These three have no `distance` at all — SpinMouse's option list is
-       `axis` and `inverted`, SwivelMouse's is an angle, a `pivotAxis`, a perspective and `inverted`,
+       pointer is dragging around. These three have no `travel` at all — SpinMouse's option list is
+       `direction` and `inverted`, SwivelMouse's is an angle, a `pivot`, a perspective and `inverted`,
        and Tilt3DMouse's is an angle, a perspective and `inverted` (all read off the presets' own
        source, which is also where the two undocumented ones came from; Tilt3DMouse's `inverted` is
        used — see SPEC) — so all
@@ -3678,8 +3679,8 @@
        triggers all still work and the stage simply stays the empty box it is for the other three
        triggers. The two talk over the `ne:effect` / `ne:stage-ready` pair documented up there. -->
   <script type="module">
-    import { Interact } from 'https://esm.sh/@wix/interact@2.5.2/web';
-    import * as presets from 'https://esm.sh/@wix/motion-presets@1.0.4';
+    import { Interact } from 'https://esm.sh/@wix/interact@2.8.8/web';
+    import * as presets from 'https://esm.sh/@wix/motion-presets@1.1.0';
 
     /* ── The eleven ──────────────────────────────────────────────────────────────────────────────
        The Mouse family, and ONLY the Mouse family: these are the eleven names the reference lists
@@ -3751,9 +3752,9 @@
     ];
 
     /* The disc's diameter, read from the stylesheet rather than repeated here — it is `--ne-disc` in
-       :root and it is the denominator every distance below is divided by. A Mouse preset's `distance`
-       has to be a plain number plus a unit (it is parsed by regex, so no calc() and no var()), and the
-       unit that tracks --ne-p for free is a PERCENTAGE of the target's own box. So the distances are
+       :root and it is the denominator every distance below is divided by. A Mouse preset's `travel`
+       is written here as a plain number plus a unit, and the unit that tracks --ne-p for free is a
+       PERCENTAGE of the target's own box. So the distances are
        written in DESIGN PX, which is what the stage is measured in, and turned into a percentage of
        the disc at the one place they are used. Change --ne-disc and every travel below still means
        the same number of design px. */
@@ -3765,7 +3766,7 @@
        (see below), which is the only way to keep the elastic. */
     const BOUNCE_LAG = { '.ne-ring': 1100, '.ne-hatch': 900, '.ne-solid': 700 };
 
-    /* The three presets with no `distance` at all: their whole gesture is a rotation of each layer
+    /* The three presets with no `travel` at all: their whole gesture is a rotation of each layer
        about its own centre. That one fact drives three departures from how the other eight are set
        up, and this is the single list all three read:
 
@@ -3848,7 +3849,7 @@
        bundle rather than off prose, since llms-full.txt documents none of the Mouse options.
 
        Why almost every line moves off its default:
-         • `distance` defaults to 200px or 80px — either half the stage's height or a quarter of its
+         • `travel` defaults to 200px or 80px — either half the stage's height or a quarter of its
            width. Neither is usable, so every travelling preset is re-fitted on both axes.
          • the four presets whose gesture is a ROTATION (AiryMouse's lean, SwivelMouse's hinge,
            Tilt3DMouse's tilt, Track3DMouse's turn) default to 30 or to 5 degrees. On a CIRCLE — a
@@ -3859,40 +3860,40 @@
            rather than at the 1.4 that suits a small tile.
 
        Two presets cannot be split, and it is the library that decides that, not this file: BlobMouse
-       and BlurMouse take a `distance` but no `axis`, so one number has to serve both directions and
+       and BlurMouse take a `travel` but no `direction`, so one number has to serve both axes and
        the short axis caps it. Both shrink the disc as it travels, which is what still buys them a
        generous 150 and 155 — more than the presets that keep their size — but their range stays
-       square while the others' is wide. SpinMouse, SwivelMouse and Tilt3DMouse have no `distance` at
+       square while the others' is wide. SpinMouse, SwivelMouse and Tilt3DMouse have no `travel` at
        all: their gesture is a rotation about the disc's own centre, so they do not roam, and there is
        nothing here to widen. */
     const SPEC = {
-      // distance default 200px, angle 30. The 80-degree half-swing is what turns AiryMouse's lean
+      // travel default 200px, angle 30. The 80-degree half-swing is what turns AiryMouse's lean
       // into something a face can show: the smiley rolls a full 160 degrees between the stage's left
       // edge and its right, while sweeping 600 x 240 of it. Clears 7.50.
       AiryMouse:    { dx: 300, dy: 120, angle: 80 },
-      // distance 200px, scale 1.4. Scale UNDER 1 squashes each axis independently — the blob read,
-      // and the only preset that can turn this disc into an egg. No `axis`, so one distance serves
-      // both directions; the shrinking is what lets it be as large as 150. Clears 7.74.
+      // travel 200px, scale 1.4. Scale UNDER 1 squashes each axis independently — the blob read,
+      // and the only preset that can turn this disc into an egg. No `direction`, so one travel serves
+      // both axes; the shrinking is what lets it be as large as 150. Clears 7.74.
       BlobMouse:    { dx: 150, dy: 150, scale: 0.46 },
-      // distance 80px, angle 5, scale 0.3, blur 20, perspective 600. Shrinks hardest of all, so its
-      // travel is nearly free even un-split; 30px of blur at the far corner reads as depth of field.
+      // travel 80px, angle 5, scale 0.3, blur 16.57, perspective 600. Shrinks hardest of all, so its
+      // travel is nearly free even un-split; 25px of blur at the far corner reads as depth of field.
       // The blur is in real px and does not scale with --ne-p. Clears 10.02.
-      BlurMouse:    { dx: 155, dy: 155, angle: 26, scale: 0.34, blur: 30, perspective: 600 },
-      // distance default 80px, easing 'elastic'. Both travels are the ceiling DIVIDED by the spring's
+      BlurMouse:    { dx: 155, dy: 155, angle: 26, scale: 0.34, blur: 25, perspective: 600 },
+      // travel default 80px, easing 'elastic'. Both travels are the ceiling DIVIDED by the spring's
       // 1.3726 overshoot, so it is the PEAK of the bounce that stops where the others' travel does:
       // it settles inside 464 x 174 and rings out to 636 x 239, clearing 8.08 there.
       BounceMouse:  { dx: 232, dy: 87 },
-      // distance 80px, scale 1.4. At scale 1.62 the disc swells to 90.7 of radius, so its ceilings
+      // travel 80px, scale 1.4. At scale 1.62 the disc swells to 90.7 of radius, so its ceilings
       // fall to 92.8 up and 293.8 across — the shortest sweep here, 570 x 170, traded for the biggest
       // change in size. Clears 7.78.
       ScaleMouse:   { dx: 285, dy: 85, scale: 1.62 },
-      // distance 200px, angle 25. skew(40deg) widens the disc by 1/cos40 = 1.305 on the sheared axis;
+      // travel 200px, angle 25. skew(40deg) widens the disc by 1/cos40 = 1.305 on the sheared axis;
       // 40 degrees is a shear the hatch's own lines make unmistakable, since they lean with the layer.
       // Sweeps 600 x 204, clearing 8.40.
       SkewMouse:    { dx: 300, dy: 102, angle: 40 },
-      // axis 'both' and `inverted` are its only options; the rotation is the pointer's bearing.
+      // direction 'both' and `inverted` are its only options; the rotation is the pointer's bearing.
       SpinMouse:    {},
-      // angle default 5, pivotAxis 'center-horizontal', perspective 800 — so this hinges about each
+      // angle default 5, pivot 'center-horizontal', perspective 800 — so this hinges about each
       // disc's own vertical centre line and is driven by x alone. 66 degrees, up from 52, and now on
       // all three layers rather than on the solid alone: at the stage's edge cos(66) takes a disc to
       // 41% of its width, which is a door swung most of the way open and still a readable face. 70
@@ -3909,7 +3910,7 @@
       // taking: a tilt away reads as a surface being pushed, where the hinge and the bearing have a
       // natural direction to follow and only look wrong reversed.
       Tilt3DMouse:  { angle: 52, inverted: true },
-      // distance 200px, angle 5, perspective 800. The 3D turn costs travel rather than paying for it
+      // travel 200px, angle 5, perspective 800. The 3D turn costs travel rather than paying for it
       // — see the fourth note above — so its ceilings are 311 across and 122 up, not the plain ones.
       // Sweeps 600 x 224 with 38 degrees of turn on top, clearing 8.91.
       // `perspective: 180` against the preset's own 800, and SHORTER IS STRONGER: perspective is the
@@ -3928,7 +3929,7 @@
       // which is a different drawing; 130 is just above that, which is where the projection is as
       // strong as this composition will take.
       Track3DMouse: { dx: 300, dy: 112, angle: 38, perspective: 130 },
-      // distance default 200px. Pure translation, so it gets the ceilings themselves: 600 x 240 of
+      // travel default 200px. Pure translation, so it gets the ceilings themselves: 600 x 240 of
       // the stage swept, clearing 7.50.
       TrackMouse:   { dx: 300, dy: 120 },
     };
@@ -3936,7 +3937,7 @@
     /* ── One layer's options ─────────────────────────────────────────────────────────────────────
        The spec's magnitudes scaled by the layer's depth. Which keys are magnitudes is not guesswork —
        it is what each preset's own arithmetic does with them:
-         • distance and angle map linearly onto -value..+value, so a fraction of the value is a
+         • travel and angle map linearly onto -value..+value, so a fraction of the value is a
            fraction of the move;
          • blur ramps 0..blur with radial distance, likewise;
          • scale ramps from 1 at the centre to `scale` at an edge, so the depth-scaled version is
@@ -3944,21 +3945,21 @@
          • perspective is a viewing distance, not an amount, so it is passed through untouched.
            Scaling it would change how strong the 3D reads on each layer in the wrong direction.
 
-       `axis` picks which of the layer's two boxes this copy is for, and `dx`/`dy` — half-travels in
-       design px — become a PERCENTAGE of the disc, which is the only unit that tracks --ne-p for free.
-       A Mouse preset parses `distance` with a regex, so it cannot be a calc() or a var(); this is the
-       one conversion that has to happen in script, and it is one multiplication.
+       `axis` picks which of the layer's two boxes this copy is for and is passed as the preset's
+       `direction`, and `dx`/`dy` — half-travels in design px — become the preset's `travel` as a
+       PERCENTAGE of the disc, which is the only unit that tracks --ne-p for free. This is the one
+       conversion that has to happen in script, and it is one multiplication.
 
-       SpinMouse is the one preset with nothing to scale and nothing to gate: it has no distance and no
-       angle, only an `axis` and `inverted`, because its rotation IS the pointer's bearing. All three
+       SpinMouse is the one preset with nothing to scale and nothing to gate: it has no travel and no
+       angle, only a `direction` and `inverted`, because its rotation IS the pointer's bearing. All three
        layers get the identical effect and the stack reads through the lags alone — which still works,
        because a spin arriving at three different times is still three depths. */
     function effectFor(type, depth, axis) {
       const base = SPEC[type];
       const out = { type };
       const d = axis === 'vertical' ? base.dy : base.dx;
-      if (d !== undefined)       out.distance    = (d * depth / DISC * 100).toFixed(2) + '%';
-      if (axis)                  out.axis        = axis;
+      if (d !== undefined)       out.travel      = (d * depth / DISC * 100).toFixed(2) + '%';
+      if (axis)                  out.direction   = axis;
       if ('angle' in base)       out.angle       = +(base.angle * depth).toFixed(2);
       if ('blur' in base)        out.blur        = Math.round(base.blur * depth);
       if ('scale' in base)       out.scale       = +(1 + (base.scale - 1) * depth).toFixed(3);
@@ -3982,10 +3983,10 @@
        with no 3D rotation left to project it is inert, and dropping it would just be a second thing
        to keep in step with the character copy.
 
-       Only presets that HAVE an `axis` can be split at all. `PAIRED` is that list, read off the
+       Only presets that HAVE a `direction` can be split at all. `PAIRED` is that list, read off the
        package's types rather than assumed: AiryMouse, BounceMouse, ScaleMouse, SkewMouse, SpinMouse,
        Track3DMouse and TrackMouse take one; BlobMouse, BlurMouse, SwivelMouse and Tilt3DMouse do not.
-       SpinMouse is excluded here despite having one, because it has no distance to spread over two
+       SpinMouse is excluded here despite having one, because it has no travel to spread over two
        axes — gating it would only take half of its bearing away. */
     const PAIRED = { AiryMouse: 1, BounceMouse: 1, ScaleMouse: 1, SkewMouse: 1, Track3DMouse: 1, TrackMouse: 1 };
     const CHARACTER = ['angle', 'scale', 'blur'];
@@ -4005,7 +4006,7 @@
        moved would drag its own hit area out from under the pointer and jitter.
 
        The third, character-only effect is emitted only when there IS a character to separate — a
-       preset with nothing but a distance (TrackMouse, BounceMouse) gets two boxes and leaves the third
+       preset with nothing but a travel (TrackMouse, BounceMouse) gets two boxes and leaves the third
        untouched, rather than carrying an effect that resolves to the identity.
 
        `conditions` gates the whole thing on a hover-capable pointer, which is the docs' own advice for
@@ -4037,7 +4038,7 @@
           effects.push(Object.assign({ selector: sel, namedEffect: namedEffect }, timing));
 
         if (!PAIRED[type]) {
-          /* No `axis` to gate, or no distance to gate: one effect, on the outermost box. */
+          /* No `direction` to gate, or no travel to gate: one effect, on the outermost box. */
           add(l.selector, effectFor(type, depth, null));
           continue;
         }
@@ -4045,7 +4046,7 @@
         add(l.selector + ' .ne-shift', neutralise(effectFor(type, depth, 'vertical')));
         const char = effectFor(type, depth, null);
         if (CHARACTER.some((k) => k in char)) {
-          char.distance = '0%';                 /* character only: this box does not travel */
+          char.travel = '0%';                   /* character only: this box does not travel */
           add(l.selector + ' .ne-disc', char);
         }
       }
@@ -4067,42 +4068,40 @@
        One `viewEnter` interaction, three effects, one per triangle. What gets passed to the preset is
        exactly this and nothing more:
 
-         { namedEffect: { type, direction }, duration, delay, fill: 'backwards' }
+         { namedEffect: { type, ...aim }, duration, delay, fill: 'backwards' }
 
-       `direction` is the only preset option any of the nineteen is given, and its job is a single
-       requirement: the entrance has to travel the way the arrow points — in from the RIGHT, toward
-       the LEFT. Everything else — ArcIn's depth and perspective, BlurIn's blur, DropIn's
-       initialScale, ExpandIn's distance, FlipIn's and FoldIn's initialRotate, GlideIn's distance,
-       ShapeIn's shape, ShuttersIn's count and `staggered` flag, SpinIn's spins — is left at the
-       preset's own default, which is the docs' own instruction ("Don't guess preset options... If
-       you're unsure, omit them and rely on the preset's defaults").
+       `aim` is the only thing any of the nineteen is given — its `from`, its `pivot` or its
+       `direction`, whichever the preset has — and its job is a single requirement: the entrance has
+       to travel the way the arrow points — in from the RIGHT, toward the LEFT. Everything else —
+       ArcIn's depth and perspective, BlurIn's blur, DropIn's scale, ExpandIn's travel and scale,
+       FoldIn's angle, GlideIn's travel, ShapeIn's shape, ShuttersIn's count and `staggered` flag,
+       SpinIn's spins — is left at the preset's own default, which is the docs' own instruction
+       ("Don't guess preset options... If you're unsure, omit them and rely on the preset's
+       defaults").
 
        ── Why each direction is what it is ────────────────────────────────────────────────────────
-       The values below were not read off the names. `direction` is documented per preset but its
-       SENSE is not consistent between them, so every accepted value of every one of the fifteen that
-       take one was run and its 0% keyframe read back out of the library. Two things came out of that
-       and neither is guessable:
+       The values below were not read off the names: every accepted value of every one of the
+       fifteen that can be aimed was run and its 0% keyframe read back out of the library. Two
+       things came out of that:
 
          • most of the defaults point the WRONG WAY for this artwork. FloatIn defaults to
            translate(-120px, 0), GlideIn to translate(-100%, 0), SlideIn to translate(-100%, 0) — all
            three start to the LEFT of their place and travel rightward, against the arrow.
-         • `direction: 'right'` mostly names where the element comes FROM, and that is what is wanted:
+         • `from: 'right'` names where the element comes FROM, and that is what is wanted:
            FloatIn 'right' is translate(+120px, 0), BounceIn 'right' is translate3d(+50px, 0, 0),
            ExpandIn 'right' is translate(+120%, 0) at scale 0, SlideIn 'right' is translate(+100%, 0)
            behind a clip that opens leftward, RevealIn 'right' is a clip collapsed at the 100% edge
-           that opens leftward.
+           that opens leftward, and ShuttersIn 'right' anchors every band at its right edge and opens
+           each one leftward.
 
-           ShuttersIn is the exception and it is why the values are measured rather than assumed:
-           there, 'right' anchors every band at its LEFT edge and opens each one rightward, and it is
-           'left' that anchors them at their right edges and opens them leftward. So ShuttersIn takes
-           'left' to move the same way every other preset here moves on 'right'.
-
-       The three that have no translation are aimed by their axis instead, which is the most the
-       reference gives them:
-         • FlipIn defaults to rotateX — a horizontal hinge, across the arrow's grain. 'right' makes it
-           rotateY, a vertical hinge, which is the grain the composition actually has.
-         • FoldIn 'right' puts the fold's origin on the element's own right edge (50%, 0%) and folds it
-           open leftward off that hinge.
+       The ones that have no translation are aimed by a hinge, an axis or a sense of rotation
+       instead, which is the most the reference gives them:
+         • FlipIn defaults to rotateX — a horizontal hinge, across the arrow's grain. `direction:
+           'horizontal'` makes it rotateY, a vertical hinge, which is the grain the composition
+           actually has, and the sign of `angle` is which way round it turns: -90 starts it at
+           rotateY(+90deg).
+         • FoldIn `pivot: 'right'` puts the fold's origin on the element's own right edge (50%, 0%)
+           and folds it open leftward off that hinge.
          • ArcIn and CurveIn swing on an arc behind the plane. Composing ArcIn's 'right' by hand —
            perspective(800) translateZ(-100) rotateY(+80) translateZ(+100) — puts the element's centre
            at x = +98.5, so it starts a full box-width to the right and swings in leftward; 'left' is
@@ -4173,7 +4172,7 @@
        direction of travel and leading with the big outline is what makes the gesture legible.
 
          CurveIn   its 0% pose has NO x offset at all — a half turn about an axis 900px behind the
-                   plane, so both `direction` values start it dead on its own centre and differ only in
+                   plane, so both sideways `from` values start it dead on its own centre and differ only in
                    which way the arc bulges on the way in (+900 at the midpoint on 'right').
          ExpandIn  opens at `scale(0)`. A layer with no size has no side it can be said to come from,
                    so what the eye follows is the growth, and it reads outward from the biggest.
@@ -4193,27 +4192,27 @@
 
     const EN_DURATION = 900;
 
-    /* Which of the nineteen takes a `direction`, and what value aims it in from the right. Absent
+    /* Which of the nineteen can be aimed, and the option that aims it in from the right. Absent
        from this table means the preset has no directional option in the reference — see the note
-       above — and gets none here. `right` is the common case and the two entries that are not `right`
-       are the two the measurements caught: ShuttersIn, whose sense is inverted against every other
-       clip preset, and the three whose only handle is an axis or a sense of rotation. */
+       above — and gets none here. `from: 'right'` is the common case, and the entries that are not
+       are the two that turn on a `pivot` and the three whose only handle is an axis or a sense of
+       rotation. */
     const EN_DIRECTION = {
-      ArcIn:      'right',
-      BounceIn:   'right',
-      CurveIn:    'right',
-      ExpandIn:   'right',
-      FlipIn:     'right',
-      FloatIn:    'right',
-      FoldIn:     'right',
-      GlideIn:    0,                    /* an ANGLE, not a side: 0 degrees is straight in from the right */
-      RevealIn:   'right',
-      ShuttersIn: 'left',               /* inverted: 'left' is the one that opens leftward */
-      SlideIn:    'right',
-      SpinIn:     'counter-clockwise',  /* the way a wheel turns rolling to the left */
-      TiltIn:     'right',
-      TurnIn:     'top-right',          /* pivots on a right-hand corner, so the body swings in from the right */
-      WinkIn:     'horizontal',         /* an AXIS, not a side — symmetric about its own centre line */
+      ArcIn:      { from: 'right' },
+      BounceIn:   { from: 'right' },
+      CurveIn:    { from: 'right' },
+      ExpandIn:   { from: 'right' },
+      FlipIn:     { direction: 'horizontal', angle: -90 },  /* an AXIS, and which way round it turns */
+      FloatIn:    { from: 'right' },
+      FoldIn:     { pivot: 'right' },                       /* hinged on its own right edge */
+      GlideIn:    { from: 0 },                              /* an ANGLE, not a side: 0 degrees is straight in from the right */
+      RevealIn:   { from: 'right' },
+      ShuttersIn: { from: 'right' },
+      SlideIn:    { from: 'right' },
+      SpinIn:     { direction: 'counter-clockwise' },       /* the way a wheel turns rolling to the left */
+      TiltIn:     { from: 'right' },
+      TurnIn:     { pivot: 'top-right' },                   /* pivots on a right-hand corner, so the body swings in from the right */
+      WinkIn:     { direction: 'horizontal' },              /* an AXIS, not a side — symmetric about its own centre line */
       /* No entry, because the reference gives them no direction to take: BlurIn, DropIn, FadeIn,
          ShapeIn. */
     };
@@ -4228,14 +4227,14 @@
        for a card scrolling up a real page; this board is either wholly on screen or the frame is not
        being read, so a threshold would only add a number that never decides anything. */
     function entranceConfig(type) {
-      const dir = EN_DIRECTION[type];
+      const aim = EN_DIRECTION[type];
       return {
         interactions: [{
           key: 'ne-arrow',
           trigger: 'viewEnter',
           effects: EN_LAYERS.map((l) => ({
             selector: l.selector,
-            namedEffect: dir === undefined ? { type: type } : { type: type, direction: dir },
+            namedEffect: Object.assign({ type: type }, aim),
             duration: EN_DURATION,
             delay: Math.round(EN_STAGGER * (EN_LEAD_LARGEST[type]
               ? EN_BIGGEST - l.side       /* largest first: 0 / 171 / 353, outline leading */
@@ -4332,7 +4331,7 @@
            reader can see rather than a near miss. 1.5 was rejected at 4px: still clear, but a thinner
            margin than the hairline the outline X is drawn with. 1.75 touches, and anything above it
            overlaps.
-         • Wiggle's tilt is 25deg on its smallest setting, which is more than this geometry can take at
+         • Wiggle's tilt is 25deg on its default, which is more than this geometry can take at
            any small phase; the three only clear once the stagger is wide enough that no two of them are
            near their extremes together. 965ms (F 10.5) holds 3.1px — the thinnest margin in the family.
            That spread only works together with ON_SEEK further down: as a positive delay it measures
@@ -4360,14 +4359,14 @@
        Poke's 276ms, an eighth of a cycle. */
     const ON_PHASE = 5.5;
     const ON_PHASE_BY = {
-      Bounce:  3,      /* 276ms  — 49px of lift is its floor, so the spread is what has to give */
+      Bounce:  3,      /* 276ms  — 49px of lift is its default, so the spread is what has to give */
       Breathe: 5,      /* 460ms  — 30px in and out */
       Cross:   1.4,    /* 129ms  — see above; 6px of measured ink clearance, and 1.75 is where they touch */
       Flash:   2.75,   /* 253ms  — half of the family's, because its cycle is half as long */
       Flip:    9,      /* 827ms  — the projection widens the shape mid-turn */
       Poke:    1,      /* 92ms   — see below: a wide spread reads as three unrelated twitches */
       Spin:    8,      /* 735ms  — the least bad value for the one preset that cannot clear at all */
-      Wiggle:  10.5,   /* 965ms  — see above: 25deg is its floor */
+      Wiggle:  10.5,   /* 965ms  — see above: 25deg is its default */
     };
 
     /* Flash alone runs faster, and it is the only one of the thirteen that can. A blink is a beat
@@ -4392,15 +4391,15 @@
        amplitude option gets a bigger value, and the values were chosen against measurement in both
        directions — how the option scales, and how much room the composition actually has.
 
-       How the options scale, read back from the library rather than assumed (the reference documents
-       the names only). `intensity` is not a multiplier and its default is not 1:
+       What each amplitude option is, read back from the library rather than assumed (the reference
+       documents the names only). Each one is the gesture's own peak, in the gesture's own unit:
 
-         Bounce   peak   = 49px x (2i + 1)          default i = 0   ->  49px
-         Poke     reach  = 62.5px + 37.5px x i      default i = 0   ->  62.5px
-         Jello    skewY  = (1 + 3i) x 7deg          default i = 0.25 -> 12.25deg
-         Pulse    floor  = 1 - 0.07 x (1 + 1.7i)    default i = 0   ->  0.93
-         Rubber   swell  = 1.08 + 0.05 x i          default i = 0   ->  1.08 / 0.88
-         Wiggle   tilt   = 25deg x (1 + 0.6i)       default i = 0   ->  25deg with a 25px lift
+         Bounce   `travel`   the height of the bounce          default 49px
+         Poke     `travel`   the reach of the jab              default 62.5px
+         Jello    `skew`     the largest skewY                 default 12.25deg
+         Pulse    `scale`    the floor the pulse shrinks to    default 0.93
+         Rubber   `stretch`  the first squash's scaleX - 1     default 0.08 -> 1.08 / 0.88
+         Wiggle   `angle`    the tilt, `travel` the lift       default 25deg with a 25px lift
 
        How much room there is, and the answer is that the NEIGHBOUR is the ceiling here, not the stage's
        border. A gesture that runs off the board is clipped by it and reads as a gesture that runs off
@@ -4439,12 +4438,11 @@
        overlaps by design decision rather than by oversight, and its phase is set to the value that
        overlaps least.
 
-       That is why two of the thirteen are left ALONE, and for these two it is not even a choice:
-       `intensity` has no setting below its default, so 49px of Bounce and 25deg-plus-25px of Wiggle are
-       their FLOORS, not their ceilings. Both are already more than this geometry wants — Bounce's lift
+       That is why two of the thirteen are left ALONE, on the library's own 49px of Bounce and
+       25deg-plus-25px of Wiggle. Both are already more than this geometry wants — Bounce's lift
        is 49px against a 33.0px rest gap between the outline and the solid, and Wiggle's tilt grows the
-       outline X's half-extent from 90.5 to (S/2)(cos25 + sin25) = 120.2 — so for these two the only
-       lever left is the phase, and both of them spend it: Bounce comes down to 276ms and Wiggle goes
+       outline X's half-extent from 90.5 to (S/2)(cos25 + sin25) = 120.2 — so for these two the
+       lever is the phase, and both of them spend it: Bounce comes down to 276ms and Wiggle goes
        up to 965. A slower cycle is what makes them read more strongly instead.
 
        Three more have no amplitude to give: Flash is opacity 1 -> 0 -> 1, Spin is a full turn, and
@@ -4453,7 +4451,7 @@
        and Spin's 735ms come from.
 
        The rest are set as follows, each with what actually bounds it:
-         Breathe  distance 25 -> 14px      LOWERED, twice. A vertical translate, and the border is
+         Breathe  travel 25 -> 14px        LOWERED, twice. A vertical translate, and the border is
                                            welcome to clip it — what bounds it is the gold X rising into
                                            the outline X's bottom arm. 30px left only 5.2 of gap and read
                                            as a near miss; 20px holds 14.5 and still read too far; 14px
@@ -4469,13 +4467,13 @@
          Fold     angle 15 -> 34deg        a hinge, and a hinge FORESHORTENS — the shape only ever gets
                                            smaller than its box, so there is nothing to contain; 13.8
                                            clear at the family's own spread
-         Jello    intensity 0.25 -> 0.6    skewY 19.8deg shears the outline X's height by
-                                           181 x tan(19.8) = 65px, +/-33. It leans its bottom-right arm
+         Jello    skew 12.25 -> 19.6deg    skewY 19.6deg shears the outline X's height by
+                                           181 x tan(19.6) = 64px, +/-32. It leans its bottom-right arm
                                            towards the solid X, and the stagger is what saves it: 10.1
                                            clear at 5.5 against 1.0 with no phase at all — the one
                                            preset here that is SAFER out of step than in it, because
                                            two neighbours shearing the same way lean into each other
-         Poke     intensity 0 -> 1         100px, and it moves HORIZONTALLY where there is 224px of
+         Poke     travel 62.5 -> 100px     it moves HORIZONTALLY, where there is 224px of
                                            room, so the border is not the issue — 100px of RELATIVE slip
                                            between two X's is. Its spread is 92ms, and that is a
                                            legibility choice as much as a clearance one: a poke is a
@@ -4486,11 +4484,11 @@
                                            them distinct, and it also happens to be the safest value in
                                            the sweep (16.4 clear, against 10.7 at 276ms and -5.4 at the
                                            family's 506)
-         Pulse    intensity 0 -> 1         floor 0.81 against 0.93; scaling down is always contained
-         Rubber   intensity 0 -> 1         1.13 swells the outline X by 23px, +/-11.75 — the one thing
+         Pulse    scale 0.93 -> 0.81       floor 0.81 against 0.93; scaling down is always contained
+         Rubber   stretch 0.08 -> 0.13     1.13 swells the outline X by 23px, +/-11.75 — the one thing
                                            here that grows a shape towards its neighbour, and still
                                            18.4 clear
-         Swing    swing 20 -> 8deg         LOWERED, not raised, and by the neighbour. A hinge
+         Swing    angle 20 -> 8deg         LOWERED, not raised, and by the neighbour. A hinge
                                            foreshortens like Fold, so the border is never the issue —
                                            but hinging on the TOP EDGE swings the body sideways by up
                                            to sin(angle) x 182 for the outline X, straight at the hatch,
@@ -4500,17 +4498,17 @@
                                            makes quieter than the library's own default. */
     const ON_SPEC = {
       Bounce:  {},                      /* at the stage's ceiling on its default — see above */
-      Breathe: { distance: { value: 14, unit: 'px' } },
+      Breathe: { travel: { value: 14, unit: 'px' } },
       Cross:   {},                      /* crosses the whole stage; nothing to add */
       Flash:   {},                      /* opacity 1 -> 0 -> 1; nothing to add */
       Flip:    { perspective: 420 },
       Fold:    { angle: 34 },
-      Jello:   { intensity: 0.6 },
-      Poke:    { intensity: 1 },
-      Pulse:   { intensity: 1 },
-      Rubber:  { intensity: 1 },
+      Jello:   { skew: 19.6 },
+      Poke:    { travel: { value: 100, unit: 'px' } },
+      Pulse:   { scale: 0.81 },
+      Rubber:  { stretch: 0.13 },
       Spin:    {},                      /* a full turn; nothing to add — and see the exception above */
-      Swing:   { swing: 8 },
+      Swing:   { angle: 8 },
       Wiggle:  {},                      /* at the stage's ceiling on its default — see above */
     };
 
@@ -4567,14 +4565,15 @@
        keyframe is pinned before the range and the last one held after it, which is what makes the
        ellipses sit still at either end of the scroll.
 
-       Every one of the nineteen takes `range: 'in' | 'out' | 'continuous'`, which chooses which part of
-       the subject's pass the preset writes keyframes for, and IN THIS COMBINED CUT THE ANSWER IS PER
-       PRESET, because the two cuts being combined made opposite choices and each example keeps the one
-       it was built with. The eight storyboard presets get **'in'**; the eleven in SC_LEGACY get
-       **'continuous'**. THREE PRESETS OVERRIDE THEIR CUT'S DEFAULT WITH 'out', two on the legacy side
-       and one on the storyboard side, and each of the three is named below. Both defaults are
-       defensible and the difference is worth being explicit about, because it is the largest single
-       thing a reader will notice moving along the bar.
+       Every one of the nineteen but ParallaxScroll takes `range: 'in' | 'out' | 'continuous'`, which
+       chooses which part of the subject's pass the preset writes keyframes for, and IN THIS COMBINED
+       CUT THE ANSWER IS PER PRESET, because the two cuts being combined made opposite choices and each
+       example keeps the one it was built with. The eight storyboard presets get **'in'**; the eleven
+       in SC_LEGACY get **'continuous'**. THREE PRESETS OVERRIDE THEIR CUT'S DEFAULT WITH 'out', two on
+       the legacy side and one on the storyboard side, and each of the three is named below; BlurScroll,
+       on the legacy side, takes 'in' — see SC3_SPEC. Both defaults are defensible and the difference is
+       worth being explicit about, because it is the largest single thing a reader will notice moving
+       along the bar.
 
        'in' is an example that ARRIVES. Every preset runs from an entry pose to the composition's own
        resting pose and stops there, so scrolling forward always builds the drawing the design draws and
@@ -4583,7 +4582,7 @@
 
        'out' is the same thing read backwards: it STARTS on the composition's resting pose and leaves.
        Three presets want that, and for two different reasons — Shrink and Grow because 'continuous' is a
-       no-op for them, and Flip and Slide because the drawing has to be seen before the gesture happens
+       there-and-back for them, and Flip and Slide because the drawing has to be seen before the gesture happens
        to it. SC_RANGE carries the storyboard side's one override; the legacy side's two are in SC3_SPEC.
 
        'continuous' is a through-motion: the composition arrives, passes through the design's pose and
@@ -4598,9 +4597,10 @@
            `cubic-bezier(0.68, -0.55, 0.265, 1.55)`, so the shape steps backwards about a pixel at each
            segment boundary — the only preset in the family that ever reverses. Its 'in' easing is
            linear, so this is a cost the earlier cut pays and the storyboard cut does not.
-         • SHRINKSCROLL IS A NO-OP ON 'continuous', and so is GrowScroll. Both emit two IDENTICAL
-           keyframes — `scale(0.8)` to `scale(0.8)` and `scale(4)` to `scale(4)` — so the ellipses sit at
-           a fixed wrong size for the whole scroll. Their motion lives in the entry and exit phases, so
+         • SHRINKSCROLL IS A THERE-AND-BACK ON 'continuous', and so is GrowScroll. Both pass through
+           the drawn size at the middle and end back at `scale` — Shrink grows into the drawing and
+           shrinks away again, Grow the reverse — so neither reads as its own name over one scroll.
+           Their motion lives in the entry and exit phases, so
            Shrink overrides the family's 'continuous' with the range that matches its name, 'out', and
            `scale` then means the size it goes TO. Grow needs the same override and does not carry one,
            because Grow is not in the eleven at all: it is one of the storyboard eight, where 'in' runs
@@ -4610,9 +4610,8 @@
            rotateY(-240deg) -> rotateY(240deg), so the stage opens with the three ellipses already two
            thirds of a turn away from the drawing and edge-on, and 'in' opens the same way. Only 'out'
            starts on the composition as drawn, which is the one reading in which the reader sees what is
-           being flipped before it flips. On the angle: `rotate` is the one option this preset does take —
-           `intensity`, `angle`, `degrees` and `distance` were each passed and each read back with the
-           keyframes unchanged, `rotate` moves them — and at 360 the effect runs rotateY(0deg) ->
+           being flipped before it flips. On the angle: `angle` is the option this preset takes for
+           it, and at 360 the effect runs rotateY(0deg) ->
            rotateY(360deg). So it BEGINS AND ENDS ON THE SAME POSE, having turned all the way through
            edge-on, back-face and edge-on again on the way. The preset's own 240 ends a third of a turn
            short, which leaves the drawing sitting at an angle it was never drawn at once the reader has
@@ -4625,9 +4624,9 @@
            pinned to the drawn box's bottom and the shape is eaten from the top down. Nothing crosses the
            frame's edge at any point, which is why Slide needs no crop on this range where it needed one
            on the other. See SC_RANGE.
-         • ParallaxScroll cannot be made an 'in' at all — its animation comes back with no `rangeStart`
-           or `rangeEnd` — which is moot here, since it is one of the eleven and wanted 'continuous'
-           anyway. The note at SC_KEEP has the reading. */
+         • ParallaxScroll cannot be made an 'in' at all — it takes no `range` — which is moot here,
+           since it is one of the eleven and wanted a through-motion anyway. The note at SC_KEEP has
+           the reading. */
     /* The window, in percent of the subject's `cover` range, and the numbers are geometry rather than
        taste. The subject is three ports tall and the port is one, so `cover` — first pixel entering to
        last pixel leaving — spans four ports of travel. Two of those four are inside the port's own
@@ -4759,19 +4758,19 @@
        moves much further than a 769 x 367 stage can hold. What each one measures is in the table at
        SC_CROP.
 
-       SHAPESCROLL'S `intensity` IS THE ONE VALUE HERE THAT IS NOT AN AMPLITUDE, and it is the odd one
+       SHAPESCROLL'S `start` IS THE ONE VALUE HERE THAT IS NOT AN AMPLITUDE, and it is the odd one
        out twice over: it does not bound anything, and it is the only option in either table that is not
        the source cut's own. On its defaults the preset is a clip that runs circle(50%) -> circle(75%),
        and neither end of that is a small circle: 50% of this box's reference length — sqrt((w² + h²)/2),
        which is 315px on a 393.322 x 210.378 ellipse — is a 157px radius, already wider than the
        ellipse's own 105px half-height, so it opens with the shape essentially whole and the scroll only
-       trims a sliver off the corners. `intensity` moves the FROM end and nothing else: read off the
-       page, the start radius is (1 - intensity) x 100%, so 0.2 gives circle(80%), 0.5 the default's
-       circle(50%), 1 gives circle(0%) and anything above 1 goes negative and clips to nothing.
+       trims a sliver off the corners. `start` moves the FROM end and nothing else: it is how far open
+       the clip already is, from 0 (fully clipped) to 1 (fully revealed), so the start radius is
+       start x 75% — 0.667 is the default's circle(50%), 0 gives circle(0%) and 1 is circle(75%) already.
 
-       0.85 gives circle(15%) — a 47px radius, a small circle plainly inside the ellipse — opening to the
+       0.2 gives circle(15%) — a 47px radius, a small circle plainly inside the ellipse — opening to the
        preset's own circle(75%), which is a 236px radius and covers the whole box. So the effect reads as
-       a circle growing until it is the drawing, which is what the clip is for. 1 was the other candidate
+       a circle growing until it is the drawing, which is what the clip is for. 0 was the other candidate
        and is rejected: circle(0%) is nothing at all, and on the stacked layout, where the stagger is the
        only thing that makes the outline and the hatch visible, starting from nothing means the reader
        spends the first part of the scroll looking at an empty stage. */
@@ -4786,13 +4785,13 @@
       // as small ellipses well inside the stage and the growth is the whole gesture. `scale` is the
       // size it comes FROM; 'in' ends on identity, so the drawn pose is still exactly the design's.
       GrowScroll:     { scale: 0.2 },
-      MoveScroll:     { angle: 90,                                    /* straight down the axis, not at 120deg */
-                        distance: { value: 40, unit: 'px' } },         /* default 400, and `distance` IS the peak */
+      MoveScroll:     { direction: -90,                               /* straight up the axis, not at -60deg */
+                        travel: { value: 40, unit: 'px' } },           /* default 400, and `travel` IS the peak */
       PanScroll:      { distance: { value: 220, unit: 'px' },
                         startFromOffScreen: false },                   /* default sweeps a full 100vw */
-      ParallaxScroll: {},                                             /* per-ellipse factors; see SC_PER_LAYER */
+      ParallaxScroll: {},                                             /* per-ellipse speeds; see SC_PER_LAYER */
       RevealScroll:   {},                                             /* a clip; nothing to bound but its progress */
-      ShapeScroll:    { intensity: 0.85 },                            /* circle(15%) -> circle(75%); see below */
+      ShapeScroll:    { start: 0.2 },                                 /* circle(15%) -> circle(75%); see below */
       ShrinkScroll:   { scale: 1.4 },                                 /* the size it SHRINKS from, 1.4 -> 1 */
       ShuttersScroll: {},                                             /* a clip */
       SkewPanScroll:  {},                                             /* 100vw and NO distance option — see SC_CROP */
@@ -4953,7 +4952,7 @@
     /* Options that differ PER ELLIPSE, and there is exactly one entry because there is exactly one preset
        the family's stagger cannot reach. ParallaxScroll's animation comes back with no `rangeStart` or
        `rangeEnd` — the library gives it the whole timeline — so offsetting its window per ellipse does
-       nothing at all. A parallax's own idiom is speed rather than delay, so the three get three factors
+       nothing at all. A parallax's own idiom is speed rather than delay, so the three get three speeds
        instead: the small ellipse drifts least and the big one most, which is the same cascade the other
        eighteen get from their staggered ranges, expressed the one way this preset can express it.
 
@@ -4965,7 +4964,7 @@
        for it and become live again the moment the name moves out of SC_LEGACY. The legacy engine does not
        consult this table. */
     const SC_PER_LAYER = {
-      ParallaxScroll: [{ parallaxFactor: 0.07 }, { parallaxFactor: 0.11 }, { parallaxFactor: 0.15 }],
+      ParallaxScroll: [{ speed: 0.89 }, { speed: 0.83 }, { speed: 0.78 }],
     };
 
     /* How much of a cropped preset's window the stagger is allowed to be. A quarter, so the lag between
@@ -5345,10 +5344,12 @@
     const SC3_PHASE = 0.10228;
 
     /* What each of the eleven is given beyond `range: 'continuous'`, measured on the concentric cascade.
-       Two of the eleven override the range itself, for the two reasons set out at the top of this module:
-       ShrinkScroll because 'continuous' is a no-op for it, so it takes 'out' and `scale` then means the
+       Three of the eleven override the range itself:
+       ShrinkScroll because 'continuous' is a there-and-back for it, so it takes 'out' and `scale` then means the
        size it goes TO; FlipScroll because only 'out' starts on the drawing as drawn, so the reader sees
-       the three ellipses before the turn happens to them rather than arriving two thirds of a turn in.
+       the three ellipses before the turn happens to them rather than arriving two thirds of a turn in;
+       BlurScroll because 'continuous' runs 6px -> 0 -> 6px and the example is the first half of that —
+       a shape coming into focus and staying there — which is 'in'.
 
        The nine names the storyboard cut owns are absent from this table rather than present and inert,
        which is the opposite of how SC_SPEC is kept — and on purpose. SC_SPEC is a complete cut that this
@@ -5357,21 +5358,24 @@
     const SC3_SPEC = {
       ArcScroll:      {},                                             /* rotateY +/-68deg at perspective 500; stays
                                                                          put. Veiled at both ends — see SC3_VEIL */
-      BlurScroll:     {},                                             /* blur 6px -> 0; no extent at all */
-      FlipScroll:     { range: 'out', rotate: 360 },                   /* a WHOLE turn: rotateY 0 -> 360deg, so it
+      BlurScroll:     { range: 'in' },                                /* blur 6px -> 0; no extent at all */
+      FlipScroll:     { range: 'out', angle: 360 },                    /* a WHOLE turn: rotateY 0 -> 360deg, so it
                                                                          starts and ends on the drawn pose */
-      // 420 at the preset's default 120-degree angle is +/-(210, 364), and 364 is the number that
+      // 420 at the preset's default direction of -60 degrees is +/-(210, 364), and 364 is the number that
       // matters: an ellipse on the opened cascade sits at most 296px from the top edge and 285 from the
-      // bottom, so both extremes carry it entirely off the frame. `distance` is the HALF-travel here —
+      // bottom, so both extremes carry it entirely off the frame. `travel` is the HALF-travel here —
       // the preset runs -d to +d — so the sweep is 840px through a 369px stage.
-      MoveScroll:     { distance: { value: 420, unit: 'px' } },
+      MoveScroll:     { travel: { value: 420, unit: 'px' } },
       // NO `distance` HERE ON PURPOSE — it is measured off the board at mount time; see SC3_SPAN.
       // `startFromOffScreen` is left off: its own version of leaving is written against 100vw and
       // the element's own offset, which makes the three ellipses travel three different distances on a
       // cascade whose boxes are three sizes. An explicit distance keeps them in step.
       PanScroll:      { startFromOffScreen: false },
-      ParallaxScroll: {},                                             /* per-layer factors; see SC3_PER_LAYER */
-      // 'continuous' is a no-op for this preset, so it takes 'out' — see the note at the top of the
+      // `center` is where along its range a layer sits on its drawn pose. The library measures that
+      // range against the viewport and this port is shorter than the viewport, so at the default 0.5
+      // that point lands past the middle of the reader's scroll; 0.4 puts it back on the middle.
+      ParallaxScroll: { center: 0.4 },                                /* per-layer speeds; see SC3_PER_LAYER */
+      // 'continuous' is a there-and-back for this preset, so it takes 'out' — see the note at the top of the
       // module — and `scale` is then the size it goes TO, i.e. the SHRINK is 1 minus this number.
       // 0.344 is that shrink taken back by 18%: it was 0.2, which removed 0.8 of every ellipse, and
       // 0.8 x 0.82 = 0.656 removed leaves 0.344 as the size arrived at. The three still end at a third
@@ -5591,8 +5595,8 @@
          • THE RATES WERE NEARLY EQUAL. The three travelled 366, 395 and 407px — an 11% spread across
            the whole gesture, which reads as one group sliding rather than as three depths.
 
-       WHAT IT IS NOW: x 1.45, y 0.8, dy -30, with the factors in SC3_PER_LAYER cut to 0.17 / 0.21 /
-       0.33 and SC3_SEQ giving all three ONE window instead of a queue (see both). Closer on both axes
+       WHAT IT IS NOW: x 1.45, y 0.8, dy -30, with the speeds in SC3_PER_LAYER at 0.697 / 0.656 /
+       0.525 and SC3_SEQ giving all three ONE window instead of a queue (see both). Closer on both axes
        than the design's own cascade vertically, and a third of the old horizontal spread. Measured the
        same five points, desktop then phone:
 
@@ -5961,13 +5965,12 @@
        stagger above is an offset range, so none of them reaches it — SC3_SEQ included, which is why
        Parallax is absent from that table despite being asked for the same sequencing as Move and Pan.
 
-       What a parallax has as well as a start time is SPEED. `parallaxFactor` scales the drift — read off
-       the page it is linear in the factor and the preset's own default of 25vh sits at 0.5, so 1.25,
-       1.361 and 2.2 are about 57vh, 68vh and 110vh. What matters more than the absolute figures is that
-       the drift is not the only thing the factor moves: because the library pads a parallax's range by
-       0.903 x its own drift (see SC3_SEQ), a bigger factor also lifts the layer's STARTING pose and
-       widens the part of the reader's scroll it is moving across. All three numbers below were fitted by
-       measurement on the running page for that reason, not derived.
+       What a parallax has as well as a start time is SPEED, and `speed` is the option: the layer's
+       pace relative to the page, where 1 moves with the scroll and a lower number lags further behind
+       it. What matters more than the absolute figures is that the drift is not the only thing `speed`
+       moves: the library widens the range it is handed by 1 / speed, about `center`, so a lower speed
+       also lifts the layer's STARTING pose and widens the part of the reader's scroll it is moving
+       across.
 
        THE THREE RISE STEEPLY AND THE LAST IS NEARLY DOUBLE THE FIRST, which is a fitted result rather
        than a chosen shape. All three have to cover the same kind of journey — from entirely above the
@@ -6004,14 +6007,13 @@
          These travel 77 / 93 / 134px on a 323-tall desktop canvas, a ratio of 1 : 1.21 : 1.74, and
          the phone reproduces it at 1 : 1.22 : 1.77. Both the absolute distance and the ratio matter
          and they pull against each other: the envelope the sweep needs is the drawing's own height
-         plus the LARGEST travel, so raising the outline's factor to widen the ratio is what pushes
-         the tail through the floor. 0.33 is the most the 323 canvas has room for with the column
+         plus the LARGEST travel, so lowering the outline's speed to widen the ratio is what pushes
+         the tail through the floor. 0.525 is the lowest the 323 canvas has room for with the column
          opened as tightly as it is — check the trace at SC3_OPEN before moving it.
 
-         The library's sign convention is worth stating because it is the opposite of the guess: a
-         BIGGER factor travels FURTHER here, and the outline (the largest, backmost shape) has the
-         biggest of the three. */
-      ParallaxScroll: [{ parallaxFactor: 0.17 }, { parallaxFactor: 0.21 }, { parallaxFactor: 0.33 }],
+         `speed` is the layer's pace relative to the page, so a LOWER speed travels FURTHER here,
+         and the outline (the largest, backmost shape) has the lowest of the three. */
+      ParallaxScroll: [{ speed: 0.697 }, { speed: 0.656 }, { speed: 0.525 }],
       /* An angle per ellipse, which is the only way this preset can have three of them: `skew` is a
          per-EFFECT option and every layer gets its own effect, so three values in this table are three
          different shears on one drawing. 50, 65 and 80 degrees at full progress, and what reaches the
@@ -6099,10 +6101,12 @@
             const out = [Object.assign({
               selector: l.selector,
               /* `range` FIRST here, unlike the storyboard's config: 'continuous' is this cut's default
-                 rather than its rule, and Shrink and Flip override it out of SC3_SPEC. Per-layer options
+                 rather than its rule, and Shrink, Flip and Blur override it out of SC3_SPEC.
+                 ParallaxScroll takes no `range` at all, so it is given none. Per-layer options
                  go last: they are this ellipse's share of a stagger the ranges cannot carry. */
-              namedEffect: Object.assign({ type: type, range: 'continuous' }, SC3_SPEC[type] || {},
-                                         fit || {},
+              namedEffect: Object.assign({ type: type },
+                                         type === 'ParallaxScroll' ? {} : { range: 'continuous' },
+                                         SC3_SPEC[type] || {}, fit || {},
                                          (SC3_PER_LAYER[type] || [])[i] || {}),
             }, win(0, 1))];
             /* The veil: 0 -> 1 over the first half of the same window, 1 -> 0 over the second. Different
@@ -6277,7 +6281,7 @@
            then put it back. It is the same element object, so every inline style survives the trip,
            which is the whole point.
          • STALE TRANSFORMS. Which boxes a preset writes to depends on the preset: the seven that take
-           an `axis` are split across `.ne-layer`, `.ne-shift` and `.ne-disc`, the other four write only
+           a `direction` are split across `.ne-layer`, `.ne-shift` and `.ne-disc`, the other four write only
            the outermost box. Leaving TrackMouse for SwivelMouse would therefore abandon a translate on
            `.ne-shift` that nothing would ever update again. So every box the new config does not target
            is handed back to the stylesheet — and because the old preset left its own `transition` on
@@ -6329,7 +6333,7 @@
       stage.appendChild(el);
 
       /* One frame later, let go of the boxes the new preset will never write to. Which boxes those are
-         depends on the preset: the six that take an `axis` are split across `.ne-layer`, `.ne-shift` and
+         depends on the preset: the six that take a `direction` are split across `.ne-layer`, `.ne-shift` and
          `.ne-disc`, the rest write only the outermost box — so leaving TrackMouse for SwivelMouse would
          otherwise abandon a translate on `.ne-shift` that nothing would ever update again. Deferred by a
          frame on purpose: the transform restored above is the transition's starting value, so clearing it
@@ -6365,16 +6369,14 @@
          that is easy to get wrong — no `<interact-element>` either. The message is painted over it by
          the stylesheet.
 
-         ⚠ THE WRAPPER HAS TO GO WITH THE INTERACTION. `<interact-element>`'s connectedCallback looks
-         its `data-interact-key` up in the registry the moment it is inserted, so appending the
-         template with nothing created logs `Interact: Instance for key "ne-smiley" not found` and
-         `No instance found for key: ne-smiley` on every switch between the eleven Mouse names. The
-         house rule is a clean console, and there is nothing to silence here: a rested family HAS no
-         interaction, so the element that exists to bind one has no business in the tree. Only
-         `.ne-board` is kept, which is the whole drawing — `interact-element` carries no style of its
-         own for this family (only the Scroll one is styled, as `.sc-port > interact-element`), and
-         `.ne-board` is `position: absolute; inset: 0`, so its containing block is `.ne-stage` either
-         way and the composition lands in exactly the same box.
+         ⚠ THE WRAPPER GOES WITH THE INTERACTION. `<interact-element>`'s connectedCallback looks its
+         `data-interact-key` up in the registry the moment it is inserted, and with nothing created
+         it finds no instance and binds nothing. A rested family HAS no interaction, so the element
+         that exists to bind one has no business in the tree. Only `.ne-board` is kept, which is the
+         whole drawing — `interact-element` carries no style of its own for this family (only the
+         Scroll one is styled, as `.sc-port > interact-element`), and `.ne-board` is
+         `position: absolute; inset: 0`, so its containing block is `.ne-stage` either way and the
+         composition lands in exactly the same box.
 
          Mouse to Mouse is a pose change and nothing more — there is no live pointer reading to carry
          across, so `swapMouse`, which exists for precisely that, has no job and is not called.

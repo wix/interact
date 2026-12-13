@@ -6,16 +6,16 @@
   <!-- version routing: chapters-v2/ is the current documentation. This must be the first
        script on the page — it redirects a stale chapters/ page to its v2 twin and points
        the sidebar at the current version of every chapter. -->
-  <script src="../design-system/docs/docs-v2-canonical.js?v=54"></script>
+  <script src="../design-system/docs/docs-v2-canonical.js?v=55"></script>
   <title>HTML integration — @wix/interact docs</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
   <!-- shared design system: tokens → nav → chapter styles → v2 additions (order matters) -->
-  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=54" />
-  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=54" />
-  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=54" />
-  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=55" />
+  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=55" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=55" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=55" />
 </head>
 <body>
 
@@ -88,6 +88,24 @@
               <td class="p-type" data-label="Type"><code class="t">InteractPluginStyles</code></td>
               <td class="p-default" data-label="Default"><span class="none">—</span></td>
               <td class="p-desc" data-label="Description">Map of plugin name → SSR style generator. For every <code class="t">$&lt;name&gt;</code> field in the config, the matching generator is called and its CSS is appended. See <a href="plugins.html#css">Plugins</a>.</td>
+            </tr>
+            <tr>
+              <td class="p-name" data-label="Option"><code class="t">configIndex</code></td>
+              <td class="p-type" data-label="Type"><code class="t">number</code></td>
+              <td class="p-default" data-label="Default"><span class="none">—</span></td>
+              <td class="p-desc" data-label="Description">This config's index, starting at <span class="ic">0</span>, when the CSS of several configs is on the same page. Must match the <span class="ic">configIndex</span> passed to that config's <span class="ic">Interact.create()</span>. See <a href="#config-index">Several configs on one page</a>.</td>
+            </tr>
+            <tr>
+              <td class="p-name" data-label="Option"><code class="t">reducedMotionPolicy</code></td>
+              <td class="p-type" data-label="Type"><code class="t">ReducedMotionPolicy</code></td>
+              <td class="p-default" data-label="Default">'collapse'</td>
+              <td class="p-desc" data-label="Description">The policy of effects that set none on their effect, sequence or interaction. Must match the instance's; defaults to the one set by <span class="ic">Interact.setup()</span>. See <a href="understanding-conditions.html#reduced">Reduced motion</a>.</td>
+            </tr>
+            <tr>
+              <td class="p-name" data-label="Option"><code class="t">forceReducedMotion</code></td>
+              <td class="p-type" data-label="Type"><code class="t">boolean</code></td>
+              <td class="p-default" data-label="Default">false</td>
+              <td class="p-desc" data-label="Description">Emits only the reduced-motion outcome of every effect, unconditionally. Must match the instance's; defaults to the one set by <span class="ic">Interact.setup()</span>.</td>
             </tr>
           </tbody>
         </table>
@@ -447,11 +465,43 @@ Interact.<span class="hl-k">registerEffects</span>(presets);</pre>
               <td class="p-default" data-label="Default"><span class="none">—</span></td>
               <td class="p-desc" data-label="Description">Map of plugin name to a build-time style generator. Required to server-render the styles for any <span class="ic">$</span>-prefixed plugin field in the config. See <a href="plugins.html#css">Plugins</a>.</td>
             </tr>
+            <tr>
+              <td class="p-name" data-label="Name"><code class="t">options.<wbr>configIndex</code></td>
+              <td class="p-type" data-label="Type"><code class="t">number</code></td>
+              <td class="p-default" data-label="Default"><span class="none">—</span></td>
+              <td class="p-desc" data-label="Description">This config's index, starting at <span class="ic">0</span>, when the CSS of several configs is on the same page. Must match the <span class="ic">configIndex</span> passed to that config's <span class="ic">Interact.create()</span>. See <a href="#config-index">Several configs on one page</a>.</td>
+            </tr>
+            <tr>
+              <td class="p-name" data-label="Name"><code class="t">options.<wbr>reducedMotionPolicy</code></td>
+              <td class="p-type" data-label="Type"><code class="t">ReducedMotionPolicy</code></td>
+              <td class="p-default" data-label="Default">'collapse'</td>
+              <td class="p-desc" data-label="Description">The policy of effects that set none on their effect, sequence or interaction. Must match the instance's; defaults to the one set by <span class="ic">Interact.setup()</span>. See <a href="understanding-conditions.html#reduced">Reduced motion</a>.</td>
+            </tr>
+            <tr>
+              <td class="p-name" data-label="Name"><code class="t">options.<wbr>forceReducedMotion</code></td>
+              <td class="p-type" data-label="Type"><code class="t">boolean</code></td>
+              <td class="p-default" data-label="Default">false</td>
+              <td class="p-desc" data-label="Description">Emits only the reduced-motion outcome of every effect, unconditionally. Must match the instance's; defaults to the one set by <span class="ic">Interact.setup()</span>.</td>
+            </tr>
           </tbody>
         </table>
       </div>
       <p class="note-line"><b>Note:</b> <span class="ic">generate(config, true)</span> — a bare boolean as the second argument — is still supported as the legacy <span class="ic">useFirstChild</span> signature.</p>
       <p class="note-line"><b>Tip:</b> When the config uses <span class="ic">namedEffect</span>, call <span class="ic">Interact.registerEffects()</span> before <span class="ic">generate()</span>, otherwise the named effect cannot be resolved into keyframes.</p>
+
+      <h3 id="config-index">Several configs on one page</h3>
+      <p class="body">Every <span class="ic">generate()</span> call names its custom properties and timelines the same way — <span class="ic">--anm-0</span>, <span class="ic">--trigger-0</span> and so on. When the CSS of two configs lands on the same page, the later stylesheet overrides the earlier one's animations, transitions and <span class="ic">timeline-scope</span>. Give each config its own <span class="ic">configIndex</span>, starting at <span class="ic">0</span>, pass the same index to that config's <span class="ic">generate()</span> and <span class="ic">Interact.create()</span>, and insert the stylesheets in index order:</p>
+      <div class="code-solo">
+<pre><span class="hl-c">// build time / server</span>
+<span class="hl-k">const</span> headerCss = <span class="hl-k">generate</span>(headerConfig, { <span class="hl-k">useFirstChild</span>: <span class="hl-k">false</span>, <span class="hl-k">configIndex</span>: <span class="hl-n">0</span> });
+<span class="hl-k">const</span> pageCss = <span class="hl-k">generate</span>(pageConfig, { <span class="hl-k">useFirstChild</span>: <span class="hl-k">false</span>, <span class="hl-k">configIndex</span>: <span class="hl-n">1</span> });
+
+<span class="hl-c">// client — the same index per config</span>
+Interact.<span class="hl-k">create</span>(headerConfig, { <span class="hl-k">configIndex</span>: <span class="hl-n">0</span> });
+Interact.<span class="hl-k">create</span>(pageConfig, { <span class="hl-k">configIndex</span>: <span class="hl-n">1</span> });</pre>
+      </div>
+      <p class="body">With an index, the generated names are suffixed by it (<span class="ic">--anm-c1-0</span>, <span class="ic">--trigger-c1-0</span>), and each config's lists and <span class="ic">timeline-scope</span> include those of the configs before it — so two configs that target the same element play their animations together. Effects and sequences without an <span class="ic">effectId</span> or <span class="ic">sequenceId</span> get index-suffixed derived ids as well (<span class="ic">eff-c1-0-0</span>), and those ids name their keyframes and states. That is why the runtime needs the same index as the CSS.</p>
+      <p class="note-line"><b>Note:</b> A page with a single config needs no <span class="ic">configIndex</span>.</p>
 
       <h3>Embedding the generated CSS</h3>
       <p class="body">The generated CSS must reach the browser before the elements it guards are painted. Any of these three placements works:</p>
@@ -499,18 +549,20 @@ Interact.<span class="hl-k">registerEffects</span>(presets);</pre>
       <div class="code-solo">
 <pre><span class="hl-t">[data-interact-key="hero"]:not([data-interact-enter])</span> {
   visibility: hidden;
+  clip-path: none <span class="hl-k">!important</span>;
   transform: none <span class="hl-k">!important</span>;
   translate: none <span class="hl-k">!important</span>;
   scale: none <span class="hl-k">!important</span>;
   rotate: none <span class="hl-k">!important</span>;
 }
 <span class="hl-t">[data-interact-key="hero"]:not([data-interact-enter="done"])</span> {
-  --animation-0-8diz7tv2pl: fadeIn <span class="hl-n">600</span>ms <span class="hl-n">0</span>ms ease-out <span class="hl-n">1</span> paused;
+  --anm-0: fadeIn <span class="hl-n">600</span>ms <span class="hl-n">0</span>ms ease-out <span class="hl-n">1</span> paused;
   <span class="hl-c">/* … */</span>
 }</pre>
       </div>
-      <p class="body">The first rule is the guard. It hides the element and neutralizes the four transform properties so nothing renders in a half-applied position. The four <span class="ic">!important</span> flags are deliberate: without them an author stylesheet could re-apply a transform and defeat the guard. They are expected in DevTools and are not a bug.</p>
+      <p class="body">The first rule is the guard. It hides the element and neutralizes <span class="ic">clip-path</span> and the four transform properties, so nothing renders in a half-applied position and an entrance whose first keyframe clips or moves the element away cannot hide it from the viewport observer that starts the animation. The <span class="ic">!important</span> flags are deliberate: without them an author stylesheet or an inline style could re-apply a transform and defeat the guard. They are expected in DevTools and are not a bug.</p>
       <p class="body">The second rule carries the animation custom properties and stops applying once the animation reports <span class="ic">done</span>, so a finished entrance leaves no animation shorthand behind.</p>
+      <p class="body">By default both rules sit inside <span class="ic">@media (prefers-reduced-motion: no-preference)</span>. Under <span class="ic">reduce</span> a collapsed entrance keeps only the guard: the element stays hidden until it enters the viewport, then appears in its end state at once. An effect whose <span class="ic">reducedMotionPolicy</span> is <span class="ic">'ignore'</span> gets both rules with no media query. See <a href="understanding-conditions.html#reduced">Reduced motion</a>.</p>
 
       <h3><code class="t">data-interact-enter</code></h3>
       <p class="body"><span class="ic">data-interact-enter</span> is written by the runtime and read by the generated CSS. It is <b>read-only for authors</b> — never set it in your markup or your own JavaScript.</p>
@@ -532,7 +584,7 @@ Interact.<span class="hl-k">registerEffects</span>(presets);</pre>
             </tr>
             <tr>
               <td class="p-name" data-label="Value"><code class="t">done</code></td>
-              <td class="p-desc" data-label="Set when">A CSS-driven animation finishes or is aborted.</td>
+              <td class="p-desc" data-label="Set when">The animation finishes, or a CSS-driven animation is aborted.</td>
               <td class="p-desc" data-label="Consequence">Both rules stop matching; the element retains whatever the animation's <span class="ic">fill</span> leaves in place.</td>
             </tr>
           </tbody>
@@ -572,6 +624,7 @@ Interact.<span class="hl-k">registerEffects</span>(presets);</pre>
       </div>
       <p class="result"><b>Result:</b> the card is transparent from first paint, fades in each time it scrolls into view, and stays transparent between repeats instead of flashing to full opacity.</p>
       <p class="note-line"><b>Note:</b> Scroll-driven effects (<span class="ic">viewProgress</span>) need no FOUC handling. Their progress is bound to scroll position, so the first painted frame is already the correct one.</p>
+      <p class="note-line"><b>Note:</b> A named view timeline is visible only to its source element and that element's descendants. When a <span class="ic">viewProgress</span> effect targets some other element — a sibling of the source, for example — <span class="ic">generate()</span> also lists the timeline in a <span class="ic">:root { timeline-scope: … }</span> rule, so the target can bind to it.</p>
       <p class="note-line"><b>Note:</b> <span class="ic">generate()</span> covers the whole config, not just entrance triggers. Always embed its output, even on a page that only uses <span class="ic">hover</span> and <span class="ic">click</span>.</p>
 
       <!-- ═══ Static API reference ═══ -->
@@ -599,13 +652,19 @@ Interact.<span class="hl-k">registerEffects</span>(presets);</pre>
               <td class="p-name" data-label="Member"><code class="t">Interact.<wbr>setup<wbr>(options)</code></td>
               <td class="p-type" data-label="Type"><code class="t">void</code></td>
               <td class="p-default" data-label="Default"><span class="none">—</span></td>
-              <td class="p-desc" data-label="Description">Sets global defaults for <span class="ic">viewProgress</span>, <span class="ic">pointerMove</span> and <span class="ic">viewEnter</span>, and toggles the accessible trigger upgrades. Call before <span class="ic">create()</span>.</td>
+              <td class="p-desc" data-label="Description">Sets global defaults for <span class="ic">viewProgress</span>, <span class="ic">pointerMove</span>, <span class="ic">viewEnter</span> and reduced motion, and toggles the accessible trigger upgrades. Call before <span class="ic">create()</span>.</td>
             </tr>
             <tr>
-              <td class="p-name" data-label="Member"><code class="t">Interact.<wbr>use<wbr>(name, plugin)</code></td>
+              <td class="p-name" data-label="Member"><code class="t">Interact.<wbr>use<wbr>(name, plugin, options?)</code></td>
               <td class="p-type" data-label="Type"><code class="t">void</code></td>
               <td class="p-default" data-label="Default"><span class="none">—</span></td>
-              <td class="p-desc" data-label="Description">Registers a plugin under <span class="ic">name</span>, invoked for a matching <code class="t">$&lt;name&gt;</code> config field. Call before <span class="ic">create()</span>.</td>
+              <td class="p-desc" data-label="Description">Registers a plugin under <span class="ic">name</span>, invoked for a matching <code class="t">$&lt;name&gt;</code> config field. Call before <span class="ic">create()</span>. <span class="ic">options.defer</span> holds it back until <span class="ic">Interact.ready()</span>.</td>
+            </tr>
+            <tr>
+              <td class="p-name" data-label="Member"><code class="t">Interact.<wbr>ready<wbr>(name, key?)</code></td>
+              <td class="p-type" data-label="Type"><code class="t">void</code></td>
+              <td class="p-default" data-label="Default"><span class="none">—</span></td>
+              <td class="p-desc" data-label="Description">Releases a plugin <span class="ic">defer</span> name — for every element, or only for <span class="ic">key</span> — and applies what was deferred on it. See <a href="plugins.html#defer">Deferring plugins</a>.</td>
             </tr>
             <tr>
               <td class="p-name" data-label="Member"><code class="t">Interact.<wbr>getPlugin<wbr>(name)</code></td>
@@ -620,22 +679,34 @@ Interact.<span class="hl-k">registerEffects</span>(presets);</pre>
               <td class="p-desc" data-label="Description">Returns the names of all registered plugins.</td>
             </tr>
             <tr>
+              <td class="p-name" data-label="Member"><code class="t">Interact.<wbr>getRegisteredEffect<wbr>(name)</code></td>
+              <td class="p-type" data-label="Type"><code class="t">EffectModule&nbsp;| null</code></td>
+              <td class="p-default" data-label="Default"><span class="none">—</span></td>
+              <td class="p-desc" data-label="Description">Returns the preset registered under <span class="ic">name</span> through <span class="ic">registerEffects()</span>.</td>
+            </tr>
+            <tr>
               <td class="p-name" data-label="Member"><code class="t">Interact.<wbr>destroy<wbr>()</code></td>
               <td class="p-type" data-label="Type"><code class="t">void</code></td>
               <td class="p-default" data-label="Default"><span class="none">—</span></td>
               <td class="p-desc" data-label="Description">Tears down <b>all</b> instances (e.g. on full page navigation).</td>
             </tr>
             <tr>
-              <td class="p-name" data-label="Member"><code class="t">instance.<wbr>destroy<wbr>()</code></td>
+              <td class="p-name" data-label="Member"><code class="t">instance.<wbr>destroy<wbr>(options?)</code></td>
               <td class="p-type" data-label="Type"><code class="t">void</code></td>
               <td class="p-default" data-label="Default"><span class="none">—</span></td>
-              <td class="p-desc" data-label="Description">Tears down a single instance created by <span class="ic">Interact.create()</span>.</td>
+              <td class="p-desc" data-label="Description">Tears down a single instance created by <span class="ic">Interact.create()</span>. Pass <span class="ic">{ clearCache: true }</span> to also remove the instance's element controllers from Interact's shared cache.</td>
             </tr>
             <tr>
               <td class="p-name" data-label="Member"><code class="t">Interact.<wbr>forceReducedMotion</code></td>
               <td class="p-type" data-label="Type"><code class="t">boolean</code></td>
               <td class="p-default" data-label="Default">false</td>
-              <td class="p-desc" data-label="Description">Force reduced-motion behavior regardless of the OS setting.</td>
+              <td class="p-desc" data-label="Description">Apply the reduced-motion outcome of every effect's <span class="ic">reducedMotionPolicy</span> regardless of the OS setting. Set it through <span class="ic">Interact.setup()</span>.</td>
+            </tr>
+            <tr>
+              <td class="p-name" data-label="Member"><code class="t">Interact.<wbr>reducedMotionPolicy</code></td>
+              <td class="p-type" data-label="Type"><code class="t">ReducedMotionPolicy</code></td>
+              <td class="p-default" data-label="Default">'collapse'</td>
+              <td class="p-desc" data-label="Description">What effects do for users who prefer reduced motion, unless an effect, sequence or interaction sets its own. Set it through <span class="ic">Interact.setup()</span>. See <a href="understanding-conditions.html#reduced">Reduced motion</a>.</td>
             </tr>
             <tr>
               <td class="p-name" data-label="Member"><code class="t">Interact.<wbr>allowA11yTriggers</code></td>
@@ -669,6 +740,24 @@ Interact.<span class="hl-k">registerEffects</span>(presets);</pre>
               <td class="p-default" data-label="Default">entry-point driven</td>
               <td class="p-desc" data-label="Description">Selects custom-element mode. Must match the <span class="ic">useFirstChild</span> value passed to <span class="ic">generate()</span>.</td>
             </tr>
+            <tr>
+              <td class="p-name" data-label="Name"><code class="t">options.<wbr>configIndex</code></td>
+              <td class="p-type" data-label="Type"><code class="t">number</code></td>
+              <td class="p-default" data-label="Default"><span class="none">—</span></td>
+              <td class="p-desc" data-label="Description">This config's index when several configs are on the same page. Must match the <span class="ic">configIndex</span> passed to <span class="ic">generate()</span> for the same config. See <a href="#config-index">Several configs on one page</a>.</td>
+            </tr>
+            <tr>
+              <td class="p-name" data-label="Name"><code class="t">options.<wbr>reducedMotionPolicy</code></td>
+              <td class="p-type" data-label="Type"><code class="t">ReducedMotionPolicy</code></td>
+              <td class="p-default" data-label="Default">from <code class="t">setup()</code></td>
+              <td class="p-desc" data-label="Description">Overrides the <span class="ic">Interact.setup()</span> policy for this instance. Pass the same value to <span class="ic">generate()</span>.</td>
+            </tr>
+            <tr>
+              <td class="p-name" data-label="Name"><code class="t">options.<wbr>forceReducedMotion</code></td>
+              <td class="p-type" data-label="Type"><code class="t">boolean</code></td>
+              <td class="p-default" data-label="Default">from <code class="t">setup()</code></td>
+              <td class="p-desc" data-label="Description">Overrides the <span class="ic">Interact.setup()</span> flag for this instance. Pass the same value to <span class="ic">generate()</span>.</td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -676,7 +765,7 @@ Interact.<span class="hl-k">registerEffects</span>(presets);</pre>
       <p class="note-line"><b>Note:</b> <span class="ic">Interact.create()</span> is a no-op where there is no <span class="ic">window</span> (server rendering) or no <span class="ic">window.customElements</span>. Generating CSS on the server and creating the runtime in the browser is the intended split.</p>
 
       <h3><code class="t">Interact.setup(options)</code></h3>
-      <p class="body">Configure global trigger defaults before creating any instances:</p>
+      <p class="body">Configure global defaults before creating any instances:</p>
       <div class="code-solo">
 <pre>Interact.<span class="hl-k">setup</span>({
   <span class="hl-k">viewEnter</span>: { <span class="hl-k">threshold</span>: <span class="hl-n">0.25</span>, <span class="hl-k">inset</span>: <span class="hl-s">'10%'</span> },
@@ -687,6 +776,8 @@ Interact.<span class="hl-k">registerEffects</span>(presets);</pre>
     <span class="hl-c">/* … */</span>
   }),
   <span class="hl-k">allowA11yTriggers</span>: <span class="hl-k">true</span>,
+  <span class="hl-k">reducedMotionPolicy</span>: <span class="hl-s">'collapse'</span>,
+  <span class="hl-k">forceReducedMotion</span>: <span class="hl-k">false</span>,
 });</pre>
       </div>
       <div class="ptable">
@@ -719,6 +810,18 @@ Interact.<span class="hl-k">registerEffects</span>(presets);</pre>
               <td class="p-default" data-label="Default">true</td>
               <td class="p-desc" data-label="Description">Toggles the accessible trigger upgrades described below.</td>
             </tr>
+            <tr>
+              <td class="p-name" data-label="Name"><code class="t">reducedMotionPolicy</code></td>
+              <td class="p-type" data-label="Type"><code class="t">ReducedMotionPolicy</code></td>
+              <td class="p-default" data-label="Default">'collapse'</td>
+              <td class="p-desc" data-label="Description">What effects do for users who prefer reduced motion, unless an effect, sequence or interaction sets its own: <span class="ic">'collapse'</span>, <span class="ic">'ignore'</span>, <span class="ic">'cancel'</span> or an effect id. See <a href="understanding-conditions.html#reduced">Reduced motion</a>.</td>
+            </tr>
+            <tr>
+              <td class="p-name" data-label="Name"><code class="t">forceReducedMotion</code></td>
+              <td class="p-type" data-label="Type"><code class="t">boolean</code></td>
+              <td class="p-default" data-label="Default">false</td>
+              <td class="p-desc" data-label="Description">Apply the reduced-motion outcome of every effect regardless of the OS setting.</td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -733,6 +836,8 @@ Interact.<span class="hl-k">registerEffects</span>(presets);</pre>
           <p><span class="ic">Interact.setup()</span> <b>replaces</b>, it does not merge. Every key you pass overwrites the previous value for that key outright — a second call with <span class="ic">{ viewEnter: { inset: '10%' } }</span> discards a <span class="ic">threshold</span> set by the first call, and a second <span class="ic">scrollOptionsGetter</span> replaces the earlier getter. Keys you omit are left untouched. Pass the complete set of defaults in a single call.</p>
         </div>
       </div>
+
+      <p class="body"><span class="ic">generate()</span> reads the two reduced-motion defaults at the moment it runs, so call <span class="ic">Interact.setup()</span> before generating — or pass the same values to <span class="ic">generate()</span> directly — to keep the CSS and the runtime in agreement.</p>
 
       <p class="body">Per-effect <span class="ic">params</span> still win: a <span class="ic">viewEnter</span> trigger that declares its own <span class="ic">threshold</span> overrides the global default for that trigger only.</p>
 
@@ -772,7 +877,7 @@ Interact.<span class="hl-k">registerEffects</span>(presets);</pre>
       </div>
 
       <h3>Plugins</h3>
-      <p class="body"><span class="ic">Interact.use(name, plugin)</span> registers an extension that runs whenever an interaction or effect carries a matching <code class="t">$&lt;name&gt;</code> field. Interact never inspects the field's value — it just routes it to the plugin.</p>
+      <p class="body"><span class="ic">Interact.use(name, plugin, options?)</span> registers an extension that runs whenever an interaction or effect carries a matching <code class="t">$&lt;name&gt;</code> field. Interact never inspects the field's value — it just routes it to the plugin.</p>
       <div class="code-solo">
 <pre><span class="hl-k">import</span> { Interact } <span class="hl-k">from</span> <span class="hl-s">'@wix/interact'</span>;
 
@@ -795,6 +900,7 @@ Interact.<span class="hl-k">use</span>(<span class="hl-s">'splitText'</span>, (v
       </div>
 
       <p class="body">To style plugin-owned elements before the plugin has run — which is what prevents FOUC on, say, pre-split text — pass a matching build-time generator in <span class="ic">generate()</span>'s <span class="ic">plugins</span> option. That is a separate callback from the one given to <span class="ic">Interact.use()</span>. See <a href="plugins.html#css">Plugins</a> for the full contract.</p>
+      <p class="body">In an app that hydrates server-rendered markup, a plugin that changes the DOM has to wait for hydration. Register it with <span class="ic">{ defer: 'hydrated' }</span> and call <span class="ic">Interact.ready('hydrated')</span> once hydration is done. See <a href="plugins.html#defer">Deferring plugins</a>.</p>
 
       <!-- ═══ Browser support ═══ -->
       <h2 id="browsers">Browser support</h2>
@@ -850,15 +956,15 @@ Interact.<span class="hl-k">use</span>(<span class="hl-s">'splitText'</span>, (v
   </div><!-- /.doc-shell -->
 
   <!-- shared chapter behavior: code tabs + sub-nav sliding indicators -->
-  <script src="../design-system/docs/docs-chapter.js?v=54"></script>
+  <script src="../design-system/docs/docs-chapter.js?v=55"></script>
 
   <!-- left navigation menu. Hrefs are pointed at the current version of each chapter by
        docs-v2-canonical.js, loaded in <head>. -->
   <!-- deterministic touch scrolling for nested scrollers (the nav card, and every
        example iframe). Must load BEFORE docs-nav-v2.js and docs-example-controls.js,
        which are its two consumers. -->
-  <script src="../design-system/docs/docs-touch-scroll.js?v=54"></script>
-  <script src="../design-system/docs/docs-nav-v2.js?v=54"></script>
+  <script src="../design-system/docs/docs-touch-scroll.js?v=55"></script>
+  <script src="../design-system/docs/docs-nav-v2.js?v=55"></script>
   <script>
     mountDocsNavV2(document.getElementById('docsNav'), {
       activeSection: 'getting-started',
@@ -868,6 +974,6 @@ Interact.<span class="hl-k">use</span>(<span class="hl-s">'splitText'</span>, (v
 
   <!-- host chrome for visual-examples/ iframes (Full screen · Code · Replay).
        Harmless on a page with no example yet — it early-returns. -->
-  <script src="../design-system/docs/docs-example-controls.js?v=54"></script>
+  <script src="../design-system/docs/docs-example-controls.js?v=55"></script>
 </body>
 </html>

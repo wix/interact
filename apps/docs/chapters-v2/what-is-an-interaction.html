@@ -6,16 +6,16 @@
   <!-- version routing: chapters-v2/ is the current documentation. This must be the first
        script on the page — it redirects a stale chapters/ page to its v2 twin and points
        the sidebar at the current version of every chapter. -->
-  <script src="../design-system/docs/docs-v2-canonical.js?v=54"></script>
+  <script src="../design-system/docs/docs-v2-canonical.js?v=55"></script>
   <title>What is an interaction? — @wix/interact docs</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
   <!-- shared design system: tokens → nav → chapter styles → v2 additions (order matters) -->
-  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=54" />
-  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=54" />
-  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=54" />
-  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=55" />
+  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=55" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=55" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=55" />
 </head>
 <body>
 
@@ -66,6 +66,7 @@
             <tr><td class="p-name"><code class="t">trigger</code></td><td class="p-type" data-label="Required">yes</td><td class="p-desc">What starts the interaction: <span class="ic">viewEnter</span>, <span class="ic">click</span>, <span class="ic">hover</span>, <span class="ic">viewProgress</span>, <span class="ic">pointerMove</span>, <span class="ic">animationEnd</span>, <span class="ic">activate</span>, <span class="ic">interest</span>.</td></tr>
             <tr><td class="p-name"><code class="t">params</code></td><td class="p-type" data-label="Required">no</td><td class="p-desc">Trigger-specific options, such as the <span class="ic">threshold</span> of a <span class="ic">viewEnter</span> observer.</td></tr>
             <tr><td class="p-name"><code class="t">conditions</code></td><td class="p-type" data-label="Required">no</td><td class="p-desc">Names of conditions declared elsewhere in the config that must hold for the interaction to run.</td></tr>
+            <tr><td class="p-name"><code class="t">reducedMotionPolicy</code></td><td class="p-type" data-label="Required">no</td><td class="p-desc">What the interaction's effects do for users who prefer reduced motion, unless a sequence or an effect sets its own. See <a href="understanding-conditions.html#reduced">Reduced motion</a>.</td></tr>
             <tr><td class="p-name"><code class="t">effects</code></td><td class="p-type" data-label="Required">no</td><td class="p-desc">The animations to run when the trigger fires.</td></tr>
             <tr><td class="p-name"><code class="t">sequences</code></td><td class="p-type" data-label="Required">no</td><td class="p-desc">Groups of effects that run together with a shared offset, for staggered motion.</td></tr>
           </tbody>
@@ -133,15 +134,15 @@
   </div><!-- /.doc-shell -->
 
   <!-- shared chapter behavior: code tabs + sub-nav sliding indicators -->
-  <script src="../design-system/docs/docs-chapter.js?v=54"></script>
+  <script src="../design-system/docs/docs-chapter.js?v=55"></script>
 
   <!-- left navigation menu. Hrefs are pointed at the current version of each chapter by
        docs-v2-canonical.js, loaded in <head>. -->
   <!-- deterministic touch scrolling for nested scrollers (the nav card, and every
        example iframe). Must load BEFORE docs-nav-v2.js and docs-example-controls.js,
        which are its two consumers. -->
-  <script src="../design-system/docs/docs-touch-scroll.js?v=54"></script>
-  <script src="../design-system/docs/docs-nav-v2.js?v=54"></script>
+  <script src="../design-system/docs/docs-touch-scroll.js?v=55"></script>
+  <script src="../design-system/docs/docs-nav-v2.js?v=55"></script>
   <script>
     mountDocsNavV2(document.getElementById('docsNav'), {
       activeSection: 'interactions',
@@ -151,6 +152,6 @@
 
   <!-- host chrome for visual-examples/ iframes (Full screen · Code · Replay).
        Harmless on a page with no example yet — it early-returns. -->
-  <script src="../design-system/docs/docs-example-controls.js?v=54"></script>
+  <script src="../design-system/docs/docs-example-controls.js?v=55"></script>
 </body>
 </html>

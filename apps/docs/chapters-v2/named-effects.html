@@ -6,16 +6,16 @@
   <!-- version routing: chapters-v2/ is the current documentation. This must be the first
        script on the page — it redirects a stale chapters/ page to its v2 twin and points
        the sidebar at the current version of every chapter. -->
-  <script src="../design-system/docs/docs-v2-canonical.js?v=54"></script>
+  <script src="../design-system/docs/docs-v2-canonical.js?v=55"></script>
   <title>Named effects — @wix/interact docs</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
   <!-- shared design system: tokens → nav → chapter styles → v2 additions (order matters) -->
-  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=54" />
-  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=54" />
-  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=54" />
-  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=55" />
+  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=55" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=55" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=55" />
 </head>
 <body>
 
@@ -64,7 +64,7 @@
       <div class="ch-banner ch-banner--tall ch-banner--square">
         <div class="tg-preview">
           <!-- Full screen · Code · Replay are injected as host chrome by docs-example-controls.js -->
-          <iframe class="tg-frame" src="../visual-examples/named-effects-ui.html?v=54"
+          <iframe class="tg-frame" src="../visual-examples/named-effects-ui.html?v=55"
                   data-vx-name="NAMED EFFECTS"
                   title="A navigation bar of named-effect names beside four trigger families; the selected preset plays in the stage"
                   loading="eager"></iframe>
@@ -116,7 +116,7 @@
         </div>
       </div>
 
-      <p class="body">For each preset's specific options (direction, distance, range, and so on), see the <a href="https://github.com/wix/interact/tree/master/packages/motion-presets">@wix/motion-presets source</a>.</p>
+      <p class="body">For each preset's specific options (from, direction, travel, range, and so on), see the <a href="https://github.com/wix/interact/tree/master/packages/motion-presets">@wix/motion-presets source</a>.</p>
 
       <!-- ═══ Registering ═══ -->
       <h2 id="register">Registering named effects</h2>
@@ -274,19 +274,19 @@ Interact.<span class="hl-k">create</span>(config);
       <div class="code-solo">
 <pre><span class="hl-c">// inside interactions[].effects[]</span>
 {
-  <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'SlideIn'</span>, direction: <span class="hl-s">'bottom'</span> }, <span class="hl-c">// direction is a preset option</span>
+  <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'SlideIn'</span>, from: <span class="hl-s">'bottom'</span> }, <span class="hl-c">// from is a preset option</span>
   <span class="hl-k">duration</span>: <span class="hl-n">600</span>,
   <span class="hl-k">fill</span>: <span class="hl-s">'backwards'</span>,
 }</pre>
       </div>
 
       <h2 id="guess">Do not guess preset options</h2>
-      <p class="body">Option names and accepted values differ per preset, and an unrecognised key is silently ignored — the preset falls back to its default and you get motion you did not ask for. Nothing catches this for you: <span class="ic">namedEffect</span> accepts any extra keys, so neither TypeScript nor <a href="https://github.com/wix/interact/tree/master/packages/interact-validate">@wix/interact-validate</a> reports a misspelled or invented option.</p>
+      <p class="body">Option names and accepted values differ per preset, and an unrecognised key is silently ignored at runtime — the preset falls back to its default and you get motion you did not ask for. TypeScript does not catch it either: <span class="ic">namedEffect</span> accepts any extra keys. <a href="https://github.com/wix/interact/tree/master/packages/interact-validate">@wix/interact-validate</a> does. It checks each <span class="ic">namedEffect</span>'s options against the schema of the preset registered under its <span class="ic">type</span>, and reports an option the preset does not declare as <span class="ic">NAMED_EFFECT_UNKNOWN_PARAM</span> (a warning) and a value of the wrong type, enum value, range or length/angle format as <span class="ic">NAMED_EFFECT_INVALID_PARAM</span> (an error). The schemas come from the registry, so call <span class="ic">Interact.registerEffects()</span> before you validate.</p>
       <p class="body">If you are unsure, <b>omit the option and rely on the preset's default</b>. Never invent a key, and never copy an option name from one preset to another without checking it. The authority is the preset's own type in <a href="https://github.com/wix/interact/tree/master/packages/motion-presets">@wix/motion-presets</a>.</p>
       <p class="body">Two cross-preset conventions are worth knowing:</p>
       <ul class="prose-list">
-        <li><b>direction is overloaded.</b> It means something different in almost every preset. <span class="ic">SlideIn</span>, <span class="ic">FloatIn</span> and <span class="ic">FoldIn</span> take cardinal values (<span class="ic">'top'</span>, <span class="ic">'right'</span>, <span class="ic">'bottom'</span>, <span class="ic">'left'</span>); <span class="ic">TurnIn</span> takes corners (<span class="ic">'top-left'</span>, <span class="ic">'top-right'</span>, <span class="ic">'bottom-left'</span>, <span class="ic">'bottom-right'</span>); <span class="ic">TiltIn</span> takes a side (<span class="ic">'left'</span>, <span class="ic">'right'</span>); <span class="ic">WinkIn</span> takes an axis (<span class="ic">'horizontal'</span>, <span class="ic">'vertical'</span>); <span class="ic">GlideIn</span> takes an angle in degrees (a plain number); <span class="ic">SpinIn</span> takes <span class="ic">'clockwise'</span> or <span class="ic">'counter-clockwise'</span>. Check the preset before you set it.</li>
-        <li><b>Distances use object notation.</b> Write <span class="ic">distance: { value: 120, unit: 'px' }</span>. The accepted units are <span class="ic">'px'</span>, <span class="ic">'em'</span>, <span class="ic">'rem'</span>, <span class="ic">'vh'</span>, <span class="ic">'vw'</span>, <span class="ic">'vmin'</span>, <span class="ic">'vmax'</span> and <span class="ic">'percentage'</span>. Object notation is the only form in the public type — a flat string such as <span class="ic">'120px'</span> fails type-checking.</li>
+        <li><b>from, pivot and direction are three different options.</b> Entrance presets take <span class="ic">from</span>, the side the element comes from: <span class="ic">SlideIn</span>, <span class="ic">FloatIn</span> and <span class="ic">RevealIn</span> take cardinal values (<span class="ic">'top'</span>, <span class="ic">'right'</span>, <span class="ic">'bottom'</span>, <span class="ic">'left'</span>); <span class="ic">TiltIn</span> takes a side (<span class="ic">'left'</span>, <span class="ic">'right'</span>); <span class="ic">GlideIn</span> and <span class="ic">ExpandIn</span> take an angle in degrees (a plain number — <span class="ic">0</span> is the right, <span class="ic">90</span> the bottom) or one of the four cardinal values. <span class="ic">pivot</span> names the edge or corner the element rotates around: <span class="ic">FoldIn</span> takes cardinal values; <span class="ic">TurnIn</span> takes corners (<span class="ic">'top-left'</span>, <span class="ic">'top-right'</span>, <span class="ic">'bottom-left'</span>, <span class="ic">'bottom-right'</span>). <span class="ic">direction</span> is overloaded — it means something different in almost every preset that takes it: <span class="ic">WinkIn</span> and <span class="ic">FlipIn</span> take an axis (<span class="ic">'horizontal'</span>, <span class="ic">'vertical'</span>); <span class="ic">SpinIn</span> takes <span class="ic">'clockwise'</span> or <span class="ic">'counter-clockwise'</span>; <span class="ic">SlideScroll</span> takes the cardinal side the element moves <i>towards</i>. Check the preset before you set it.</li>
+        <li><b>Lengths use object notation.</b> A movement length is named <span class="ic">travel</span>: write <span class="ic">travel: { value: 120, unit: 'px' }</span>. The accepted units are <span class="ic">'px'</span>, <span class="ic">'em'</span>, <span class="ic">'rem'</span>, <span class="ic">'vh'</span>, <span class="ic">'vw'</span>, <span class="ic">'vmin'</span>, <span class="ic">'vmax'</span> and <span class="ic">'percentage'</span>. Object notation is the one form every length option accepts — most also take a CSS length string such as <span class="ic">'120px'</span>, but <span class="ic">MoveScroll</span>'s <span class="ic">travel</span> and <span class="ic">PanScroll</span>'s <span class="ic">distance</span> take the object only.</li>
       </ul>
 
       <!-- ═══ Entrance presets ═══ -->
@@ -304,7 +304,7 @@ Interact.<span class="hl-k">create</span>(config);
   <span class="hl-k">params</span>: { threshold: <span class="hl-n">0.3</span> },
   <span class="hl-k">effects</span>: [
     {
-      <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'FloatIn'</span>, direction: <span class="hl-s">'bottom'</span> },
+      <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'FloatIn'</span>, from: <span class="hl-s">'bottom'</span> },
       <span class="hl-k">duration</span>: <span class="hl-n">700</span>,
       <span class="hl-k">easing</span>: <span class="hl-s">'ease-out'</span>,
       <span class="hl-k">fill</span>: <span class="hl-s">'backwards'</span>,
@@ -324,7 +324,7 @@ Interact.<span class="hl-k">create</span>(config);
             <svg class="note-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.1732 12.3C1.06603 12.1144 1.06603 11.8856 1.17321 11.7L6.3268 2.77372C6.43397 2.58808 6.63205 2.47372 6.84641 2.47372H17.1536C17.3679 2.47372 17.566 2.58808 17.6732 2.77372L22.8268 11.7C22.934 11.8856 22.934 12.1144 22.8268 12.3L17.6732 21.2263C17.566 21.4119 17.3679 21.5263 17.1536 21.5263H6.84641C6.63205 21.5263 6.43397 21.4119 6.32679 21.2263L1.1732 12.3Z"/><path d="M12 8L12 12"/><path d="M12 16.01L12.01 15.9989"/></svg>
             <span class="lbl">CRITICAL</span>
           </div>
-          <p>Every scroll preset (<span class="ic">*Scroll</span>) MUST include a <span class="ic">range</span> option — <span class="ic">'in'</span> (ends at the idle state), <span class="ic">'out'</span> (starts from the idle state) or <span class="ic">'continuous'</span> (passes through the idle state). Prefer <span class="ic">'continuous'</span>.</p>
+          <p>Every scroll preset (<span class="ic">*Scroll</span>) except <span class="ic">ParallaxScroll</span> MUST include a <span class="ic">range</span> option — <span class="ic">'in'</span> (ends at the idle state), <span class="ic">'out'</span> (starts from the idle state) or <span class="ic">'continuous'</span> (passes through the idle state). Prefer <span class="ic">'continuous'</span>. <span class="ic">ParallaxScroll</span> takes no <span class="ic">range</span>: it always passes through the idle state.</p>
         </div>
       </div>
 
@@ -346,7 +346,7 @@ Interact.<span class="hl-k">create</span>(config);
   <span class="hl-k">trigger</span>: <span class="hl-s">'viewProgress'</span>,
   <span class="hl-k">effects</span>: [
     {
-      <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'ParallaxScroll'</span>, range: <span class="hl-s">'continuous'</span> },
+      <span class="hl-k">namedEffect</span>: { type: <span class="hl-s">'ParallaxScroll'</span> },
       <span class="hl-k">rangeStart</span>: { name: <span class="hl-s">'cover'</span>, offset: { unit: <span class="hl-s">'percentage'</span>, value: <span class="hl-n">0</span> } },
       <span class="hl-k">rangeEnd</span>: { name: <span class="hl-s">'cover'</span>, offset: { unit: <span class="hl-s">'percentage'</span>, value: <span class="hl-n">100</span> } },
       <span class="hl-k">fill</span>: <span class="hl-s">'both'</span>,
@@ -417,26 +417,24 @@ Interact.<span class="hl-k">create</span>(config);
 
       <!-- ═══ Accessibility ═══ -->
       <h2 id="a11y">Accessibility</h2>
-      <p class="body">Presets supply the motion; your config decides when to apply it. For users who prefer reduced motion, swap a high-motion preset for a calmer one using <a href="understanding-conditions.html">conditions</a> (these re-evaluate automatically when the user's preference changes):</p>
+      <p class="body">Presets supply the motion; your config decides what becomes of it for users who prefer reduced motion. By default every effect collapses — it jumps straight to its end state — and looping, scroll and mouse presets, which have no end state, are dropped. To swap a high-motion preset for a calmer one instead, name the calmer effect in <span class="ic">reducedMotionPolicy</span> (the outcome updates automatically when the user's preference changes):</p>
       <div class="code-solo">
 <pre>{
-  <span class="hl-k">conditions</span>: {
-    <span class="hl-s">'motion-ok'</span>:      { type: <span class="hl-s">'media'</span>, predicate: <span class="hl-s">'(prefers-reduced-motion: no-preference)'</span> },
-    <span class="hl-s">'reduced-motion'</span>: { type: <span class="hl-s">'media'</span>, predicate: <span class="hl-s">'(prefers-reduced-motion: reduce)'</span> },
+  <span class="hl-k">effects</span>: {
+    <span class="hl-s">'soft-fade'</span>: { namedEffect: { type: <span class="hl-s">'FadeIn'</span> }, duration: <span class="hl-n">400</span>, fill: <span class="hl-s">'backwards'</span> },
   },
   <span class="hl-k">interactions</span>: [
     {
       <span class="hl-k">key</span>: <span class="hl-s">'panel'</span>,
       <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>,
       <span class="hl-k">effects</span>: [
-        { namedEffect: { type: <span class="hl-s">'SpinIn'</span> }, duration: <span class="hl-n">700</span>, fill: <span class="hl-s">'backwards'</span>, conditions: [<span class="hl-s">'motion-ok'</span>] },
-        { namedEffect: { type: <span class="hl-s">'FadeIn'</span> }, duration: <span class="hl-n">400</span>, fill: <span class="hl-s">'backwards'</span>, conditions: [<span class="hl-s">'reduced-motion'</span>] },
+        { namedEffect: { type: <span class="hl-s">'SpinIn'</span> }, duration: <span class="hl-n">700</span>, fill: <span class="hl-s">'backwards'</span>, reducedMotionPolicy: <span class="hl-s">'soft-fade'</span> },
       ],
     },
   ],
 }</pre>
       </div>
-      <p class="body">Common reduced-motion fallbacks: <span class="ic">BounceIn</span> / <span class="ic">SpinIn</span> / <span class="ic">ArcIn</span> / <span class="ic">FlipIn</span> / <span class="ic">TurnIn</span> → <span class="ic">FadeIn</span>; <span class="ic">ParallaxScroll</span> → static; mouse presets → static. Lowest-risk presets are opacity- and blur-based (<span class="ic">FadeIn</span>, <span class="ic">BlurIn</span>, <span class="ic">Pulse</span>, <span class="ic">Breathe</span>).</p>
+      <p class="body">Common choices: <span class="ic">BounceIn</span> / <span class="ic">SpinIn</span> / <span class="ic">ArcIn</span> / <span class="ic">FlipIn</span> / <span class="ic">TurnIn</span> → a <span class="ic">FadeIn</span> replacement; <span class="ic">ParallaxScroll</span> and mouse presets → the default, which drops them. The lowest-risk presets are opacity- and blur-based (<span class="ic">FadeIn</span>, <span class="ic">BlurIn</span>, <span class="ic">Pulse</span>, <span class="ic">Breathe</span>) — candidates for <span class="ic">reducedMotionPolicy: 'ignore'</span>. <a href="understanding-conditions.html#reduced">Reduced motion</a> lists every policy value.</p>
 
       <!-- footer nav -->
       <div class="footer-nav">
@@ -458,15 +456,15 @@ Interact.<span class="hl-k">create</span>(config);
   </div><!-- /.doc-shell -->
 
   <!-- shared chapter behavior: code tabs + sub-nav sliding indicators -->
-  <script src="../design-system/docs/docs-chapter.js?v=54"></script>
+  <script src="../design-system/docs/docs-chapter.js?v=55"></script>
 
   <!-- left navigation menu. Hrefs are pointed at the current version of each chapter by
        docs-v2-canonical.js, loaded in <head>. -->
   <!-- deterministic touch scrolling for nested scrollers (the nav card, and every
        example iframe). Must load BEFORE docs-nav-v2.js and docs-example-controls.js,
        which are its two consumers. -->
-  <script src="../design-system/docs/docs-touch-scroll.js?v=54"></script>
-  <script src="../design-system/docs/docs-nav-v2.js?v=54"></script>
+  <script src="../design-system/docs/docs-touch-scroll.js?v=55"></script>
+  <script src="../design-system/docs/docs-nav-v2.js?v=55"></script>
   <script>
     mountDocsNavV2(document.getElementById('docsNav'), {
       activeSection: 'effects',
@@ -476,6 +474,6 @@ Interact.<span class="hl-k">create</span>(config);
 
   <!-- host chrome for visual-examples/ iframes (Full screen · Code · Replay).
        Harmless on a page with no example yet — it early-returns. -->
-  <script src="../design-system/docs/docs-example-controls.js?v=54"></script>
+  <script src="../design-system/docs/docs-example-controls.js?v=55"></script>
 </body>
 </html>

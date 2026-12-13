@@ -6,16 +6,16 @@
   <!-- version routing: chapters-v2/ is the current documentation. This must be the first
        script on the page — it redirects a stale chapters/ page to its v2 twin and points
        the sidebar at the current version of every chapter. -->
-  <script src="../design-system/docs/docs-v2-canonical.js?v=54"></script>
+  <script src="../design-system/docs/docs-v2-canonical.js?v=55"></script>
   <title>Time and scrub effects — @wix/interact docs</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
   <!-- shared design system: tokens → nav → chapter styles → v2 additions (order matters) -->
-  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=54" />
-  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=54" />
-  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=54" />
-  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=54" />
+  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=55" />
+  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=55" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=55" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=55" />
 </head>
 <body>
 
@@ -155,7 +155,7 @@
         </div>
       </div>
       <p class="result"><b>Result:</b> Nothing happens until 30% of the card is inside the viewport. From that moment the card takes 800ms to fade from transparent to opaque while rising 60px and growing from 90% to full size, decelerating sharply at the end. <span class="ic">fill: 'forwards'</span> holds the final frame, and the default <span class="ic">triggerType</span> of <span class="ic">'once'</span> means it never replays.</p>
-      <p class="note-line"><b>Note: Accessibility</b> — wrap <span class="ic">keyframeEffect</span>-driven entrance animations in a condition that checks <span class="ic">prefers-reduced-motion</span>, the same technique used for named effects. Define two conditions — one matching users who are fine with motion and one matching <span class="ic">prefers-reduced-motion</span> — and register a reduced or instant version of the effect (for example, a plain opacity fade or an immediate <span class="ic">fill: 'forwards'</span> state) for the reduced-motion condition instead of the transform-heavy keyframes.</p>
+      <p class="note-line"><b>Note: Accessibility</b> — for users who prefer reduced motion, a <span class="ic">keyframeEffect</span> entrance collapses by default: it jumps to its final keyframe instead of animating. To play a gentler version instead — for example, a plain opacity fade in place of transform-heavy keyframes — register that version in the <span class="ic">effects</span> map and name its id in the effect's <span class="ic">reducedMotionPolicy</span>, the same technique used for named effects. See <a href="understanding-conditions.html#reduced">Reduced motion</a>.</p>
 
       <!-- ═══ Writing keyframes ═══ -->
       <h2 id="writing">Writing keyframes</h2>
@@ -266,7 +266,7 @@
         <li>Pointer effects ignore <span class="ic">duration</span>, <span class="ic">delay</span>, <span class="ic">triggerType</span>, <span class="ic">rangeStart</span>, and <span class="ic">rangeEnd</span> — the pointer position is the timeline. Smoothing is configured with <span class="ic">transitionDuration</span> and <span class="ic">transitionEasing</span> on the effect; see <a href="pointermove.html">pointerMove</a>.</li>
         <li>Prefer <span class="ic">fill: 'both'</span> so the effect holds its position between updates.</li>
       </ul>
-      <p class="note-line"><b>Note:</b> The library skips pointer-driven effects entirely when reduced motion is preferred.</p>
+      <p class="note-line"><b>Note:</b> By default, pointer-driven effects are dropped for users who prefer reduced motion. See <a href="understanding-conditions.html#reduced">Reduced motion</a>.</p>
 
       <h3 id="ex-parallax">Example: parallax hero section</h3>
       <p class="body">A single <span class="ic">viewProgress</span> trigger drives two keyframe effects at different range offsets, so the background moves more slowly than the foreground text.</p>
@@ -364,15 +364,15 @@
   </div><!-- /.doc-shell -->
 
   <!-- shared chapter behavior: code tabs + sub-nav sliding indicators -->
-  <script src="../design-system/docs/docs-chapter.js?v=54"></script>
+  <script src="../design-system/docs/docs-chapter.js?v=55"></script>
 
   <!-- left navigation menu. Hrefs are pointed at the current version of each chapter by
        docs-v2-canonical.js, loaded in <head>. -->
   <!-- deterministic touch scrolling for nested scrollers (the nav card, and every
        example iframe). Must load BEFORE docs-nav-v2.js and docs-example-controls.js,
        which are its two consumers. -->
-  <script src="../design-system/docs/docs-touch-scroll.js?v=54"></script>
-  <script src="../design-system/docs/docs-nav-v2.js?v=54"></script>
+  <script src="../design-system/docs/docs-touch-scroll.js?v=55"></script>
+  <script src="../design-system/docs/docs-nav-v2.js?v=55"></script>
   <script>
     mountDocsNavV2(document.getElementById('docsNav'), {
       activeSection: 'effects',
@@ -382,6 +382,6 @@
 
   <!-- host chrome for visual-examples/ iframes (Full screen · Code · Replay).
        Harmless on a page with no example yet — it early-returns. -->
-  <script src="../design-system/docs/docs-example-controls.js?v=54"></script>
+  <script src="../design-system/docs/docs-example-controls.js?v=55"></script>
 </body>
 </html>
