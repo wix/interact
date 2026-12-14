@@ -1,10 +1,11 @@
-import { ContextManager } from './ContextManager';
-
-export { ContextManager };
-
-export const contextManager = new ContextManager();
+export { ContextManager, contextManager } from './ContextManager';
+export { SCENE_EVENT, canvasPlugin, createCanvasPlugin, registerCanvasEffects } from './plugin';
 
 export type {
+  CanvasEffect,
+  CanvasEffectRenderer,
+  CanvasEffectSetupOptions,
+  CanvasSceneConfig,
   ContextAttributesOf,
   ContextCurrentState,
   ContextManagerOptions,
@@ -13,4 +14,6 @@ export type {
   ContextType,
   Scene,
   SceneCleanup,
+  SceneEventDetail,
+  SceneValues,
 } from './types';

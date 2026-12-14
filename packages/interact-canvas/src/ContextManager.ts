@@ -178,3 +178,5 @@ export class ContextManager {
     }
   }
 }
+
+export const contextManager = new ContextManager();

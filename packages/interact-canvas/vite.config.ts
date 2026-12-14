@@ -10,6 +10,7 @@ export default defineConfig({
     lib: {
       entry: {
         index: path.resolve(__dirname, 'src/index.ts'),
+        kampos: path.resolve(__dirname, 'src/kampos.ts'),
       },
       formats: ['es', 'cjs'],
     },

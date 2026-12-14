@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Canvas Scenes</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: sans-serif;
+      }
+
+      .spacer {
+        height: 200vh;
+      }
+
+      .scene {
+        position: relative;
+        width: 400px;
+        height: 300px;
+        background: #eee;
+      }
+
+      .scene canvas,
+      .media canvas {
+        position: absolute;
+        inset: 0;
+      }
+
+      .media {
+        position: absolute;
+        inset: 0;
+      }
+
+      .runway {
+        height: 300vh;
+      }
+
+      .runway .scene {
+        position: sticky;
+        top: 100px;
+      }
+
+      .gallery .scene {
+        width: 200px;
+        height: 150px;
+        margin-bottom: 60px;
+      }
+
+      template {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <template id="swirl">
+      <div class="spacer"></div>
+      <section class="runway" data-key="swirl-runway">
+        <div class="scene" data-key="swirl-media"><div class="media"></div></div>
+      </section>
+      <div class="spacer"></div>
+    </template>
+
+    <template id="intro">
+      <div class="spacer"></div>
+      <div class="scene" data-key="intro"></div>
+      <div class="spacer"></div>
+    </template>
+
+    <template id="click">
+      <div class="scene" data-key="orb"></div>
+      <div class="spacer"></div>
+    </template>
+
+    <template id="gallery">
+      <div class="gallery"></div>
+    </template>
+
+    <main id="app"></main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
