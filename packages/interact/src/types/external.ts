@@ -26,6 +26,8 @@ export type {
   StateEffect,
   EffectRef,
   Effect,
+  CustomEffectValues,
+  SceneEventDetail,
 } from './effects';
 
 // Config

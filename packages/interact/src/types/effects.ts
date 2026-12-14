@@ -13,6 +13,13 @@ type MotionKeyframeEffect = {
   keyframes: Keyframe[];
 };
 
+export type CustomEffectValues = Record<string, number[]>;
+
+export type SceneEventDetail = {
+  sceneId?: string;
+  values: Record<string, number>;
+};
+
 export type TimeAnimationTriggerType = 'once' | 'repeat' | 'alternate' | 'state';
 
 export type StateAction = 'add' | 'remove' | 'toggle' | 'clear';
@@ -28,7 +35,7 @@ type EffectEffectProperty =
       namedEffect: NamedEffect;
     }
   | {
-      customEffect: (element: Element, progress: any) => void;
+      customEffect: ((element: Element, progress: any) => void) | CustomEffectValues;
     };
 
 export type TimeEffect = {
@@ -89,6 +96,7 @@ export type EffectBase = {
   selector?: string;
   effectId?: string;
   reducedMotionPolicy?: ReducedMotionPolicy;
+  sceneId?: string;
 } & PluginFields; // `$<name>` fields route to plugins registered via `Interact.use()`
 
 export type EffectRef = EffectBase & { effectId: string };
@@ -109,5 +117,5 @@ export type EffectProperty = OneOf<{
   keyframeEffect: MotionKeyframeEffect;
   transition: TransitionOptions & { styleProperties: StyleProperty[] };
   transitionProperties: TransitionProperty[];
-  customEffect: (element: Element, progress: any) => void;
+  customEffect: ((element: Element, progress: any) => void) | CustomEffectValues;
 }>;

@@ -5,6 +5,9 @@ import type {
   HandlerObject,
   HandlerObjectMap,
   AnimationOptions,
+  CustomEffectValues,
+  EffectBase,
+  SceneEventDetail,
 } from '../types';
 
 const DEFAULT_RANGE_VALUES = {
@@ -32,7 +35,45 @@ function resolveRangeOffsets(
   return { startOffset, endOffset };
 }
 
+export const SCENE_EVENT = 'interact:scene';
+
+function interpolate(stops: number[], progress: number) {
+  if (stops.length === 1) {
+    return stops[0];
+  }
+  const position = progress * (stops.length - 1);
+  const index = Math.min(Math.floor(position), stops.length - 2);
+  return stops[index] + (stops[index + 1] - stops[index]) * (position - index);
+}
+
+function toSceneCustomEffect(sceneId: string | undefined, values: CustomEffectValues) {
+  const entries = Object.entries(values);
+
+  return (element: Element | null, progress: number | null) => {
+    if (!element || progress === null) {
+      return;
+    }
+    const detail: SceneEventDetail = {
+      sceneId,
+      values: Object.fromEntries(
+        entries.map(([name, stops]) => [name, interpolate(stops, progress)]),
+      ),
+    };
+    element.dispatchEvent(new CustomEvent(SCENE_EVENT, { bubbles: true, composed: true, detail }));
+  };
+}
+
 export function effectToAnimationOptions(effect: TimeEffect | ScrubEffect) {
+  if ('customEffect' in effect && typeof effect.customEffect === 'object') {
+    effect = {
+      ...effect,
+      customEffect: toSceneCustomEffect(
+        (effect as EffectBase).sceneId,
+        effect.customEffect as CustomEffectValues,
+      ),
+    };
+  }
+
   if ('keyframeEffect' in effect && !effect.keyframeEffect.name && 'effectId' in effect) {
     effect.keyframeEffect.name = effect.effectId as string;
   }
