@@ -1,4 +1,5 @@
 import { Interact, add } from '@wix/interact';
+import { loadVideos } from '../media';
 import { CustomMouse } from '@wix/motion-presets';
 import * as kamposModule from 'kampos';
 import { canvasPlugin, contextManager, registerCanvasEffects } from '../../src';
@@ -34,9 +35,7 @@ for (let index = 0; index < RACK_SIZE; index++) {
   tile.innerHTML = `<div class="media"></div><figcaption><span>tile-${index}</span><b data-state="tile-${index}"></b></figcaption>`;
 }
 
-document.querySelectorAll<HTMLVideoElement>('video[data-src]').forEach((video) => {
-  video.src = `./${video.dataset.src}`;
-});
+loadVideos();
 
 Interact.registerEffects({ CustomMouse } as unknown as Parameters<
   typeof Interact.registerEffects

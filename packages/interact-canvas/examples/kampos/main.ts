@@ -1,12 +1,9 @@
 import { Interact, add } from '@wix/interact';
 import * as kamposModule from 'kampos';
-import cloudyNight from '@kampos-media/cloudy-night.mp4?url';
-import shellBeach from '@kampos-media/shell-beach.mp4?url';
-import starryNight from '@kampos-media/starry-night.mp4?url';
-import wheatField from '@kampos-media/wheat-field.mp4?url';
 import { canvasPlugin, contextManager, registerCanvasEffects } from '../../src';
 import type { CanvasEffect, CanvasEffectSetupOptions, SceneValues } from '../../src';
 import { createKamposEffects, type KamposModule } from '../../src/kampos';
+import { loadVideos } from '../media';
 import { GALLERY_SIZE, kamposScenes, showcaseConfig } from './configs';
 
 type SceneLog = {
@@ -17,7 +14,6 @@ type SceneLog = {
 };
 
 const logs: Record<string, SceneLog> = {};
-const videos: Record<string, string> = { cloudyNight, shellBeach, starryNight, wheatField };
 
 const instrument = (effect: CanvasEffect<'webgl'>): CanvasEffect<'webgl'> => ({
   ...effect,
@@ -42,9 +38,7 @@ const instrument = (effect: CanvasEffect<'webgl'>): CanvasEffect<'webgl'> => ({
   },
 });
 
-document.querySelectorAll<HTMLVideoElement>('video[data-src]').forEach((video) => {
-  video.src = videos[video.dataset.src!];
-});
+loadVideos();
 
 const gallery = document.querySelector('.gallery')!;
 for (let index = 0; index < GALLERY_SIZE; index++) {
