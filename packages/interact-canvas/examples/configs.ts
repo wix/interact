@@ -18,8 +18,8 @@ export const swirlConfig: InteractConfig = {
     },
     'swirl-ripples': {
       sceneId: 'swirl',
-      rangeStart: { name: 'cover', offset: { value: 0, unit: 'percentage' } },
-      rangeEnd: { name: 'cover', offset: { value: 100, unit: 'percentage' } },
+      rangeStart: { name: 'contain', offset: { value: 0, unit: 'percentage' } },
+      rangeEnd: { name: 'contain', offset: { value: 100, unit: 'percentage' } },
       fill: 'both',
       customEffect: { strength: [0, 1, 0] },
     },

@@ -106,6 +106,12 @@ test.describe('triggering', () => {
     await page.waitForTimeout(400);
     expect(await lastValue(page, 'swirl-media', 'time')).toBeGreaterThan(playing + 0.2);
 
+    await page.evaluate(() => {
+      const runway = document.querySelector<HTMLElement>('[data-key="swirl-runway"]')!;
+      const top = runway.getBoundingClientRect().top + window.scrollY;
+      window.scrollTo(0, top + (runway.offsetHeight - window.innerHeight) / 2);
+    });
+    await page.waitForTimeout(300);
     const before = await page.evaluate(() => window.canvasTest.pixel('swirl-media'));
     await page.waitForTimeout(200);
     expect(await page.evaluate(() => window.canvasTest.pixel('swirl-media'))).not.toEqual(before);
@@ -165,13 +171,13 @@ test.describe('scrubbing', () => {
       const top = element.getBoundingClientRect().top + window.scrollY;
       return { top, height: element.clientHeight, viewport: window.innerHeight };
     });
-    const total = runway.height + runway.viewport;
     const at = async (progress: number) => {
-      await scrollTo(page, runway.top - runway.viewport + total * progress);
+      await scrollTo(page, runway.top + (runway.height - runway.viewport) * progress);
       await page.waitForTimeout(200);
       return lastValue(page, 'swirl-media', 'strength');
     };
 
+    expect(await at(0.1)).toBeCloseTo(0.2, 1);
     expect(await at(0.25)).toBeCloseTo(0.5, 1);
     expect(await at(0.5)).toBeCloseTo(1, 1);
     expect(await at(0.75)).toBeCloseTo(0.5, 1);
