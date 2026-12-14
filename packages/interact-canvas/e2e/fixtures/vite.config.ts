@@ -12,6 +12,7 @@ export default defineConfig({
     alias: {
       '@wix/interact': path.resolve(packages, 'interact/src/index.ts'),
       '@wix/motion': path.resolve(packages, 'motion/src/index.ts'),
+      '@wix/motion-presets': path.resolve(packages, 'motion-presets/src/index.ts'),
     },
   },
   server: {

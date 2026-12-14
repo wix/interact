@@ -122,8 +122,8 @@ const format = (value: number | undefined) => (value === undefined ? '–' : val
 const update = () => {
   const live = [...document.querySelectorAll('canvas')].filter(isLive).length;
   peak = Math.max(peak, live);
-  liveEl.textContent = `${live} / ${contextManager.maxContexts}`;
-  peakEl.textContent = `peak ${peak}`;
+  liveEl.textContent = `${live} / ${contextManager.contextLimit}`;
+  peakEl.textContent = `peak ${peak} · held ${contextManager.heldContexts} (live + pooled)`;
   scenesEl.innerHTML = sceneIds
     .map((sceneId) => {
       const should = contextManager.getShouldState(sceneId) ?? 'none';

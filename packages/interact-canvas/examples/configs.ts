@@ -99,3 +99,22 @@ export const galleryConfig = (count: number): InteractConfig => ({
     ],
   })),
 });
+
+export const pointerConfig: InteractConfig = {
+  interactions: [
+    {
+      key: 'pad',
+      trigger: 'pointerMove',
+      params: { hitArea: 'self' },
+      $canvas: { sceneId: 'pad', effect: 'spot' },
+      effects: [{ sceneId: 'pad', customEffect: { x: { spotX: [0, 1] }, y: { spotY: [0, 1] } } }],
+    },
+    {
+      key: 'slider',
+      trigger: 'pointerMove',
+      params: { hitArea: 'self', axis: 'x' },
+      $canvas: { sceneId: 'slider', effect: 'tint' },
+      effects: [{ sceneId: 'slider', customEffect: { reveal: [0, 1] } }],
+    },
+  ],
+};

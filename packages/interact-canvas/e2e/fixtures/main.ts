@@ -1,8 +1,15 @@
 import { Interact, add, type InteractConfig } from '@wix/interact';
+import { CustomMouse } from '@wix/motion-presets';
 import { canvasPlugin, contextManager, registerCanvasEffects } from '../../src';
 import type { CanvasEffect } from '../../src';
-import { ripple, tint } from '../../examples/effects';
-import { clickToPlayConfig, galleryConfig, introConfig, swirlConfig } from '../../examples/configs';
+import { ripple, spot, tint } from '../../examples/effects';
+import {
+  clickToPlayConfig,
+  galleryConfig,
+  introConfig,
+  pointerConfig,
+  swirlConfig,
+} from '../../examples/configs';
 
 type SceneLog = {
   setups: number;
@@ -54,6 +61,7 @@ const configs: Record<string, () => InteractConfig> = {
   'intro-unheld': () => withoutSceneReference(introConfig),
   click: () => clickToPlayConfig,
   gallery: () => galleryConfig(GALLERY_SIZE),
+  pointer: () => pointerConfig,
 };
 
 const template = document.querySelector<HTMLTemplateElement>(`#${example.replace('-unheld', '')}`)!;
@@ -70,7 +78,14 @@ if (example === 'gallery') {
   }
 }
 
-registerCanvasEffects({ ripple: instrument(ripple), tint: instrument(tint) });
+Interact.registerEffects({ CustomMouse } as unknown as Parameters<
+  typeof Interact.registerEffects
+>[0]);
+registerCanvasEffects({
+  ripple: instrument(ripple),
+  tint: instrument(tint),
+  spot: instrument(spot),
+});
 Interact.use('canvas', canvasPlugin);
 Interact.create(configs[example]());
 app.querySelectorAll<HTMLElement>('[data-key]').forEach((element) => {
@@ -94,6 +109,8 @@ Object.assign(window, {
     }),
     canvasCount: (key: string) => document.querySelectorAll(`[data-key="${key}"] canvas`).length,
     liveWebGLCount: () => [...document.querySelectorAll('canvas')].filter(isLiveWebGL).length,
+    contextLimit: () => contextManager.contextLimit,
+    setups: () => Object.values(logs).reduce((total, log) => total + log.setups, 0),
     pixel: (key: string) => {
       const canvas = canvasOf(key);
       if (!canvas) {

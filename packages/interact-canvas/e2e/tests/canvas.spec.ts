@@ -7,6 +7,8 @@ type CanvasTest = {
   state: (key: string) => { should?: string; current?: string };
   canvasCount: (key: string) => number;
   liveWebGLCount: () => number;
+  contextLimit: () => number;
+  setups: () => number;
   pixel: (key: string) => number[] | null;
 };
 
@@ -176,6 +178,41 @@ test.describe('scrubbing', () => {
   });
 });
 
+test.describe('pointer', () => {
+  const hover = async (page: Page, key: string, x: number, y: number) => {
+    const box = (await page.locator(`[data-key="${key}"]`).boundingBox())!;
+    await page.mouse.move(box.x + box.width * x, box.y + box.height * y, { steps: 4 });
+    await page.waitForTimeout(250);
+  };
+
+  test('drives values grouped by axis from both pointer axes', async ({ page }) => {
+    await open(page, 'pointer');
+    await expect.poll(() => state(page, 'pad')).toMatchObject({ current: 'ready' });
+
+    await hover(page, 'pad', 0.25, 0.75);
+    expect(await lastValue(page, 'pad', 'spotX')).toBeCloseTo(0.25, 1);
+    expect(await lastValue(page, 'pad', 'spotY')).toBeCloseTo(0.75, 1);
+
+    await hover(page, 'pad', 0.8, 0.2);
+    expect(await lastValue(page, 'pad', 'spotX')).toBeCloseTo(0.8, 1);
+    expect(await lastValue(page, 'pad', 'spotY')).toBeCloseTo(0.2, 1);
+  });
+
+  test('drives flat values from the configured pointer axis', async ({ page }) => {
+    await open(page, 'pointer');
+    await expect.poll(() => state(page, 'slider')).toMatchObject({ current: 'ready' });
+
+    await hover(page, 'slider', 0.3, 0.9);
+    expect(await lastValue(page, 'slider', 'reveal')).toBeCloseTo(0.3, 1);
+
+    await hover(page, 'slider', 0.3, 0.1);
+    expect(await lastValue(page, 'slider', 'reveal')).toBeCloseTo(0.3, 1);
+
+    await hover(page, 'slider', 0.7, 0.1);
+    expect(await lastValue(page, 'slider', 'reveal')).toBeCloseTo(0.7, 1);
+  });
+});
+
 test.describe('context limit', () => {
   test('never keeps more contexts than the limit and serves visible scenes', async ({ page }) => {
     await open(page, 'gallery');
@@ -207,5 +244,37 @@ test.describe('context limit', () => {
       ),
     );
     expect(lost).toEqual([]);
+  });
+
+  test('settles with visible scenes served when other contexts crowd the page', async ({
+    page,
+  }) => {
+    await open(page, 'gallery');
+    await scrollTo(page, 0);
+    await expect.poll(() => state(page, 'tile-0')).toMatchObject({ current: 'ready' });
+
+    await page.evaluate(() => {
+      const foreign = Array.from({ length: 10 }, () =>
+        document.createElement('canvas').getContext('webgl'),
+      );
+      Object.assign(window, { foreign });
+    });
+    await page.waitForTimeout(1500);
+
+    const visible = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('.gallery .scene')]
+        .filter((tile) => tile.getBoundingClientRect().top < window.innerHeight)
+        .map((tile) => tile.dataset.key!),
+    );
+    for (const key of visible) {
+      await expect.poll(() => state(page, key)).toMatchObject({ current: 'ready' });
+    }
+
+    const setups = await page.evaluate(() => window.canvasTest.setups());
+    await page.waitForTimeout(1500);
+    expect(await page.evaluate(() => window.canvasTest.setups())).toBe(setups);
+    expect(await page.evaluate(() => window.canvasTest.contextLimit())).toBeGreaterThanOrEqual(
+      visible.length,
+    );
   });
 });

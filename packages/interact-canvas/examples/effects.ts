@@ -77,3 +77,20 @@ export const tint: CanvasEffect<'2d'> = {
     };
   },
 };
+
+export const spot: CanvasEffect<'2d'> = {
+  type: '2d',
+  setup(context) {
+    return {
+      render({ spotX = 0.5, spotY = 0.5 }) {
+        const { width, height } = context.canvas;
+        context.fillStyle = '#101018';
+        context.fillRect(0, 0, width, height);
+        context.fillStyle = '#ffd23f';
+        context.beginPath();
+        context.arc(spotX * width, spotY * height, Math.min(width, height) / 8, 0, Math.PI * 2);
+        context.fill();
+      },
+    };
+  },
+};
