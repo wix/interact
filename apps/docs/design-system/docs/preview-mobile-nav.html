@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mobile navigation — component preview</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
+  <!-- the real component stylesheets — nothing bespoke here -->
+  <link rel="stylesheet" href="docs-tokens.css?v=56" />
+  <link rel="stylesheet" href="docs-nav-v2.css?v=56" />
+  <style>
+    * { margin: 0; box-sizing: border-box; }
+    body {
+      background: var(--doc-bg); color: var(--doc-text);
+      font-family: var(--font-sans); -webkit-font-smoothing: antialiased;
+      padding: calc(var(--doc-mnav-h) + 22px) 22px 40px;   /* clear the fixed top bar */
+      min-height: 100vh;
+    }
+    /* faux page content sitting behind the menu, so the floating card + scrim read as an overlay */
+    .faux .bc { font-size: 13px; font-weight: 300; color: var(--doc-text-muted); }
+    .faux .bc b { color: var(--doc-text-2); font-weight: 400; }
+    .faux h1 { font-weight: 500; font-size: 2rem; letter-spacing: -0.03em; line-height: 1.1; color: var(--doc-text); margin-top: 14px; }
+    .faux p { font-size: 15px; line-height: 1.55; color: var(--doc-text-body); margin-top: 18px; }
+    .faux .card { margin-top: 22px; height: 150px; border-radius: var(--doc-r-card); background: var(--doc-surface-2); border: 1px solid var(--doc-border); }
+  </style>
+</head>
+<body>
+
+  <!-- faux chapter content (background) -->
+  <div class="faux" aria-hidden="true">
+    <div class="bc">Triggers &rsaquo; <b>click &amp; hover</b></div>
+    <h1>Click &amp; Hover</h1>
+    <p>Click and hover are the triggers of direct manipulation: the visitor does something, and the interface answers.</p>
+    <div class="card"></div>
+  </div>
+
+  <!-- the navigation mounts here (renders the mobile bar + menu at ≤900px) -->
+  <div id="docsNav"></div>
+
+  <script src="docs-nav-v2.js?v=56"></script>
+  <script>
+    mountDocsNavV2(document.getElementById('docsNav'), {
+      activeSection: 'triggers',
+      activeChapter: 'click-hover'
+    });
+    /* open the menu on load so the component's floating-card state is what you see */
+    requestAnimationFrame(function () {
+      var t = document.querySelector('.dnm-toggle');
+      if (t) t.click();
+    });
+  </script>
+</body>
+</html>

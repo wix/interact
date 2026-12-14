@@ -479,12 +479,13 @@ AI agents can discover @wix/interact documentation through:
 
 ## Documentation
 
-- [**Getting Started**](https://wix.github.io/interact/docs/#/guides/getting-started)
-- [**API Reference**](https://wix.github.io/interact/docs/#/api) — `Interact` class, `InteractionController`, standalone functions, types
-- [**Guides**](https://wix.github.io/interact/docs/#/guides) — triggers, effects, configuration, state, conditions, sequences
-- [**Examples**](https://wix.github.io/interact/docs/#/examples) — entrance, click, hover, list patterns
-- [**Web Components**](https://wix.github.io/interact/docs/#/guides/custom-elements) — integration via custom elements
-- [**React Integration**](https://wix.github.io/interact/docs/#/integration/react) — React integration
+- [**Getting Started**](https://wix.github.io/interact/docs/chapters-v2/installation.html) — installation, entry points, a first interaction
+- [**The config object**](https://wix.github.io/interact/docs/chapters-v2/config-object.html)
+- [**Triggers**](https://wix.github.io/interact/docs/chapters-v2/what-is-a-trigger.html) — `viewEnter`, `click`, `hover`, `viewProgress`, `pointerMove`, `animationEnd`
+- [**Effects**](https://wix.github.io/interact/docs/chapters-v2/what-are-effects.html) — named, keyframe, transition and custom effects, plugins
+- [**Conditions**](https://wix.github.io/interact/docs/chapters-v2/understanding-conditions.html), [**lists**](https://wix.github.io/interact/docs/chapters-v2/what-is-a-list.html) and [**sequences**](https://wix.github.io/interact/docs/chapters-v2/what-is-a-sequence.html)
+- [**HTML integration**](https://wix.github.io/interact/docs/chapters-v2/html-integration.html) — web components, React, `generate()` and FOUC prevention
+- [**API reference (markdown)**](https://github.com/wix/interact/blob/master/packages/interact/docs/api/README.md) — `Interact` class, `InteractionController`, standalone functions, types
 
 ## License
 

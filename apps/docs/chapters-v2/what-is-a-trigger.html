@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- version routing: chapters-v2/ is the current documentation. This must be the first
+       script on the page — it redirects a stale chapters/ page to its v2 twin and points
+       the sidebar at the current version of every chapter. -->
+  <script src="../design-system/docs/docs-v2-canonical.js?v=56"></script>
+  <title>What is a trigger? — @wix/interact docs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <!-- Geist 400/700 is the visual-examples face; the injected control cluster's labels need it -->
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
+  <!-- shared design system: tokens → nav → chapter styles → v2 additions (order matters) -->
+  <link rel="stylesheet" href="../design-system/docs/docs-tokens.css?v=56" />
+  <link rel="stylesheet" href="../design-system/docs/docs-nav-v2.css?v=56" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=56" />
+  <link rel="stylesheet" href="../design-system/docs/docs-chapter-v2.css?v=56" />
+  <!-- ═══ CHAPTER HEADER — variation B: static wide banner, NO JavaScript ═══════════════════
+       The designer, 13 Aug 2026: "remember this example is a wide header with no shrinking and sticky
+       animations." This chapter deliberately does not use the shrink + sticky rig the other five
+       headers share, because its board has nothing to dock into: it is one composition holding all
+       five triggers, with no square version to shrink to. So it is a plain banner that scrolls away
+       with the article.
+
+       There is no page CSS for it and no script. `.ch-banner` in docs-chapter.css is variation B and
+       carries the height (--doc-hero-h, the same law the morph headers use), the 8:5 override, and
+       the mobile square. Height on first paint with no script running is the point of this variation.
+
+       What changes with the window is the COMPOSITION'S SPREAD, not its scale — the five examples
+       move together and apart while the shapes stay exactly the same size. That is inside the
+       example; see THE SCALE in the board's own stylesheet. -->
+</head>
+<body>
+
+  <!-- persistent documentation sidebar (icon rail + chapter panel) -->
+  <div class="doc-shell">
+    <aside class="doc-sidebar"><div id="docsNav"></div></aside>
+
+  <div class="wrap has-prev">
+    <!-- chapter sub-nav -->
+    <div class="subnav">
+      <a class="nav-prev" href="config-object.html"><span class="arw">←</span> Previous chapter</a>
+      <div class="pillbar">
+        <div class="pill-track">
+          <a class="pill active" href="#overview">Overview</a>
+          <a class="pill" href="#list">Trigger list</a>
+        </div>
+      </div>
+      <a class="pill-next" href="viewenter.html">Next chapter <span class="arw">→</span></a>
+    </div>
+
+    <!-- ═══ WIDE HEADER ═══ all five triggers on one board, leading the chapter. It is the whole
+         subject of the page in one picture: the pointer moves a bead along a line, a hexagon opens
+         on click, a creature crawls in on viewEnter towing its own label, a deck of cards fans on
+         hover, and nine circles unwind as the reader scrolls. Full screen · Code · Replay are
+         injected by docs-example-controls.js (it is a visual-examples/ iframe), so no control bar
+         is wired on this page.
+
+         `loading="eager"`: it is above the fold and its viewEnter block starts on load. -->
+    <div class="ch-banner">
+      <div class="tg-preview" id="tgPreview">
+        <iframe id="tgFrame" class="tg-frame" src="../visual-examples/combo%20what%20is%20trigger.html?v=56" data-vx-name="TRIGGERS"
+                title="One board showing all five triggers at once: a bead following the pointer, a hexagon that opens on click, a creature crawling in on view enter, a deck of cards fanning on hover, and nine circles driven by scroll"
+                loading="eager"></iframe>
+      </div>
+    </div>
+
+    <div id="overview" class="breadcrumb">Triggers <span>›</span> <b>What is a trigger?</b></div>
+    <h1>What is a trigger?</h1>
+
+    <p class="lead">A trigger is the event that starts — or continuously drives — an interaction. It's the bridge between something that happens (a hover, a click, a scroll, the cursor moving, an element entering the screen) and the effects Interact plays in response.</p>
+
+    <!-- NOT from the doc — kept deliberately. It is the only thing telling the reader the banner
+         above is live, and every other example either names a mode or says what to do. -->
+    <p class="note-line">Everything in the banner above is one trigger each — try moving the pointer across it, clicking the hexagon, hovering the cards, and scrolling over the circles.</p>
+
+    <p class="body">In Interact you don't wire up your own event listeners or observers. Instead you describe interactions declaratively: each interaction binds one trigger to one or more effects on a keyed element, and the library handles the listening, observing, and cleanup for you.</p>
+
+    <div class="code-solo">
+<pre><span class="hl-c">// inside interactions[]</span>
+{
+  <span class="hl-k">key</span>: <span class="hl-s">'my-element'</span>,    <span class="hl-c">// which element (its data-interact-key)</span>
+  <span class="hl-k">trigger</span>: <span class="hl-s">'viewEnter'</span>, <span class="hl-c">// the event that fires the effects</span>
+  <span class="hl-k">effects</span>: [{
+    <span class="hl-k">duration</span>: <span class="hl-n">400</span>,
+    <span class="hl-k">fill</span>: <span class="hl-s">'backwards'</span>,
+    <span class="hl-k">keyframeEffect</span>: { <span class="hl-k">name</span>: <span class="hl-s">'fade-in'</span>, <span class="hl-k">keyframes</span>: [{ <span class="hl-k">opacity</span>: <span class="hl-n">0</span> }, { <span class="hl-k">opacity</span>: <span class="hl-n">1</span> }] },
+  }],
+}</pre>
+    </div>
+
+    <!-- ═══ Trigger list and overview ═══ -->
+    <h2 id="list">Trigger list and overview</h2>
+    <p class="body">Interact ships with eight triggers, spanning pointer input, the viewport, scrolling, and animation chaining:</p>
+    <div class="ptable">
+      <table>
+        <thead><tr><th class="p-name">Trigger</th><th class="p-desc">Fires when…</th><th class="p-type">params</th></tr></thead>
+        <tbody>
+          <tr><td class="p-name" data-label="Trigger"><a class="trig" href="click-hover.html"><span class="lk"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14 11.9976C14 9.5059 11.683 7 8.85714 7C8.52241 7 7.41904 7.00001 7.14286 7.00001C4.30254 7.00001 2 9.23752 2 11.9976C2 14.376 3.70973 16.3664 6 16.8714C6.36756 16.9525 6.75006 16.9952 7.14286 16.9952" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 11.9976C10 14.4893 12.317 16.9952 15.1429 16.9952C15.4776 16.9952 16.581 16.9952 16.8571 16.9952C19.6975 16.9952 22 14.7577 22 11.9976C22 9.6192 20.2903 7.62884 18 7.12383C17.6324 7.04278 17.2499 6.99999 16.8571 6.99999" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><code class="t">hover</code></a></td><td class="p-desc" data-label="Fires when…">the pointer enters or leaves the element</td><td class="p-type" data-label="params">none</td></tr>
+          <tr><td class="p-name" data-label="Trigger"><a class="trig" href="click-hover.html"><span class="lk"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14 11.9976C14 9.5059 11.683 7 8.85714 7C8.52241 7 7.41904 7.00001 7.14286 7.00001C4.30254 7.00001 2 9.23752 2 11.9976C2 14.376 3.70973 16.3664 6 16.8714C6.36756 16.9525 6.75006 16.9952 7.14286 16.9952" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 11.9976C10 14.4893 12.317 16.9952 15.1429 16.9952C15.4776 16.9952 16.581 16.9952 16.8571 16.9952C19.6975 16.9952 22 14.7577 22 11.9976C22 9.6192 20.2903 7.62884 18 7.12383C17.6324 7.04278 17.2499 6.99999 16.8571 6.99999" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><code class="t">click</code></a></td><td class="p-desc" data-label="Fires when…">the element is clicked</td><td class="p-type" data-label="params">none</td></tr>
+          <tr><td class="p-name" data-label="Trigger"><a class="trig" href="click-hover.html"><span class="lk"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14 11.9976C14 9.5059 11.683 7 8.85714 7C8.52241 7 7.41904 7.00001 7.14286 7.00001C4.30254 7.00001 2 9.23752 2 11.9976C2 14.376 3.70973 16.3664 6 16.8714C6.36756 16.9525 6.75006 16.9952 7.14286 16.9952" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 11.9976C10 14.4893 12.317 16.9952 15.1429 16.9952C15.4776 16.9952 16.581 16.9952 16.8571 16.9952C19.6975 16.9952 22 14.7577 22 11.9976C22 9.6192 20.2903 7.62884 18 7.12383C17.6324 7.04278 17.2499 6.99999 16.8571 6.99999" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><code class="t">interest</code></a></td><td class="p-desc" data-label="Fires when…">accessible hover — pointer <em>or</em> keyboard focus</td><td class="p-type" data-label="params">none</td></tr>
+          <tr><td class="p-name" data-label="Trigger"><a class="trig" href="click-hover.html"><span class="lk"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14 11.9976C14 9.5059 11.683 7 8.85714 7C8.52241 7 7.41904 7.00001 7.14286 7.00001C4.30254 7.00001 2 9.23752 2 11.9976C2 14.376 3.70973 16.3664 6 16.8714C6.36756 16.9525 6.75006 16.9952 7.14286 16.9952" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 11.9976C10 14.4893 12.317 16.9952 15.1429 16.9952C15.4776 16.9952 16.581 16.9952 16.8571 16.9952C19.6975 16.9952 22 14.7577 22 11.9976C22 9.6192 20.2903 7.62884 18 7.12383C17.6324 7.04278 17.2499 6.99999 16.8571 6.99999" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><code class="t">activate</code></a></td><td class="p-desc" data-label="Fires when…">accessible click — click, Enter, or Space</td><td class="p-type" data-label="params">none</td></tr>
+          <tr><td class="p-name" data-label="Trigger"><a class="trig" href="viewenter.html"><span class="lk"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14 11.9976C14 9.5059 11.683 7 8.85714 7C8.52241 7 7.41904 7.00001 7.14286 7.00001C4.30254 7.00001 2 9.23752 2 11.9976C2 14.376 3.70973 16.3664 6 16.8714C6.36756 16.9525 6.75006 16.9952 7.14286 16.9952" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 11.9976C10 14.4893 12.317 16.9952 15.1429 16.9952C15.4776 16.9952 16.581 16.9952 16.8571 16.9952C19.6975 16.9952 22 14.7577 22 11.9976C22 9.6192 20.2903 7.62884 18 7.12383C17.6324 7.04278 17.2499 6.99999 16.8571 6.99999" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><code class="t">viewEnter</code></a></td><td class="p-desc" data-label="Fires when…">the element scrolls into the viewport</td><td class="p-type" data-label="params"><code class="t">ViewEnterParams</code>, optional</td></tr>
+          <tr><td class="p-name" data-label="Trigger"><a class="trig" href="viewprogress.html"><span class="lk"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14 11.9976C14 9.5059 11.683 7 8.85714 7C8.52241 7 7.41904 7.00001 7.14286 7.00001C4.30254 7.00001 2 9.23752 2 11.9976C2 14.376 3.70973 16.3664 6 16.8714C6.36756 16.9525 6.75006 16.9952 7.14286 16.9952" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 11.9976C10 14.4893 12.317 16.9952 15.1429 16.9952C15.4776 16.9952 16.581 16.9952 16.8571 16.9952C19.6975 16.9952 22 14.7577 22 11.9976C22 9.6192 20.2903 7.62884 18 7.12383C17.6324 7.04278 17.2499 6.99999 16.8571 6.99999" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><code class="t">viewProgress</code></a></td><td class="p-desc" data-label="Fires when…">continuously, mapped to scroll position</td><td class="p-type" data-label="params">none — the range lives on the effect, as <span class="ic">rangeStart</span> / <span class="ic">rangeEnd</span></td></tr>
+          <tr><td class="p-name" data-label="Trigger"><a class="trig" href="pointermove.html"><span class="lk"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14 11.9976C14 9.5059 11.683 7 8.85714 7C8.52241 7 7.41904 7.00001 7.14286 7.00001C4.30254 7.00001 2 9.23752 2 11.9976C2 14.376 3.70973 16.3664 6 16.8714C6.36756 16.9525 6.75006 16.9952 7.14286 16.9952" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 11.9976C10 14.4893 12.317 16.9952 15.1429 16.9952C15.4776 16.9952 16.581 16.9952 16.8571 16.9952C19.6975 16.9952 22 14.7577 22 11.9976C22 9.6192 20.2903 7.62884 18 7.12383C17.6324 7.04278 17.2499 6.99999 16.8571 6.99999" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><code class="t">pointerMove</code></a></td><td class="p-desc" data-label="Fires when…">continuously, mapped to the cursor's position</td><td class="p-type" data-label="params"><code class="t">PointerMoveParams</code>, optional</td></tr>
+          <tr><td class="p-name" data-label="Trigger"><a class="trig" href="animationend.html"><span class="lk"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14 11.9976C14 9.5059 11.683 7 8.85714 7C8.52241 7 7.41904 7.00001 7.14286 7.00001C4.30254 7.00001 2 9.23752 2 11.9976C2 14.376 3.70973 16.3664 6 16.8714C6.36756 16.9525 6.75006 16.9952 7.14286 16.9952" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 11.9976C10 14.4893 12.317 16.9952 15.1429 16.9952C15.4776 16.9952 16.581 16.9952 16.8571 16.9952C19.6975 16.9952 22 14.7577 22 11.9976C22 9.6192 20.2903 7.62884 18 7.12383C17.6324 7.04278 17.2499 6.99999 16.8571 6.99999" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><code class="t">animationEnd</code></a></td><td class="p-desc" data-label="Fires when…">another effect finishes (for chaining)</td><td class="p-type" data-label="params"><code class="t">AnimationEndParams</code>, required — the <span class="ic">effectId</span> to wait on</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="note-line"><b>Note:</b> <span class="ic">hover</span>, <span class="ic">click</span>, <span class="ic">interest</span> and <span class="ic">activate</span> take no <span class="ic">params</span> at all. What they do is configured entirely on the effect — for example <span class="ic">triggerType: 'once'</span> on a time effect, or <span class="ic">stateAction</span> on a state effect.</p>
+
+    <p class="body">Each trigger has its own chapter with its full options and examples. The four pointer triggers share one: <a href="click-hover.html">Click and hover</a> covers <span class="ic">interest</span> and <span class="ic">activate</span> alongside <span class="ic">hover</span> and <span class="ic">click</span>, because they are the accessibility-aware counterparts of the same two gestures. <span class="ic">interest</span> adds keyboard focus to <span class="ic">hover</span>, <span class="ic">activate</span> adds Enter and Space to <span class="ic">click</span>, and while <span class="ic">Interact.allowA11yTriggers</span> is on — it is on by default — <span class="ic">hover</span> and <span class="ic">click</span> already behave that way too.</p>
+
+    <!-- bottom footer nav — spans all 12 columns -->
+    <div class="footer-nav">
+      <div class="seealso">
+        <a href="config-object.html">↗ The config object</a>
+        <a href="what-is-an-interaction.html">↗ What is an interaction?</a>
+        <a href="click-hover.html">↗ Click and hover</a>
+        <a href="viewenter.html">↗ Entrance animations (viewEnter)</a>
+        <a href="multi-interaction.html">↗ Multi-interaction compositions</a>
+      </div>
+      <nav class="chapter-nav">
+        <a class="chnav prev" href="config-object.html"><span class="arw">←</span> Previous chapter</a>
+        <a class="chnav next" href="viewenter.html">Next chapter <span class="arw">→</span></a>
+      </nav>
+    </div>
+
+    <footer class="pg">@wix/interact · What is a trigger?</footer>
+    </div><!-- /.wrap -->
+  </div><!-- /.doc-shell -->
+
+  <!-- shared chapter behavior: code tabs + sub-nav sliding indicators -->
+  <script src="../design-system/docs/docs-chapter.js?v=56"></script>
+
+  <!-- left navigation menu. Hrefs are pointed at the current version of each chapter by
+       docs-v2-canonical.js, loaded in <head>. -->
+  <!-- deterministic touch scrolling for nested scrollers (the nav card, and every
+       example iframe). Must load BEFORE docs-nav-v2.js and docs-example-controls.js,
+       which are its two consumers. -->
+  <script src="../design-system/docs/docs-touch-scroll.js?v=56"></script>
+  <script src="../design-system/docs/docs-nav-v2.js?v=56"></script>
+  <script>
+    mountDocsNavV2(document.getElementById('docsNav'), {
+      activeSection: 'triggers',
+      activeChapter: 'what-is-a-trigger'
+    });
+  </script>
+
+  <!-- Full screen · Code · Replay for the header banner. The injector finds every .tg-preview whose
+       iframe src is a visual-examples/ one, draws the Figma "Frame 635" cluster over it and injects
+       one shared modal, lazy-loading CodeMirror for the Code panel on first open.
+
+       The Code panel FETCHES the example's source, so this page has to be served over http:// —
+       file:// blocks it. -->
+  <script src="../design-system/docs/docs-example-controls.js?v=56"></script>
+
+</body>
+</html>
