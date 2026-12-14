@@ -1,3 +1,5 @@
+type RangedAnimation = Animation & { rangeStart?: unknown; rangeEnd?: unknown };
+
 /**
  * @class CustomAnimation
  *
@@ -85,6 +87,18 @@ export class CustomAnimation {
   }
   set startTime(time: CSSNumberish | null) {
     this._animation.startTime = time;
+  }
+  get rangeStart() {
+    return (this._animation as RangedAnimation).rangeStart;
+  }
+  set rangeStart(range: unknown) {
+    (this._animation as RangedAnimation).rangeStart = range;
+  }
+  get rangeEnd() {
+    return (this._animation as RangedAnimation).rangeEnd;
+  }
+  set rangeEnd(range: unknown) {
+    (this._animation as RangedAnimation).rangeEnd = range;
   }
   get playbackRate() {
     return this._animation.playbackRate;
