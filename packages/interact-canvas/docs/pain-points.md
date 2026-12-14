@@ -1,20 +1,28 @@
-# Building a scroll journey on one canvas scene
+# Building with @wix/interact-canvas: pain points
 
-Notes from building `examples/journey` (Lumen Valley). It is a single three.js world in a fixed
-full-screen layer. Scroll walks the camera through five stations and holds at each one. Each
-station has a content panel with its own smaller canvas scene. Everything is driven by Interact
-through `@wix/interact-canvas`: no scroll listeners and no animation loop of its own.
+Notes from building the examples in `examples/`: the kampos showcase, the landing page, and the
+Lumen Valley scroll journey. They are input for the package's docs and skills, so the focus is on
+what will trip up the next person, not on any one effect.
 
-Each entry says what happened, why, what the example does about it, and what the docs, the skill
-or the API should do. The entries are grouped by where the problem lives. Each group is ordered
-by how much it cost to find.
+Part 1 covers the scroll journey: one three.js world, 13 setters, 21 interactions. Part 2 covers
+problems met across all the pages. Each entry says what happened, why, what the examples do, and
+what the docs, the skill or the API should do. The API ideas are collected at the end.
 
-The final shape, for reference:
+The journey was verified in Chromium, Firefox and WebKit (Playwright) and in real Safari 27.2.
+Holds land exactly on station values, moves ease with `ease-in-out`, every trigger delivers its
+value, and every panel scene is ready at its station.
 
-- **One world scene with 10 setters:** `travel`, `dusk`, `time`, `lookX`, `lookY`, `reveal`,
-  `glow`, `lanterns`, `rings`, `aurora`. The station framing is derived from `travel`.
+---
+
+## Part 1: a scroll journey on one scene
+
+The shape of the journey, for reference:
+
+- **One world scene with 13 setters:** `leg1`–`leg4`, `dusk`, `time`, `lookX`, `lookY`, `reveal`,
+  `glow`, `lanterns`, `rings`, `aurora`.
 - **The interactions that feed the world:**
-  - `viewProgress` on the page-long runway drives `travel` and `dusk`.
+  - Five `viewProgress` interactions on the page-long runway, one per value: `dusk`, then
+    `leg1`–`leg4`.
   - A `viewEnter` clock on the world layer drives `time`.
   - `pointerMove` with `hitArea: 'root'` drives `lookX` and `lookY`.
   - A held `viewEnter` entrance drives `reveal`.
@@ -24,278 +32,386 @@ The final shape, for reference:
   - `viewEnter` `alternate` on the summit drives `aurora`.
 - **Four panel scenes:** three kampos effects and one 2d effect, each with its own pointer and
   clock interactions.
-- **17 interactions in all.** The page held at most 4 contexts at a time.
+- **At most 4 contexts held** at a time.
 
-Verified in Chromium, Firefox and WebKit (Playwright) and in real Safari 27.2. Holds land
-exactly on station values, every trigger delivers its value, and every panel scene is ready at
-its station.
+### 1. Holds and eased moves: one effect per move
 
----
+**What happened.** The first version used a single scroll effect,
+`travel: [0, 0, 1, 1, 2, 2, 3, 3, 4, 4]`, where repeated stops mean "stay". It worked, but it had
+two problems:
 
-## Holding the camera at a station ("sticky" scroll)
+- **Holds tied to layout:** stops are evenly spaced, so every hold took exactly as much scroll as
+  every move. The runway's height had to mirror the stop count.
+- **Linear moves:** values move linearly between stops, so the camera started and stopped
+  abruptly. The effect eased the moves in code (`smoothstep`).
 
-### 1. Holds come from repeated stops, and stops are evenly spaced
+An effect's own `easing` doesn't help here. It applies to the effect's whole timeline, which is
+the entire runway. Easing a single `travel` effect warps where the holds fall: ease-in-out makes
+the first and last holds take more scroll and the middle ones less, while each move stays linear.
 
-**What happened.** A station hold is expressed as a repeated stop in the scroll-driven values:
-`travel: [0, 0, 1, 1, 2, 2, 3, 3, 4, 4]`. Each pair of equal stops is a hold, and each step
-between pairs is a move. This works and needs no new API. But stops are always evenly spaced, so
-every hold takes exactly as much scroll as every move. A longer hold means repeating the stop
-more times (`[0, 0, 0, 1, …]`), which changes the segment count for every station at once.
+**What works.** One effect per move:
 
-**Why it hurts.** The HTML runway has to mirror that segment count. With a `contain` range,
-progress runs over `runwayHeight - viewportHeight`, so 10 stops (9 segments of one viewport
-each) need a runway of `9 × 100vh + 100vh = 1000vh`. Adding a station means changing the stop
-list and the CSS together, and nothing warns when they drift apart. Drift shows up as the camera
-arriving before its panel does.
+- **Its own range:** each move has its own `rangeStart` / `rangeEnd` over just its stretch of the
+  runway.
+- **Its own easing:** each move sets `easing: 'ease-in-out'`.
+- **Clamped ends:** each move uses `fill: 'both'`, so it holds 0 before its range and 1 after.
+- **Its own value name:** each move writes its own value, `leg1`…`leg4`, from 0 to 1.
+- **The scene adds them up:** `travel = leg1 + leg2 + leg3 + leg4`.
 
-**What the example does.** It generates the stops with `holdAndTravel(STATIONS)`, sizes each
-station block to two segments (`--segment: 100vh`, block height `2 × segment`), and keeps
-`STATIONS` and the station blocks in sync by hand.
+Holds are now just the gaps between leg ranges, so they can be any length. The easing lives in
+config, and the scene does no easing of its own. Verified in all three engines: each hold sits
+exactly on its station, a quarter of the way into a move reads 0.129 (CSS `ease-in-out`), and
+jumping from the top straight to the bottom lands on exactly 4.
+
+**Why separate names.** If every leg wrote to `travel`, a fast scroll across several legs would
+update them all in the same frame and the last write would win. With separate names, each leg
+holds its own clamped value and the sum is always right.
+
+**For docs and skills.** Make this the recipe for scroll paths with stops:
+
+- One effect per move, each with its own range, easing and value name; the scene sums them.
+- Range offsets for a `contain` range are `segmentIndex / segmentCount × 100%`.
+- The runway's height in the HTML has to match the segment plan. Generate the offsets from the
+  same station list that drives the layout.
+
+**API idea.** A built-in way to sum or chain values (`travel: { legs: [...] }`), so scenes don't
+each re-implement the sum.
+
+### 2. Value-only effects in one interaction compete
+
+**What happened.** The first version of the legs put all five scroll effects (`dusk` and
+`leg1`–`leg4`) in one interaction. Only `leg4` ever ran. The other four effects were silently
+never created, and the runway element carried a single animation.
+
+**Why.** Within one interaction, effects that share a target compete: the last one whose media
+conditions hold wins. The rule exists so that CSS effects on the same element don't fight over
+the same properties. Value-only canvas effects don't touch CSS at all, but the rule still applies.
+
+**What the example does.** It gives each scroll effect its own interaction (same key, same
+trigger). Separate interactions don't compete. Effects that target a different element,
+through `selector` or `key`, don't compete either.
 
 **For docs and skills.**
 
-- Teach the hold pattern explicitly: repeated stops mean "stay".
-- Teach the runway formula next to it: for a `contain` range,
-  `runway = (stops - 1) × segment + viewport`.
-- Name the coupling between the stop count and the HTML layout as the thing to re-check whenever
-  a station is added or removed.
+- State the rule plainly: several value effects for one scene need separate interactions or
+  separate targets.
+- A config that drives one scene from many effects will hit this almost immediately.
 
-**API idea.** Optional stop offsets would let a hold be longer than a move without changing the
-layout, the same way keyframes take an `offset`. For example `travel: [[0, 0], [0, 0.2], [1, 0.3]]`
-or a parallel `offsets` array.
-
-### 2. Moves between stops are linear
-
-**What happened.** Values are interpolated linearly between stops, so the camera starts and stops
-abruptly at each station. The effect has to ease the fractional part of `travel` itself
-(`smoothstep`) to get a gentle arrive and depart.
-
-**For docs and skills.** The effect owns easing between stops. The effect's `easing` applies to
-the whole timeline, not to each segment.
-
-**API idea.** Per-segment easing for values: an `easing` per stop, or an `easing` that applies
-within each segment.
+**API idea.** Exempt effects that only carry `customEffect` values from competition, or have the
+validator warn when effects in one interaction share a target and only the last can apply.
 
 ### 3. Sticky panels only approximately line up with holds
 
 **What happened.** Panels are `position: sticky` inside a two-segment station block. A panel
 enters during the previous move, pins while its block passes, and leaves during the next move.
 That reads naturally, but the pinned stretch is the block height minus the panel height, not
-exactly the hold. Getting a panel to pin for exactly the hold would mean sizing blocks per
-station and changing the stop spacing, which runs into entry 1.
+exactly the hold.
 
 **For docs and skills.** Present "panel arrives during the move, pins at the station, leaves
 during the next move" as the recommended rhythm, rather than promising exact alignment.
 
----
-
-## One scene, many setters
-
 ### 4. A value does nothing until its interaction first fires
 
-**What happened.** Lanterns glowed on the lake from the very first frame, long before the lake
-station's `viewEnter` effect ran. A scene value only exists once some interaction has sent it, so
-until then each three.js object keeps whatever its constructor set. Here that was a point
-material at full opacity.
+**What happened.** Lanterns glowed on the lake from the very first frame, before the lake
+station's `viewEnter` effect ever ran. A scene value only exists once some interaction has sent
+it, so until then each object keeps whatever its constructor set.
 
-**What the example does.** The world declares a starting value for every setter
-(`reveal: 0, glow: 0, dusk: 0, lanterns: 0, rings: 0, aurora: 0, time: 0`) and applies them all
-in `setup` before the first frame.
+**What the examples do.** The world declares a starting value for every setter and applies them
+all in `setup`, before the first frame.
 
 **For docs and skills.** This is the most likely mistake in a big scene: every setter needs an
-explicit initial value, applied in `setup`. Never rely on the first trigger to put an object in a
-sensible state.
-
-**API idea.** Let a scene declaration carry initial values (`$canvas: { …, values: { lanterns: 0 } }`),
-or let a canvas effect export `defaults` that the plugin applies before the first render.
+explicit initial value, applied in `setup`.
 
 ### 5. `render(values)` receives every value, every frame
 
 **What happened.** The plugin hands `render` the scene's accumulated values on each frame, and a
-running clock means a frame every animation frame. Re-applying all 10 setters each time is wasted
-work. Some setters loop over many objects (`rings`, `dusk` touching lights, fog and several
-materials).
+running clock means a frame every animation frame. Re-applying all 13 setters each time is wasted
+work. Some of them touch many objects.
 
 **What the example does.** It keeps the last applied value per name and only calls a setter when
 its value changed.
 
-**For docs and skills.** Put the diff in the effect template, or have the plugin pass only the
-values that changed since the last render (see the API idea below).
-
-**API idea.** `render(values, changed)`, where `changed` holds only the names that changed since
-the last frame.
+**For docs and skills.** Put the diff in the effect template, or have the plugin report what
+changed (see the API ideas).
 
 ### 6. All of a scene's values share one flat namespace
 
-**What happened.** Every interaction that targets `sceneId: 'world'` writes into the same bag of
-names. Nothing stops two interactions from both writing `time` or `glow` and silently overwriting
-each other. In this build the names were chosen carefully. The panel scenes use different scene
-ids, so `pointerX` in the sky panel can't collide with `lookX` in the world.
+**What happened.** Every interaction that targets a scene writes into the same set of names, and
+nothing stops two interactions from overwriting each other's value. It only works here because
+the names were chosen carefully.
 
-**For docs and skills.** Give every setter on a big scene a name that says which interaction owns
-it. The validator could warn when two interactions write the same name to the same scene, except
-deliberately (for example, scroll and a click both nudging `glow`).
+**For docs and skills.** Name each setter after the interaction that owns it. A validator warning
+for two interactions writing the same name to the same scene would catch accidents.
 
-### 7. Clocks are finite
+### 7. A fixed background scene always holds a context
 
-**What happened.** Continuous animation (water, fireflies, ring spin, aurora) uses a clock effect:
-`duration: 600000, easing: 'linear', customEffect: { time: [0, 600] }`. `duration: Infinity`
-doesn't work, because the custom effect's progress stays 0. After ten minutes the clock reaches
-its end and holds there.
-
-**For docs and skills.** Document the clock recipe and its ceiling. For long-lived pages, use
-`iterations: Infinity` with a shader that tolerates the wrap, or choose a duration far beyond the
-expected visit.
-
-**API idea.** A time-based value source whose output is elapsed seconds rather than progress.
-
----
-
-## Triggers on a scene that never leaves the screen
-
-### 8. A fixed world layer is always "visible"
-
-**What happened.** The world canvas lives in a `position: fixed` layer, so its intersection
-observers always report it as visible, and its should state is `running` from load to unload. The
-prepare margin has no meaning for it. That is the right result here, but it means the context
-manager can never release the world. It permanently takes one of the 8 slots.
+**What happened.** The world lives in a `position: fixed` layer, so its observers always report
+it as visible. It is `running` for the whole visit, and the manager can never release it.
 
 **For docs and skills.** A fixed background scene costs one context for the whole visit. Budget
 the remaining scenes with that in mind.
 
-### 9. Validator rule for `viewEnter` with `state` / `alternate` on the same element
+### 8. Effects on one scene can come from anywhere on the page
 
-**What happened.** `viewEnter` with `triggerType: 'state'` or `'alternate'` on the element it
-observes triggers `SAME_ELEMENT_RETRIGGER`. The rule exists because a CSS effect can move its
-element out of view and cause loops. A scene value can't move anything, but the rule still
-applies, so every clock needs `selector: '.media'` and the summit's aurora targets
-`key: 'summit-panel'`.
-
-**For docs and skills.** For canvas scenes, always target a child (`selector`) or another key with
-state/alternate `viewEnter` effects.
-
-**API idea.** Skip the rule for effects that only carry `customEffect` values.
-
-### 10. Effects on the world can come from anywhere on the page
-
-**What happened (works well).** The resonate button (`click`), the observatory card (`hover`),
-the lake station (`viewEnter` once) and the summit (`viewEnter` alternate) all drive the world,
+**What happened (works well).** A button (`click`), a card (`hover`), a station (`viewEnter`
+once), the summit (`viewEnter` alternate) and the whole page (`pointerMove`) all drive the world,
 even though none of them is the world element. Each effect dispatches its values from its own
-target, and the scene listens on `document` and routes by `sceneId`.
+target, and the scene picks them up by `sceneId`.
 
-**For docs and skills.** Make this the headline pattern for immersive pages: one scene, with
-triggers placed on the content that motivates them. Two things to call out:
+**For docs and skills.** This is the headline pattern for immersive pages: one scene, with each
+trigger placed on the content that motivates it.
 
-- The `sceneId` routing works across the whole page.
-- A target inside a shadow root still reaches the scene, because the event is `composed`.
+### 9. Waiting for a heavy scene before its entrance
 
-### 11. Waiting for a heavy scene before its entrance
-
-**What happened.** The world is ready about 2 seconds after load in headless Chromium. It builds a 260×260 terrain,
-around 1,800 trees, 240 crystals, about 1,000 points, and shaders. The arrival fade (`reveal`)
-must not start before the world exists. Putting `$canvas: { sceneId: 'world' }` on the entrance
-effect holds that interaction until the world is set up, and Interact replays the entry. With
-`reveal: 0` as the starting value (entry 4), the scene stays black until then rather than popping
-in.
+**What happened.** The world is ready about 2 seconds after load in headless Chromium. It builds a
+260×260 terrain, around 1,800 trees, 240 crystals, about 1,000 points, and shaders. The arrival
+fade must not start before it exists. Putting `$canvas: { sceneId: 'world' }` on the entrance
+effect holds that interaction until setup, and Interact replays the entry. With `reveal: 0` as
+the starting value, the scene stays black until then rather than popping in.
 
 **For docs and skills.** Teach the pair together: hold the entrance with a `$canvas` reference,
 and start the faded value at its hidden state.
 
----
-
-## three.js inside the plugin
-
-### 12. three.js needs WebGL2 and a reset state
-
-**What happened.** Current three.js releases render only through WebGL2, so the effect declares
-`type: 'webgl2'`. Contexts are pooled by type and attributes, so the world never shares a pool
-with the kampos panels (`webgl`) or the 2d sky panel. A pooled context can carry another
-renderer's GL state, so the effect calls `renderer.resetState()` right after creating its
-`WebGLRenderer({ canvas, context })`.
-
-**For docs and skills.**
-
-- Include a three.js effect template with `type: 'webgl2'`, the `context` hand-off,
-  `resetState()`, and `renderer.dispose()` in `destroy`.
-- Explain that mixing context types on one page splits the pool, so a page of kampos scenes plus
-  one three.js scene keeps separate pools.
-
-### 13. Pixel ratio and resizing are the effect's problem
-
-**What happened.** The plugin sizes the canvas once, when it is mounted, at the full
-`devicePixelRatio`. A full-screen three.js world at 2× is heavy, and the canvas never follows
-later window resizes. The world effect re-sizes the renderer itself with a pixel ratio capped at
-1.5. It also runs its own `ResizeObserver` on the container and redraws directly, outside the
-plugin's render scheduling.
-
-**API idea.** Give the scene declaration a `maxPixelRatio`, have the plugin resize mounted canvases
-when their container resizes, and have it call the effect (for example `resize(width, height)`)
-followed by a render with the current values.
-
-### 14. Framing the scene next to HTML panels couples CSS and effect code
+### 10. Framing the scene next to HTML panels couples CSS and effect code
 
 **What happened.** Panels alternate sides, so each station shifts the camera's view the opposite
-way (`camera.setViewOffset`), interpolated with `travel`. The panel side is decided by CSS, but
-the shift lives in the effect, so the two have to agree by hand. On phones the panels are
-centered and the shift must be off. The effect now checks for a landscape canvas, which
-duplicates a CSS breakpoint in JavaScript.
+way. The panel side is decided by CSS but the shift lives in the effect. On phones the panels are
+centered and the shift must be off, so the effect checks for a landscape canvas, duplicating a
+CSS breakpoint in JavaScript.
 
 **For docs and skills.** Keep framing data next to the station list, and tie it to orientation
 rather than to a pixel breakpoint.
 
-**API idea.** Let a station's framing be a scene value too (`shift: [0, 0, 0.3, 0.3, -0.3, …]`),
-so the layout and the framing live in the same config.
+---
 
-### 15. Types for three.js
+## Part 2: across all the pages
 
-**What happened.** three.js publishes its types separately (`@types/three`), and the registry was
-unreachable while building. A shorthand `declare module 'three'` shim makes every value `any`, but
-`THREE.Color` used as a type fails to compile. The example writes those positions as
-`InstanceType<typeof THREE.Color>`.
+### Contexts and browsers
 
-**For docs and skills.** List `@types/three` next to `three` in the setup steps.
+#### 11. Browsers limit and evict WebGL contexts differently
+
+**What happened.**
+
+- **Chromium and Safari** keep 16 live WebGL contexts per page and evict past that. Chromium
+  evicts the oldest; Safari evicts the least recently used. Firefox didn't evict any of 40.
+- **`loseContext()`** frees a slot right away in Chromium and Firefox. In Safari a lost context
+  keeps its slot until it is garbage-collected, so creating and dropping contexts made Safari
+  evict contexts that were on screen.
+- **Recreating a context on the same canvas** with `restoreContext()` is fragile everywhere: the
+  `webglcontextlost` event must be `preventDefault()`-ed, the restore only works one task later,
+  and `getExtension()` returns null while the context is lost.
+
+**What the package does.** It never relies on lose/restore. Released canvases go into a pool with
+their contexts and are remounted for the next scene of the same type, so no more than
+`maxContexts` contexts ever exist.
+
+**For docs and skills.** Explain why the manager reuses contexts instead of recreating them, so
+nobody "fixes" it back. State the per-browser numbers.
+
+#### 12. More visible scenes than contexts means some visible scenes stay blank
+
+**What happened.** A gallery with 12 visible tiles and a limit of 8 left four visible tiles
+without a context. That is correct behavior, but it contradicted the page's own copy. The fix was
+layout: two columns, so at most six tiles are on screen at once.
+
+**For docs and skills.** Size layouts so the number of scenes on screen stays under the limit.
+State plainly that the limit counts visible scenes too.
+
+#### 13. Mixing context types splits the pool
+
+**What happened.** kampos scenes use `webgl`, three.js needs `webgl2`, and 2d scenes use `2d`.
+Pooled contexts are only reused for the same type and attributes. On a page that mixes types, a
+scene of a new type may force the manager to discard a pooled context of another type.
+
+**For docs and skills.** Prefer one context type per page. When mixing, expect fewer reusable
+contexts.
+
+#### 14. Other code on the page can take the browser's budget
+
+**What happened.** With other code holding WebGL contexts, the browser evicted the manager's
+contexts. Counting that as a failure would eventually lock scenes out, and simply recreating
+the context would loop. The manager lowers its own limit to the number of contexts the browser
+left it, and doesn't count the eviction as a failure.
+
+**For docs and skills.** `maxContexts` is a ceiling, not a guarantee. Third-party WebGL on the
+page reduces it.
+
+### Driving effects with Interact
+
+#### 15. Custom effects and finished or seeked animations
+
+**What happened.** Motion's `CustomAnimation` (which runs every `customEffect`) had three bugs
+that broke canvas scenes. All three are fixed on the branch:
+
+- **Fill lost on finish:** in Firefox, WebKit and Safari, a finished animation with no keyframes
+  is auto-removed, which cancelled the custom effect and dropped its `fill`.
+- **No scrubbing in Firefox:** Firefox has no `ViewTimeline`, and the scroll fallback sets
+  `currentTime` without ever calling the custom effect.
+- **Wrong scroll range:** `rangeStart` / `rangeEnd` were set on the wrapper instead of the inner
+  animation, so scroll ranges were ignored.
+
+**For docs and skills.** Any change to custom effects must be tested in Firefox and Safari, not
+only Chromium.
+
+#### 16. Continuous animation needs a finite clock
+
+**What happened.** `duration: Infinity` doesn't work for a custom effect, because its progress
+stays 0. Clocks are long linear effects instead (`duration: 600000`, `time: [0, 600]`), which
+reach their end after ten minutes.
+
+**For docs and skills.** Document the clock recipe and its ceiling.
+
+#### 17. A paused animation sends nothing
+
+**What happened.** When an Interact state effect pauses, the custom effect simply stops being
+called, so a scene can't tell "paused" from "nothing changed". Scenes therefore render only when
+a value changes. A scene that shows video then freezes unless something keeps sending values. The
+examples add an unbound "frame" clock purely to keep video frames flowing.
+
+**For docs and skills.** Explain the render-on-change model up front. Show the frame-clock recipe
+for video sources.
+
+#### 18. Pointer custom effects need the `CustomMouse` preset
+
+**What happened.** `pointerMove` with a `customEffect` only works once `CustomMouse` from
+`@wix/motion-presets` is registered (`Interact.registerEffects({ CustomMouse })`). Without it
+nothing happens and nothing says why.
+
+**For docs and skills.** Make the registration part of the plugin's setup instructions.
+
+**API idea.** Have the canvas plugin register what it needs, or have Interact warn when a pointer
+custom effect has no preset.
+
+#### 19. Validator rules written for CSS effects
+
+**What happened.** Two validator rules fire on canvas configs:
+
+- `SAME_ELEMENT_RETRIGGER` requires a separate target for `viewEnter` with `state` or
+  `alternate`. So every clock needs `selector: '.media'`, even though a value can't move its
+  element out of view.
+- `RECOMMENDED_FILL_BOTH` asks for `fill: 'both'` on scrubbed and state effects. That one is
+  right for scene values too, because without it a value can snap back.
+
+**For docs and skills.** Explain which rule matters for scenes and why. Include
+`selector: '.media'` and `fill: 'both'` in every template.
+
+#### 20. Async plugins and cleanup
+
+**What happened.** Interact only registers an async plugin's cleanup once its promise settles. If
+the declaring `$canvas` waited for the scene to be ready, a scene that never became ready would
+leak its observers. That is why declaring a scene is synchronous, and waiting is a separate
+`$canvas: { sceneId }` reference on an effect.
+
+**For docs and skills.** Explain the two forms of `$canvas` and when to use each.
+
+### Effects and libraries
+
+#### 21. Media must load before setup, and Safari loads lazily
+
+**What happened.** Video-backed effects wait for `loadeddata` in `setup`. In Safari, videos
+outside the viewport load lazily, so setup takes up to about 350 ms after a scene scrolls near.
+Cross-origin media needs `crossOrigin = 'anonymous'` and CORS headers, or WebGL refuses it as a
+texture.
+
+**For docs and skills.** Budget for setup latency (the prepare margin exists for this). Set
+`crossOrigin` before `src` for any media used as a texture.
+
+#### 22. Rendering libraries bring their own context handling
+
+**What happened.**
+
+- **kampos** calls `getContext` itself. It gets the context the manager created (the first call's
+  attributes win), and on context loss it replaces the canvas with a clone.
+- **three.js** needs the context passed in, needs WebGL2, and needs `resetState()` on a reused
+  context.
+
+An adapter has to destroy the library's instance before the manager releases the context, or the
+library fights the manager.
+
+**For docs and skills.** For each supported library, give an adapter template that:
+
+- declares the context type and attributes the library expects,
+- hands over the canvas or context,
+- resets state on reuse,
+- destroys the library instance in `destroy`.
+
+#### 23. Pixel ratio and resizing are the effect's job
+
+**What happened.** The plugin sizes the canvas once, when it is mounted, at the full
+`devicePixelRatio`, and never follows later window resizes. A full-screen three.js scene at 2× is
+heavy, so the world caps its pixel ratio and runs its own `ResizeObserver`.
+
+**API idea.** A `maxPixelRatio` on the scene declaration, plus plugin-driven resizes that call the
+effect and then render.
+
+#### 24. Plugin values cross the Interact boundary as DOM events
+
+**What happened (by design).** Interact sends scene values as an `interact:scene` event from the
+effect's target, and the plugin listens on `document`. This keeps Interact free of canvas code,
+and it works from shadow roots because the event is `composed`. It also means a `sceneId` is
+global to the page: two scenes with the same id collide, and the later registration replaces the
+earlier one.
+
+**For docs and skills.** Scene ids must be unique per page. For repeated components, derive the id
+from the instance.
+
+### Testing and tooling
+
+#### 25. Test values, then look at pixels
+
+**What happened.** Value checks prove the wiring: record `interact:scene` events in an init script,
+and read scene states from the manager. They can't prove an effect is visible. A shader trail
+that worked by every value check was invisible in screenshots, because its effect was too subtle
+on bright footage. Both checks are needed.
+
+**For docs and skills.** Ship a small value-recording helper. Pair it with one screenshot per
+scene.
+
+#### 26. Playwright WebKit is not Safari
+
+**What happened.**
+
+- **Context eviction:** WebKit under Playwright and real Safari evicted contexts differently, and
+  only real Safari showed the true behavior.
+- **Automation quirks:** automated Safari opens at a different window size unless one is set,
+  times out long async scripts, and throttles in-page timers. Each of these once made a correct
+  page look broken.
+
+**For docs and skills.** Verify context-heavy pages in real Safari (`safaridriver`). Set an
+explicit window size, and drive scrolling step by step from the test rather than in a long
+in-page loop.
+
+#### 27. Test pages must be in standards mode
+
+**What happened.** A page fragment served without `<!doctype html>` ran in quirks mode. There
+`documentElement.clientHeight` is the document height, so Firefox's scroll fallback computed
+progress from the wrong height and scrubbing looked broken.
+
+**For docs and skills.** Every example and test page starts with `<!doctype html>`.
+
+#### 28. Example dependencies
+
+**What happened.** kampos and three.js aren't dependencies of the package, and while building,
+the npm registry couldn't be reached to add them. The examples load both from jsdelivr at pinned
+versions, with environment variables for local copies, and stream the demo videos from the kampos
+repository at a pinned commit. Without real types, `three` uses a module shim, and its type
+positions are written as `InstanceType<typeof THREE.X>`.
+
+**For docs and skills.** When the docs show a library integration, list its type package (for
+example `@types/three`) next to it.
 
 ---
 
-## Testing a scene you can't introspect
+## API ideas
 
-### 16. Assert on values, not on pixels
-
-**What happened.** Screenshots catch composition problems: black trees, a camera stuck against
-the slope, lanterns that are visible too early. But they can't prove triggers work. The reliable
-check was to record every `interact:scene` event for `sceneId: 'world'` in an init script and
-assert on the values:
-
-- `travel` sits exactly on each station during its hold.
-- `glow`, `rings` and `aurora` toggle.
-- `lanterns` and `reveal` reach 1.
-
-Scene states come from the `contextManager` exposed on `window`.
-
-**For docs and skills.** Ship this harness pattern. A small test helper that records scene values
-would make it one line.
-
-### 17. Real Safari is the browser to check
-
-**What happened.** The journey passed in Playwright WebKit and in real Safari 27.2. Earlier work on
-this plugin showed that the two can differ for WebGL context limits and eviction. Automated
-Safari also throttles background windows, and its default window size differs from the requested
-one unless it is set explicitly. That once made a correct page look broken.
-
-**For docs and skills.** Verify context-heavy pages in real Safari with an explicit window size
-before trusting a WebKit-only result.
-
----
-
-## Summary of API ideas
-
-| Idea                                                  | Removes                     |
-| ----------------------------------------------------- | --------------------------- |
-| Stop offsets for values                               | holds tied to layout (1, 3) |
-| Per-segment easing for values                         | hand-written easing (2)     |
-| Initial values on the scene declaration or the effect | wrong first frames (4, 11)  |
-| `render(values, changed)`                             | per-effect diffing (5)      |
-| Warn on two interactions writing one name to a scene  | silent overwrites (6)       |
-| Elapsed-time value source                             | ten-minute clocks (7)       |
-| Skip `SAME_ELEMENT_RETRIGGER` for value-only effects  | extra selectors (9)         |
-| `maxPixelRatio` and plugin-driven resize              | per-effect sizing (13)      |
+| Idea                                                         | Removes                      |
+| ------------------------------------------------------------ | ---------------------------- |
+| Exempt value-only effects from competition, or warn          | silently dropped effects (2) |
+| Built-in sum or chain of values                              | per-scene leg sums (1)       |
+| Initial values on the scene declaration or the effect        | wrong first frames (4, 9)    |
+| `render(values, changed)`                                    | per-effect diffing (5)       |
+| Warn on two interactions writing one name to a scene         | silent overwrites (6)        |
+| Elapsed-time value source                                    | ten-minute clocks (16)       |
+| Register `CustomMouse` with the plugin, or warn when missing | silent pointer effects (18)  |
+| Skip `SAME_ELEMENT_RETRIGGER` for value-only effects         | extra selectors (19)         |
+| `maxPixelRatio` and plugin-driven resize                     | per-effect sizing (23)       |
