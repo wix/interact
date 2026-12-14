@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Interact × kampos</title>
+    <style>
+      :root {
+        --bg: #f6f5f2;
+        --ink: #17171c;
+        --muted: #6b6b76;
+        --line: #dcdad4;
+        --card: #ffffff;
+        --accent: #3c5cff;
+        --ok: #138a4a;
+        --warn: #b26b00;
+        --off: #9a9aa4;
+        font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+        color: var(--ink);
+        background: var(--bg);
+      }
+
+      body {
+        margin: 0;
+      }
+
+      main {
+        max-width: 860px;
+        padding: 0 24px 40vh;
+        margin-right: 300px;
+      }
+
+      header {
+        padding: 72px 0 48px;
+      }
+
+      h1 {
+        font-size: 40px;
+        margin: 0 0 12px;
+        letter-spacing: -0.02em;
+      }
+
+      h2 {
+        font-size: 22px;
+        margin: 0 0 8px;
+      }
+
+      p {
+        line-height: 1.55;
+        color: var(--muted);
+        margin: 0 0 12px;
+      }
+
+      code {
+        font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+        font-size: 0.92em;
+      }
+
+      section {
+        padding: 56px 0;
+        border-top: 1px solid var(--line);
+      }
+
+      .stage {
+        position: relative;
+        aspect-ratio: 16 / 9;
+        border-radius: 12px;
+        overflow: hidden;
+        background: #111;
+        margin: 20px 0;
+      }
+
+      .media,
+      .media video,
+      .media canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+
+      .media video {
+        object-fit: cover;
+      }
+
+      .runway {
+        height: 260vh;
+      }
+
+      .runway .stage {
+        position: sticky;
+        top: 12vh;
+      }
+
+      .tall {
+        padding-bottom: 60vh;
+      }
+
+      .clickable {
+        cursor: pointer;
+      }
+
+      .gallery {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 16px;
+        margin-top: 20px;
+      }
+
+      .gallery .stage {
+        margin: 0;
+        aspect-ratio: 4 / 3;
+      }
+
+      .tile-label {
+        position: absolute;
+        left: 10px;
+        top: 8px;
+        z-index: 1;
+        color: #fff;
+        font: 600 12px ui-monospace, Menlo, monospace;
+        text-shadow: 0 1px 2px #000;
+      }
+
+      details {
+        margin-top: 8px;
+      }
+
+      summary {
+        cursor: pointer;
+        color: var(--accent);
+        font-size: 14px;
+      }
+
+      pre {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 12px;
+        overflow: auto;
+        font-size: 12px;
+        line-height: 1.45;
+      }
+
+      aside {
+        position: fixed;
+        top: 16px;
+        right: 16px;
+        bottom: 16px;
+        width: 268px;
+        overflow: auto;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 14px;
+        font: 12px ui-monospace, 'SF Mono', Menlo, monospace;
+      }
+
+      aside h3 {
+        font: 600 13px ui-sans-serif, system-ui, sans-serif;
+        margin: 0 0 10px;
+      }
+
+      .meter {
+        font-size: 22px;
+        font-weight: 700;
+        margin-bottom: 4px;
+      }
+
+      .scene-row {
+        display: grid;
+        grid-template-columns: 1fr auto auto;
+        gap: 6px;
+        padding: 3px 0;
+        border-bottom: 1px dashed var(--line);
+      }
+
+      .state-running,
+      .state-ready {
+        color: var(--ok);
+      }
+
+      .state-created {
+        color: var(--warn);
+      }
+
+      .state-inactive,
+      .state-none {
+        color: var(--off);
+      }
+
+      .state-lost {
+        color: #c4232f;
+      }
+
+      .facts {
+        margin-top: 12px;
+        color: var(--muted);
+        line-height: 1.6;
+      }
+
+      @media (max-width: 900px) {
+        main {
+          margin-right: 0;
+        }
+
+        aside {
+          position: static;
+          width: auto;
+          margin: 16px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Interact × kampos</h1>
+        <p>
+          Every scene below is a kampos WebGL composition declared with a <code>$canvas</code> field
+          and driven only by Interact config: triggers start and pause the clocks, scroll scrubs
+          effect parameters, and the context manager decides which scenes get one of the limited
+          WebGL contexts. The panel on the right is live.
+        </p>
+      </header>
+
+      <section class="runway" data-key="ripples-runway">
+        <h2>1 · Turbulent ripples, scrubbed by scroll</h2>
+        <p>
+          <code>viewEnter</code> (state) plays the turbulence clock while the stage is in view and
+          pauses it when it leaves. <code>viewProgress</code> over this tall section scrubs the
+          displacement scale up and back down.
+        </p>
+        <div class="stage" data-key="ripples-stage">
+          <div class="media">
+            <video data-src="shellBeach" muted loop autoplay playsinline></video>
+          </div>
+        </div>
+        <details data-config="ripples"><summary>Config</summary><pre></pre></details>
+      </section>
+
+      <section class="tall">
+        <h2>2 · Hue rotation on scroll</h2>
+        <p>
+          The hue follows the stage's <code>viewProgress</code> from −180° to 180°, while a
+          <code>viewEnter</code> clock keeps the video frames flowing.
+        </p>
+        <div class="stage" data-key="hue-stage">
+          <div class="media">
+            <video data-src="starryNight" muted loop autoplay playsinline></video>
+          </div>
+        </div>
+        <details data-config="hue"><summary>Config</summary><pre></pre></details>
+      </section>
+
+      <section class="tall">
+        <h2>3 · Click to spin</h2>
+        <p>
+          The scene is set up as soon as it nears the viewport, but its kaleidoscope rotation only
+          plays on <code>click</code> and pauses on the next click.
+        </p>
+        <div class="stage clickable" data-key="spin-stage">
+          <div class="media">
+            <video data-src="wheatField" muted loop autoplay playsinline></video>
+          </div>
+        </div>
+        <details data-config="spin"><summary>Config</summary><pre></pre></details>
+      </section>
+
+      <section class="tall">
+        <h2>4 · Intro held until the scene is ready</h2>
+        <p>
+          A one-time <code>viewEnter</code> intro fades the color in. Its effect references the
+          scene (<code>$canvas: { sceneId }</code>), so Interact holds it until the video is loaded
+          and the scene is set up, then replays the entry. The panel shows the first saturation
+          value the scene received — it starts from 0.
+        </p>
+        <div class="stage" data-key="intro-stage">
+          <div class="media">
+            <video data-src="cloudyNight" muted loop autoplay playsinline></video>
+          </div>
+        </div>
+        <details data-config="intro"><summary>Config</summary><pre></pre></details>
+      </section>
+
+      <section>
+        <h2>5 · Generative gallery past the context limit</h2>
+        <p>
+          16 noise scenes, but the manager keeps at most 8 contexts alive. Visible tiles always
+          get one; tiles that leave the viewport give theirs up and get a fresh canvas when they
+          come back. Watch the live count in the panel while scrolling.
+        </p>
+        <div class="gallery"></div>
+        <details data-config="gallery"><summary>Config</summary><pre></pre></details>
+      </section>
+    </main>
+
+    <aside>
+      <h3>Live WebGL contexts</h3>
+      <div class="meter" id="live">0 / 8</div>
+      <div id="peak"></div>
+      <h3 style="margin-top: 14px">Scenes</h3>
+      <div id="scenes"></div>
+      <div class="facts" id="facts"></div>
+    </aside>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
