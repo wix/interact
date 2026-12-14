@@ -196,7 +196,7 @@ describe('canvas plugin', () => {
     expect(renderer.render).toHaveBeenCalledWith({ time: 2 });
   });
 
-  it('drops the scene when it leaves the proximity and sets it up on a new canvas later', async () => {
+  it('unmounts the scene when it leaves the proximity and sets it up again on return', async () => {
     declare();
     FakeIntersectionObserver.set(container, NEAR);
     await flush();
@@ -206,6 +206,7 @@ describe('canvas plugin', () => {
     await flush();
 
     expect(renderer.destroy).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('canvas')).toBeNull();
     expect(manager.getCurrentState('swirl')).toBe('inactive');
 
     FakeIntersectionObserver.set(container, NEAR);
@@ -213,7 +214,7 @@ describe('canvas plugin', () => {
 
     const canvases = container.querySelectorAll('canvas');
     expect(canvases).toHaveLength(1);
-    expect(canvases[0]).not.toBe(first);
+    expect(canvases[0]).toBe(first);
     expect(setup).toHaveBeenCalledTimes(2);
     expect(manager.getCurrentState('swirl')).toBe('ready');
   });
@@ -237,7 +238,7 @@ describe('canvas plugin', () => {
     expect(later).toHaveBeenCalledTimes(1);
   });
 
-  it('removes the canvas and frees its context on cleanup', async () => {
+  it('removes the canvas and hands its context back to the manager on cleanup', async () => {
     const cleanup = declare();
     FakeIntersectionObserver.set(container, VISIBLE);
     await flush();
@@ -250,7 +251,8 @@ describe('canvas plugin', () => {
     await flush();
 
     expect(container.querySelector('canvas')).toBeNull();
-    expect(context.lost).toBe(true);
+    expect(context.lost).toBe(false);
+    expect(manager.heldContexts).toBe(1);
     expect(renderer.destroy).toHaveBeenCalledTimes(1);
     expect(renderer.render).not.toHaveBeenCalled();
     expect(manager.getCurrentState('swirl')).toBeUndefined();

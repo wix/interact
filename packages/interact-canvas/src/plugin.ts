@@ -58,7 +58,6 @@ export const createCanvasPlugin = (manager: ContextManager = contextManager) => 
 
     const readiness = readinessOf(sceneId);
     const values: SceneValues = {};
-    let canvas: HTMLCanvasElement | null = null;
     let renderer: CanvasEffectRenderer | null = null;
     let frame = 0;
     let near = false;
@@ -98,19 +97,12 @@ export const createCanvasPlugin = (manager: ContextManager = contextManager) => 
     manager.register(sceneId, {
       type: effect.type,
       attributes: effect.attributes,
-      createCanvas() {
-        const next = document.createElement('canvas');
-        next.width = Math.max(1, Math.round(parent.clientWidth * devicePixelRatio));
-        next.height = Math.max(1, Math.round(parent.clientHeight * devicePixelRatio));
-        next.style.width = '100%';
-        next.style.height = '100%';
-        if (canvas) {
-          canvas.replaceWith(next);
-        } else {
-          parent.appendChild(next);
-        }
-        canvas = next;
-        return next;
+      mountCanvas(canvas) {
+        canvas.width = Math.max(1, Math.round(parent.clientWidth * devicePixelRatio));
+        canvas.height = Math.max(1, Math.round(parent.clientHeight * devicePixelRatio));
+        canvas.style.width = '100%';
+        canvas.style.height = '100%';
+        parent.appendChild(canvas);
       },
       async setup(context) {
         renderer = await effect.setup(context as never, { params, root });
@@ -135,7 +127,6 @@ export const createCanvasPlugin = (manager: ContextManager = contextManager) => 
       observers.forEach((observer) => observer.disconnect());
       document.removeEventListener(SCENE_EVENT, onValues);
       manager.unregister(sceneId);
-      canvas?.remove();
       if (readinesses.get(sceneId) === readiness) {
         readinesses.delete(sceneId);
       }

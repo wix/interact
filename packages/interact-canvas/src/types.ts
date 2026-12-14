@@ -21,7 +21,7 @@ export type SceneCleanup = () => void;
 export type Scene<T extends ContextType = ContextType> = {
   type: T;
   attributes?: ContextAttributesOf<T>;
-  createCanvas(): HTMLCanvasElement;
+  mountCanvas(canvas: HTMLCanvasElement): void;
   setup(context: ContextOf<T>): void | SceneCleanup | Promise<void | SceneCleanup>;
 };
 
