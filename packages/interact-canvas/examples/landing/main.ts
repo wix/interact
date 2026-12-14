@@ -2,13 +2,15 @@ import { Interact, add } from '@wix/interact';
 import { CustomMouse } from '@wix/motion-presets';
 import * as kamposModule from 'kampos';
 import { canvasPlugin, contextManager, registerCanvasEffects } from '../../src';
-import type { CanvasEffect, CanvasEffectSetupOptions, SceneValues } from '../../src';
+import type { CanvasEffect, CanvasEffectSetupOptions, ContextType, SceneValues } from '../../src';
 import { createKamposEffects, type KamposModule } from '../../src/kampos';
 import { RACK_SIZE, landingConfig, landingScenes } from './configs';
+import { landingEffects } from './effects';
+import { voxels } from './voxels';
 
 const values: Record<string, SceneValues> = {};
 
-const instrument = (effect: CanvasEffect<'webgl'>): CanvasEffect<'webgl'> => ({
+const instrument = <T extends ContextType>(effect: CanvasEffect<T>): CanvasEffect<T> => ({
   ...effect,
   async setup(context, options: CanvasEffectSetupOptions) {
     const renderer = await effect.setup(context, options);
@@ -39,9 +41,16 @@ document.querySelectorAll<HTMLVideoElement>('video[data-src]').forEach((video) =
 Interact.registerEffects({ CustomMouse } as unknown as Parameters<
   typeof Interact.registerEffects
 >[0]);
-const effects = createKamposEffects(kamposModule as KamposModule, landingScenes);
+const kampos = kamposModule as KamposModule;
+const effects = createKamposEffects(
+  { ...kampos, effects: { ...kampos.effects, ...landingEffects } },
+  landingScenes,
+);
 registerCanvasEffects(
-  Object.fromEntries(Object.entries(effects).map(([name, effect]) => [name, instrument(effect)])),
+  Object.fromEntries([
+    ...Object.entries(effects).map(([name, effect]) => [name, instrument(effect)]),
+    ['voxels', instrument(voxels)],
+  ]),
 );
 Interact.use('canvas', canvasPlugin);
 Interact.create(landingConfig);
@@ -54,6 +63,10 @@ const sceneIds = [
   'scrub',
   'prism',
   'grade',
+  'trail',
+  'ascii',
+  'mosaic',
+  'voxels',
   'spin',
   'intro',
   ...Array.from({ length: RACK_SIZE }, (_, index) => `tile-${index}`),
@@ -66,6 +79,13 @@ const readouts: Record<string, (scene: SceneValues) => string> = {
   scrub: (scene) => `displacement ${format(scene.dispX, 3)}`,
   prism: (scene) => `red ${format(scene.redX, 3)}, ${format(scene.redY, 3)}`,
   grade: (scene) => `hue ${format(scene.hue, 0)}°`,
+  trail: (scene) => `pointer ${format(scene.trailX)}, ${format(scene.trailY)}`,
+  ascii: (scene) =>
+    `${format(scene.columns, 0)} columns · wipe ${format(scene.split === undefined ? undefined : scene.split * 100, 0)}%`,
+  voxels: (scene) =>
+    `scatter ${format(scene.explode)} · tilt ${format(scene.tiltY)}, ${format(scene.tiltX)}`,
+  mosaic: (scene) =>
+    `${format(scene.tiles)} tiles · hue ${format(scene.hue === undefined ? undefined : scene.hue % 360, 0)}°`,
   spin: (scene) =>
     `rotation ${format(scene.rotation === undefined ? undefined : scene.rotation % 360, 0)}°`,
   intro: (scene) => `saturation ${format(scene.saturation)}`,

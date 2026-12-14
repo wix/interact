@@ -466,7 +466,7 @@
   /* rack */
   .rack {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px;
   }
 
@@ -630,7 +630,6 @@
       grid-template-columns: minmax(0, 1fr);
     }
 
-    .rack,
     .verified {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -683,7 +682,7 @@
         <p>
           Declare a canvas scene next to your interactions. Interact's triggers play it, scroll and
           pointer scrub it, and a shared context manager decides which scenes hold one of the
-          browser's few WebGL contexts.
+          browser's few WebGL contexts. Move your pointer across this one.
         </p>
       </div>
     </div>
@@ -799,6 +798,169 @@
     <span class="k">customEffect</span>: { hue: [-180, 180] },
   }],
 }</code></pre>
+      </div>
+    </section>
+
+    <section class="section-head" aria-labelledby="new-effects">
+      <span class="eyebrow">New kampos effects</span>
+      <h2 id="new-effects">Three effects written for this page, composed like any other</h2>
+      <p>
+        Trail, ASCII and tiles are plain kampos effects: a few lines of GLSL plus setters. They
+        are merged into the kampos module handed to the adapter, then bound to Interact exactly
+        like the built-in ones.
+      </p>
+    </section>
+
+    <section class="demo" aria-labelledby="trail">
+      <div>
+        <div class="stage" data-key="trail-stage" data-scene="trail">
+          <span class="hint">Drag the pointer through the water</span>
+          <div class="media">
+            <video data-src="drop-water.mp4" muted loop autoplay playsinline></video>
+          </div>
+        </div>
+        <div class="readout"><b data-readout="trail">—</b><span data-state="trail"></span></div>
+      </div>
+      <div class="demo-copy">
+        <span class="eyebrow">pointerMove · both axes + viewEnter clock</span>
+        <h3 id="trail">A pointer trail that fades on its own</h3>
+        <p>
+          The trail effect keeps the last 28 pointer positions in a uniform array, stamped with
+          the scene clock. Each point pushes the picture away and fades over 1.1 seconds, so the
+          wake keeps settling after the pointer stops.
+        </p>
+<pre><code>trail: {
+  effects: [{ name: <span class="s">'trail'</span> }],
+  <span class="k">bindings</span>: {
+    seconds: <span class="s">'trail.time'</span>,
+    trailX: <span class="s">'trail.x'</span>,
+    trailY: <span class="s">'trail.y'</span>,
+  },
+}
+
+<span class="k">customEffect</span>: {
+  <span class="k">x</span>: { trailX: [0, 1] },
+  <span class="k">y</span>: { trailY: [0, 1] },
+}</code></pre>
+      </div>
+    </section>
+
+    <section class="demo" aria-labelledby="ascii">
+      <div>
+        <div class="stage" data-key="ascii-stage" data-scene="ascii">
+          <span class="hint">Move left and right to wipe</span>
+          <div class="media">
+            <video data-src="man-on-beach.mp4" muted loop autoplay playsinline></video>
+          </div>
+        </div>
+        <div class="readout"><b data-readout="ascii">—</b><span data-state="ascii"></span></div>
+      </div>
+      <div class="demo-copy">
+        <span class="eyebrow">pointerMove · axis x + viewProgress</span>
+        <h3 id="ascii">Pseudo ASCII, wiped by the pointer</h3>
+        <p>
+          Each cell samples the video once, picks one of eight 5×5 glyphs by brightness and tints
+          it with the cell's color. Scrolling past coarsens the grid from 170 columns to 36; the
+          pointer's horizontal position sets where the ASCII gives way to the video.
+        </p>
+<pre><code>{
+  trigger: <span class="s">'pointerMove'</span>,
+  params: { hitArea: <span class="s">'self'</span>, <span class="k">axis</span>: <span class="s">'x'</span> },
+  effects: [{ <span class="k">sceneId</span>: <span class="s">'ascii'</span>, <span class="k">customEffect</span>: { split: [0, 1] } }],
+},
+{
+  trigger: <span class="s">'viewProgress'</span>,
+  effects: [{ <span class="k">sceneId</span>: <span class="s">'ascii'</span>, <span class="k">customEffect</span>: { columns: [170, 36] } }],
+}</code></pre>
+      </div>
+    </section>
+
+    <section class="demo" aria-labelledby="mosaic">
+      <div>
+        <div class="stage" data-key="mosaic-stage" data-scene="mosaic">
+          <span class="hint">Scroll to multiply, move to split</span>
+          <div class="media">
+            <video data-src="wheat-field.mp4" muted loop autoplay playsinline></video>
+          </div>
+        </div>
+        <div class="readout"><b data-readout="mosaic">—</b><span data-state="mosaic"></span></div>
+      </div>
+      <div class="demo-copy">
+        <span class="eyebrow">Composition · three triggers</span>
+        <h3 id="mosaic">A sliding mosaic from three effects</h3>
+        <p>
+          One scene, three kampos effects in a row: the new tiles effect mirrors the frame into a
+          grid whose rows slide against each other, then the built-in channel split and hue
+          rotation run on top. Scroll sets the tile count, a clock slides the rows and cycles the
+          hue, and the pointer splits the channels.
+        </p>
+<pre><code>mosaic: {
+  effects: [
+    { name: <span class="s">'tiles'</span> },
+    { name: <span class="s">'channelSplit'</span> },
+    { name: <span class="s">'hueSaturation'</span> },
+  ],
+  <span class="k">bindings</span>: {
+    tiles: <span class="s">'tiles.count'</span>,
+    shift: <span class="s">'tiles.shift'</span>,
+    hue: <span class="s">'hueSaturation.hue'</span>,
+    redX: <span class="s">'channelSplit.red.x'</span>,
+    blueX: <span class="s">'channelSplit.blue.x'</span>,
+  },
+}</code></pre>
+      </div>
+    </section>
+
+    <section class="section-head" aria-labelledby="three">
+      <span class="eyebrow">Not just kampos</span>
+      <h2 id="three">The same plugin, driving a three.js scene</h2>
+      <p>
+        The plugin only asks an effect for a setup and a render. This one builds a three.js scene
+        on the context the manager hands it, and maps scene values to its own setters. Interact
+        and the context manager treat it like every other scene on the page.
+      </p>
+    </section>
+
+    <section class="demo" aria-labelledby="voxels">
+      <div>
+        <div class="stage" data-key="voxel-stage" data-scene="voxels">
+          <span class="hint">Move to tilt, scroll to scatter</span>
+          <div class="media">
+            <video data-src="shell-beach.mp4" muted loop autoplay playsinline></video>
+          </div>
+        </div>
+        <div class="readout"><b data-readout="voxels">—</b><span data-state="voxels"></span></div>
+      </div>
+      <div class="demo-copy">
+        <span class="eyebrow">three.js · WebGL2 · three triggers</span>
+        <h3 id="voxels">A video wall of 2,560 instanced cubes</h3>
+        <p>
+          Each cube takes the color of the video pixel at its place in the grid. A clock sends a
+          wave through the wall, the pointer tilts it on both axes, and scrolling assembles it as
+          it enters and blows it apart as it leaves.
+        </p>
+<pre><code>registerCanvasEffects({
+  voxels: {
+    type: <span class="s">'webgl2'</span>,
+    <span class="k">async</span> setup(gl, { params, root }) {
+      <span class="k">const</span> renderer = <span class="k">new</span> THREE.WebGLRenderer({
+        canvas: gl.canvas, context: gl,
+      });
+      <span class="k">const</span> <span class="k">setters</span> = {
+        time: (v) =&gt; (uniforms.time.value = v),
+        explode: (v) =&gt; (uniforms.explode.value = v),
+        tiltX: (v) =&gt; (wall.rotation.x = v),
+        tiltY: (v) =&gt; (wall.rotation.y = v),
+      };
+      <span class="k">return</span> {
+        render(values) {
+          apply(setters, values);
+          renderer.render(scene, camera);
+        },
+      };
+    },
+  },
+});</code></pre>
       </div>
     </section>
 
@@ -999,7 +1161,7 @@ Interact.create(config);</code></pre>
 }</code></pre>
     </div>
     <div class="track">
-      <h3>Bring your own effect</h3>
+      <h3>Bring your own canvas effect</h3>
 <pre><code>registerCanvasEffects({
   tint: {
     type: <span class="s">'2d'</span>,
@@ -1014,6 +1176,44 @@ Interact.create(config);</code></pre>
     },
   },
 });</code></pre>
+    </div>
+    <div class="track">
+      <h3>Write a kampos effect</h3>
+<pre><code><span class="k">const</span> tiles = ({ count = 1 } = {}) =&gt; ({
+  fragment: {
+    uniform: { u_tiles: <span class="s">'float'</span> },
+    source: <span class="s">`
+      vec2 grid = sourceCoord * u_tiles;
+      vec2 cell = fract(grid);
+      sourceCoord = mix(cell, 1.0 - cell,
+        mod(floor(grid), 2.0));`</span>,
+  },
+  uniforms: [{ name: <span class="s">'u_tiles'</span>, type: <span class="s">'f'</span>, data: [count] }],
+  <span class="k">set</span> count(value) { <span class="k">this</span>.uniforms[0].data[0] = value; },
+});
+
+createKamposEffects(
+  { ...kampos, effects: { ...kampos.effects, tiles } },
+  scenes,
+);</code></pre>
+    </div>
+    <div class="track">
+      <h3>Compose kampos effects</h3>
+<pre><code>{
+  key: <span class="s">'hero'</span>,
+  trigger: <span class="s">'pointerMove'</span>,
+  params: { hitArea: <span class="s">'self'</span> },
+  effects: [{
+    <span class="k">sceneId</span>: <span class="s">'hero'</span>,
+    <span class="k">customEffect</span>: {
+      <span class="k">x</span>: { trailX: [0, 1] },
+      <span class="k">y</span>: { trailY: [0, 1] },
+    },
+  }],
+}
+
+<span class="c">The hero runs trail, turbulence and</span>
+<span class="c">displacement as one scene.</span></code></pre>
     </div>
   </div>
 

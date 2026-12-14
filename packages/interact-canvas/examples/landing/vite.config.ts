@@ -13,6 +13,7 @@ export default defineConfig({
   resolve: {
     alias: {
       kampos: path.resolve(kampos, 'index.js'),
+      ...(process.env.THREE_PATH ? { three: path.resolve(process.env.THREE_PATH) } : {}),
       '@wix/interact': path.resolve(repo, 'packages/interact/src/index.ts'),
       '@wix/motion': path.resolve(repo, 'packages/motion/src/index.ts'),
       '@wix/motion-presets': path.resolve(repo, 'packages/motion-presets/src/index.ts'),
@@ -20,7 +21,13 @@ export default defineConfig({
   },
   server: {
     port: 5177,
-    fs: { allow: [repo, kampos] },
+    fs: {
+      allow: [
+        repo,
+        kampos,
+        ...(process.env.THREE_PATH ? [path.dirname(process.env.THREE_PATH)] : []),
+      ],
+    },
   },
   build: {
     outDir: path.resolve(__dirname, 'dist'),

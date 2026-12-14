@@ -22,6 +22,50 @@ export const landingScenes: Record<string, KamposSceneDefinition> = {
       dispY: 'displacement.scale.y',
     },
   },
+  heroTrail: {
+    effects: [
+      { name: 'trail', params: { radius: 0.09, life: 0.9 } },
+      {
+        name: 'turbulence',
+        params: {
+          noise: 'simplex',
+          frequency: { x: 0.004, y: 0.004 },
+          octaves: 4,
+          isFractal: true,
+          output: '',
+        },
+      },
+      { name: 'displacement', params: { input: 'turbulence' } },
+    ],
+    bindings: {
+      seconds: 'trail.time',
+      trailX: 'trail.x',
+      trailY: 'trail.y',
+      time: 'turbulence.time',
+      dispX: 'displacement.scale.x',
+      dispY: 'displacement.scale.y',
+    },
+  },
+  trail: {
+    effects: [{ name: 'trail' }],
+    bindings: { seconds: 'trail.time', trailX: 'trail.x', trailY: 'trail.y' },
+  },
+  ascii: {
+    effects: [{ name: 'ascii', params: { columns: 110, aspect: 1.6 } }],
+    bindings: { columns: 'ascii.columns', split: 'ascii.split' },
+  },
+  mosaic: {
+    effects: [{ name: 'tiles' }, { name: 'channelSplit' }, { name: 'hueSaturation' }],
+    bindings: {
+      tiles: 'tiles.count',
+      shift: 'tiles.shift',
+      hue: 'hueSaturation.hue',
+      redX: 'channelSplit.red.x',
+      redY: 'channelSplit.red.y',
+      blueX: 'channelSplit.blue.x',
+      blueY: 'channelSplit.blue.y',
+    },
+  },
   prism: {
     effects: [{ name: 'channelSplit' }],
     bindings: {
@@ -67,7 +111,7 @@ export const RACK_SIZE = 12;
 
 export const landingConfig: InteractConfig = {
   effects: {
-    'hero-clock': clock('hero', { time: [0, 1200000] }),
+    'hero-clock': clock('hero', { time: [0, 1200000], seconds: [0, 600] }),
     'hero-calm': {
       sceneId: 'hero',
       rangeStart: { name: 'exit', offset: { value: 0, unit: 'percentage' } },
@@ -87,6 +131,31 @@ export const landingConfig: InteractConfig = {
     'grade-frames': clock('grade', { frame: [0, 600] }),
     'spin-clock': clock('spin', { rotation: [0, 36000] }),
     'intro-frames': clock('intro', { frame: [0, 600] }),
+    'trail-clock': clock('trail', { seconds: [0, 600] }),
+    'ascii-frames': clock('ascii', { frame: [0, 600] }),
+    'ascii-density': {
+      sceneId: 'ascii',
+      rangeStart: { name: 'cover', offset: { value: 0, unit: 'percentage' } },
+      rangeEnd: { name: 'cover', offset: { value: 100, unit: 'percentage' } },
+      fill: 'both',
+      customEffect: { columns: [170, 36] },
+    },
+    'mosaic-clock': clock('mosaic', { shift: [0, 150], hue: [0, 36000] }),
+    'voxel-clock': clock('voxels', { time: [0, 600] }),
+    'voxel-scatter': {
+      sceneId: 'voxels',
+      rangeStart: { name: 'cover', offset: { value: 0, unit: 'percentage' } },
+      rangeEnd: { name: 'cover', offset: { value: 100, unit: 'percentage' } },
+      fill: 'both',
+      customEffect: { explode: [1, 0, 0, 1] },
+    },
+    'mosaic-zoom': {
+      sceneId: 'mosaic',
+      rangeStart: { name: 'cover', offset: { value: 0, unit: 'percentage' } },
+      rangeEnd: { name: 'cover', offset: { value: 100, unit: 'percentage' } },
+      fill: 'both',
+      customEffect: { tiles: [1, 6] },
+    },
   },
   interactions: [
     {
@@ -94,11 +163,19 @@ export const landingConfig: InteractConfig = {
       trigger: 'viewEnter',
       $canvas: {
         sceneId: 'hero',
-        effect: 'ripples',
+        effect: 'heroTrail',
         container: '.media',
         params: { source: 'video' },
       },
       effects: [{ effectId: 'hero-clock', selector: '.media', triggerType: 'state' }],
+    },
+    {
+      key: 'hero',
+      trigger: 'pointerMove',
+      params: { hitArea: 'self' },
+      effects: [
+        { sceneId: 'hero', customEffect: { x: { trailX: [0, 1] }, y: { trailY: [0, 1] } } },
+      ],
     },
     {
       key: 'hero',
@@ -162,6 +239,104 @@ export const landingConfig: InteractConfig = {
       key: 'grade-stage',
       trigger: 'viewEnter',
       effects: [{ effectId: 'grade-frames', selector: '.media', triggerType: 'state' }],
+    },
+    {
+      key: 'trail-stage',
+      trigger: 'pointerMove',
+      params: { hitArea: 'self' },
+      $canvas: {
+        sceneId: 'trail',
+        effect: 'trail',
+        container: '.media',
+        params: { source: 'video' },
+      },
+      effects: [
+        { sceneId: 'trail', customEffect: { x: { trailX: [0, 1] }, y: { trailY: [0, 1] } } },
+      ],
+    },
+    {
+      key: 'trail-stage',
+      trigger: 'viewEnter',
+      effects: [{ effectId: 'trail-clock', selector: '.media', triggerType: 'state' }],
+    },
+    {
+      key: 'ascii-stage',
+      trigger: 'pointerMove',
+      params: { hitArea: 'self', axis: 'x' },
+      $canvas: {
+        sceneId: 'ascii',
+        effect: 'ascii',
+        container: '.media',
+        params: { source: 'video' },
+      },
+      effects: [{ sceneId: 'ascii', customEffect: { split: [0, 1] } }],
+    },
+    {
+      key: 'ascii-stage',
+      trigger: 'viewEnter',
+      effects: [{ effectId: 'ascii-frames', selector: '.media', triggerType: 'state' }],
+    },
+    {
+      key: 'ascii-stage',
+      trigger: 'viewProgress',
+      effects: [{ effectId: 'ascii-density' }],
+    },
+    {
+      key: 'mosaic-stage',
+      trigger: 'viewEnter',
+      $canvas: {
+        sceneId: 'mosaic',
+        effect: 'mosaic',
+        container: '.media',
+        params: { source: 'video' },
+      },
+      effects: [{ effectId: 'mosaic-clock', selector: '.media', triggerType: 'state' }],
+    },
+    {
+      key: 'mosaic-stage',
+      trigger: 'viewProgress',
+      effects: [{ effectId: 'mosaic-zoom' }],
+    },
+    {
+      key: 'mosaic-stage',
+      trigger: 'pointerMove',
+      params: { hitArea: 'self' },
+      effects: [
+        {
+          sceneId: 'mosaic',
+          customEffect: {
+            x: { redX: [-0.02, 0.02], blueX: [0.02, -0.02] },
+            y: { redY: [-0.02, 0.02], blueY: [0.02, -0.02] },
+          },
+        },
+      ],
+    },
+    {
+      key: 'voxel-stage',
+      trigger: 'viewEnter',
+      $canvas: {
+        sceneId: 'voxels',
+        effect: 'voxels',
+        container: '.media',
+        params: { source: 'video', columns: 64 },
+      },
+      effects: [{ effectId: 'voxel-clock', selector: '.media', triggerType: 'state' }],
+    },
+    {
+      key: 'voxel-stage',
+      trigger: 'viewProgress',
+      effects: [{ effectId: 'voxel-scatter' }],
+    },
+    {
+      key: 'voxel-stage',
+      trigger: 'pointerMove',
+      params: { hitArea: 'self' },
+      effects: [
+        {
+          sceneId: 'voxels',
+          customEffect: { x: { tiltY: [-0.55, 0.55] }, y: { tiltX: [-0.4, 0.4] } },
+        },
+      ],
     },
     {
       key: 'spin-stage',
