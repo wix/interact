@@ -3,8 +3,28 @@ import type { KamposSceneDefinition } from '../../src/kampos';
 
 export const STATIONS = 5;
 
-const holdAndTravel = (stations: number) =>
-  Array.from({ length: stations }, (_, index) => [index, index]).flat();
+const SEGMENTS = STATIONS * 2 - 1;
+
+const runwayOffset = (segment: number) => ({
+  name: 'contain' as const,
+  offset: { value: (segment / SEGMENTS) * 100, unit: 'percentage' as const },
+});
+
+const LEGS = Array.from({ length: STATIONS - 1 }, (_, index) => `leg${index + 1}`);
+
+const legEffects = Object.fromEntries(
+  LEGS.map((leg, index) => [
+    `world-${leg}`,
+    {
+      sceneId: 'world',
+      rangeStart: runwayOffset(2 * index + 1),
+      rangeEnd: runwayOffset(2 * index + 2),
+      easing: 'ease-in-out',
+      fill: 'both' as const,
+      customEffect: { [leg]: [0, 1] },
+    },
+  ]),
+);
 
 const clock = (sceneId: string, values: Record<string, number[]>) => ({
   sceneId,
@@ -43,12 +63,13 @@ const pointerValues = (sceneId: string, values: Record<string, Record<string, nu
 export const journeyConfig: InteractConfig = {
   effects: {
     'world-clock': clock('world', { time: [0, 600] }),
-    'world-travel': {
+    ...legEffects,
+    'world-dusk': {
       sceneId: 'world',
-      rangeStart: { name: 'contain', offset: { value: 0, unit: 'percentage' } },
-      rangeEnd: { name: 'contain', offset: { value: 100, unit: 'percentage' } },
+      rangeStart: runwayOffset(0),
+      rangeEnd: runwayOffset(SEGMENTS),
       fill: 'both',
-      customEffect: { travel: holdAndTravel(STATIONS), dusk: [0, 0.15, 0.4, 0.7, 1] },
+      customEffect: { dusk: [0, 0.15, 0.4, 0.7, 1] },
     },
     'world-arrival': {
       sceneId: 'world',
@@ -105,11 +126,11 @@ export const journeyConfig: InteractConfig = {
       $canvas: { sceneId: 'world', effect: 'world', container: '.media' },
       effects: [{ effectId: 'world-clock', selector: '.media', triggerType: 'state' }],
     },
-    {
+    ...['world-dusk', ...LEGS.map((leg) => `world-${leg}`)].map((effectId) => ({
       key: 'journey',
-      trigger: 'viewProgress',
-      effects: [{ effectId: 'world-travel' }],
-    },
+      trigger: 'viewProgress' as const,
+      effects: [{ effectId }],
+    })),
     {
       key: 'journey',
       trigger: 'pointerMove',

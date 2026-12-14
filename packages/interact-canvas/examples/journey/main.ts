@@ -1,4 +1,5 @@
 import { Interact, add } from '@wix/interact';
+import { loadVideos } from '../media';
 import { CustomMouse } from '@wix/motion-presets';
 import * as kamposModule from 'kampos';
 import { canvasPlugin, contextManager, registerCanvasEffects } from '../../src';
@@ -8,9 +9,7 @@ import { journeyConfig, journeyScenes } from './configs';
 import { constellation } from './constellation';
 import { world } from './world';
 
-document.querySelectorAll<HTMLVideoElement>('video[data-src]').forEach((video) => {
-  video.src = `./${video.dataset.src}`;
-});
+loadVideos();
 
 const kampos = kamposModule as KamposModule;
 

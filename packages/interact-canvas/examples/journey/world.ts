@@ -567,14 +567,23 @@ export const world: CanvasEffect<'webgl2'> = {
     );
     const fogDay = new THREE.Color(0xff9a6c);
     const fogNight = new THREE.Color(0x0c1324);
-    const state = { travel: 0, look: new THREE.Vector2(), shift: 0 };
+    const state = {
+      legs: stations.slice(1).map(() => 0),
+      look: new THREE.Vector2(),
+      shift: 0,
+    };
     const position = new THREE.Vector3();
     const target = new THREE.Vector3();
     const side = new THREE.Vector3();
     const fadeMaterial = fade.material as InstanceType<typeof THREE.MeshBasicMaterial>;
 
     const setters: Record<string, (value: number) => void> = {
-      travel: (value) => (state.travel = value),
+      ...Object.fromEntries(
+        state.legs.map((_, index) => [
+          `leg${index + 1}`,
+          (value: number) => (state.legs[index] = value),
+        ]),
+      ),
       lookX: (value) => (state.look.x = value),
       lookY: (value) => (state.look.y = value),
       reveal: (value) => (fadeMaterial.opacity = 1 - value),
@@ -621,6 +630,10 @@ export const world: CanvasEffect<'webgl2'> = {
 
     const values: SceneValues = {
       reveal: 0,
+      leg1: 0,
+      leg2: 0,
+      leg3: 0,
+      leg4: 0,
       glow: 0,
       dusk: 0,
       lanterns: 0,
@@ -630,8 +643,9 @@ export const world: CanvasEffect<'webgl2'> = {
     };
 
     const place = () => {
-      const segment = Math.min(Math.floor(state.travel), stations.length - 2);
-      const progress = smooth(Math.min(Math.max(state.travel - segment, 0), 1));
+      const travel = state.legs.reduce((total, leg) => total + leg, 0);
+      const segment = Math.min(Math.floor(travel), stations.length - 2);
+      const progress = travel - segment;
       const u = (segment + progress) / (stations.length - 1);
       positionPath.getPoint(u, position);
       targetPath.getPoint(u, target);
