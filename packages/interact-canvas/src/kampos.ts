@@ -2,8 +2,9 @@ import type { CanvasEffect, SceneValues } from './types';
 
 type KamposEffectInstance = Record<string, unknown>;
 
-type KamposEffectFactory = ((params?: Record<string, unknown>) => KamposEffectInstance) &
-  Record<string, unknown>;
+type KamposEffectFactory = (...params: never[]) => KamposEffectInstance;
+
+type KamposEffectCall = (params: Record<string, unknown>) => KamposEffectInstance;
 
 type KamposMedia = HTMLImageElement | HTMLVideoElement;
 
@@ -52,7 +53,12 @@ const resolveParams = (
       if (typeof value !== 'string') {
         return [key, value];
       }
-      return [key, key === 'noise' ? kampos.noise[value] : (factory[value.toUpperCase()] ?? value)];
+      return [
+        key,
+        key === 'noise'
+          ? kampos.noise[value]
+          : ((factory as unknown as Record<string, unknown>)[value.toUpperCase()] ?? value),
+      ];
     }),
   );
 
@@ -82,7 +88,7 @@ const createKamposEffect = (
     const instances = new Map(
       effects.map(({ name, id = name, params: effectParams }) => {
         const factory = kampos.effects[name] ?? kampos.utilities?.[name];
-        return [id, factory(resolveParams(kampos, factory, effectParams))];
+        return [id, (factory as KamposEffectCall)(resolveParams(kampos, factory, effectParams))];
       }),
     );
     const instance = new kampos.Kampos({
