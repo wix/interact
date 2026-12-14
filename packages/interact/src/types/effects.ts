@@ -13,7 +13,11 @@ type MotionKeyframeEffect = {
   keyframes: Keyframe[];
 };
 
-export type CustomEffectValues = Record<string, number[]>;
+export type CustomEffectStops = Record<string, number[]>;
+
+export type CustomEffectValues =
+  | CustomEffectStops
+  | { x?: CustomEffectStops; y?: CustomEffectStops };
 
 export type SceneEventDetail = {
   sceneId?: string;

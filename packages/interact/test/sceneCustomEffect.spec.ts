@@ -3,10 +3,10 @@ import { effectToAnimationOptions } from '../src/handlers/utilities';
 import { SCENE_EVENT } from '../src';
 import type { SceneEventDetail, ScrubEffect, TimeEffect } from '../src';
 
-const resolveCustomEffect = (effect: TimeEffect | ScrubEffect) =>
-  effectToAnimationOptions(effect).customEffect as (
+const resolveCustomEffect = (effect: TimeEffect | ScrubEffect, axis?: 'x' | 'y') =>
+  effectToAnimationOptions(effect, axis).customEffect as (
     element: Element | null,
-    progress: number | null,
+    progress: number | { x: number; y: number } | null,
   ) => void;
 
 const listen = () => {
@@ -97,5 +97,56 @@ describe('scene customEffect values', () => {
     const options = effectToAnimationOptions({ duration: 1000, customEffect: fn } as TimeEffect);
 
     expect(options.customEffect).toBe(fn);
+  });
+
+  describe('with pointer progress', () => {
+    const pointer = { x: 0.25, y: 0.75 };
+
+    it('reads flat values from the pointer axis', () => {
+      const listener = listen();
+      stop = listener.stop;
+      const element = document.body.appendChild(document.createElement('div'));
+      const effect = { sceneId: 'orb', customEffect: { rotation: [0, 360] } } as ScrubEffect;
+
+      resolveCustomEffect(effect, 'x')(element, pointer);
+      resolveCustomEffect(effect, 'y')(element, pointer);
+
+      expect(listener.details.map(({ values }) => values)).toEqual([
+        { rotation: 90 },
+        { rotation: 270 },
+      ]);
+    });
+
+    it('reads values grouped by axis from both axes', () => {
+      const listener = listen();
+      stop = listener.stop;
+      const element = document.body.appendChild(document.createElement('div'));
+      const customEffect = resolveCustomEffect(
+        {
+          sceneId: 'orb',
+          customEffect: { x: { tiltY: [-20, 20] }, y: { tiltX: [20, -20], glow: [0, 1, 0] } },
+        } as ScrubEffect,
+        'y',
+      );
+
+      customEffect(element, pointer);
+
+      expect(listener.details).toEqual([
+        { sceneId: 'orb', values: { tiltY: -10, tiltX: -10, glow: 0.5 } },
+      ]);
+    });
+
+    it('reads a single axis group alone', () => {
+      const listener = listen();
+      stop = listener.stop;
+      const element = document.body.appendChild(document.createElement('div'));
+
+      resolveCustomEffect({
+        sceneId: 'orb',
+        customEffect: { x: { pan: [0, 100] } },
+      } as ScrubEffect)(element, pointer);
+
+      expect(listener.details[0].values).toEqual({ pan: 25 });
+    });
   });
 });

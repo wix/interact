@@ -35,9 +35,12 @@ export const KeyframeEffect = z
   })
   .strict();
 
+const CustomEffectStops = z.record(z.string(), z.array(z.number()).min(1));
+
 export const CustomEffect = z.union([
   z.custom<(...args: unknown[]) => unknown>((v) => typeof v === 'function'),
-  z.record(z.string(), z.array(z.number()).min(1)),
+  CustomEffectStops,
+  z.object({ x: CustomEffectStops.optional(), y: CustomEffectStops.optional() }).strict(),
 ]);
 
 export const exactlyOne = (obj: Record<string, unknown>) =>

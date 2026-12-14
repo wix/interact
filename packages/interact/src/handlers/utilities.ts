@@ -5,9 +5,11 @@ import type {
   HandlerObject,
   HandlerObjectMap,
   AnimationOptions,
+  CustomEffectStops,
   CustomEffectValues,
   EffectBase,
   SceneEventDetail,
+  PointerMoveAxis,
 } from '../types';
 
 const DEFAULT_RANGE_VALUES = {
@@ -46,30 +48,56 @@ function interpolate(stops: number[], progress: number) {
   return stops[index] + (stops[index + 1] - stops[index]) * (position - index);
 }
 
-function toSceneCustomEffect(sceneId: string | undefined, values: CustomEffectValues) {
-  const entries = Object.entries(values);
+type PointerProgress = { x: number; y: number };
 
-  return (element: Element | null, progress: number | null) => {
+const interpolateAll = (stops: CustomEffectStops, progress: number) =>
+  Object.fromEntries(
+    Object.entries(stops).map(([name, values]) => [name, interpolate(values, progress)]),
+  );
+
+const isAxisGrouped = (
+  values: CustomEffectValues,
+): values is { x?: CustomEffectStops; y?: CustomEffectStops } =>
+  Object.values(values).some((value) => !Array.isArray(value));
+
+function toSceneCustomEffect(
+  sceneId: string | undefined,
+  values: CustomEffectValues,
+  axis: PointerMoveAxis = 'y',
+) {
+  const resolve = (progress: number | PointerProgress) => {
+    if (typeof progress === 'number') {
+      return interpolateAll(values as CustomEffectStops, progress);
+    }
+    if (isAxisGrouped(values)) {
+      return {
+        ...interpolateAll(values.x ?? {}, progress.x),
+        ...interpolateAll(values.y ?? {}, progress.y),
+      };
+    }
+    return interpolateAll(values, progress[axis]);
+  };
+
+  return (element: Element | null, progress: number | PointerProgress | null) => {
     if (!element || progress === null) {
       return;
     }
-    const detail: SceneEventDetail = {
-      sceneId,
-      values: Object.fromEntries(
-        entries.map(([name, stops]) => [name, interpolate(stops, progress)]),
-      ),
-    };
+    const detail: SceneEventDetail = { sceneId, values: resolve(progress) };
     element.dispatchEvent(new CustomEvent(SCENE_EVENT, { bubbles: true, composed: true, detail }));
   };
 }
 
-export function effectToAnimationOptions(effect: TimeEffect | ScrubEffect) {
+export function effectToAnimationOptions(
+  effect: TimeEffect | ScrubEffect,
+  pointerAxis?: PointerMoveAxis,
+) {
   if ('customEffect' in effect && typeof effect.customEffect === 'object') {
     effect = {
       ...effect,
       customEffect: toSceneCustomEffect(
         (effect as EffectBase).sceneId,
         effect.customEffect as CustomEffectValues,
+        pointerAxis,
       ),
     };
   }
