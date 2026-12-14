@@ -8,6 +8,7 @@ import {
   swirlConfig,
 } from '../examples/configs';
 import { showcaseConfig } from '../examples/kampos/configs';
+import { landingConfig } from '../examples/landing/configs';
 
 describe('example configs', () => {
   it.each([
@@ -17,6 +18,7 @@ describe('example configs', () => {
     ['gallery', galleryConfig(3)],
     ['pointer', pointerConfig],
     ['kampos showcase', showcaseConfig],
+    ['landing page', landingConfig],
   ])('%s passes validation without errors or warnings', (_, config) => {
     const result = validateInteractConfig(config);
 

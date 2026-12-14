@@ -1,0 +1,1053 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Interact Canvas</title>
+<meta name="claude:viewport-fit-sides" content="cover" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+/>
+<style>
+  :root {
+    --bg: #eceef2;
+    --surface: #f9fafc;
+    --ink: #12151c;
+    --muted: #586071;
+    --line: #cfd4dd;
+    --accent: #f2471a;
+    --accent-soft: #ffe2d6;
+    --stage: #0b0d12;
+    --code-bg: #11141b;
+    --code-ink: #dde3ee;
+    --code-key: #ff9b73;
+    --code-str: #9fd5b8;
+    --code-dim: #7d8697;
+    --live: #12814a;
+    --pending: #a46100;
+    --off: #8b93a3;
+    --lost: #c42a34;
+    --font-display: 'Bricolage Grotesque', 'Avenir Next', 'Segoe UI', sans-serif;
+    --font-body: 'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      --bg: #0c0e13;
+      --surface: #151922;
+      --ink: #e8ecf3;
+      --muted: #9aa3b4;
+      --line: #283040;
+      --accent: #ff6a3d;
+      --accent-soft: #3a1d12;
+      --stage: #05060a;
+      --code-bg: #0a0c11;
+      --code-ink: #dde3ee;
+      --code-key: #ff9b73;
+      --code-str: #9fd5b8;
+      --code-dim: #6f788a;
+      --live: #3fcf8a;
+      --pending: #f0a540;
+      --off: #5f6878;
+      --lost: #ff5d66;
+      color-scheme: dark;
+    }
+  }
+
+  :root[data-theme='dark'] {
+    --bg: #0c0e13;
+    --surface: #151922;
+    --ink: #e8ecf3;
+    --muted: #9aa3b4;
+    --line: #283040;
+    --accent: #ff6a3d;
+    --accent-soft: #3a1d12;
+    --stage: #05060a;
+    --code-bg: #0a0c11;
+    --code-ink: #dde3ee;
+    --code-key: #ff9b73;
+    --code-str: #9fd5b8;
+    --code-dim: #6f788a;
+    --live: #3fcf8a;
+    --pending: #f0a540;
+    --off: #5f6878;
+    --lost: #ff5d66;
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.6 var(--font-body);
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+
+  .page {
+    max-width: 1160px;
+    margin: 0 auto;
+    padding-block: 28px 160px;
+    display: grid;
+    gap: 120px;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+    margin: 0;
+  }
+
+  h2 {
+    font-size: clamp(30px, 4.4vw, 48px);
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.02;
+  }
+
+  h3 {
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.15;
+  }
+
+  p {
+    margin: 0;
+    max-width: 62ch;
+    color: var(--muted);
+  }
+
+  code,
+  pre,
+  .mono {
+    font-family: var(--font-mono);
+  }
+
+  p code {
+    font-size: 0.88em;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 0 4px;
+  }
+
+  a {
+    color: var(--accent);
+  }
+
+  .eyebrow {
+    font: 500 12px/1 var(--font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+
+  .media,
+  .media video,
+  .media canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .media video {
+    object-fit: cover;
+  }
+
+  .stage {
+    position: relative;
+    aspect-ratio: 16 / 10;
+    max-width: 100%;
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--stage);
+  }
+
+  /* hero */
+  .hero {
+    display: grid;
+    gap: 20px;
+  }
+
+  .hero .stage {
+    aspect-ratio: 16 / 8;
+    min-height: 380px;
+  }
+
+  .hero-copy {
+    position: absolute;
+    inset: auto 0 0 0;
+    padding: 28px clamp(20px, 4vw, 44px) clamp(24px, 4vw, 40px);
+    background: linear-gradient(to top, rgb(5 6 10 / 0.78), rgb(5 6 10 / 0));
+    color: #f4f6fa;
+    display: grid;
+    gap: 14px;
+    z-index: 1;
+  }
+
+  .hero h1 {
+    font-size: clamp(40px, 7vw, 86px);
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    line-height: 0.95;
+    max-width: 14ch;
+  }
+
+  .hero h1 em {
+    font-style: normal;
+    color: #ff8a5f;
+  }
+
+  .hero-copy .eyebrow {
+    color: #ffc3ad;
+  }
+
+  .hero-copy p {
+    color: rgb(244 246 250 / 0.82);
+    max-width: 54ch;
+  }
+
+  .spec {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 28px;
+    font: 13px/1.4 var(--font-mono);
+    color: var(--muted);
+  }
+
+  .spec b {
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  .install {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .command {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--code-bg);
+    color: var(--code-ink);
+    border-radius: 10px;
+    padding: 10px 10px 10px 16px;
+    font: 14px var(--font-mono);
+    min-width: 0;
+  }
+
+  .command span {
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  button {
+    font: 500 13px var(--font-mono);
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    border-radius: 7px;
+    padding: 6px 12px;
+    cursor: pointer;
+  }
+
+  .command button {
+    background: transparent;
+    color: var(--code-ink);
+    border-color: rgb(221 227 238 / 0.25);
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  .stage:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  .note {
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  /* section heads */
+  .section-head {
+    display: grid;
+    gap: 14px;
+  }
+
+  /* demo rows */
+  .demos {
+    display: grid;
+    gap: 72px;
+  }
+
+  .demo {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 36px;
+    align-items: start;
+  }
+
+  .demo-copy {
+    display: grid;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  .readout {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 10px;
+    font: 13px var(--font-mono);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .readout b {
+    font-weight: 500;
+    color: var(--ink);
+  }
+
+  [data-current] {
+    font: 500 12px var(--font-mono);
+    padding: 2px 8px;
+    border-radius: 99px;
+    border: 1px solid currentColor;
+  }
+
+  [data-current='ready'],
+  [data-current='running'] {
+    color: var(--live);
+  }
+
+  [data-current='created'] {
+    color: var(--pending);
+  }
+
+  [data-current='inactive'],
+  [data-current='idle'] {
+    color: var(--off);
+  }
+
+  [data-current='lost'] {
+    color: var(--lost);
+  }
+
+  pre {
+    margin: 0;
+    background: var(--code-bg);
+    color: var(--code-ink);
+    border-radius: 12px;
+    padding: 18px 20px;
+    overflow-x: auto;
+    font-size: 13px;
+    line-height: 1.6;
+    min-width: 0;
+  }
+
+  pre .k {
+    color: var(--code-key);
+  }
+
+  pre .s {
+    color: var(--code-str);
+  }
+
+  pre .c {
+    color: var(--code-dim);
+  }
+
+  .runway {
+    height: 240vh;
+  }
+
+  .runway .demo {
+    position: sticky;
+    top: max(24px, env(safe-area-inset-top, 0px));
+  }
+
+  .clickable {
+    cursor: pointer;
+  }
+
+  .hint {
+    position: absolute;
+    top: 14px;
+    left: 16px;
+    z-index: 1;
+    font: 500 12px var(--font-mono);
+    color: #f4f6fa;
+    background: rgb(5 6 10 / 0.55);
+    padding: 4px 10px;
+    border-radius: 99px;
+  }
+
+  /* lifecycle */
+  .lifecycle {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+
+  .track {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 22px;
+    display: grid;
+    gap: 16px;
+    align-content: start;
+  }
+
+  .states {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font: 13px var(--font-mono);
+  }
+
+  .state {
+    border: 1px solid var(--line);
+    border-radius: 99px;
+    padding: 4px 12px;
+    background: var(--bg);
+  }
+
+  .state.is-accent {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .arrow {
+    color: var(--off);
+  }
+
+  .rules {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 10px;
+    font-size: 15px;
+  }
+
+  .rules li {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    gap: 14px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+
+  .rules b {
+    font: 500 12px/1.9 var(--font-mono);
+    color: var(--ink);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .rules span {
+    color: var(--muted);
+  }
+
+  /* rack */
+  .rack {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .tile {
+    margin: 0;
+    position: relative;
+    aspect-ratio: 4 / 3;
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--stage);
+  }
+
+  .tile figcaption {
+    position: absolute;
+    inset: auto 8px 8px 8px;
+    z-index: 1;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font: 12px var(--font-mono);
+    color: #f4f6fa;
+    text-shadow: 0 1px 2px #000;
+  }
+
+  .tile figcaption b {
+    background: rgb(5 6 10 / 0.6);
+  }
+
+  /* api */
+  .api {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+
+  .api .track pre {
+    font-size: 12.5px;
+  }
+
+  .verified {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .browser {
+    border-top: 2px solid var(--ink);
+    padding-top: 12px;
+    display: grid;
+    gap: 4px;
+  }
+
+  .browser b {
+    font: 600 18px var(--font-display);
+  }
+
+  .browser span {
+    font: 13px var(--font-mono);
+    color: var(--muted);
+  }
+
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px;
+    border-top: 1px solid var(--line);
+    padding-top: 20px;
+    font: 13px var(--font-mono);
+    color: var(--muted);
+  }
+
+  /* context rack */
+  .monitor {
+    position: fixed;
+    right: calc(16px + env(safe-area-inset-right, 0px));
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    z-index: 20;
+    width: 300px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px;
+    box-shadow: 0 12px 32px rgb(5 6 10 / 0.18);
+    display: grid;
+    gap: 10px;
+  }
+
+  .monitor header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .monitor h4 {
+    margin: 0;
+    font: 600 13px var(--font-body);
+  }
+
+  .monitor .count {
+    font: 600 20px var(--font-display);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .slots {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .slot {
+    height: 34px;
+    border-radius: 6px;
+    border: 1px dashed var(--line);
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    font: 11px var(--font-mono);
+    color: var(--muted);
+  }
+
+  .slot span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+    padding: 0 4px;
+  }
+
+  .slot.is-live {
+    border: 1px solid var(--accent);
+    background: var(--accent-soft);
+    color: var(--ink);
+  }
+
+  .slot.is-pooled {
+    border-style: solid;
+    color: var(--muted);
+  }
+
+  .monitor footer {
+    border: 0;
+    padding: 0;
+    font-size: 12px;
+  }
+
+  @media (min-width: 1100px) {
+    .page {
+      margin-right: max(316px, calc((100% - 1160px) / 2));
+    }
+  }
+
+  @media (max-width: 880px) {
+    .demo,
+    .lifecycle,
+    .api {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .rack,
+    .verified {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .runway {
+      height: auto;
+    }
+
+    .runway .demo {
+      position: static;
+    }
+
+    .monitor {
+      left: max(16px, env(safe-area-inset-left, 0px));
+      right: max(16px, env(safe-area-inset-right, 0px));
+      width: auto;
+    }
+
+    .slot {
+      height: 26px;
+    }
+
+    .monitor .slots {
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+    }
+
+    .slot span {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+</style>
+  </head>
+  <body>
+
+<div class="page">
+  <section class="hero" aria-labelledby="title">
+    <div class="stage" data-key="hero" data-scene="hero">
+      <div class="media">
+        <video data-src="shell-beach.mp4" muted loop autoplay playsinline></video>
+      </div>
+      <div class="hero-copy">
+        <span class="eyebrow">@wix/interact-canvas</span>
+        <h1 id="title">WebGL scenes, <em>wired to Interact</em>.</h1>
+        <p>
+          Declare a canvas scene next to your interactions. Interact's triggers play it, scroll and
+          pointer scrub it, and a shared context manager decides which scenes hold one of the
+          browser's few WebGL contexts.
+        </p>
+      </div>
+    </div>
+    <div class="spec">
+      <span><b>8</b> contexts held at most</span>
+      <span><b>50%</b> prepare margin</span>
+      <span><b>3</b> failures before a scene is dropped</span>
+      <span><b>0</b> dependencies on Interact</span>
+    </div>
+    <div class="install">
+      <div class="command">
+        <span id="install">npm install @wix/interact-canvas</span>
+        <button type="button" data-copy="#install">Copy</button>
+      </div>
+      <span class="note">Unreleased — on branch <code>canvas/context-manager</code>.</span>
+    </div>
+  </section>
+
+  <section class="section-head" aria-labelledby="scenes">
+    <span class="eyebrow">Live scenes</span>
+    <h2 id="scenes">Every effect on this page is a kampos composition, driven only by config.</h2>
+    <p>
+      Each stage below is set up when it comes within half a screen of the viewport and released
+      when it moves away. The panel in the corner shows which scenes hold a context right now.
+    </p>
+  </section>
+
+  <div class="demos">
+    <section class="runway" data-key="scrub-runway" aria-labelledby="scrub">
+      <div class="demo">
+        <div>
+          <div class="stage" data-key="scrub-stage" data-scene="scrub">
+            <div class="media">
+              <video data-src="starry-night.mp4" muted loop autoplay playsinline></video>
+            </div>
+          </div>
+          <div class="readout"><b data-readout="scrub">—</b><span data-state="scrub"></span></div>
+        </div>
+        <div class="demo-copy">
+          <span class="eyebrow">viewProgress</span>
+          <h3 id="scrub">Scroll scrubs the turbulence</h3>
+          <p>
+            A <code>viewEnter</code> clock keeps the noise moving while the stage is on screen.
+            Scrolling through this section scrubs the displacement up to 0.14 and back down, with
+            three stops interpolated by Interact.
+          </p>
+<pre><code>{
+  <span class="k">sceneId</span>: <span class="s">'scrub'</span>,
+  rangeStart: { name: <span class="s">'contain'</span> },
+  rangeEnd: { name: <span class="s">'contain'</span> },
+  <span class="k">customEffect</span>: {
+    dispX: [0, 0.14, 0],
+    dispY: [0, -0.14, 0],
+  },
+}</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="demo" aria-labelledby="prism">
+      <div>
+        <div class="stage" data-key="prism-stage" data-scene="prism">
+          <span class="hint">Move the pointer over the stage</span>
+          <div class="media">
+            <video data-src="wheat-field.mp4" muted loop autoplay playsinline></video>
+          </div>
+        </div>
+        <div class="readout"><b data-readout="prism">—</b><span data-state="prism"></span></div>
+      </div>
+      <div class="demo-copy">
+        <span class="eyebrow">pointerMove · both axes</span>
+        <h3 id="prism">Split the channels with the pointer</h3>
+        <p>
+          Group values under <code>x</code> and <code>y</code> and each group follows its own
+          pointer axis. Here the red and blue channels drift apart in opposite directions.
+        </p>
+<pre><code>{
+  trigger: <span class="s">'pointerMove'</span>,
+  params: { hitArea: <span class="s">'self'</span> },
+  effects: [{
+    <span class="k">sceneId</span>: <span class="s">'prism'</span>,
+    <span class="k">customEffect</span>: {
+      <span class="k">x</span>: { redX: [-0.03, 0.03], blueX: [0.03, -0.03] },
+      <span class="k">y</span>: { redY: [-0.03, 0.03], blueY: [0.03, -0.03] },
+    },
+  }],
+}</code></pre>
+      </div>
+    </section>
+
+    <section class="demo" aria-labelledby="grade">
+      <div>
+        <div class="stage" data-key="grade-stage" data-scene="grade">
+          <span class="hint">Move the pointer left and right</span>
+          <div class="media">
+            <video data-src="shell-beach.mp4" muted loop autoplay playsinline></video>
+          </div>
+        </div>
+        <div class="readout"><b data-readout="grade">—</b><span data-state="grade"></span></div>
+      </div>
+      <div class="demo-copy">
+        <span class="eyebrow">pointerMove · axis x</span>
+        <h3 id="grade">Grade the hue along one axis</h3>
+        <p>
+          Flat values follow <code>params.axis</code>, the same way a <code>keyframeEffect</code>
+          does. Vertical movement is ignored; the hue sweeps from −180° to 180° across the width.
+        </p>
+<pre><code>{
+  trigger: <span class="s">'pointerMove'</span>,
+  params: { hitArea: <span class="s">'self'</span>, <span class="k">axis</span>: <span class="s">'x'</span> },
+  effects: [{
+    <span class="k">sceneId</span>: <span class="s">'grade'</span>,
+    <span class="k">customEffect</span>: { hue: [-180, 180] },
+  }],
+}</code></pre>
+      </div>
+    </section>
+
+    <section class="demo" aria-labelledby="spin">
+      <div>
+        <div class="stage clickable" data-key="spin-stage" data-scene="spin" tabindex="0">
+          <span class="hint">Click to play, click again to pause</span>
+          <div class="media">
+            <video data-src="wheat-field.mp4" muted loop autoplay playsinline></video>
+          </div>
+        </div>
+        <div class="readout"><b data-readout="spin">—</b><span data-state="spin"></span></div>
+      </div>
+      <div class="demo-copy">
+        <span class="eyebrow">click</span>
+        <h3 id="spin">Set up early, play on click</h3>
+        <p>
+          The kaleidoscope is compiled and ready before you reach it, but its rotation clock only
+          runs while the click state is on. Any Interact trigger can play a scene.
+        </p>
+<pre><code>{
+  key: <span class="s">'spin-stage'</span>,
+  trigger: <span class="s">'click'</span>,
+  <span class="k">$canvas</span>: { sceneId: <span class="s">'spin'</span>, effect: <span class="s">'kaleidoscope'</span> },
+  effects: [{
+    <span class="k">sceneId</span>: <span class="s">'spin'</span>,
+    triggerType: <span class="s">'state'</span>,
+    duration: 600000,
+    easing: <span class="s">'linear'</span>,
+    <span class="k">customEffect</span>: { rotation: [0, 36000] },
+  }],
+}</code></pre>
+      </div>
+    </section>
+
+    <section class="demo" aria-labelledby="intro">
+      <div>
+        <div class="stage" data-key="intro-stage" data-scene="intro">
+          <div class="media">
+            <video data-src="cloudy-night.mp4" muted loop autoplay playsinline></video>
+          </div>
+        </div>
+        <div class="readout"><b data-readout="intro">—</b><span data-state="intro"></span></div>
+      </div>
+      <div class="demo-copy">
+        <span class="eyebrow">viewEnter · once</span>
+        <h3 id="intro">An intro that waits for its scene</h3>
+        <p>
+          A <code>$canvas</code> field with only a <code>sceneId</code> holds the interaction
+          until the video has loaded and the scene is set up. Interact then replays the entry, so
+          the color fade always starts from zero.
+        </p>
+<pre><code>{
+  trigger: <span class="s">'viewEnter'</span>,
+  params: { threshold: 0.6 },
+  effects: [{
+    <span class="k">sceneId</span>: <span class="s">'intro'</span>,
+    duration: 2400,
+    <span class="k">customEffect</span>: { saturation: [0, 1], hue: [140, 0] },
+    <span class="k">$canvas</span>: { sceneId: <span class="s">'intro'</span> },
+  }],
+}</code></pre>
+      </div>
+    </section>
+  </div>
+
+  <section class="section-head" aria-labelledby="lifecycle">
+    <span class="eyebrow">Context lifecycle</span>
+    <h2 id="lifecycle">Two states per scene. One manager for the whole page.</h2>
+    <p>
+      Browsers cap live WebGL contexts per page — Chromium and Safari at 16 — and drop the oldest
+      without asking. The manager keeps the scenes that matter inside that budget.
+    </p>
+  </section>
+
+  <div class="lifecycle">
+    <div class="track">
+      <h3>Should</h3>
+      <div class="states">
+        <span class="state">inactive</span><span class="arrow">→</span>
+        <span class="state">ready</span><span class="arrow">→</span>
+        <span class="state is-accent">running</span>
+      </div>
+      <p>
+        Where the scene ought to be. <code>ready</code> once its container is within the prepare
+        margin, <code>running</code> while it is on screen.
+      </p>
+    </div>
+    <div class="track">
+      <h3>Current</h3>
+      <div class="states">
+        <span class="state">created</span><span class="arrow">→</span>
+        <span class="state">ready</span><span class="arrow">→</span>
+        <span class="state is-accent">running</span>
+        <span class="arrow">·</span><span class="state">inactive</span>
+        <span class="state">lost</span>
+      </div>
+      <p>
+        Where it actually is. The manager owns every transition, so the state never drifts from
+        the context it describes.
+      </p>
+    </div>
+  </div>
+
+  <ul class="rules">
+    <li>
+      <b>Priority</b
+      ><span
+        >Running beats ready. Between equals, a scene that already holds a context keeps it, so a
+        sticky background is never dropped for a newcomer. Then registration order.</span
+      >
+    </li>
+    <li>
+      <b>Reuse</b
+      ><span
+        >A released canvas keeps its context in a pool and is remounted for the next scene of the
+        same kind. No more contexts than the limit ever exist, which keeps Safari from evicting
+        the ones on screen.</span
+      >
+    </li>
+    <li>
+      <b>Failures</b
+      ><span
+        >A setup that throws or a context the browser refuses counts as a failure. After three,
+        the scene stops asking and its slot goes to the next in line.</span
+      >
+    </li>
+    <li>
+      <b>Evictions</b
+      ><span
+        >When the browser drops one of our contexts because others on the page took the room, it
+        is not counted as a failure. The limit shrinks to what the browser left us instead.</span
+      >
+    </li>
+  </ul>
+
+  <section class="section-head" aria-labelledby="rack-title">
+    <span class="eyebrow">12 scenes · 8 contexts</span>
+    <h2 id="rack-title">More scenes than slots</h2>
+    <p>
+      Twelve generative scenes share eight contexts. Scroll through them and watch the panel:
+      visible tiles always hold one, and tiles that leave hand theirs to the next.
+    </p>
+  </section>
+
+  <div class="rack" id="rack"></div>
+
+  <section class="section-head" aria-labelledby="api">
+    <span class="eyebrow">Wiring it up</span>
+    <h2 id="api">Register once, declare everywhere</h2>
+  </section>
+
+  <div class="api">
+    <div class="track">
+      <h3>Register the plugin</h3>
+<pre><code><span class="k">import</span> { Interact } <span class="k">from</span> <span class="s">'@wix/interact'</span>;
+<span class="k">import</span> * <span class="k">as</span> kampos <span class="k">from</span> <span class="s">'kampos'</span>;
+<span class="k">import</span> {
+  canvasPlugin,
+  registerCanvasEffects,
+} <span class="k">from</span> <span class="s">'@wix/interact-canvas'</span>;
+<span class="k">import</span> { createKamposEffects } <span class="k">from</span> <span class="s">'@wix/interact-canvas/kampos'</span>;
+
+registerCanvasEffects(createKamposEffects(kampos, scenes));
+Interact.use(<span class="s">'canvas'</span>, canvasPlugin);
+Interact.create(config);</code></pre>
+    </div>
+    <div class="track">
+      <h3>Describe a kampos scene</h3>
+<pre><code><span class="k">const</span> scenes = {
+  ripples: {
+    effects: [
+      { name: <span class="s">'turbulence'</span>, params: {
+        noise: <span class="s">'simplex'</span>, octaves: 4, output: <span class="s">''</span>,
+      } },
+      { name: <span class="s">'displacement'</span>, params: { input: <span class="s">'turbulence'</span> } },
+    ],
+    <span class="k">bindings</span>: {
+      time: <span class="s">'turbulence.time'</span>,
+      dispX: <span class="s">'displacement.scale.x'</span>,
+    },
+  },
+};</code></pre>
+    </div>
+    <div class="track">
+      <h3>Declare a scene</h3>
+<pre><code>{
+  key: <span class="s">'hero'</span>,
+  trigger: <span class="s">'viewEnter'</span>,
+  <span class="k">$canvas</span>: {
+    sceneId: <span class="s">'hero'</span>,
+    effect: <span class="s">'ripples'</span>,
+    container: <span class="s">'.media'</span>,
+    params: { source: <span class="s">'video'</span> },
+    prepareMargin: <span class="s">'50%'</span>,
+  },
+  effects: [{ effectId: <span class="s">'hero-clock'</span> }],
+}</code></pre>
+    </div>
+    <div class="track">
+      <h3>Bring your own effect</h3>
+<pre><code>registerCanvasEffects({
+  tint: {
+    type: <span class="s">'2d'</span>,
+    setup(context, { params, root }) {
+      <span class="k">return</span> {
+        render({ reveal = 0 }) {
+          context.fillStyle = shade(reveal);
+          context.fillRect(0, 0, w, h);
+        },
+        destroy() {},
+      };
+    },
+  },
+});</code></pre>
+    </div>
+  </div>
+
+  <section class="section-head" aria-labelledby="verified">
+    <span class="eyebrow">Verified</span>
+    <h2 id="verified">Tested where the limits differ</h2>
+    <p>
+      The same end-to-end suite runs in three engines, and the context behaviour was checked in
+      real Safari, which evicts differently from WebKit under Playwright.
+    </p>
+  </section>
+
+  <div class="verified">
+    <div class="browser"><b>Chromium</b><span>16 contexts · oldest evicted</span></div>
+    <div class="browser"><b>Firefox</b><span>no eviction at 40</span></div>
+    <div class="browser"><b>WebKit</b><span>16 contexts · e2e suite</span></div>
+    <div class="browser"><b>Safari 27.2</b><span>least recently used evicted</span></div>
+  </div>
+
+  <footer>
+    <span>@wix/interact-canvas · context manager, Interact plugin, kampos adapter</span>
+    <span>Media: kampos demo clips</span>
+  </footer>
+</div>
+
+<aside class="monitor" aria-live="off" aria-label="WebGL contexts in use">
+  <header>
+    <h4>Context rack</h4>
+    <span class="count" id="slot-count">0 / 8</span>
+  </header>
+  <ul class="slots" id="slots"></ul>
+  <footer><span id="slot-pool">none pooled</span><span>limit follows the browser</span></footer>
+</aside>
+
+<script type="module" src="./main.ts"></script>
+  </body>
+</html>
