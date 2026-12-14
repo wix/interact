@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Lumen Valley</title>
+    <meta name="claude:viewport-fit-sides" content="cover" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+    />
+    <style>
+      :root {
+        --night: #05060a;
+        --ink: #f3efe6;
+        --muted: #c6c0b4;
+        --panel: rgb(14 16 24 / 0.62);
+        --panel-line: rgb(243 239 230 / 0.16);
+        --ember: #ffb15c;
+        --glacier: #7fd6ff;
+        --aurora: #7dffc3;
+        --font-display: 'Fraunces', 'Iowan Old Style', Georgia, serif;
+        --font-body: 'Instrument Sans', 'Helvetica Neue', Arial, sans-serif;
+        --font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+        --segment: 100vh;
+        color-scheme: dark;
+      }
+
+      body {
+        margin: 0;
+        background: var(--night);
+        color: var(--ink);
+        font: 16px/1.6 var(--font-body);
+      }
+
+      .world {
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        background: var(--night);
+      }
+
+      .media,
+      .media video,
+      .media canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+
+      .media video {
+        object-fit: cover;
+      }
+
+      .topbar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 5;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        padding: calc(14px + env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) 14px
+          max(20px, env(safe-area-inset-left, 0px));
+        font: 500 12px var(--font-mono);
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--muted);
+        pointer-events: none;
+      }
+
+      .topbar b {
+        color: var(--ink);
+        font-weight: 500;
+      }
+
+      .journey {
+        position: relative;
+        z-index: 1;
+        padding-left: max(16px, env(safe-area-inset-left, 0px));
+        padding-right: max(16px, env(safe-area-inset-right, 0px));
+      }
+
+      .station {
+        height: calc(var(--segment) * 2);
+        display: flex;
+        align-items: flex-start;
+      }
+
+      .station.right {
+        justify-content: flex-end;
+      }
+
+      .panel {
+        position: sticky;
+        top: 12vh;
+        width: min(460px, 100%);
+        margin-inline: clamp(0px, 4vw, 64px);
+        display: grid;
+        gap: 14px;
+        padding: 24px;
+        background: var(--panel);
+        border: 1px solid var(--panel-line);
+        border-radius: 18px;
+        backdrop-filter: blur(14px) saturate(1.2);
+        -webkit-backdrop-filter: blur(14px) saturate(1.2);
+      }
+
+      .arrival {
+        justify-content: center;
+        text-align: center;
+      }
+
+      .arrival .intro {
+        position: sticky;
+        top: 18vh;
+        padding: 36px 40px;
+        border-radius: 28px;
+        background: radial-gradient(closest-side, rgb(5 6 10 / 0.55), rgb(5 6 10 / 0));
+        display: grid;
+        gap: 18px;
+        justify-items: center;
+        max-width: 760px;
+        text-shadow: 0 2px 24px rgb(5 6 10 / 0.55);
+      }
+
+      .eyebrow {
+        font: 500 12px/1 var(--font-mono);
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--ember);
+      }
+
+      h1,
+      h2 {
+        font-family: var(--font-display);
+        margin: 0;
+        text-wrap: balance;
+        letter-spacing: -0.02em;
+      }
+
+      h1 {
+        font-size: clamp(48px, 9vw, 120px);
+        font-weight: 800;
+        line-height: 0.92;
+      }
+
+      h2 {
+        font-size: clamp(30px, 4vw, 42px);
+        font-weight: 600;
+        line-height: 1.02;
+      }
+
+      p {
+        margin: 0;
+        color: var(--muted);
+        max-width: 60ch;
+      }
+
+      .intro p {
+        font-size: 18px;
+      }
+
+      .frame {
+        position: relative;
+        aspect-ratio: 3 / 2;
+        max-width: 100%;
+        border-radius: 12px;
+        overflow: hidden;
+        background: #0b0d14;
+      }
+
+      .frame .hint {
+        position: absolute;
+        left: 12px;
+        bottom: 10px;
+        z-index: 1;
+        font: 500 11px var(--font-mono);
+        letter-spacing: 0.06em;
+        color: var(--ink);
+        background: rgb(5 6 10 / 0.55);
+        padding: 3px 9px;
+        border-radius: 99px;
+      }
+
+      .facts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 18px;
+        font: 12px var(--font-mono);
+        color: var(--muted);
+      }
+
+      .facts b {
+        color: var(--ink);
+        font-weight: 500;
+      }
+
+      button {
+        justify-self: start;
+        font: 600 14px var(--font-body);
+        color: #07131c;
+        background: var(--glacier);
+        border: 0;
+        border-radius: 99px;
+        padding: 10px 18px;
+        cursor: pointer;
+      }
+
+      button:focus-visible,
+      .panel:focus-visible {
+        outline: 2px solid var(--ember);
+        outline-offset: 3px;
+      }
+
+      .scroll-cue {
+        font: 500 12px var(--font-mono);
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      .epilogue {
+        position: relative;
+        z-index: 1;
+        min-height: 60vh;
+        display: grid;
+        place-items: center;
+        text-align: center;
+        padding: 80px max(16px, env(safe-area-inset-right, 0px)) 120px max(16px, env(safe-area-inset-left, 0px));
+        background: linear-gradient(to bottom, rgb(5 6 10 / 0), var(--night) 40%);
+      }
+
+      .epilogue div {
+        display: grid;
+        gap: 14px;
+        justify-items: center;
+      }
+
+      @media (max-width: 760px) {
+        .station,
+        .station.right {
+          justify-content: center;
+        }
+
+        .panel {
+          top: auto;
+          bottom: 4vh;
+          margin-top: 70vh;
+          padding: 18px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="world" data-key="world" data-scene="world">
+      <div class="media"></div>
+    </div>
+
+    <div class="topbar">
+      <span><b>Lumen Valley</b> · one three.js scene</span>
+      <span id="contexts">0 contexts</span>
+    </div>
+
+    <main class="journey" data-key="journey">
+      <section class="station arrival" data-key="arrival">
+        <div class="intro">
+          <span class="eyebrow">A scroll-driven walk through one scene</span>
+          <h1>Lumen Valley</h1>
+          <p>
+            Every camera move, light and flicker in this valley is a setter on a single three.js
+            scene. Interact drives all of them: scroll walks you along the path, the pointer
+            leans the camera, and each stop wakes something up.
+          </p>
+          <span class="scroll-cue">Scroll to begin</span>
+        </div>
+      </section>
+
+      <section class="station" id="grove">
+        <article class="panel">
+          <span class="eyebrow">Stop 1 · The crystal grove</span>
+          <h2>Two hundred crystals, one click</h2>
+          <p>
+            The camera holds here for a full screen of scrolling. The button runs a click
+            effect on the valley scene itself: <code>glow</code> rises from 0 to 1 and the grove
+            lights up; click again to let it fade.
+          </p>
+          <div class="frame" data-key="grove-media" data-scene="grove">
+            <span class="hint">Move to split the light</span>
+            <div class="media">
+              <video data-src="wheat-field.mp4" muted loop autoplay playsinline></video>
+            </div>
+          </div>
+          <button type="button" data-key="resonate">Resonate the grove</button>
+        </article>
+      </section>
+
+      <section class="station right" data-key="lake" id="lake">
+        <article class="panel">
+          <span class="eyebrow">Stop 2 · Lantern lake</span>
+          <h2>Lanterns rise as you arrive</h2>
+          <p>
+            Entering this stop plays a six-second <code>viewEnter</code> effect on the valley:
+            three hundred lanterns lift off the water. Below, a second scene answers the
+            pointer with ripples.
+          </p>
+          <div class="frame" data-key="lake-media" data-scene="lake">
+            <span class="hint">Drag through the water</span>
+            <div class="media">
+              <video data-src="drop-water.mp4" muted loop autoplay playsinline></video>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section class="station" id="observatory">
+        <article class="panel" data-key="observatory-card" tabindex="0">
+          <span class="eyebrow">Stop 3 · The observatory</span>
+          <h2>Hover to open the rings</h2>
+          <p>
+            Hovering this card runs a <code>hover</code> effect on the valley that swings the
+            observatory's three rings open. The sky chart is its own 2d canvas scene, drawn on a
+            different kind of context.
+          </p>
+          <div class="frame" data-key="sky-media" data-scene="sky">
+            <span class="hint">Move to trace constellations</span>
+            <div class="media"></div>
+          </div>
+        </article>
+      </section>
+
+      <section class="station right" data-key="summit" id="summit">
+        <article class="panel" data-key="summit-panel">
+          <span class="eyebrow">Stop 4 · The summit</span>
+          <h2>Night falls, the aurora answers</h2>
+          <p>
+            Scroll has been pushing <code>dusk</code> toward night the whole way up. Reaching
+            the summit fades the aurora in; leave and it fades back out.
+          </p>
+          <div class="frame" data-key="summit-media" data-scene="summit">
+            <span class="hint">Move left and right</span>
+            <div class="media">
+              <video data-src="man-on-beach.mp4" muted loop autoplay playsinline></video>
+            </div>
+          </div>
+          <div class="facts">
+            <span><b>1</b> valley scene</span>
+            <span><b>10</b> setters</span>
+            <span><b>17</b> interactions</span>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <section class="epilogue">
+      <div>
+        <span class="eyebrow">End of the path</span>
+        <h2>All of it is config</h2>
+        <p>
+          One <code>$canvas</code> declaration, one effect with ten setters, and seventeen
+          interactions feeding it. No scroll listeners, no animation loop of its own.
+        </p>
+      </div>
+    </section>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

@@ -9,6 +9,7 @@ import {
 } from '../examples/configs';
 import { showcaseConfig } from '../examples/kampos/configs';
 import { landingConfig } from '../examples/landing/configs';
+import { journeyConfig } from '../examples/journey/configs';
 
 describe('example configs', () => {
   it.each([
@@ -19,6 +20,7 @@ describe('example configs', () => {
     ['pointer', pointerConfig],
     ['kampos showcase', showcaseConfig],
     ['landing page', landingConfig],
+    ['journey', journeyConfig],
   ])('%s passes validation without errors or warnings', (_, config) => {
     const result = validateInteractConfig(config);
 
