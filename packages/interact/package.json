@@ -35,6 +35,7 @@
   "scripts": {
     "dev": "vite dev --open",
     "build": "rimraf dist && vite build && npm run build:types",
+    "prepack": "yarn workspaces foreach -Rt --topological-dev --from @wix/interact run build",
     "build:landing": "../../scripts/build-landing.sh",
     "build:types": "tsc -p tsconfig.build.json",
     "lint": "tsc --noEmit",
@@ -70,7 +71,7 @@
   "dependencies": {
     "@wix/motion": "^2.2.4",
     "fastdom": "^1.0.12",
-    "fizban": "^0.8.0",
+    "fizban": "^0.7.2",
     "kuliso": "^0.4.13"
   },
   "peerDependencies": {
