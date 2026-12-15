@@ -117,6 +117,7 @@ referenced entry and may override any of them (`key`, `duration`, `easing`,
   listContainer?: string;    // list container for the target
   listItemSelector?: string; // filter children of listContainer
   $[pluginName]?: unknown;   // plugin config — routes to Interact.use('<pluginName>', …); see plugins.md
+  sceneId?: string;          // canvas scene that receives customEffect value stops; see canvas.md
   composite?: 'replace' | 'add' | 'accumulate';   // = CSS animation-composition
   fill?: 'none' | 'forwards' | 'backwards' | 'both';
   easing?: string;
@@ -141,12 +142,13 @@ names like `easeOutCubic`/`elasticOut` are **not** valid and silently no-op.)
 
 ### Exactly one payload per effect
 
-| Payload                               | Shape                                     | Use for                                                                                                                |
-| :------------------------------------ | :---------------------------------------- | :--------------------------------------------------------------------------------------------------------------------- |
-| `namedEffect`                         | `{ type: string, ...presetOptions }`      | Prebuilt preset (preferred). Do **not** guess option names — omit unknowns.                                            |
-| `keyframeEffect`                      | `{ name: string, keyframes: Keyframe[] }` | Inline custom keyframes (WAAPI; camelCase or kebab-case props).                                                        |
-| `customEffect`                        | `(element, progress) => void`             | Imperative; only when CSS can't express it (SVG/canvas/text). `progress` is `0–1`, or the 2D object for `pointerMove`. |
-| `transition` / `transitionProperties` | see [State effect](#state-effect)         | CSS-state toggle (transitions) on hover/click.                                                                         |
+| Payload                               | Shape                                          | Use for                                                                                                                                       |
+| :------------------------------------ | :--------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------- |
+| `namedEffect`                         | `{ type: string, ...presetOptions }`           | Prebuilt preset (preferred). Do **not** guess option names — omit unknowns.                                                                   |
+| `keyframeEffect`                      | `{ name: string, keyframes: Keyframe[] }`      | Inline custom keyframes (WAAPI; camelCase or kebab-case props).                                                                               |
+| `customEffect`                        | `(element, progress) => void`                  | Imperative; only when CSS can't express it (SVG/text). `progress` is `0–1`, or the 2D object for `pointerMove`.                               |
+| `customEffect` (value stops)          | `{ name: number[] }` or `{ x?: {…}, y?: {…} }` | With `sceneId`: interpolated numbers sent to a canvas scene (`@wix/interact-canvas`). `{x, y}` groups are for `pointerMove`. See `canvas.md`. |
+| `transition` / `transitionProperties` | see [State effect](#state-effect)              | CSS-state toggle (transitions) on hover/click.                                                                                                |
 
 ### Time effect
 

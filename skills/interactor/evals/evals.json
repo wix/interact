@@ -159,6 +159,126 @@
         "Shipped index.html contains no @wix/interact-validate, validateInteractConfig, assertValidInteractConfig, or InteractValidationError reference.",
         "No invented or forbidden presets (no Bg*/ImageParallax/DVD/made-up names)."
       ]
+    },
+    {
+      "id": 9,
+      "name": "canvas-kampos-video-hero",
+      "prompt": "Attached is my landing page (Vite + TypeScript, vanilla, no framework). The hero has a looping background video. I want WebGL video effects on it with kampos, driven by @wix/interact and its canvas plugin @wix/interact-canvas: (1) a turbulence/displacement ripple that swells and then settles again as the hero scrolls away, (2) a hue shift that follows the mouse left to right, and (3) the turbulence should keep flowing on its own while the hero is on screen. Please wire it up and update my files.",
+      "expected_output": "Installs @wix/interact-canvas, kampos and @wix/motion-presets. Uses createKamposEffects from '@wix/interact-canvas/kampos' (not a hand-rolled kampos adapter) with a scene definition: effects [turbulence, displacement, hueSaturation] and bindings mapping value names (time, dispX/dispY, hue) to 'effectId.property[.axis]'. registerCanvasEffects(...), Interact.registerEffects({ CustomMouse }) and Interact.use('canvas', canvasPlugin) all run before Interact.create(). The hero interaction declares the scene with $canvas: { sceneId, effect, container, params: { source: 'video' } }; the video sits inside the container and stays visible under the canvas as the fallback, with crossOrigin='anonymous'. Values come from declarative customEffect stops with sceneId: a viewEnter clock (triggerType 'state', long finite duration, linear, customEffect { time: [0, N] }, selector on a child so source != target), a viewProgress ripple with stops returning to 0 and fill 'both', a pointerMove hue with params.axis 'x' (flat values) or values grouped under x. Value effects that share a target are not stacked in one interaction. Config validated before emit; no validator in shipped code.",
+      "files": [
+        "skills/interactor/evals/files/canvas-video-hero/package.json",
+        "skills/interactor/evals/files/canvas-video-hero/index.html",
+        "skills/interactor/evals/files/canvas-video-hero/src/main.ts",
+        "skills/interactor/evals/files/canvas-video-hero/src/style.css"
+      ],
+      "assertions": [
+        "Adds @wix/interact-canvas and kampos as dependencies (and @wix/motion-presets for CustomMouse).",
+        "Uses createKamposEffects from '@wix/interact-canvas/kampos' with a scene definition of kampos effects plus bindings — does not hand-roll a CanvasEffect that constructs Kampos itself.",
+        "Every value name used in a customEffect (e.g. time, dispX, hue) is a key in that scene's bindings, and every binding path is '<effectId>.<property>[.<axis>]' of an effect in the definition.",
+        "registerCanvasEffects(...) and Interact.use('canvas', canvasPlugin) are both called BEFORE Interact.create().",
+        "Interact.registerEffects({ CustomMouse }) from @wix/motion-presets is called before create(), because a pointerMove customEffect needs it.",
+        "The hero interaction declares the scene with $canvas: { sceneId, effect, container, params: { source: <selector of the video> } }, where effect matches a registered name and the video is inside the keyed element.",
+        "Value effects use declarative customEffect stops ({ name: [numbers] }) with a sceneId matching the declared scene — not function customEffects that reach into kampos.",
+        "Continuous turbulence is a clock: a viewEnter (or click) effect with triggerType 'state', a long finite duration, linear easing and customEffect { time: [0, N] } — not duration Infinity and not a hand-written requestAnimationFrame loop.",
+        "The turbulence clock sends kampos turbulence.time in milliseconds (stops of at least ~[0, 600000] over a 600000 ms duration), not seconds-style [0, 600] that leaves the noise visibly frozen.",
+        "The viewEnter clock targets a different element than its source (selector on a child or another key), so it does not trigger SAME_ELEMENT_RETRIGGER.",
+        "The scroll ripple is a viewProgress effect with rangeStart/rangeEnd whose stops swell and return to rest (e.g. [rest, x, rest]).",
+        "A nonzero resting displacement scale reaches the scene while the hero is on screen (kampos displacement.scale defaults to 0, so a rest of 0 makes the flowing turbulence invisible outside the scroll range).",
+        "The pointer hue uses either params.axis: 'x' with flat values or values grouped under x ({ x: { hue: [...] } }).",
+        "Value effects that write to the same scene from the same target are not stacked in one interaction (each in its own interaction, or on distinct targets).",
+        "Every value effect sets fill: 'both'.",
+        "The video gets crossOrigin='anonymous' (set before its src) or the agent states the media must be same-origin/CORS-enabled; the video stays visible beneath the canvas as a fallback.",
+        "Config is structurally valid: would pass validateInteractConfig with no errors.",
+        "Shipped code contains no @wix/interact-validate, validateInteractConfig, assertValidInteractConfig, or InteractValidationError reference."
+      ]
+    },
+    {
+      "id": 10,
+      "name": "canvas-2d-spotlight-card",
+      "prompt": "In my Vite + TypeScript app (vanilla, no framework) I have a pricing card: <article class=\"plan\"> with a heading, a price and a button. I want a plain 2D-canvas background inside the card — no WebGL — showing a soft spotlight that follows the cursor while it's over the card, and a slow breathing pulse of the glow while the card is on screen. Use @wix/interact with its canvas plugin. Give me the code.",
+      "expected_output": "Writes a CanvasEffect<'2d'> whose setup(context) returns { render(values) }; render reads values with defaults and redraws the whole frame; no getContext call and no requestAnimationFrame loop in user code. Registers it with registerCanvasEffects, registers CustomMouse, Interact.use('canvas', canvasPlugin), all before create. The card (keyed) declares $canvas with a container layer that has a real size, is absolutely positioned behind the content, and doesn't take pointer events. pointerMove with hitArea 'self' sends grouped { x: {...}, y: {...} } values with sceneId. The pulse comes from a clock (viewEnter, triggerType 'state', long finite linear duration on a child selector) feeding a time value that the render turns into a sine pulse. fill 'both'. Vanilla binding via add() or the /web element.",
+      "files": [],
+      "assertions": [
+        "Defines a CanvasEffect with type: '2d' whose setup(context, options) returns an object with render(values) (and optionally destroy).",
+        "User code does not call canvas.getContext() itself and does not run its own requestAnimationFrame loop — rendering is driven by values from Interact.",
+        "render() reads each value with a default (e.g. { x = 0.5, y = 0.5, time = 0 }) or the effect otherwise sets initial values, so the first frame is correct before any interaction fires.",
+        "render() redraws the full frame (clears or fills the canvas) each call.",
+        "registerCanvasEffects(...), Interact.registerEffects({ CustomMouse }) and Interact.use('canvas', canvasPlugin) are all called before Interact.create().",
+        "The card's interaction carries $canvas: { sceneId, effect, container } where container selects a child layer of the keyed card.",
+        "The canvas container has an explicit size (e.g. position: absolute; inset: 0) behind the card content, and the canvas/container does not intercept pointer events over the button.",
+        "Spotlight uses pointerMove with params.hitArea: 'self' and a customEffect grouped by axis ({ x: {...}, y: {...} }) with the scene's sceneId.",
+        "The pulse is driven by a clock value effect (long finite duration, linear easing, fill 'both') — not duration Infinity — and runs only while the card is in view (viewEnter with triggerType 'state').",
+        "The clock targets a different element than its viewEnter source (selector or key), avoiding SAME_ELEMENT_RETRIGGER.",
+        "Every value effect sets fill: 'both'.",
+        "Elements are bound for the vanilla entry with add() (or the /web <interact-element>), with keys matching the config.",
+        "Config is structurally valid: would pass validateInteractConfig with no errors; no validator reference in shipped code."
+      ]
+    },
+    {
+      "id": 11,
+      "name": "canvas-three-scroll-journey",
+      "prompt": "Vite + TypeScript, vanilla. I want a scroll story: a full-viewport three.js scene fixed behind the page (some low-poly hills and a few glowing shapes are enough), with three text sections on top. As the user scrolls, the camera should fly from stop A to stop B to stop C, holding still at each stop while that section's text is being read, with eased (not linear) moves between stops. The scene should fade in from black on load — but only once the scene has actually been built — and the camera should drift a little with the mouse. Wire everything through @wix/interact and @wix/interact-canvas. Write the files.",
+      "expected_output": "A CanvasEffect<'webgl2'> that builds three.js on the context it is given: new THREE.WebGLRenderer({ canvas: gl.canvas, context: gl }), renderer.resetState(), renderer.setSize(width, height, false); destroy() disposes geometries, materials and the renderer and never forces a context loss. Camera stops: one viewProgress value effect per move (leg1, leg2), each with its own rangeStart/rangeEnd over its stretch of a tall runway, easing 'ease-in-out', fill 'both', in its own interaction; the scene sums the legs. Range offsets come from the same segment plan as the runway's height. Fade-in: a viewEnter (or load) value effect reveal [0, 1] carrying $canvas: { sceneId } so it waits for setup, with reveal starting at 0 in setup. All values get initial values in setup. Pixel ratio capped and resizes followed with a ResizeObserver. Mouse drift: pointerMove hitArea 'root' with grouped values; CustomMouse registered. Notes that a fixed background scene always holds one context. three and @types/three installed.",
+      "files": [],
+      "assertions": [
+        "The scene is a CanvasEffect with type: 'webgl2' registered via registerCanvasEffects, declared with $canvas: { sceneId, effect, container } on a keyed element.",
+        "three.js uses the provided context: new THREE.WebGLRenderer({ canvas: gl.canvas, context: gl }) followed by renderer.resetState(); the code never calls getContext() itself.",
+        "destroy() disposes three.js resources (geometries/materials/renderer.dispose()) and does NOT call renderer.forceContextLoss() or WEBGL_lose_context.",
+        "Holds use one viewProgress effect per move, each with its own rangeStart/rangeEnd, its own value name (e.g. leg1, leg2), fill 'both' and an eased easing; the scene adds the legs to get its position — not one effect with repeated stops like [0, 0, 1, 1, 2, 2].",
+        "Each leg effect sits in its own interaction (or on a distinct target), so the legs don't compete and silently drop.",
+        "Range offsets are derived from the same section/segment plan that sets the runway's height (or the relationship is stated), so holds line up with the sections.",
+        "The fade-in effect carries $canvas: { sceneId } (no effect field), so Interact holds it until the scene's setup finishes.",
+        "The scene applies an initial value for every value it reads (including reveal = 0, i.e. black) inside setup, before the first frame.",
+        "The effect caps the pixel ratio and/or follows container resizes itself (ResizeObserver + renderer.setSize).",
+        "Mouse drift uses pointerMove with hitArea 'root' and values grouped by axis, with CustomMouse registered via Interact.registerEffects before create().",
+        "Interact.use('canvas', canvasPlugin) and registerCanvasEffects(...) are called before Interact.create().",
+        "Adds three (and @types/three for TypeScript) as dependencies.",
+        "Config is structurally valid: would pass validateInteractConfig with no errors; no validator reference in shipped code."
+      ]
+    },
+    {
+      "id": 12,
+      "name": "canvas-kampos-gallery-many-scenes",
+      "prompt": "Vite + TypeScript, vanilla. I have a product gallery rendered from an array of 18 products (id, name, imageUrl) into a CSS grid of cards, 4 columns on desktop. I'd like each card's image to get a kampos WebGL effect: a soft animated noise while the card is visible, and an RGB channel-split glitch that kicks in while you hover the card. Use @wix/interact + @wix/interact-canvas. Write the code and tell me anything I should know about running this many WebGL scenes.",
+      "expected_output": "Builds the config in a loop: each card gets its own key and a unique sceneId derived from the product id, its own $canvas declaration with container and params.source pointing at the card's <img>. kampos scenes via createKamposEffects. Images use crossOrigin='anonymous' and remain visible under the canvas as the fallback. Explains the context budget: the default manager holds 8 contexts and visible scenes count, so with 4 columns ~12+ visible cards some stay blank; either reduces on-screen scenes or raises maxContexts with createCanvasPlugin(new ContextManager({ maxContexts })) kept at or below 16 (Chromium/Safari evict past 16). Keeps one context type. Hover glitch is a hover value effect with triggerType 'alternate' (or state) and fill 'both'; noise is a viewEnter clock on a child selector. The runtime-built config is validated.",
+      "files": [],
+      "assertions": [
+        "Each card has its own interact key and a unique sceneId derived from the product (no duplicated keys, no shared sceneId).",
+        "Each card's interaction declares its own scene: $canvas: { sceneId, effect, container, params: { source: <img selector> } }.",
+        "Uses createKamposEffects from '@wix/interact-canvas/kampos' for the scene definitions, with bindings for the values the config sends.",
+        "Images are loaded with crossOrigin='anonymous' (or same-origin is stated as a requirement) and stay visible beneath the canvas as the fallback.",
+        "States that the context manager holds 8 contexts by default and that visible scenes beyond the limit stay blank (or show the fallback).",
+        "Handles the limit: keeps the number of on-screen scenes under it, and/or raises it with createCanvasPlugin(new ContextManager({ maxContexts })) — staying at or below 16, the Chromium/Safari per-page limit.",
+        "All scenes use one context type (all kampos 'webgl'), or the agent notes that mixing types splits the pooled contexts.",
+        "The hover glitch is a hover-triggered value effect (triggerType 'alternate' or 'state') with fill 'both'.",
+        "The noise is a clock on viewEnter with triggerType 'state', long finite linear duration, targeting a child of the card (selector).",
+        "The noise clock drives kampos turbulence.time in milliseconds (stops of at least ~[0, 600000] over a 600000 ms duration), not [0, 600].",
+        "A nonzero resting displacement scale is sent (e.g. dispX/dispY constants on the clock) — kampos displacement.scale defaults to 0, which leaves the noise invisible.",
+        "Registers kampos effects and calls Interact.use('canvas', canvasPlugin) before Interact.create().",
+        "The runtime-built config is validated (dev script or temporary assertValidInteractConfig injection, removed afterwards); no validator reference in shipped code."
+      ]
+    },
+    {
+      "id": 13,
+      "name": "canvas-debug-broken-scene",
+      "prompt": "Attached is a small page (Vite + TS) with an aurora drawn on a 2D canvas through @wix/interact-canvas. The aurora draws, but three things are broken: the 'warp' that should swell while scrolling never happens (the fade at the end does work), moving the mouse doesn't shift the aurora at all, and the shimmer never animates — it's frozen. No console errors. Please find out why and fix my files.",
+      "expected_output": "Diagnoses three causes and fixes each with a targeted edit: (1) the two viewProgress value effects (warp, fade) share one interaction and target, so they compete and only the last applies — splits them into two interactions with the same key and trigger (or gives them distinct targets); (2) pointerMove customEffect needs the CustomMouse preset — imports CustomMouse from @wix/motion-presets and calls Interact.registerEffects({ CustomMouse }) before create(); (3) duration: Infinity leaves a custom effect's progress at 0 — replaces it with a long finite linear clock (e.g. duration 600000, shimmer [0, 600]) and keeps the render's use of shimmer consistent. Keeps everything else intact; config still validates.",
+      "files": [
+        "skills/interactor/evals/files/canvas-broken-scene/package.json",
+        "skills/interactor/evals/files/canvas-broken-scene/index.html",
+        "skills/interactor/evals/files/canvas-broken-scene/src/main.ts",
+        "skills/interactor/evals/files/canvas-broken-scene/src/scene.ts"
+      ],
+      "assertions": [
+        "Identifies that warp and fade are two effects on the same target in one interaction, so only the last one applies.",
+        "Fixes it by putting warp and fade in separate interactions (same key and trigger) or on distinct targets — both effects remain.",
+        "Identifies the missing CustomMouse preset as the reason the pointerMove customEffect does nothing.",
+        "Imports CustomMouse from @wix/motion-presets and calls Interact.registerEffects({ CustomMouse }) before Interact.create().",
+        "Identifies duration: Infinity as the reason the shimmer clock never advances.",
+        "Replaces it with a long finite linear clock (duration in the minutes range, stops scaled to match, fill 'both').",
+        "Targeted edits: scene.ts drawing code and the rest of the config are preserved.",
+        "Edited config is structurally valid: would pass validateInteractConfig with no errors; no validator reference left in shipped code."
+      ]
     }
   ]
 }

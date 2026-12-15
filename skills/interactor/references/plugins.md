@@ -308,6 +308,12 @@ Match the selector to the class the chosen `type` produces: `.split-c` for
 `chars`, `.split-w` for `words`, `.split-l` for `lines`, `.split-s` for
 `sentences`.
 
+## Other plugin — `@wix/interact-canvas`
+
+`$canvas` declares canvas/WebGL scenes and drives them with `customEffect` value stops. It is
+**runtime-only** — there is no SSR generator, so nothing goes into `generate()`'s `plugins`
+option for it. Full wiring, templates and failure modes: `canvas.md`.
+
 ## Failure modes
 
 Most plugin mistakes are silent at runtime; the exceptions are noted below.

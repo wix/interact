@@ -148,8 +148,8 @@ users must reach.
 
 ```ts
 params?: {
-  hitArea?: 'self' | 'root';   // 'self' = source element bounds (default); 'root' = whole viewport
-  axis?: 'x' | 'y';            // restrict to one axis (for keyframeEffect only); default 'y'
+  hitArea?: 'self' | 'root';   // 'self' = source element bounds; 'root' = whole viewport (default when omitted)
+  axis?: 'x' | 'y';            // restrict to one axis (keyframeEffect and flat customEffect value stops); default 'y'
 }
 ```
 
@@ -175,6 +175,8 @@ see `presets.md`) or a `customEffect`. A `keyframeEffect` only maps a single axi
 - `centeredToTarget: true` remaps progress so `0.5` = the target's center — use with `hitArea: 'root'` or when source ≠ target.
 - For independent 2-axis keyframe control, use two interactions (`axis: 'x'` and `axis: 'y'`) with `composite: 'add'`/`'accumulate'` on the second.
 - `transitionDuration` / `transitionEasing` smooth the follow so it doesn't snap to the cursor.
+- Every `customEffect` on `pointerMove` (function or value stops) runs through the `CustomMouse` preset: register it with `Interact.registerEffects({ CustomMouse })` (from `@wix/motion-presets`) before `create()`, or the effect silently does nothing.
+- Canvas scenes: `customEffect: { x: { a: [...] }, y: { b: [...] } }` with a `sceneId` sends pointer values to a scene; flat values follow `params.axis`. See `canvas.md`.
 
 ```ts
 // 3D tilt-to-cursor across a grid of cards. One interaction keyed to the wrapper;

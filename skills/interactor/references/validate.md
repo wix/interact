@@ -121,6 +121,7 @@ Keep applying the semantic checklist in SKILL.md and trigger/preset references f
 - **FOUC / `generate()`** — CSS injection, `useFirstChild` parity (validator also emits `RECOMMENDED_FILL_BACKWARDS` when a `viewEnter` + `once` named/keyframe effect targeting another element or using a same-element delay omits `backwards`/`both`, and `FUNCTION_OFFSET_EASING` when a sequence's function easing keeps it out of the generated CSS)
 - **Plugin registration / value shape** — whether the plugin is registered via `Interact.use()`, whether the `$<name>` value is valid for the plugin, or whether a `container` selector matches anything in the DOM
 - **`overflow: clip`** — ancestors with `overflow: hidden` break `viewProgress`
+- **Canvas scenes** — value stops (`customEffect: { name: number[] }`, `{ x, y }` groups) and `sceneId` are shape-checked, but not: competing value effects in one interaction, a missing `CustomMouse` registration, `$canvas` contents, kampos binding names, or `duration: Infinity` clocks. On canvas configs expect `SAME_ELEMENT_RETRIGGER` (warning) when a `viewEnter` clock has no separate target (fix it with `selector`), and `RECOMMENDED_FILL_BOTH` (info) when a value effect lacks `fill: 'both'` (fix it — values snap back without it). See `canvas.md`.
 
 ---
 
