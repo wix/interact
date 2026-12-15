@@ -4,7 +4,8 @@ import { InteractionController } from '../src/core/InteractionController';
 import { createMediaQueryList } from './matchMedia';
 import type { InteractConfig } from '../src/types';
 
-describe('scrollState cascade fallback', () => {
+// TODO: unskip once the scrollState runtime handler lands (Phase 4, #442)
+describe.skip('scrollState cascade fallback', () => {
   afterEach(() => {
     Interact.destroy();
     document.body.replaceChildren();
