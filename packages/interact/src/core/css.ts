@@ -10,7 +10,7 @@ import type {
   GenerateOptions,
   ReducedMotionPolicy,
   ScrollStateParams,
-  StateAction,
+  StateEffect,
   TimeAnimationTriggerType,
 } from '../types';
 import { PLUGIN_FIELD_PREFIX } from '../types';
@@ -19,6 +19,7 @@ import {
   getStateStyleProperties,
   transitionEffectToTransitionsList,
   getFullPredicateByType,
+  getContainerQueries,
   getSelectorCondition,
 } from '../utils';
 import { Interact, getSelector } from './Interact';
@@ -126,12 +127,15 @@ type ScrollStateCSS = {
   queriesContainer: boolean;
 };
 
+type StateGate = { name: string; value: number; onWrapper: boolean };
+
 type GenerateContext = {
   config: InteractConfig;
   configConditions: Record<string, Condition>;
   targetsMap: TargetsMap;
   keyframesMap: Map<string, Keyframe[]>;
   keyframeSlots: Map<string, string>;
+  stateGates: Map<string, StateGate>;
   // view timelines whose targets may be outside their source's subtree
   scopedTimelines: string[];
   // only collecting the effects' list entries for getKeyframeSlots, without generating CSS
@@ -289,8 +293,8 @@ const TRIGGER_TYPE_TO_ACTIONS: Record<TimeAnimationTriggerType, string> = {
   state: 'play pause',
 };
 
-function withContainer(container: string): Pick<CSSRuleData, 'containers'> {
-  return container ? { containers: [container] } : {};
+function withContainers(containers: string[]): Pick<CSSRuleData, 'containers'> {
+  return containers.length ? { containers } : {};
 }
 
 // CSS can't select an element's own or nearest scroll container, so their interactions are wired at runtime.
@@ -368,6 +372,56 @@ function getScrollStateCSS(
     scrolled: direction && `${axisCss}-${direction}`,
     queriesContainer: false,
   };
+}
+
+// A later effect must replace the entire state, not just the properties it happens to set.
+// Variants of one effect are mutually exclusive, so compare them only with preceding effects.
+function canLeakState(effects: ResolvedEffect[]): boolean {
+  const earlier = new Set<string>();
+  for (const effect of effects) {
+    const variants = (effect.variants || [effect]).map((variant) => {
+      const state = variant as StateEffect;
+      return state.stateAction && state.stateAction !== 'toggle'
+        ? []
+        : getStateStyleProperties(state).map(({ name }) => name);
+    });
+    for (const names of variants) {
+      const covered = new Set(names);
+      for (const name of earlier) {
+        if (!covered.has(name)) return true;
+      }
+    }
+    variants.forEach((names) => names.forEach((name) => earlier.add(name)));
+  }
+  return false;
+}
+
+function collectStateGates(ctx: GenerateContext, effects: ResolvedEffect[]) {
+  const targets = new Map<string, ResolvedEffect[]>();
+  for (const effect of effects) {
+    const hash = getElementHash(effect);
+    const group = targets.get(hash) || [];
+    group.push(effect);
+    targets.set(hash, group);
+  }
+  for (const group of targets.values()) {
+    if (group.length < 2 || !canLeakState(group)) continue;
+
+    // Only media conditions mean the same thing on the wrapper as on its child.
+    const onWrapper =
+      !!ctx.scrollState &&
+      (ctx.scrollState.host.selector !== undefined || ctx.scrollState.isZeroOffset) &&
+      ctx.useFirstChild &&
+      !group[0].selector &&
+      !group[0].listContainer &&
+      group.every(({ conditions }) =>
+        conditions.every((id) => ctx.configConditions[id].type === 'media'),
+      );
+    const name = getCustomPropName('intrct-state', ctx.stateGates.size, false, ctx.configIndex);
+    group.forEach((effect, index) => {
+      ctx.stateGates.set(effect.slotKey!, { name, value: index + 1, onWrapper });
+    });
+  }
 }
 
 function getScrollThreshold(ctx: GenerateContext, scrollState: ScrollStateCSS): ScrollThreshold {
@@ -534,7 +588,7 @@ function triggerToCSS(
     key,
     media,
     selectorCondition,
-    ...withContainer(getFullPredicateByType(conditions, ctx.configConditions, 'container')),
+    ...withContainers(getContainerQueries(conditions, ctx.configConditions)),
     childSelector,
     declarations: [
       {
@@ -577,6 +631,7 @@ function effectToCSS(
   trigger: TriggerVariant,
   customProps: Record<ListPropertyName, string>,
   sequence?: ResolvedSequence,
+  gate?: StateGate,
 ): {
   rules: CSSRuleData[];
   keyframes: MotionKeyframeEffect[];
@@ -602,8 +657,8 @@ function effectToCSS(
 
   const media = getFullPredicateByType(conditions, ctx.configConditions, 'media');
   const selectorCondition = getSelectorCondition(conditions, ctx.configConditions);
-  const container = getFullPredicateByType(conditions, ctx.configConditions, 'container');
-  const scope = { key, media, selectorCondition, ...withContainer(container) };
+  const containers = getContainerQueries(conditions, ctx.configConditions);
+  const scope = { key, media, selectorCondition, ...withContainers(containers) };
 
   const rules: CSSRuleData[] = [
     {
@@ -621,6 +676,11 @@ function effectToCSS(
   // switching an animation between triggers by the scroll direction re-applies their actions, which in current
   // browsers rewinds an animation that's already finished in its direction, so a direction is left to the runtime
   const triggerScrollState = scrollState?.scrolled ? undefined : scrollState;
+
+  // Non-state overrides participate too: winning the slot turns off any earlier state.
+  if (gate?.onWrapper) {
+    rules.push({ key, media, declarations: [{ name: gate.name, value: gate.value }] });
+  }
 
   if (ctx.plugins) {
     rules.push(...collectFieldPluginStyles('effect', effect, key, media, ctx.plugins));
@@ -747,18 +807,22 @@ function effectToCSS(
 
     // a state that's only added or removed on enter isn't a function of the scroll-state, so it's set at runtime,
     // and a container the page only names can't hold the threshold animation of an offset
-    const { stateAction = 'toggle' } = effect as { stateAction?: StateAction };
+    const { stateAction = 'toggle' } = effect as StateEffect;
     const stateScrollState =
       scrollState && (scrollState.host.selector || scrollState.isZeroOffset)
         ? scrollState
         : undefined;
-    if (stateScrollState && stateAction === 'toggle' && properties.length) {
+    if (
+      stateScrollState &&
+      stateAction === 'toggle' &&
+      properties.length &&
+      (!gate || gate.onWrapper)
+    ) {
+      const queries = [...containers, getScrollStateContainer(ctx, stateScrollState)];
+      if (gate) queries.push(`style(${gate.name}: ${gate.value})`);
       rules.push({
         ...scope,
-        containers: [
-          ...(container ? [container] : []),
-          getScrollStateContainer(ctx, stateScrollState),
-        ],
+        containers: queries,
         childSelector,
         declarations: properties,
       });
@@ -866,6 +930,7 @@ function parseEffect(
   }
 
   const assigned = current.assigned;
+  const gate = ctx.stateGates.get(effect.slotKey!);
   const results = variants.map((variant) => {
     if (variant.namedEffect) {
       variant.suffix = ctx.keyframeSlots.get(effect.slotKey!);
@@ -880,6 +945,7 @@ function parseEffect(
         trigger,
         customProps,
         getVariantSequence(ctx, variant, sequence),
+        gate,
       ),
       assigned: current.assigned,
     };
@@ -896,7 +962,23 @@ function parseEffect(
   endEffect(current, wrote, useSlots);
   ctx.targetsMap.set(targetHash, current);
 
-  return results.flatMap(({ rules }) => rules);
+  const rules = results.flatMap(({ rules }) => rules);
+  if (gate?.value === 1) {
+    // One probe per target, independent of scroll position: missing = no sheet, 0 = state
+    // selectors only, 1 = the child can query its wrapper and CSS drives the state.
+    const scope = { key: effect.key, childSelector: current.childSelector };
+    const name = `${gate.name}-css`;
+    rules.push({ ...scope, declarations: [{ name, value: 0 }] });
+    if (gate.onWrapper) {
+      rules.push({
+        ...scope,
+        supports: SCROLL_TIMELINE_SUPPORTS,
+        containers: [`style(${gate.name})`],
+        declarations: [{ name, value: 1 }],
+      });
+    }
+  }
+  return rules;
 }
 
 function parseSequence(
@@ -978,6 +1060,9 @@ function parseInteraction(
       return resolved && Object.assign(resolved, { slotKey: getSlotKey(interactionIdx, effIndex) });
     })
     .filter((effect) => effect !== null);
+  if (ctx.collectSlots && trigger === 'scrollState') {
+    collectStateGates(ctx, resolvedEffects);
+  }
 
   effectRules.push(
     ...resolvedEffects.flatMap((effect) => parseEffect(ctx, effect, motionTrigger, visited)),
@@ -1046,6 +1131,7 @@ function parseConfig(
     ? undefined
     : parseConfig(config, {
         configIndex,
+        useFirstChild,
         forceReducedMotion,
         reducedMotionPolicy,
         collectSlots: true,
@@ -1056,6 +1142,7 @@ function parseConfig(
     targetsMap: new Map<string, TargetContext>(),
     keyframesMap: new Map<string, Keyframe[]>(),
     keyframeSlots: collected ? getKeyframeSlotsOf(collected) : new Map(),
+    stateGates: collected?.stateGates ?? new Map(),
     scopedTimelines: [],
     collectSlots,
     useFirstChild,
@@ -1069,7 +1156,7 @@ function parseConfig(
     timelineTriggers: new Map(),
   };
 
-  const cssRules = config.interactions.flatMap((interaction, interactionIdx) =>
+  const cssRules = (config.interactions || []).flatMap((interaction, interactionIdx) =>
     parseInteraction(ctx, interaction, interactionIdx),
   );
 
@@ -1098,13 +1185,18 @@ export function getSlotKey(interactionIndex: number, effectIndex: number, sequen
  * after its first one. Uses the same traversal as generate(), so the runtime finds an effect's animations by its
  * position.
  *
- * @returns the suffix of every effect not in the first slot, by its slot key (see getSlotKey)
+ * Also collect the state gates in the same traversal so the runtime can probe the generated CSS.
  */
-export function getKeyframeSlots(
+export function getRuntimeSlots(
   config: InteractConfig,
   options: Pick<GenerateOptions, 'configIndex' | 'forceReducedMotion' | 'reducedMotionPolicy'> = {},
-): Map<string, string> {
-  return getKeyframeSlotsOf(parseConfig(config, { ...options, collectSlots: true }).ctx);
+) {
+  const { ctx } = parseConfig(config, { ...options, collectSlots: true });
+  return { keyframes: getKeyframeSlotsOf(ctx), stateGates: ctx.stateGates };
+}
+
+export function getKeyframeSlots(config: InteractConfig, options?: GenerateOptions) {
+  return getRuntimeSlots(config, options).keyframes;
 }
 
 function getKeyframeSlotsOf(ctx: GenerateContext): Map<string, string> {

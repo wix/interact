@@ -3,6 +3,7 @@ import { toCSSPropertyName } from '@wix/motion';
 import {
   roundNumber,
   getFullPredicateByType,
+  getContainerQueries,
   getSelectorCondition,
   applySelectorCondition,
 } from '../utils';
@@ -300,9 +301,9 @@ export function buildSequenceListsRule(
   if (conditions) {
     rule.media = getFullPredicateByType(conditions, configConditions || {}, 'media');
     rule.selectorCondition = getSelectorCondition(conditions, configConditions || {});
-    const container = getFullPredicateByType(conditions, configConditions || {}, 'container');
-    if (container) {
-      rule.containers = [container];
+    const containers = getContainerQueries(conditions, configConditions || {});
+    if (containers.length) {
+      rule.containers = containers;
     }
   }
 
@@ -391,13 +392,10 @@ export const TRIGGER_PLAY_STATE = '--intrct-trgr-play-state';
 
 export const ROOT_SCROLLER_ID = 'root';
 
-// the same in every config, so configs name a scroller's container the same
+// the same in every config, so configs name a scroller's container the same, and distinct for every selector:
+// characters a name can't hold, and `_`, are escaped by their code
 export function getScrollerId(selector: string): string {
-  let hash = 5381;
-  for (let i = 0; i < selector.length; i++) {
-    hash = ((hash << 5) + hash + selector.charCodeAt(i)) | 0;
-  }
-  return `s${(hash >>> 0).toString(36)}`;
+  return `s${selector.replace(/[^a-zA-Z0-9-]/g, (char) => `_${char.charCodeAt(0).toString(16)}_`)}`;
 }
 
 export function getScrollerContainerName(id: string): string {

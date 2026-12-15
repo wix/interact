@@ -211,6 +211,147 @@ describe('css.generate scrollState', () => {
       expect(containersOf(cssRules)).toEqual([['--intrct-root style(--intrct-scrl-0: 1)']]);
     });
 
+    it('applies the state of an effect only where no later effect on its target wins the cascade', () => {
+      const { cssRules } = _generate(
+        {
+          conditions: {
+            desktop: { type: 'media', predicate: 'min-width: 900px' },
+            tablet: { type: 'media', predicate: 'min-width: 600px' },
+          },
+          interactions: [
+            scrollState({ offset: 80 }, [
+              {
+                ...color,
+                effectId: 'faded',
+                transition: { duration: 200, styleProperties: [{ name: 'opacity', value: '0' }] },
+              },
+              { ...color, effectId: 'tablet', conditions: ['tablet'] },
+              { ...color, effectId: 'desktop', conditions: ['desktop'] },
+              { ...color, key: 'logo', effectId: 'logo' },
+            ]),
+          ],
+        },
+        options,
+      );
+      const flag = '--intrct-stt-0';
+      expect(cssRules.filter(({ declarations }) => declarations[0].name === flag)).toEqual([
+        { key: 'header', media: '', declarations: [{ name: flag, value: 1 }] },
+        { key: 'header', media: '(min-width: 600px)', declarations: [{ name: flag, value: 2 }] },
+        { key: 'header', media: '(min-width: 900px)', declarations: [{ name: flag, value: 3 }] },
+      ]);
+      const threshold = '--intrct-root style(--intrct-scrl-0: 1)';
+      expect(containersOf(cssRules).filter(([first]) => first === threshold)).toEqual([
+        [threshold, `style(${flag}: 1)`],
+        [threshold, `style(${flag}: 2)`],
+        [threshold, `style(${flag}: 3)`],
+        [threshold], // logo
+      ]);
+      expect(cssRules.some(({ media }) => media?.includes('not'))).toBe(false);
+    });
+
+    it('uses direct CSS when later effects cover all earlier properties', () => {
+      const blue = {
+        effectId: 'blue',
+        transition: { duration: 200, styleProperties: [{ name: 'color', value: 'blue' }] },
+      };
+      const { cssRules } = _generate(
+        { interactions: [scrollState({ offset: 80 }, [color, blue])] },
+        { reducedMotionPolicy: 'collapse' },
+      );
+      const containerRules = cssRules.filter(({ containers }) => containers);
+
+      expect(containerRules.every(({ containers }) => containers?.length === 1)).toBe(true);
+      expect(containerRules.map(({ declarations }) => declarations[0].value)).toEqual([
+        'red',
+        'red',
+        'blue',
+        'blue',
+      ]);
+      expect(declarationsNamed(cssRules, '--intrct-stt-0')).toEqual([]);
+    });
+
+    it('lets a non-state effect win, except where reduced motion cancels it', () => {
+      const css = generate(
+        {
+          interactions: [scrollState({}, [color, { ...slide, reducedMotionPolicy: 'cancel' }])],
+        },
+        { ...options, configIndex: 2 },
+      );
+      expect(css).toContain(
+        '@media (prefers-reduced-motion: no-preference) {\n[data-interact-key="header"] {\n  --intrct-stt-c2-0: 2;',
+      );
+      expect(css).toContain(
+        '@container style(--intrct-stt-c2-0: 1) {\n[data-interact-key="header"] > :first-child {\n  color: red;',
+      );
+      expect(css).not.toContain('style(--intrct-stt-c2-0: 2)');
+    });
+
+    it.each([
+      [false, {}],
+      [true, { selector: '.nested' }],
+      [true, { listContainer: '.items' }],
+    ] as const)(
+      'keeps only the runtime state selectors without a reliable wrapper (%s, %o)',
+      (useFirstChild, target) => {
+        const { cssRules } = _generate(
+          {
+            interactions: [
+              scrollState({}, [
+                { ...color, ...target },
+                { ...target, transitionProperties: [{ name: 'opacity', value: '0' }] },
+              ]),
+            ],
+          },
+          { ...options, useFirstChild },
+        );
+        expect(containersOf(cssRules)).toEqual([]);
+        expect(cssRules.filter(({ states }) => states)).toHaveLength(2);
+      },
+    );
+
+    it('isolates gates across interactions and keeps the same gate across motion variants', () => {
+      const interaction = scrollState({}, [
+        color,
+        { transitionProperties: [{ name: 'opacity', value: '0' }] },
+      ]);
+      const { cssRules } = _generate({ interactions: [interaction, interaction] });
+      const flags = cssRules.filter(({ key, childSelector }) => key && !childSelector);
+      expect(new Set(flags.map(({ declarations }) => declarations[0].name)).size).toBe(2);
+      expect(flags.map(({ declarations }) => declarations[0].value)).toEqual([
+        1, 1, 2, 2, 1, 1, 2, 2,
+      ]);
+    });
+
+    it.each([
+      ['a selector condition', { type: 'selector' as const, predicate: '.active' }],
+      ['a container condition', { type: 'container' as const, predicate: '(min-width: 300px)' }],
+    ])(
+      'leaves the state of an effect overridden by a later one with %s to the runtime',
+      (_, condition) => {
+        const { cssRules } = _generate(
+          {
+            conditions: { later: condition },
+            interactions: [
+              scrollState({ offset: 80 }, [
+                color,
+                {
+                  transitionProperties: [{ name: 'opacity', value: '0' }],
+                  effectId: 'later',
+                  conditions: ['later'],
+                },
+              ]),
+            ],
+          },
+          options,
+        );
+
+        expect(
+          cssRules.filter(({ containers }) => containers?.some((c) => c.includes('scrl'))),
+        ).toHaveLength(0);
+        expect(cssRules.some(({ states }) => states?.includes('colored'))).toBe(true);
+      },
+    );
+
     it('keeps the collapsed state of reduced motion', () => {
       const css = generate({ interactions: [scrollState({ offset: 80 }, [color])] });
 
@@ -576,14 +717,36 @@ describe('css.generate scrollState', () => {
       );
     });
 
+    it('names the containers of different selectors differently', () => {
+      const { cssRules } = _generate(
+        {
+          interactions: [
+            scrollState({ offset: 80, scroller: { scrollerSelector: '#Ab' } }, [color]),
+            scrollState({ offset: 80, scroller: { scrollerSelector: '#BA' } }, [
+              { ...color, key: 'nav' },
+            ]),
+          ],
+        },
+        options,
+      );
+
+      expect(containersOf(cssRules)).toEqual([
+        [`--intrct-scrlr-${getScrollerId('#Ab')} style(--intrct-scrl-0: 1)`],
+        [`--intrct-scrlr-${getScrollerId('#BA')} style(--intrct-scrl-1: 1)`],
+      ]);
+      expect(declarationsNamed(rulesOf(cssRules, '#BA'), '--anm-0')).toEqual([
+        { name: '--anm-0', value: 'intrct-scrl-1 auto linear' },
+      ]);
+    });
+
     it("doesn't share thresholds or triggers between scrollers", () => {
       const { cssRules, listsRule } = _generate(
         {
           interactions: [
-            scrollState({ offset: 80 }, [color, slide]),
+            scrollState({ offset: 80 }, [color, { ...slide, key: 'footer' }]),
             scrollState({ offset: 80, scroller: { scrollerSelector: '#main' } }, [
               { ...color, key: 'logo' },
-              { ...slide, key: 'logo' },
+              { ...slide, key: 'aside' },
             ]),
             scrollState({ offset: 80, scroller: { scrollerSelector: '#main' } }, [
               { ...color, key: 'nav' },
@@ -764,6 +927,35 @@ describe('css.generate container conditions', () => {
       '@container ((min-width: 300px)) and ((min-height: 200px)) {\n[data-interact-key="card"] > :first-child {\n  --trns-0: color 200ms ease;\n}\n}',
     );
     expect(css).not.toContain('max-width');
+  });
+
+  it('nests the query of a named container in the unnamed ones', () => {
+    const css = generate(
+      {
+        conditions: {
+          wide: { type: 'container', predicate: '(min-width: 300px)' },
+          sidebar: { type: 'container', predicate: 'sidebar (max-width: 200px)' },
+        },
+        interactions: [
+          {
+            key: 'card',
+            trigger: 'hover',
+            effects: [
+              {
+                effectId: 'colored',
+                conditions: ['sidebar', 'wide'],
+                transition: { duration: 200, styleProperties: [{ name: 'color', value: 'red' }] },
+              },
+            ],
+          },
+        ],
+      },
+      { reducedMotionPolicy: 'ignore' },
+    );
+
+    expect(css).toContain(
+      '@container ((min-width: 300px)) {\n@container sidebar (max-width: 200px) {\n[data-interact-key="card"] > :first-child {\n  --trns-0: color 200ms ease;\n}\n}\n}',
+    );
   });
 
   it('wraps the view timeline of a viewProgress source in the interaction container query', () => {

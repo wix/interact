@@ -125,6 +125,7 @@ The static path needs scroll-driven animations (`animation-timeline: scroll()`),
 
 - For state effects, the generated CSS owns the scroller's `animation` (on `:root` or the `scrollerSelector`) and, unless `containerName` is given, its `container-name` and (with `direction`) `container-type`. Don't set those yourself. Time effects only set the scroller's `timeline-trigger` — or, for a scroller given only by `containerName`, the source's.
 - When the CSS of several configs is on the same page, pass each its `configIndex` — a scroller's lists are concatenated across configs.
+- Effects in one interaction on the same target are alternatives. If a later effect can leave an earlier state's properties behind, `generate()` marks the winning effect on the wrapper and gates the first child's styles with `@container style(...)`. This requires `useFirstChild: true`, no explicit target selector or list, and media-only conditions. Otherwise, or without style-query support, `Interact.create()` drives the selected toggle state at runtime. Effects that already override every earlier property need no flag.
 
 ---
 

@@ -1,0 +1,100 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Interact, add, generate, remove } from '../src';
+import { InteractionController } from '../src/core/InteractionController';
+import { createMediaQueryList } from './matchMedia';
+import type { InteractConfig } from '../src/types';
+
+describe('scrollState cascade fallback', () => {
+  afterEach(() => {
+    Interact.destroy();
+    document.body.replaceChildren();
+    vi.restoreAllMocks();
+  });
+
+  function setup(desktop: boolean, marker?: string, forceReducedMotion = false) {
+    const config: InteractConfig = {
+      effects: { subtle: { transitionProperties: [{ name: 'opacity', value: '0.5' }] } },
+      conditions: { desktop: { type: 'media', predicate: 'min-width: 900px' } },
+      interactions: [
+        {
+          key: 'header',
+          trigger: 'scrollState',
+          params: { offset: 80, scroller: { scrollerSelector: '#main' } },
+          effects: [
+            {
+              effectId: 'fade',
+              reducedMotionPolicy: forceReducedMotion ? 'subtle' : 'ignore',
+              transitionProperties: [{ name: 'opacity', value: '0' }],
+            },
+            {
+              effectId: 'red',
+              conditions: ['desktop'],
+              transitionProperties: [{ name: 'color', value: 'red' }],
+            },
+          ],
+        },
+      ],
+    };
+    const options = { reducedMotionPolicy: 'ignore' as const, configIndex: 2, forceReducedMotion };
+    const css = generate(config, { ...options, useFirstChild: marker !== '0' });
+    expect(css).toContain('--intrct-stt-c2-0-css: 0');
+    if (marker === '0') expect(css).not.toContain('--intrct-stt-c2-0-css: 1');
+    else expect(css).toContain('@container style(--intrct-stt-c2-0) {');
+    const main = document.createElement('main');
+    main.id = 'main';
+    Object.defineProperty(main, 'scrollHeight', { value: 500 });
+    main.scrollTop = 100;
+    const header = document.createElement('header');
+    main.append(header);
+    document.body.append(main);
+    // jsdom doesn't evaluate container queries. Simulate the computed probe on the target.
+    if (marker) header.style.setProperty('--intrct-stt-c2-0-css', marker);
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+      createMediaQueryList(query, desktop),
+    );
+    const render = vi
+      .spyOn(InteractionController.prototype, 'renderStyle')
+      .mockImplementation(() => {});
+    const listen = vi.spyOn(main, 'addEventListener');
+    Interact.create(config, options);
+    add(header, 'header');
+    return { main, header, listen, render };
+  }
+
+  it.each([
+    [true, 'red'],
+    [false, 'fade'],
+  ] as const)('activates only the winning state (desktop: %s)', async (desktop, winner) => {
+    const { main, header, render } = setup(desktop, '0');
+    expect(render).not.toHaveBeenCalled();
+    expect(header.dataset.interactEffect).toBe(winner);
+    main.scrollTop = 80;
+    main.dispatchEvent(new Event('scroll'));
+    await vi.waitFor(() => expect(header.dataset.interactEffect).toBe(''));
+    main.scrollTop = 81;
+    main.dispatchEvent(new Event('scroll'));
+    await vi.waitFor(() =>
+      expect(Interact.getController('header')?.getActiveEffects()).toEqual([winner]),
+    );
+    remove('header');
+    expect(header.dataset.interactEffect).toBe('');
+  });
+
+  it('does not attach a listener or inject styles when the style query works', () => {
+    const { header, listen, render } = setup(true, '1');
+    expect(header.dataset.interactEffect).toBeUndefined();
+    expect(listen).not.toHaveBeenCalled();
+    expect(render).not.toHaveBeenCalled();
+  });
+
+  it('renders the selected state when there is no generated stylesheet', () => {
+    const { header, render } = setup(false);
+    expect(render).toHaveBeenCalledOnce();
+    expect(header.dataset.interactEffect).toBe('fade');
+  });
+
+  it('retains the gate when a reduced-motion replacement changes the state body', () => {
+    const { header } = setup(false, '0', true);
+    expect(header.dataset.interactEffect).toBe('fade');
+  });
+});

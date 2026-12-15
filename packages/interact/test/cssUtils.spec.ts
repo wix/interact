@@ -15,6 +15,7 @@ import {
 } from '../src/core/cssUtils';
 import type { ListSlots } from '../src/core/cssUtils';
 import type { CSSRuleData } from '../src/types/css';
+import { getContainerQueries } from '../src/utils';
 
 describe('keyframePropertyToCSS', () => {
   it('should convert cssFloat to float', () => {
@@ -646,6 +647,37 @@ describe('buildSequenceListsRule', () => {
   });
 });
 
+describe('getContainerQueries', () => {
+  const conditions = {
+    media: { type: 'media' as const, predicate: '(min-width: 768px)' },
+    bare: { type: 'container' as const, predicate: 'min-width: 350px' },
+    parens: { type: 'container' as const, predicate: '(max-width: 900px)' },
+    style: { type: 'container' as const, predicate: 'style(--x: 1)' },
+    negated: { type: 'container' as const, predicate: 'not (width > 50px)' },
+    named: { type: 'container' as const, predicate: 'sidebar (min-width: 350px)' },
+    namedStyle: { type: 'container' as const, predicate: ' card style(--x: 1)' },
+  };
+
+  it('should return no queries without container conditions', () => {
+    expect(getContainerQueries(undefined, conditions)).toEqual([]);
+    expect(getContainerQueries(['media', 'missing'], conditions)).toEqual([]);
+  });
+
+  it('should query the unnamed predicates together', () => {
+    expect(getContainerQueries(['bare', 'parens', 'style', 'negated'], conditions)).toEqual([
+      '(min-width: 350px) and ((max-width: 900px)) and (style(--x: 1)) and (not (width > 50px))',
+    ]);
+  });
+
+  it('should query each named container separately, after the unnamed ones', () => {
+    expect(getContainerQueries(['named', 'bare', 'namedStyle'], conditions)).toEqual([
+      '(min-width: 350px)',
+      'sidebar (min-width: 350px)',
+      'card style(--x: 1)',
+    ]);
+  });
+});
+
 describe('list properties', () => {
   it('should list each property in its kind', () => {
     expect(listKind('animation-trigger')).toBe('animation');
@@ -680,6 +712,10 @@ describe('getScrollerId', () => {
   it('should be stable and differ between selectors', () => {
     expect(getScrollerId('#main')).toBe(getScrollerId('#main'));
     expect(getScrollerId('#main')).not.toBe(getScrollerId('#side'));
-    expect(getScrollerId('#main')).toMatch(/^s[0-9a-z]+$/);
+    expect(getScrollerId('.a > b_c')).toBe('s_2e_a_20__3e__20_b_5f_c');
+  });
+
+  it('should differ between selectors whose hashes collide', () => {
+    expect(getScrollerId('#Ab')).not.toBe(getScrollerId('#BA'));
   });
 });
