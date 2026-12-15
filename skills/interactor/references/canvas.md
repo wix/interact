@@ -818,9 +818,11 @@ All silent unless noted.
 | Texture refused (console WebGL error)       | Cross-origin media without CORS / `crossorigin="anonymous"`.                                                                                                |
 | Scroll scrub looks broken only in Firefox   | Test page in quirks mode — add `<!doctype html>`.                                                                                                           |
 
-`@wix/interact-validate` checks value stops (non-empty number lists, `x`/`y` groups only) and
-`sceneId` (string). It does **not** check `$canvas`, competing effects, `CustomMouse`, or binding
-names.
+`@wix/interact-validate` checks value stops (non-empty number lists, `x`/`y` groups only),
+`sceneId` (string), and — with `Interact.use('canvas', canvasPlugin)` run before validating —
+each `$canvas` value against `canvasPluginSchema` (required `sceneId`, field types, misspelled
+fields, `prepareMargin` px/% format). It does **not** check that `$canvas.effect` is a registered
+name, competing effects, `CustomMouse`, or binding names.
 
 ---
 

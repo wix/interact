@@ -211,6 +211,11 @@ construct the config statically:
   `references/validate.md` for per-environment run mechanics. Validate (and
   serialize) **before** calling `generate()`/`create()`, never after: both rewrite
   the config in place, leaving it invalid — see `config-schema.md`.
+- **Register first, in the validation script too:** `Interact.registerEffects(…)` for
+  every `namedEffect` type and `Interact.use(…)` for every `$<name>` plugin field the
+  config uses, before validating — `namedEffect` params and `$<name>` values are only
+  checked against registered schemas. A `PLUGIN_NOT_REGISTERED` info means a plugin
+  value went unchecked.
 - **Dynamic config** (built at runtime from data/props/fetch/loops — you cannot
   construct it by reading): temporarily inject `assertValidInteractConfig(config)`
   immediately before `generate()`/`create()`, run so that code path executes, fix
@@ -364,7 +369,8 @@ proxy.
 
 ### Automated config validation
 
-- [ ] `validateInteractConfig(config)` returns `valid: true` (no `severity: 'error'` issues). See `references/validate.md`.
+- [ ] `validateInteractConfig(config)` returns `valid: true` (no `severity: 'error'` issues), run after registering the config's effects and plugins. See `references/validate.md`.
+- [ ] No `PLUGIN_*` issues: every `$<name>` value matches its plugin's schema (`PLUGIN_INVALID_VALUE` — read its `hint`), has no misspelled properties (`PLUGIN_UNKNOWN_PROPERTY`), and its plugin was registered before validating (`PLUGIN_NOT_REGISTERED`).
 - [ ] Shipped files contain **no** `interact-validate`, `validateInteractConfig`, `assertValidInteractConfig`, or `InteractValidationError` references (unless the user explicitly asked for a permanent CI guard).
 
 ### Semantic & integration checklist
