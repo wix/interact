@@ -28,6 +28,13 @@ Interact.use('<plugin-name>', (value, context) => {
 
 - `Interact.getPlugin(name) / Interact.getPluginsNames()` inspect the registry.
 
+### Value schemas (validation)
+
+A plugin may carry a JSON Schema of its `$<name>` value as `plugin.schema` (shipped plugins do: `splitTextPlugin`, `canvasPlugin`), or get one at registration with `Interact.use(name, plugin, { schema })`. Interact never reads it; `@wix/interact-validate` checks `$<name>` values against it (`Interact.getPluginSchema(name)`).
+
+- **MUST** call `Interact.use()` for every plugin the config uses **before** `validateInteractConfig()` — an unregistered plugin's value is not checked (`PLUGIN_NOT_REGISTERED`, info).
+- A hand-rolled plugin **SHOULD** pass a `schema` (plain JSON Schema: `type`, `properties`, `required`, `additionalProperties: false`, `enum`, `anyOf`, `minimum`, `pattern`, `description`…; no `if`/`then`, and no `allOf` around `additionalProperties: false`, where unknown properties go unreported).
+
 ### Deferring (hydration)
 
 When a framework hydrates or owns the DOM (e.g. React), defer DOM-changing plugins until the framework is done, then release:
@@ -62,7 +69,7 @@ Add a `$<plugin-name>` field on an **interaction** or an **effect**:
 ## Rules
 
 - **MUST** register the plugin (`Interact.use`) before `Interact.create()`. A `$<name>` field with no registered plugin is ignored.
-- **MUST** prefix plugin fields with `$` (e.g. `$splitText`). A non-prefixed unknown key on an interaction/effect is rejected by `@wix/interact-validate` (via `catchall` + key check). Only `$`-prefixed fields are treated as opaque, un-inspected plugin config.
+- **MUST** prefix plugin fields with `$` (e.g. `$splitText`). A non-prefixed unknown key on an interaction/effect is rejected by `@wix/interact-validate` (via `catchall` + key check). Only `$`-prefixed fields are treated as plugin config, validated against the registered plugin's schema.
 - Use a bare, unquoted `$<name>` key — no quotes needed since `$` is a valid identifier start (e.g. `$splitText:`, not `'plugin:splitText':`).
 - Plugins run at **connect time, before target resolution** — DOM a plugin creates is visible to the `selector` / `listContainer` queries that follow.
 - A returned cleanup runs on disconnect, on `Interact.destroy()`, and on media-query reconnect. Use it to fully undo the plugin's work.

@@ -44,6 +44,7 @@ class Interact {
   static use(name: string, plugin: InteractPlugin, options?: InteractPluginOptions): void;
   static ready(name: string, key?: string): void;
   static getPlugin(name: string): InteractPlugin | undefined;
+  static getPluginSchema(name: string): InteractPluginSchema | undefined;
   static getPluginNames(): Set<string>;
 
   // Instance methods
@@ -265,6 +266,7 @@ Registers a plugin under a name. When an interaction or effect carries a `$<name
 - `name: string` - The plugin name, matched against `$<name>` config fields
 - `plugin: InteractPlugin` - `(value, context) => void | (() => void)`; the returned cleanup runs on disconnect/teardown. May return a promise (of an optional cleanup) — what carries its field is held back until it settles. See [Async plugins](../guides/plugins.md#async-plugins)
 - `options.defer?: string | string[]` - Name(s) to defer the plugin until. While deferred, neither the plugin nor the interaction, effect, or sequence carrying its `$<name>` field runs; each name is released with [`Interact.ready()`](#interactreadyname-key). See [Deferring plugins](../guides/plugins.md#deferring-plugins)
+- `options.schema?: InteractPluginSchema` - A JSON Schema of the `$<name>` value, used by `@wix/interact-validate` to validate plugin values. Defaults to the plugin's own `schema` property. See [Plugin value schemas](../guides/plugins.md#plugin-value-schemas)
 
 **Example:**
 
@@ -308,6 +310,10 @@ useEffect(() => Interact.ready('hydrated'), []);
 ### `Interact.getPlugin(name)`
 
 Returns the plugin registered under `name`, or `undefined`.
+
+### `Interact.getPluginSchema(name)`
+
+Returns the JSON Schema of the `$<name>` value registered with the plugin (`options.schema`, else the plugin's own `schema`), or `undefined`. Interact never reads it; `@wix/interact-validate` uses it to validate plugin values.
 
 ### `Interact.getPluginsNames()`
 

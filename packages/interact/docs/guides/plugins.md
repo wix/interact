@@ -78,6 +78,27 @@ Until the promise settles, Interact holds back the interaction that carries the 
 - If the element disconnects (or re-connects after a media-query change) while the promise is pending, the resolved cleanup runs right away and nothing is applied for the stale connection.
 - A rejected promise is logged with `console.error`, and the held-back parts are applied without the plugin.
 
+### Plugin value schemas
+
+A plugin can describe the value of its `$<name>` field with a **JSON Schema** (plain data), the way a registered effect describes its `namedEffect` params with `schema`. Attach it to the plugin, or pass it when registering:
+
+```ts
+const myPlugin = Object.assign((value, { root }) => prepare(root, value), {
+  schema: {
+    type: 'object',
+    required: ['container'],
+    additionalProperties: false,
+    properties: { container: { type: 'string', minLength: 1 } },
+  },
+});
+
+Interact.use('myPlugin', myPlugin);
+// or, for a plugin without its own schema:
+Interact.use('myPlugin', prepare, { schema: mySchema });
+```
+
+Interact never reads the schema — it is kept for `@wix/interact-validate` (see [Validation](#validation)) and `Interact.getPluginSchema(name)`. Use the keywords `zod`'s `z.fromJSONSchema` supports: conditional keywords (`if` / `then` / `else`) are not supported, `minItems` / `maxItems` apply only next to `items`, and `required` only to keys listed in `properties`. Prefer one object with `additionalProperties: false` to `allOf`, where unknown properties go unreported. Give fields a `description`: the validator returns it as the `hint` of an invalid value. Shipped plugins carry theirs: `splitTextPlugin.schema` (`@wix/splittext/plugin`) and `canvasPlugin.schema` (`@wix/interact-canvas`).
+
 ### Type-safe config (optional)
 
 Augment `InteractPluginConfigMap` — keyed by the **unprefixed** plugin name — so the `$<name>` field is type-checked:
@@ -283,4 +304,9 @@ On first paint the container is hidden; once the runtime plugin splits it and se
 
 ## Validation
 
-`@wix/interact-validate` accepts any `$`-prefixed field as opaque plugin config (via zod's `catchall`) — it does not inspect plugin-specific shapes (it has no knowledge of any plugin). Non-prefixed unknown keys are still rejected, so a typo like `slector` (or forgetting the `$` on a plugin field) is caught.
+`@wix/interact-validate` accepts any `$`-prefixed field as plugin config. Non-prefixed unknown keys are still rejected, so a typo like `slector` (or forgetting the `$` on a plugin field) is caught.
+
+The validator has no knowledge of any plugin: it validates a `$<name>` value against the [schema](#plugin-value-schemas) of the plugin registered under `<name>`, so **register plugins with `Interact.use()` before validating**:
+
+- A value that does not match the schema is an error (`PLUGIN_INVALID_VALUE`); a property the schema does not declare is a warning (`PLUGIN_UNKNOWN_PROPERTY`).
+- A `$<name>` field with no registered plugin is reported as info (`PLUGIN_NOT_REGISTERED`), and a registered plugin without a schema is not checked.
