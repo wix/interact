@@ -43,7 +43,7 @@ type ValidationError = {
 
 | Environment                                             | Config is…     | How the agent runs validation                                                                                                               |
 | ------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| This monorepo                                           | any            | `@wix/interact-validate` is built + symlinked; run a scratch `node` script that imports it and calls `validateInteractConfig(config)`.      |
+| The wix/interact monorepo itself                        | any            | `@wix/interact-validate` is built + symlinked; run a scratch `node` script that imports it and calls `validateInteractConfig(config)`.      |
 | User project, package already installed                 | any            | Scratch script or dev test importing the installed package.                                                                                 |
 | User project, package NOT installed, **static** config  | static literal | `npm i -D @wix/interact-validate` → validate in scratch script → **`npm uninstall`** it. Nothing touches shipped files.                     |
 | User project, package NOT installed, **dynamic** config | runtime-built  | If builder module is importable in isolation → dev-only validation script (never ships). Else → temporary in-page injection (next section). |
@@ -96,8 +96,8 @@ Only when scaffolding a new project or the user asks for CI — **not** the temp
 ```ts
 import { assertValidInteractConfig } from '@wix/interact-validate';
 
+Interact.registerEffects({ FadeIn }); // first: namedEffect params validate against registered schemas
 assertValidInteractConfig(config); // throws InteractValidationError
-Interact.registerEffects({ FadeIn });
 const css = generate(config, false);
 Interact.create(config);
 ```
