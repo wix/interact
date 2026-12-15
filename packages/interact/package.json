@@ -35,7 +35,6 @@
   "scripts": {
     "dev": "vite dev --open",
     "build": "rimraf dist && vite build && npm run build:types",
-    "prepack": "yarn workspaces foreach -Rt --topological-dev --from @wix/interact run build",
     "build:landing": "../../scripts/build-landing.sh",
     "build:types": "tsc -p tsconfig.build.json",
     "lint": "tsc --noEmit",
