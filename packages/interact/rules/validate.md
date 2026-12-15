@@ -93,8 +93,8 @@ type ValidationError = {
   code: string; // domain code — see catalogue below
   message: string; // human-readable description
   path: (string | number)[]; // path to the offending value, e.g. ['interactions', 0, 'effects', 0]
-  severity: 'error' | 'warning';
-  hint?: string; // optional remediation hint (reserved; not currently populated)
+  severity: 'error' | 'warning' | 'info';
+  hint?: string; // optional remediation hint — for plugin values, the schema's description of the field
 };
 ```
 
@@ -122,7 +122,7 @@ try {
 
 ## Severity, strict, and overrides
 
-Severity is one of `'error' | 'warning'`. There are exactly two levers:
+Severity is one of `'error' | 'warning' | 'info'`. There are exactly two levers:
 
 1. **`strict: true`** — promotes all remaining issues to `'error'`, so any warning fails the config.
 2. **`severityOverrides`** — keyed by **rule category**, not by individual code. Only the following categories are registered and overridable:
@@ -143,6 +143,7 @@ Severity is one of `'error' | 'warning'`. There are exactly two levers:
 | `VIEW_INSET`             | `INVALID_INSET`                                                                                                                                                | warning          |
 | `OFFSET_EASING`          | `FUNCTION_OFFSET_EASING`                                                                                                                                       | warning          |
 | `NAMED_EFFECT_PARAMS`    | `NAMED_EFFECT_INVALID_PARAM` (error), `NAMED_EFFECT_UNKNOWN_PARAM`                                                                                             | warning          |
+| `PLUGIN_VALUES`          | `PLUGIN_INVALID_VALUE` (error), `PLUGIN_UNKNOWN_PROPERTY`, `PLUGIN_SCHEMA_UNSUPPORTED`, `PLUGIN_NOT_REGISTERED` (info)                                         | warning          |
 | `REDUCED_MOTION`         | `REDUCED_MOTION_SELF_REFERENCE`, `REDUCED_MOTION_SHADOWED_EFFECT_ID`, `REDUCED_MOTION_ANIMATION_END_SOURCE_MISMATCH`, `REDUCED_MOTION_COLLAPSE_CANCELS` (info) | warning          |
 
 For each category, set `'off'` to drop those issues entirely, `'warning'` / `'error'` to set their severity:
@@ -242,6 +243,10 @@ Statically-detectable authoring pitfalls lifted from the trigger rule files. Eac
 | `FUNCTION_OFFSET_EASING`                       | A sequence's `offsetEasing` is a function, so `generate()` omits that sequence from the generated CSS.                                                                         | `OFFSET_EASING`          |
 | `NAMED_EFFECT_INVALID_PARAM`                   | A `namedEffect` param does not match its effect's registered `schema` (type, enum values, min/max, length/angle format).                                                       | `NAMED_EFFECT_PARAMS`    |
 | `NAMED_EFFECT_UNKNOWN_PARAM`                   | A `namedEffect` param is not declared in its effect's registered `schema` (e.g. a renamed param).                                                                              | `NAMED_EFFECT_PARAMS`    |
+| `PLUGIN_INVALID_VALUE` (error)                 | A `$<name>` plugin field does not match the JSON Schema of the plugin registered as `<name>` (`Interact.getPluginSchema()`). `hint` carries the field's schema `description`.  | `PLUGIN_VALUES`          |
+| `PLUGIN_UNKNOWN_PROPERTY`                      | A `$<name>` value has a property its plugin's schema does not declare (e.g. a misspelled option).                                                                              | `PLUGIN_VALUES`          |
+| `PLUGIN_SCHEMA_UNSUPPORTED`                    | The plugin's schema uses JSON Schema that `zod`'s `z.fromJSONSchema` cannot convert (e.g. `if`/`then`), so the value is not checked.                                           | `PLUGIN_VALUES`          |
+| `PLUGIN_NOT_REGISTERED` (info)                 | No plugin is registered as `<name>`, so the `$<name>` value is not checked. Register plugins with `Interact.use()` before validating.                                          | `PLUGIN_VALUES`          |
 | `REDUCED_MOTION_SELF_REFERENCE`                | An effect's `reducedMotionPolicy` names the effect itself, which is the same as `'ignore'`.                                                                                    | `REDUCED_MOTION`         |
 | `REDUCED_MOTION_SHADOWED_EFFECT_ID`            | A `config.effects` key is `ignore` / `cancel` / `collapse`, so `reducedMotionPolicy` can't name it.                                                                            | `REDUCED_MOTION`         |
 | `REDUCED_MOTION_ANIMATION_END_SOURCE_MISMATCH` | An `animationEnd` source effect gets a different `reducedMotionPolicy` where it plays than from its registry entry, which is all the `animationEnd` trigger sees.              | `REDUCED_MOTION`         |
@@ -289,13 +294,15 @@ const ExperienceSchema = z.object({
 - `InteractConfigSchema` is `.strict()` — unrecognized top-level keys produce `SCHEMA_UNRECOGNIZED_KEYS`.
 - `InteractConfigSchema` carries a `.transform()`, so a successful `.parse()` returns the config augmented with an internal `warnings` array; `validateInteractConfig` consumes that for you.
 - `customEffect` is either value stops (`{ name: number[] }`, each list non-empty, or `{ x?, y? }` groups of those; shape-checked) or a function. Function `customEffect` and function-valued `offsetEasing` are accepted as opaque functions (`z.custom<Function>`) — they are not deep-validated, so JS-authored configs with function fields validate correctly. A function `offsetEasing` is still structurally valid, but raises the `FUNCTION_OFFSET_EASING` warning because `generate()` cannot compile it to CSS.
-- Interactions and effects accept `$`-prefixed plugin fields (e.g. `$splitText`) — config routed to plugins registered via `Interact.use()`. Interaction/effect schemas use `.catchall(z.unknown())` + a key check instead of `.strict()`: `$`-prefixed fields are accepted with opaque values (validate has no knowledge of any plugin's shape), while any non-prefixed unknown key is still reported as `SCHEMA_UNRECOGNIZED_KEYS` (typo detection preserved). The top-level `InteractConfigSchema` stays `.strict()`.
+- Interactions and effects accept `$`-prefixed plugin fields (e.g. `$splitText`) — config routed to plugins registered via `Interact.use()`. Interaction/effect schemas use `.catchall(z.unknown())` + a key check instead of `.strict()`: any non-prefixed unknown key is still reported as `SCHEMA_UNRECOGNIZED_KEYS` (typo detection preserved). The top-level `InteractConfigSchema` stays `.strict()`.
+- The exported zod schemas accept any `$<name>` value. `validateInteractConfig` then checks each one against the JSON Schema of the plugin registered as `<name>` — `Interact.use(name, plugin, { schema })`, else the plugin's own `schema` — like `namedEffect` params against registered effects. Validate has no knowledge of any plugin's shape: an unregistered plugin's value is reported as `PLUGIN_NOT_REGISTERED` (info), and a plugin without a schema is not checked.
 
 ---
 
 ## Generation guidance for agents
 
 - After generating a config, run `validateInteractConfig(config)` and **fix every `error`** before emitting. Prefer to fix `warning`s too.
+- Register what the config uses **before** validating — `Interact.registerEffects()` for `namedEffect` types and `Interact.use()` for `$<name>` plugin fields — so their params and values are checked against the registered schemas. A `PLUGIN_NOT_REGISTERED` info means a plugin value went unchecked.
 - For a hard gate, use `assertValidInteractConfig(config)` or `validateInteractConfig(config, { strict: true })`.
 - For static/pre-rendered site output, prefer: validate → `registerEffects()` →
   `generate(config, useFirstChild)` at build/generation time → embed CSS in
@@ -313,7 +320,8 @@ const ExperienceSchema = z.object({
 The validator is **static**. It cannot see the DOM, the browser, or the preset registry, so the following are out of scope — keep applying the trigger rule files for these:
 
 - **DOM-dependent issues** — element existence for a `key`/`selector`, `overflow: hidden` ancestors breaking `viewProgress`, `pointer-events: none` on a source, `:first-child` presence.
-- **Preset correctness** — only the config shape is checked, never whether a `namedEffect.type` is a registered preset or whether its options are valid. See [scroll-presets and other preset rules](https://github.com/wix/interact/blob/master/packages/motion-presets/rules/presets/presets-main.md).
+- **Preset correctness** — never whether a `namedEffect.type` is a registered preset. Its options are checked only against the `schema` of an effect registered under that type.
+- **Plugin semantics** — a `$<name>` value is checked only against its registered plugin's schema (shape, types, enums, ranges), never against the DOM (e.g. whether a `container` selector matches) or rules that span fields the schema cannot express. See [scroll-presets and other preset rules](https://github.com/wix/interact/blob/master/packages/motion-presets/rules/presets/presets-main.md).
 - **Documented authoring pitfalls with no static signal**, which the trigger rule files cover instead:
   - `overflow: hidden` ancestors breaking `viewProgress` → [viewprogress.md](https://wix.github.io/interact/rules/viewprogress.md).
   - Whether a `keyframeEffect`/`namedEffect` actually changes size/position when it cannot be introspected (e.g. `namedEffect` options) — only inline `keyframeEffect` transforms are scanned for `HIT_AREA_SHIFT`.

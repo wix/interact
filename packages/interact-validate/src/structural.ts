@@ -73,6 +73,7 @@ export function validateInteractConfig(
       message: w?.message ?? '',
       path: (w?.path ?? []) as Path,
       severity: w?.severity ?? 'warning',
+      ...(w?.hint ? { hint: w.hint } : {}),
     }));
     return finalize([...errors, ...warnings], options);
   }
