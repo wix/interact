@@ -193,7 +193,7 @@ const HeroBlockSchema = z.object({
 });
 ```
 
-`validateInteractConfig` still treats `$splitText` as an opaque plugin field on interactions and effects — import `@wix/interact-validate/splittext` when you need to validate the `$splitText` payload itself.
+`splitTextPlugin` also carries a JSON Schema of the `$splitText` value as `splitTextPlugin.schema` (exported as `splitTextPluginSchema` from `@wix/splittext/plugin`). Once the plugin is registered with `Interact.use('splitText', splitTextPlugin)`, `validateInteractConfig` checks every `$splitText` field against it. Function-valued options (`onSplit`, `segmenter`, `bidiResolver`, a predicate `ignore`) and the multi-type `nested` rule are left to `@wix/interact-validate/splittext` and the runtime.
 
 ## Using with `@wix/interact`
 
