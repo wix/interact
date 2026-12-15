@@ -714,8 +714,10 @@ Plan pages around it:
 Two names written by two interactions into one scene also overwrite each other silently: all of a
 scene's values share one namespace. Name each value after the interaction that owns it.
 
-`@wix/interact-validate` accepts value stops and `sceneId`, and treats `$canvas` as opaque. It
-does not catch competing effects or missing `CustomMouse`.
+`@wix/interact-validate` checks value stops and `sceneId`, and — once `canvasPlugin` is registered
+with `Interact.use('canvas', canvasPlugin)` — each `$canvas` value against `canvasPluginSchema`
+(required `sceneId`, field types, misspelled fields, `prepareMargin` format). It does not catch
+competing effects, an unregistered `effect` name, or missing `CustomMouse`.
 
 ## Testing
 
@@ -739,6 +741,7 @@ does not catch competing effects or missing `CustomMouse`.
 | `canvasPlugin`                   | The plugin, using the default `contextManager`. Register with `Interact.use('canvas', canvasPlugin)`. |
 | `createCanvasPlugin(manager?)`   | A plugin bound to another `ContextManager`.                                                           |
 | `registerCanvasEffects(effects)` | Register canvas effects by name, for `$canvas.effect`. Shared by all plugin instances.                |
+| `canvasPluginSchema`             | JSON Schema of the `$canvas` value, carried by every plugin as `schema` (read by interact-validate).  |
 | `ContextManager`                 | `new ContextManager({ maxContexts = 8, maxFailures = 3 })`.                                           |
 | `contextManager`                 | The default manager.                                                                                  |
 | `SCENE_EVENT`                    | `'interact:scene'`, the event that carries `{ sceneId, values }`.                                     |

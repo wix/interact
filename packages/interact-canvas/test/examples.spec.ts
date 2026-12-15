@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { Interact } from '@wix/interact';
 import { validateInteractConfig } from '@wix/interact-validate';
+import { canvasPlugin } from '../src';
 import {
   clickToPlayConfig,
   galleryConfig,
@@ -10,6 +12,9 @@ import {
 import { showcaseConfig } from '../examples/kampos/configs';
 import { landingConfig } from '../examples/landing/configs';
 import { journeyConfig } from '../examples/journey/configs';
+
+// Registered so each `$canvas` value is validated against the plugin's schema.
+Interact.use('canvas', canvasPlugin);
 
 describe('example configs', () => {
   it.each([
@@ -25,6 +30,7 @@ describe('example configs', () => {
     const result = validateInteractConfig(config);
 
     expect(result.errors.filter(({ severity }) => severity !== 'info')).toEqual([]);
+    expect(result.errors.filter(({ code }) => code.startsWith('PLUGIN_'))).toEqual([]);
     expect(result.valid).toBe(true);
   });
 });

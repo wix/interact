@@ -1,4 +1,5 @@
 import { contextManager, type ContextManager } from './ContextManager';
+import { canvasPluginSchema } from './schema';
 import type {
   CanvasEffect,
   CanvasEffectRenderer,
@@ -133,10 +134,13 @@ export const createCanvasPlugin = (manager: ContextManager = contextManager) => 
     };
   };
 
-  return (value: unknown, { root }: PluginContext): void | (() => void) | Promise<void> => {
+  const plugin = (value: unknown, { root }: PluginContext): void | (() => void) | Promise<void> => {
     const config = value as CanvasSceneConfig;
     return config.effect ? declare(config, root) : readinessOf(config.sceneId).promise;
   };
+
+  // The `$canvas` value schema, read by `@wix/interact-validate` once the plugin is registered.
+  return Object.assign(plugin, { schema: canvasPluginSchema });
 };
 
 export const canvasPlugin = createCanvasPlugin();
