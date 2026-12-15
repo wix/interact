@@ -160,6 +160,40 @@ A `$`-prefixed field can also sit on an individual effect, using that effect's *
 }
 ```
 
+## Example: `@wix/interact-canvas`
+
+`@wix/interact-canvas` uses a `$canvas` field to put canvas and WebGL scenes on the page, and an
+async form of the same field to hold effects until a scene is ready:
+
+```ts
+import { canvasPlugin, registerCanvasEffects } from '@wix/interact-canvas';
+
+registerCanvasEffects({ ripple });
+Interact.use('canvas', canvasPlugin);
+
+Interact.create({
+  interactions: [
+    {
+      key: 'hero',
+      trigger: 'viewEnter',
+      $canvas: { sceneId: 'hero', effect: 'ripple', container: '.media' },
+      effects: [
+        {
+          sceneId: 'hero',
+          duration: 1200,
+          fill: 'both',
+          customEffect: { reveal: [0, 1] },
+          $canvas: { sceneId: 'hero' },
+        },
+      ],
+    },
+  ],
+});
+```
+
+It has no SSR half: canvas scenes are drawn at runtime only. See the
+[package README](../../../interact-canvas/README.md).
+
 ## Deferring plugins
 
 Plugins that change the DOM can conflict with frameworks that own it. React, for example, hydrates server-rendered markup and expects it unchanged. If a plugin like `@wix/splittext` runs first (e.g. from `<interact-element>`'s `connectedCallback`, which fires while the HTML is parsed), hydration can wipe its changes, leaving animations bound to detached elements.

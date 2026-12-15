@@ -142,3 +142,7 @@ declare module '@wix/interact' {
   }
 }
 ```
+
+## Example: `@wix/interact-canvas`
+
+`$canvas` declares a canvas/WebGL scene (`{ sceneId, effect, container?, params? }`) or, with only `{ sceneId }`, holds the effect or interaction carrying it until that scene is ready (an async plugin). Register with `Interact.use('canvas', canvasPlugin)` and `registerCanvasEffects({...})` before `Interact.create()`. It has **no SSR half** — no `generate()` plugin option is needed. Full rules: `packages/interact-canvas/README.md`.
