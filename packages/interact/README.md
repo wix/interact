@@ -16,8 +16,8 @@ Declarative, configuration-driven interaction library — web-native, AI-ready, 
 - **Framework-agnostic** — Web Components and vanilla JS integrations; React integration included
 - **AI-ready** — JSON configs are machine-readable and provide guardrails; LLMs can generate and agents can validate them
 - **CSS generation** — `generate(config)` emits complete CSS for the whole config (`@keyframes`, `view-timeline`, transitions, FOUC rules)
-- **Preset ecosystem** — Plug in [`@wix/motion-presets`](https://github.com/wix/interact/tree/master/packages/motion-presets) for 75+ ready-made effects.
-- **Accessible** — Built-in `activate` (click + keyboard) and `interest` (hover + focus) trigger variants
+- **Preset ecosystem** — Plug in [`@wix/motion-presets`](https://github.com/wix/interact/tree/master/packages/motion-presets) for 75 ready-made effects.
+- **Accessible** — `click` and `hover` respond to keyboard and focus by default, and every effect respects `prefers-reduced-motion` through [`reducedMotionPolicy`](#reduced-motion)
 
 ## Coding-agent skill: Interactor
 
@@ -205,11 +205,15 @@ type InteractConfig = {
   interactions: Interaction[]; // trigger → effect bindings
   effects?: Record<string, Effect>; // reusable effect definitions
   sequences?: Record<string, SequenceConfig>; // staggered multi-effect timelines
-  conditions?: Record<string, Condition>; // media / selector gates
+  conditions?: Record<string, Condition>; // media / container / selector gates
 };
 ```
 
+There is no `reducedMotionPolicy` at the root: set it on interactions, sequences or effects (see [Reduced motion](#reduced-motion)). Interactions and effects, including sequence effects, may also carry `$`-prefixed [plugin](#plugins) fields such as `$splitText`.
+
 ## Triggers
+
+These are the eight triggers you can use today:
 
 | Trigger        | Fires On                                     | Params                                  |
 | -------------- | -------------------------------------------- | --------------------------------------- |
@@ -221,6 +225,10 @@ type InteractConfig = {
 | `interest`     | Hover + focus (a11y variant of `hover`)      | —                                       |
 | `pointerMove`  | While pointer moves over element or viewport | `hitArea?`, `axis?`                     |
 | `animationEnd` | Another specified effect is finished         | `effectId`                              |
+
+`Interact.allowA11yTriggers` defaults to `true`, so `click` already listens for keyboard activation (Enter / Space) like `activate`, and `hover` also responds to focus like `interest`. Call `Interact.setup({ allowA11yTriggers: false })` to make `click` and `hover` pointer-only; `activate` and `interest` keep keyboard and focus support either way.
+
+`pointerMove` tracks the pointer across the viewport by default (`hitArea: 'root'`); set `hitArea: 'self'` to track it over the source element only.
 
 ## Effects
 
@@ -423,14 +431,118 @@ Each example is a complete `InteractConfig` — pass it to `Interact.create(conf
 }
 ```
 
+## Reduced Motion
+
+> **Breaking in 2.8.0:** under `prefers-reduced-motion: reduce`, effects collapse by default instead of playing as authored. `reducedMotion` was removed from `InteractOptions`, and the `context` argument from `Interact.getSequence()` / `Interact.addToSequence()`. To keep the old behavior, call `Interact.setup({ reducedMotionPolicy: 'ignore' })`.
+
+`reducedMotionPolicy` decides what an effect does when the user prefers reduced motion:
+
+| Policy                 | Under reduced motion                                                                                                                                                          |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `'collapse'` (default) | Plays with duration 0, keeping delay and iterations, so it jumps to its end state. Looping, `viewProgress` and `pointerMove` effects are dropped; sequence staggers collapse. |
+| `'ignore'`             | Plays as authored.                                                                                                                                                            |
+| `'cancel'`             | Doesn't play.                                                                                                                                                                 |
+| an effectId            | Replaced by that entry of the config's `effects` map. It must be the same kind of effect (time, scrub or state), otherwise the effect collapses.                              |
+
+Set it on an interaction, a sequence or an effect; the most specific level wins. It is never set at the config root.
+
+```ts
+{
+  interactions: [{
+    key: 'hero',
+    trigger: 'viewEnter',
+    reducedMotionPolicy: 'cancel', // default for this interaction's effects
+    effects: [
+      { effectId: 'spin-in', reducedMotionPolicy: 'fade-in' }, // swap to a calmer effect
+      { effectId: 'underline' }, // inherits 'cancel'
+    ],
+  }],
+  effects: {
+    'spin-in': { duration: 900, namedEffect: { type: 'SpinIn' } },
+    'fade-in': { duration: 400, namedEffect: { type: 'FadeIn' } },
+    'underline': { duration: 600, keyframeEffect: { name: 'underline', keyframes: [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }] } },
+  },
+}
+```
+
+Effects that don't set a policy use the instance's: `Interact.setup({ reducedMotionPolicy })` sets it for every instance, and `Interact.create(config, { reducedMotionPolicy })` for one. `forceReducedMotion` applies the reduced-motion outcome whatever the media query says. `generate()` emits both outcomes under `prefers-reduced-motion` media queries, and needs the same `reducedMotionPolicy` and `forceReducedMotion` as the instance. See [Reduced motion](https://wix.github.io/interact/docs/chapters-v2/understanding-conditions.html#reduced) and the [`ReducedMotionPolicy` type](https://github.com/wix/interact/blob/master/packages/interact/docs/api/types.md).
+
+## API Overview
+
+### `Interact.setup(options)`
+
+Global options, applied to every instance. Call it before `Interact.create()`.
+
+| Option                 | Default      | Effect                                                                                                            |
+| ---------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `reducedMotionPolicy`  | `'collapse'` | Policy for effects that don't set one.                                                                            |
+| `forceReducedMotion`   | `false`      | Apply the reduced-motion outcome regardless of `prefers-reduced-motion`.                                          |
+| `allowA11yTriggers`    | `true`       | `click` also listens for keyboard activation and `hover` for focus.                                               |
+| `viewEnter`            | —            | Defaults for `viewEnter` params (e.g. `threshold`, `inset`).                                                      |
+| `scrollOptionsGetter`  | —            | Returns options for the [`fizban`](https://github.com/wix-incubator/fizban) scroll manager behind `viewProgress`. |
+| `pointerOptionsGetter` | —            | Returns options for the [`kuliso`](https://github.com/wix-incubator/kuliso) pointer tracker behind `pointerMove`. |
+
+### `Interact.create(config, options?)`
+
+Creates an instance and returns it. Options:
+
+| Option                | Effect                                                                                                              |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `configIndex`         | The config's index among several configs on the page, starting at 0. Must match the index passed to `generate()`.   |
+| `reducedMotionPolicy` | Overrides `Interact.setup()`'s for this instance.                                                                   |
+| `forceReducedMotion`  | Overrides `Interact.setup()`'s for this instance.                                                                   |
+| `useCustomElement`    | Whether elements are bound through `<interact-element>`. Defaults to `true` when imported from `@wix/interact/web`. |
+
+### `generate()` options
+
+`generate(config, options?)` accepts an options object, or a bare boolean used as `useFirstChild`:
+
+| Option                | Default                        | Effect                                                                                                            |
+| --------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `useFirstChild`       | `true`                         | Target the first child of the keyed element (`<interact-element>`). Pass `false` for vanilla JS and React.        |
+| `plugins`             | —                              | Map of plugin name to SSR style generator, e.g. `{ splitText: splitTextStyle }`.                                  |
+| `configIndex`         | —                              | Suffixes generated custom properties and timeline names when several configs share a page. Must match `create()`. |
+| `reducedMotionPolicy` | `Interact.reducedMotionPolicy` | Must match the instance's.                                                                                        |
+| `forceReducedMotion`  | `Interact.forceReducedMotion`  | Must match the instance's.                                                                                        |
+
+An interaction's `media` and `container` conditions also apply to its effects' and sequences' generated CSS; `selector` conditions do not. When several configs share a page, insert their stylesheets in `configIndex` order. See [Several configs on one page](https://wix.github.io/interact/docs/chapters-v2/html-integration.html#config-index).
+
+### Plugins
+
+```ts
+import { splitTextPlugin } from '@wix/splittext/plugin';
+
+Interact.use('splitText', splitTextPlugin, { defer: 'hydrated' });
+Interact.create(config);
+
+// later, e.g. in a React client root effect:
+Interact.ready('hydrated');
+```
+
+- `Interact.use(name, plugin, { defer? })` registers a plugin for `$<name>` fields on interactions and effects. A plugin may return a cleanup, or a promise of one; the interaction carrying its field waits until it settles.
+- `defer` takes one name or several. The plugin, and every interaction that uses it, waits until each name is released with `Interact.ready(name, key?)`: without `key` for every element, with `key` for one element.
+- [`@wix/splittext/plugin`](https://github.com/wix/interact/blob/master/packages/splittext/README.md#using-with-wixinteract) ships a ready-made `splitTextPlugin` and its `splitTextStyle` generator for `generate()`.
+
+See [Plugins](https://wix.github.io/interact/docs/chapters-v2/plugins.html) and [Deferring plugins](https://wix.github.io/interact/docs/chapters-v2/plugins.html#defer).
+
+### Effects registry
+
+- `Interact.registerEffects(presets)` registers `namedEffect` modules, e.g. `@wix/motion-presets`.
+- `Interact.getRegisteredEffect(name, warn?)` returns a registered module, or `null`. It logs a warning when the name is missing unless `warn` is `false`.
+
+### Teardown
+
+- `instance.destroy({ clearCache? })` disconnects one instance's elements and removes it from `Interact.instances`. Pass `clearCache: true` to also drop its element controllers from the shared cache.
+- `Interact.destroy()` tears down everything: every controller, instance and cached sequence, and resets names released by `Interact.ready()`.
+
 ## Common Pitfalls
 
 - **`overflow: hidden` breaks `viewProgress`** — Use `overflow: clip` on all ancestors between the source and the scroll container.
 - **Same element as source and target with `viewEnter`** — Must use `triggerType: 'once'`. Other types cause re-entry loops.
-- **Hit-area shift on `hover` / `pointerMove`** — Animating size/position of the hovered element shifts the hit area and causes jitter. Instead, animate a child via `selector` or a different `key`.
+- **Hit-area shift on `hover` / `click` / `pointerMove` with `hitArea: 'self'`** — Animating size/position of the source element shifts the hit area and causes jitter. Instead, animate a child via `selector` or a different `key`.
 - **`registerEffects()` must run before `Interact.create()`/`generate()`** when using `namedEffect`.
 - **FOUC prevention** — requires injecting the output of `generate(config)` into `<head>`.
-- **`generate(config, options?)`** — `options` is `{ useFirstChild?, plugins? }`, or a bare boolean used as `useFirstChild`. Pass `true` for `<interact-element>` (web), `false` for vanilla and React `<Interaction>`.
+- **`generate(config, options?)`** — see [`generate()` options](#generate-options). Pass `useFirstChild: true` (or the legacy bare `true`) for `<interact-element>` (web), `false` for vanilla and React `<Interaction>`, and the same `configIndex`, `reducedMotionPolicy` and `forceReducedMotion` as the instance.
 - **`<interact-element>` must wrap exactly one child** — the library targets `:first-child` by default.
 
 ## AI & Agent Support
@@ -480,8 +592,10 @@ AI agents can discover @wix/interact documentation through:
 
 - [**Getting Started**](https://wix.github.io/interact/docs/chapters-v2/installation.html) — installation, entry points, a first interaction
 - [**The config object**](https://wix.github.io/interact/docs/chapters-v2/config-object.html)
-- [**Triggers**](https://wix.github.io/interact/docs/chapters-v2/what-is-a-trigger.html) — `viewEnter`, `click`, `hover`, `viewProgress`, `pointerMove`, `animationEnd`
-- [**Effects**](https://wix.github.io/interact/docs/chapters-v2/what-are-effects.html) — named, keyframe, transition and custom effects, plugins
+- [**Triggers**](https://wix.github.io/interact/docs/chapters-v2/what-is-a-trigger.html) — `viewEnter`, `click`, `hover`, `viewProgress`, `pointerMove`, `animationEnd`, and the `activate` / `interest` variants
+- [**Effects**](https://wix.github.io/interact/docs/chapters-v2/what-are-effects.html) — named, keyframe, transition and custom effects
+- [**Plugins**](https://wix.github.io/interact/docs/chapters-v2/plugins.html) — `Interact.use()`, async plugins, [deferring](https://wix.github.io/interact/docs/chapters-v2/plugins.html#defer) and SSR styles
+- [**Reduced motion**](https://wix.github.io/interact/docs/chapters-v2/understanding-conditions.html#reduced) — `reducedMotionPolicy` and its levels
 - [**Conditions**](https://wix.github.io/interact/docs/chapters-v2/understanding-conditions.html), [**lists**](https://wix.github.io/interact/docs/chapters-v2/what-is-a-list.html) and [**sequences**](https://wix.github.io/interact/docs/chapters-v2/what-is-a-sequence.html)
 - [**HTML integration**](https://wix.github.io/interact/docs/chapters-v2/html-integration.html) — web components, React, `generate()` and FOUC prevention
 - [**API reference (markdown)**](https://github.com/wix/interact/blob/master/packages/interact/docs/api/README.md) — `Interact` class, `InteractionController`, standalone functions, types

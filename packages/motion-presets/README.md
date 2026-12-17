@@ -10,14 +10,15 @@ Ready-made animation presets for @wix/motion — entrance, scroll, pointer, loop
 
 ## What's Included
 
-62 ready-made animation presets across 4 categories:
+75 exported animation presets across 5 categories:
 
-| Category              | Count | Description                                    |
-| --------------------- | ----- | ---------------------------------------------- |
-| [Entrance](#entrance) | 19    | Play once when an element enters the viewport  |
-| [Scroll](#scroll)     | 19    | Progress tied to the element's scroll position |
-| [Ongoing](#ongoing)   | 13    | Continuous looping animations                  |
-| [Mouse](#mouse)       | 11    | Real-time response to cursor position          |
+| Category                                             | Count | Description                                      |
+| ---------------------------------------------------- | ----- | ------------------------------------------------ |
+| [Entrance](#entrance)                                | 19    | Play once when an element enters the viewport    |
+| [Scroll](#scroll)                                    | 19    | Progress tied to the element's scroll position   |
+| [Ongoing](#ongoing)                                  | 13    | Continuous looping animations                    |
+| [Mouse](#mouse)                                      | 12    | Real-time response to cursor position            |
+| [Background scroll](#background-scroll-experimental) | 12    | Experimental scroll effects for background media |
 
 ## Install
 
@@ -26,6 +27,17 @@ npm install @wix/motion-presets
 ```
 
 `@wix/motion` is included as a dependency — no separate install needed.
+
+### Browser bundle
+
+`@wix/motion-presets/browser` is a self-contained ES module with `@wix/motion` inlined, for loading the presets straight from a CDN without a bundler or an import map:
+
+```js
+const presets =
+  await import('https://cdn.jsdelivr.net/npm/@wix/motion-presets@1/dist/browser/motion-presets.js');
+```
+
+With a bundler, keep importing from `@wix/motion-presets`.
 
 ## Quick Start — Registration
 
@@ -133,6 +145,8 @@ Animations optimized for when an element enters the viewport. Used with the `vie
 
 **Presets (19):** ArcIn, BlurIn, BounceIn, CurveIn, DropIn, ExpandIn, FadeIn, FlipIn, FloatIn, FoldIn, GlideIn, RevealIn, ShapeIn, ShuttersIn, SlideIn, SpinIn, TiltIn, TurnIn, WinkIn
 
+Entrance presets default to `fill: 'backwards'`, so the first keyframe applies during the delay. Set `fill` on the effect to override it.
+
 → [Entrance Preset Reference](https://github.com/wix/interact/blob/master/packages/motion-presets/rules/presets/entrance-presets.md)
 
 ### Scroll
@@ -157,9 +171,19 @@ Animations driven by pointer position in real time. Transform values respond to 
 
 > Mouse presets may behave differently on touch devices.
 
-**Presets (11):** AiryMouse, BlobMouse, BlurMouse, BounceMouse, ScaleMouse, SkewMouse, SpinMouse, SwivelMouse, Tilt3DMouse, Track3DMouse, TrackMouse
+**Presets (12):** AiryMouse, BlobMouse, BlurMouse, BounceMouse, CustomMouse, ScaleMouse, SkewMouse, SpinMouse, SwivelMouse, Tilt3DMouse, Track3DMouse, TrackMouse
+
+`CustomMouse` has no visual of its own: it runs a pointer-driven `customEffect` callback. Keep it registered when you use `customEffect` with the `pointerMove` trigger.
 
 → [Mouse Preset Reference](https://github.com/wix/interact/blob/master/packages/motion-presets/rules/presets/mouse-presets.md)
+
+### Background scroll (experimental)
+
+> Not production-ready. These presets are exported but not covered by the preset rules files, and the agent guidance below does not apply to them.
+
+Scroll-driven effects for background media: BgCloseUp, BgFade, BgFadeBack, BgFake3D, BgPan, BgParallax, BgPullBack, BgReveal, BgRotate, BgSkew, BgZoom, ImageParallax.
+
+They animate inner elements marked with `data-motion-part`: `MEDIA_CLIP`, `MEDIA_WRAPPER` and `MEDIA`. Each preset lists the parts it uses in its `parts` export. Before 1.0.9 these were named `BG_LAYER`, `BG_MEDIA` and `BG_IMG`.
 
 ## Choosing a Preset
 
@@ -183,7 +207,7 @@ Entrance presets use `from` — the side the element comes from. `pivot` names t
 | `'top' \| 'right' \| 'bottom' \| 'left'` | `from`: SlideIn, FloatIn, RevealIn; `direction`: SlideScroll; `pivot`: FoldIn    |
 | `'horizontal' \| 'vertical'`             | `direction`: FlipIn, WinkIn, ArcScroll, FlipScroll, Flip                         |
 | `'clockwise' \| 'counter-clockwise'`     | `direction`: SpinIn, SpinScroll, Spin                                            |
-| `0–360` (degrees, number)                | `from`: GlideIn, ExpandIn; MoveScroll                                            |
+| `0–360` (degrees, number)                | `from`: GlideIn, ExpandIn; `direction`: MoveScroll                               |
 | Corner values                            | `pivot`: TurnIn (`'top-left'`, `'top-right'`, `'bottom-left'`, `'bottom-right'`) |
 
 **Angle convention:** entrance presets follow the CSS convention — `0° = right`, `90° = bottom`, `180° = left`, `270° = top`. Other presets use `0° = right (east)`, with angles increasing counter-clockwise.
@@ -211,11 +235,21 @@ namedEffect: { type: 'Bounce', iterationDelay: 1000 } // 1 s pause after each cy
 
 Available on all ongoing presets.
 
+### `suffix`
+
+Every preset honors the `suffix` animation option from `@wix/motion`: it is appended to the preset's `@keyframes` and custom property names, so the same preset can appear several times in one stylesheet with different parameters. Set it on the `@wix/motion` animation options, not on `namedEffect`. `@wix/interact` sets it for you.
+
 For full parameter standards and the coordinate system reference, see [Parameter Standards](https://github.com/wix/interact/blob/master/packages/motion-presets/rules/presets/presets-main.md#parameter-standards) in `presets-main.md`.
 
 ## Accessibility
 
-Interact's `conditions` system lets you define media-query gates. Define a condition for `(prefers-reduced-motion: reduce)` and attach it to interactions or effects that use high-risk presets — when the query matches, those effects are skipped or replaced with safer alternatives.
+With `@wix/interact`, every effect follows a [`reducedMotionPolicy`](https://github.com/wix/interact/blob/master/packages/interact/README.md#reduced-motion) under `prefers-reduced-motion: reduce`. The default, `'collapse'`, jumps finite effects to their end state and drops looping (ongoing), scroll and mouse effects, so most presets need no extra work. For a high-risk entrance preset, name a calmer effect from the config's `effects` map as the policy:
+
+```typescript
+effects: [{ effectId: 'spin-in', reducedMotionPolicy: 'fade-in' }],
+```
+
+Use `'cancel'` to skip an effect entirely, or `'ignore'` for motion that is essential. With `@wix/motion` alone there is no policy: check `prefers-reduced-motion` yourself and pass `{ reducedMotion: true }` as the options of `getWebAnimation()` (or `true` as the last argument of `getAnimation()`), which plays single-iteration time presets in 1 ms and skips repeating ones.
 
 See [Accessibility](https://github.com/wix/interact/blob/master/packages/motion-presets/rules/presets/presets-main.md#accessibility) in `presets-main.md` for full guidance and LLM principles.
 
@@ -229,14 +263,16 @@ See [Accessibility](https://github.com/wix/interact/blob/master/packages/motion-
 
 ### Reduced-motion fallbacks (subset)
 
-| Original              | Fallback                  |
-| --------------------- | ------------------------- |
-| BounceIn, SpinIn      | FadeIn                    |
-| ArcIn, FlipIn, TurnIn | FadeIn                    |
-| Spin, Bounce, Wiggle  | Stop or subtle Pulse      |
-| Flash                 | Reduce frequency (<3/sec) |
-| ParallaxScroll        | Static position           |
-| All mouse presets     | Static state              |
+| Original                     | Suggested `reducedMotionPolicy`                                                |
+| ---------------------------- | ------------------------------------------------------------------------------ |
+| BounceIn, SpinIn             | The effectId of a `FadeIn` effect                                              |
+| ArcIn, FlipIn, TurnIn        | The effectId of a `FadeIn` effect                                              |
+| Spin, Bounce, Wiggle         | Default `'collapse'` (looping effects are dropped)                             |
+| Flash                        | Default `'collapse'`; if kept with `'ignore'`, stay under 3 flashes per second |
+| ParallaxScroll, other scroll | Default `'collapse'` (scroll effects are dropped)                              |
+| All mouse presets            | Default `'collapse'` (pointer effects are dropped)                             |
+
+A replacement must be the same kind of effect: replace an entrance (time) effect with another time effect, not with a scroll or mouse one.
 
 ## AI & Agent Support
 
@@ -252,7 +288,7 @@ See [Accessibility](https://github.com/wix/interact/blob/master/packages/motion-
 
 **Generation constraints** for agents:
 
-- Use only the preset names listed in this README as `namedEffect.type` values — do not invent types.
+- Use only the entrance, scroll, ongoing and mouse preset names listed in this README as `namedEffect.type` values — do not invent types, and don't use the experimental background-scroll presets.
 - When uncertain about a preset's parameters, omit them — the defaults will apply.
 - Always call `registerEffects()` before `generate()` and `Interact.create()` (or before `getWebAnimation()`/`getScrubScene()`) when using `namedEffect`.
 - Presets are JSON-serializable config objects.
