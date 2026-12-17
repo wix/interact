@@ -354,6 +354,9 @@ function App() {
     };
   }, []);
 
+  // If you also inject generate() CSS for both configs, give each a configIndex:
+  // Interact.create(heroConfig, { configIndex: 0 }) with generate(heroConfig, { configIndex: 0, ... })
+
   return (
     <>
       <Interaction tagName="section" interactKey="hero">
@@ -578,11 +581,79 @@ export default function Home() {
 }
 ```
 
+### Generating CSS on the Server
+
+`Interact.create()` only runs on the client, so entrance animations would flash before it does. Call [`generate()`](../api/functions.md#generateconfig-options) on the server and embed the CSS in the page head. `<Interaction>` puts `data-interact-key` on the element itself, so pass `useFirstChild: false`:
+
+```tsx
+// app/layout.tsx (server component)
+import { generate } from '@wix/interact/react';
+import { config } from './interactions';
+
+const css = generate(config, { useFirstChild: false });
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html>
+      <head>
+        <style dangerouslySetInnerHTML={{ __html: css }} />
+      </head>
+      <body>{children}</body>
+    </html>
+  );
+}
+```
+
+Pass `generate()` the same options that affect the runtime:
+
+- **`configIndex`** - When the page has several configs, give each its own index in both `generate()` and `Interact.create()`, and insert their CSS in index order.
+- **`reducedMotionPolicy` / `forceReducedMotion`** - If you set these in `Interact.setup()` or `Interact.create()`, pass the same values to `generate()`. Otherwise the CSS and the runtime disagree on what reduced motion does.
+
+```tsx
+const options = { configIndex: 1, reducedMotionPolicy: 'cancel' } as const;
+
+// server
+const css = generate(pageConfig, { useFirstChild: false, ...options });
+
+// client
+useEffect(() => {
+  const instance = Interact.create(pageConfig, options);
+  return () => instance.destroy();
+}, []);
+```
+
+### Deferring DOM-Changing Plugins Until Hydration
+
+Plugins such as `@wix/splittext` rewrite the DOM. If one runs before React hydrates the server-rendered markup, hydration can discard its changes. Register the plugin with a `defer` name and release it once hydration has committed:
+
+```tsx
+'use client';
+
+import { useEffect } from 'react';
+import { Interact } from '@wix/interact/react';
+import { splitTextPlugin } from '@wix/splittext/plugin';
+
+Interact.use('splitText', splitTextPlugin, { defer: 'hydrated' });
+
+export function InteractRoot({ children }: { children: React.ReactNode }) {
+  useEffect(() => {
+    const instance = Interact.create(config);
+    // effects run after the hydration commit
+    Interact.ready('hydrated');
+    return () => instance.destroy();
+  }, []);
+
+  return <>{children}</>;
+}
+```
+
+Until `Interact.ready('hydrated')`, every interaction carrying a `$splitText` field is held back, and a `viewEnter` entrance that happened meanwhile still plays once it attaches. For Suspense boundaries that hydrate separately, release per element with `Interact.ready('hydrated', key)`. See [Deferring plugins](../guides/plugins.md#deferring-plugins).
+
 ## Troubleshooting
 
 ### React StrictMode
 
-React's StrictMode double-invokes effects in development. The library handles this gracefully:
+React's StrictMode double-invokes effects in development. The library handles this gracefully: `instance.destroy()` keeps the elements' controllers cached by default, so the remounted instance reconnects them. Pass `destroy({ clearCache: true })` only when the elements won't come back:
 
 ```tsx
 // This works correctly even in StrictMode

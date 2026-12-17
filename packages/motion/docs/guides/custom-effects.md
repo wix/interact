@@ -298,17 +298,21 @@ itself, via the `part` field:
 
 ```typescript
 web(options): AnimationData[] {
-  return [{ ...options, part: 'BG_LAYER', name: 'bg-zoom', keyframes: [/* ... */] }];
+  return [{ ...options, part: 'MEDIA_WRAPPER', name: 'bg-zoom', keyframes: [/* ... */] }];
 }
 ```
 
+Part names are free-form strings. `@wix/motion-presets` uses `MEDIA_WRAPPER`, `MEDIA` and `MEDIA_CLIP` for
+its background-scroll presets, so reusing those names lets your effect run on the same markup.
+
 At runtime this resolves against `[data-motion-part~="<part>"]` (matching the target element itself or a
-descendant). On the CSS path (`getCSSAnimation`), the generated selector becomes
-`#<id>[data-motion-part~="<part>"]`. Mark the intended sub-element in your markup:
+descendant). On the CSS path, `getCSSAnimation()` returns the part name in each descriptor's `part` field
+and leaves the selector to you, e.g. `#hero [data-motion-part~="MEDIA_WRAPPER"]`. Mark the intended
+sub-element in your markup:
 
 ```html
 <div id="hero">
-  <div data-motion-part="BG_LAYER">...</div>
+  <div data-motion-part="MEDIA_WRAPPER">...</div>
 </div>
 ```
 
