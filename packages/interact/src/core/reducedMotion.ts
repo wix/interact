@@ -92,9 +92,12 @@ function collapse<T extends object>(effect: T): T | null {
 function replace<T extends object>(effect: T, replacementId: string, replacement: Effect): T {
   const isBody = ([field]: [string, unknown]) => BODY_FIELDS.has(field);
   const { keyframeEffect } = replacement as { keyframeEffect?: { name?: string } };
+  // Preserve the original's symbol-keyed slot metadata as well as its targeting fields.
+  const identity = { ...effect };
+  for (const field of BODY_FIELDS) delete identity[field as keyof T];
 
   return {
-    ...Object.fromEntries(Object.entries(effect).filter((entry) => !isBody(entry))),
+    ...identity,
     ...Object.fromEntries(Object.entries(replacement).filter(isBody)),
     // named after the replacement, or its keyframes would take the original's name
     ...(keyframeEffect && {

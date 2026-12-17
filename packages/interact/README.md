@@ -449,6 +449,7 @@ AI agents can discover @wix/interact documentation through:
 - [`rules/validate.md`](https://wix.github.io/interact/rules/validate.md) — validating a config with [`@wix/interact-validate`](https://github.com/wix/interact/blob/master/packages/interact-validate/README.md)
 - [`rules/viewenter.md`](https://wix.github.io/interact/rules/viewenter.md) — viewport entrance triggers (scroll-triggered animations)
 - [`rules/viewprogress.md`](https://wix.github.io/interact/rules/viewprogress.md) — scroll-driven animations
+- [`rules/scrollstate.md`](https://wix.github.io/interact/rules/scrollstate.md) — enter/leave at a scroll position (scroll-state triggers)
 - [`rules/click.md`](https://wix.github.io/interact/rules/click.md) — click and activate triggers
 - [`rules/hover.md`](https://wix.github.io/interact/rules/hover.md) — hover and interest triggers
 - [`rules/pointermove.md`](https://wix.github.io/interact/rules/pointermove.md) — pointer-driven animations

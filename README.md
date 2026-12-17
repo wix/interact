@@ -389,6 +389,7 @@ AI agents can discover @wix/interact documentation through:
 - [`hover.md`](https://wix.github.io/interact/rules/hover.md)
 - [`click.md`](https://wix.github.io/interact/rules/click.md)
 - [`viewprogress.md`](https://wix.github.io/interact/rules/viewprogress.md)
+- [`scrollstate.md`](https://wix.github.io/interact/rules/scrollstate.md)
 - [`pointermove.md`](https://wix.github.io/interact/rules/pointermove.md)
 
 **@wix/motion-presets**:

@@ -169,21 +169,35 @@ export function getFullPredicateByType(
   return conditionContent && `(${conditionContent})`;
 }
 
-export function getContainerPredicates(
+// a query of a named container, e.g. `sidebar (min-width: 300px)`
+const NAMED_CONTAINER_QUERY =
+  /^\s*(?!(?:none|and|not|or)\s)-?[_a-zA-Z][\w-]*\s+(?:\(|not\s|[\w-]+\()/;
+
+/**
+ * The container queries of the conditions, each for its own nested `@container` rule: the unnamed ones query the
+ * nearest container together, and each named one queries its container, since a rule's prelude has a single name.
+ */
+export function getContainerQueries(
   conditionNames: string[] | undefined,
   conditions: Record<string, Condition>,
 ): string[] {
-  return (conditionNames || [])
-    .filter((conditionName) => {
-      return (
-        conditions[conditionName]?.type === 'container' &&
-        conditions[conditionName].predicate?.trim()
-      );
-    })
-    .map((conditionName) => {
-      const predicate = conditions[conditionName].predicate.trim();
-      return predicate.includes('(') ? predicate : `(${predicate})`;
-    });
+  const containerConditions = (conditionNames || []).filter(
+    (conditionName) =>
+      conditions[conditionName]?.type === 'container' && conditions[conditionName].predicate,
+  );
+  const named = containerConditions.filter((conditionName) =>
+    NAMED_CONTAINER_QUERY.test(conditions[conditionName].predicate),
+  );
+  const unnamed = getFullPredicateByType(
+    containerConditions.filter((conditionName) => !named.includes(conditionName)),
+    conditions,
+    'container',
+  );
+
+  return [
+    ...(unnamed ? [unnamed] : []),
+    ...named.map((conditionName) => conditions[conditionName].predicate.trim()),
+  ];
 }
 
 export function getMediaQuery(
