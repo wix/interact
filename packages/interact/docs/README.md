@@ -2,6 +2,8 @@
 
 Welcome to the complete documentation for the `@wix/interact` package - a powerful, declarative interaction library for creating engaging web animations and effects.
 
+These Markdown pages are the reference documentation. For live, editable demos of each concept, see the [interactive docs site](https://wix.github.io/interact/docs/).
+
 ## Package Entry Points
 
 | Entry Point           | Use Case           | Key Exports                                                                 |
@@ -33,7 +35,9 @@ Welcome to the complete documentation for the `@wix/interact` package - a powerf
   - [Custom Elements](guides/custom-elements.md)
   - [Lists and Dynamic Content](guides/lists-and-dynamic-content.md)
   - [State Management](guides/state-management.md)
-  - [Conditions & Media Queries](guides/conditions-and-media-queries.md)
+  - [Conditions & Media Queries](guides/conditions-and-media-queries.md) - including the [Reduced Motion Policy](guides/conditions-and-media-queries.md#reduced-motion-policy)
+  - [Sequences & Staggering](guides/sequences.md)
+  - [Plugins](guides/plugins.md) - `Interact.use()`, async and deferred plugins, `@wix/splittext`
 
 ### **Examples**
 
@@ -50,7 +54,7 @@ Welcome to the complete documentation for the `@wix/interact` package - a powerf
 
 ### **Advanced**
 
-- [**Advanced Topics**](advanced/README.md)
+- [**Advanced Topics**](advanced/README.md) - Extending Interact, CSS generation, accessibility, and validation
 
 ## Quick Navigation
 
@@ -186,7 +190,7 @@ Interact.create({
 
 ## Version Information
 
-This documentation is for `@wix/interact` v2.0.0.
+This documentation is for `@wix/interact` v2.8.x. Version 2.8.0 made reduced motion collapse effects by default; see the [Reduced Motion Policy](guides/conditions-and-media-queries.md#reduced-motion-policy) and the [changelog](https://github.com/wix/interact/blob/master/CHANGELOG.md).
 
 ## Feedback
 

@@ -1,6 +1,6 @@
 # Examples & Patterns
 
-Practical examples and common interaction patterns for `@wix/interact`. All examples are ready to copy and use in your projects.
+Practical examples and common interaction patterns for `@wix/interact`. All examples are ready to copy and use in your projects. For live, editable demos, see the [interactive docs](https://wix.github.io/interact/docs/).
 
 ## Quick Start Examples
 
@@ -20,6 +20,7 @@ const config = {
   effects: {
     'fade-in': {
       duration: 1000,
+      fill: 'backwards',
       keyframeEffect: {
         name: 'fade-in',
         keyframes: [
@@ -40,55 +41,41 @@ Interact.create(config);
 </interact-element>
 ```
 
-## Example Categories
+## Example Pages
 
-### 🎬 **Entrance Animations**
+### 🎬 [Entrance Animations](entrance-animations.md)
 
 Perfect for landing pages and content reveals.
 
-- [**Fade Animations**](entrance-animations.md#fade) - Opacity transitions
-- [**Slide Animations**](entrance-animations.md#slide) - Directional movement
-- [**Scale Animations**](entrance-animations.md#scale) - Size transitions
-- [**Rotate Animations**](entrance-animations.md#rotate) - Rotation effects
-- [**Complex Sequences**](entrance-animations.md#sequences) - Multi-step animations
+- [**Fade Animations**](entrance-animations.md#basic-fade-animations) - Opacity transitions
+- [**Slide Animations**](entrance-animations.md#slide-animations) - Directional movement
+- [**Scale Animations**](entrance-animations.md#scale-animations) - Size transitions
+- [**Rotate Animations**](entrance-animations.md#rotate-animations) - Rotation effects
+- [**Sequential Animations**](entrance-animations.md#sequential-animations) - Multi-step animations
+- [**Preventing FOUC**](entrance-animations.md#preventing-flash-of-unstyled-content-fouc) - Hide entrance targets until they animate
 
-### 🖱️ **Click Interactions**
+### 🖱️ [Click Interactions](click-interactions.md)
 
-Interactive elements that respond to user clicks.
+Interactive elements that respond to clicks (and, by default, keyboard activation).
 
-- [**Button Feedback**](click-interactions.md#buttons) - Visual feedback on press
-- [**Toggle States**](click-interactions.md#toggles) - On/off interactions
-- [**Progressive Disclosure**](click-interactions.md#disclosure) - Reveal content
-- [**Action Confirmations**](click-interactions.md#confirmations) - Success states
+- [**Button Feedback**](click-interactions.md#button-feedback) - Visual feedback on press
+- [**Toggle States**](click-interactions.md#toggle-states) - On/off interactions
+- [**Progressive Disclosure**](click-interactions.md#progressive-disclosure) - Reveal content
+- [**Action Confirmations**](click-interactions.md#action-confirmations) - Success states
+- [**Modal & Dialog Triggers**](click-interactions.md#modal--dialog-triggers) - Open and close overlays
+- [**Menu Interactions**](click-interactions.md#menu-interactions) - Mobile menus and dropdowns
 
-### 🎯 **Hover Effects**
+### 🎯 [Hover Effects](hover-effects.md)
 
 Subtle feedback for interactive elements.
 
-- [**Card Hover Effects**](hover-effects.md#cards) - Elevation and highlighting
-- [**Button Hover States**](hover-effects.md#buttons) - Interactive feedback
-- [**Image Overlays**](hover-effects.md#images) - Content reveals
-- [**Navigation Hovers**](hover-effects.md#navigation) - Menu interactions
+- [**Card Hover Effects**](hover-effects.md#card-hover-effects) - Elevation and highlighting
+- [**Button Hover States**](hover-effects.md#button-hover-states) - Interactive feedback
+- [**Image Overlays**](hover-effects.md#image-overlays) - Content reveals
+- [**Navigation Hovers**](hover-effects.md#navigation-hovers) - Menu interactions
+- [**Accessibility**](hover-effects.md#accessibility) - Focus behavior and reduced motion
 
-### 📜 **Scroll Animations**
-
-Effects triggered by scroll position and progress.
-
-- [**Parallax Effects**](scroll-animations.md#parallax) - Background movement
-- [**Progress Indicators**](scroll-animations.md#progress) - Scroll-based bars
-- [**Staggered Reveals**](scroll-animations.md#staggered) - Sequential animations
-- [**Scroll-driven Timelines**](scroll-animations.md#timelines) - Complex sequences
-
-### 📱 **Responsive Interactions**
-
-Adaptive animations for different screen sizes.
-
-- [**Mobile-first Animations**](responsive-interactions.md#mobile) - Touch-friendly effects
-- [**Desktop Enhancements**](responsive-interactions.md#desktop) - Mouse-specific interactions
-- [**Conditional Effects**](responsive-interactions.md#conditional) - Media query based
-- [**Container Queries**](responsive-interactions.md#container) - Element-based conditions
-
-### 📋 **List Patterns**
+### 📋 [List Patterns](list-patterns.md)
 
 Comprehensive patterns for lists and dynamic content.
 
@@ -97,11 +84,10 @@ Comprehensive patterns for lists and dynamic content.
 - [**Hover Interactions**](list-patterns.md#hover-interactions) - Card lifts, zooms, overlays
 - [**Dynamic Management**](list-patterns.md#dynamic-list-management) - Add/remove animations
 - [**Infinite Scroll**](list-patterns.md#infinite-scroll) - Load more patterns
-- [**Filtering & Sorting**](list-patterns.md#filtering--sorting) - Animated transitions
-- [**Grid Layouts**](list-patterns.md#grid-layouts) - Masonry and responsive grids
+- [**Grid Layouts**](list-patterns.md#grid-layouts) - Responsive grids
 - [**Real-World Examples**](list-patterns.md#real-world-examples) - E-commerce and more
 
-### 🎼 **Sequence Animations**
+### 🎼 Sequence Animations
 
 Coordinated multi-element animations with staggered timing via `Interaction.sequences`.
 
@@ -110,63 +96,16 @@ Coordinated multi-element animations with staggered timing via `Interaction.sequ
 - [**Click-Triggered Sequence**](../guides/sequences.md#click-triggered-multi-element-orchestration) - Button-triggered multi-element cascade
 - [**Easing Comparison**](../guides/sequences.md#what-is-a-sequence) - Linear vs quadIn vs sineOut offset curves
 
-## Advanced Patterns
+## More Patterns in the Guides
 
-### 🔄 **Animation Sequences**
+Topics without a dedicated example page are covered in the guides and the interactive docs:
 
-Complex multi-step animations. For staggered coordinated sequences, see [Sequence Animations](#-sequence-animations) above.
-
-- [**Chained Effects**](advanced-patterns.md#chaining) - Sequential animations
-- [**Parallel Effects**](advanced-patterns.md#parallel) - Simultaneous animations
-- [**Conditional Sequences**](advanced-patterns.md#conditional) - Branching logic
-- [**Loop Animations**](advanced-patterns.md#loops) - Repeating effects
-
-### 🎭 **State Management**
-
-Managing complex interaction states.
-
-- [**Multi-state Elements**](advanced-patterns.md#multi-state) - Multiple effect states
-- [**State Transitions**](advanced-patterns.md#transitions) - Smooth state changes
-- [**Global State**](advanced-patterns.md#global) - Cross-element coordination
-- [**Persistent States**](advanced-patterns.md#persistent) - Maintaining state
-
-### 🧩 **Component Patterns**
-
-Reusable interaction components.
-
-- [**Interactive Cards**](component-patterns.md#cards) - Complete card interactions
-- [**Navigation Components**](component-patterns.md#navigation) - Menu and nav effects
-- [**Form Elements**](component-patterns.md#forms) - Input and validation feedback
-- [**Modal Dialogs**](component-patterns.md#modals) - Overlay interactions
-
-## Real-world Examples
-
-### E-commerce
-
-- [**Product Gallery**](real-world.md#product-gallery) - Image hover and click effects
-- [**Add to Cart**](real-world.md#add-to-cart) - Button feedback and confirmation
-- [**Shopping Cart**](real-world.md#shopping-cart) - Item addition/removal animations
-
-### Landing Pages
-
-- [**Hero Sections**](real-world.md#hero-sections) - Impressive entrance animations
-- [**Feature Highlights**](real-world.md#features) - Scroll-triggered reveals
-- [**Call-to-Action**](real-world.md#cta) - Engaging button interactions
-
-### Dashboards
-
-- [**Data Visualization**](real-world.md#data-viz) - Chart and graph animations
-- [**Status Updates**](real-world.md#status) - Real-time feedback effects
-- [**Interactive Tables**](real-world.md#tables) - Row hover and selection
-
-## Performance Examples
-
-### Optimized Animations
-
-- [**GPU Acceleration**](performance-examples.md#gpu) - Transform-based animations
-- [**Efficient Selectors**](performance-examples.md#selectors) - Optimal element targeting
-- [**Minimal Reflows**](performance-examples.md#reflows) - Layout-safe animations
-- [**Debounced Events**](performance-examples.md#debouncing) - Event optimization
+- **Scroll animations** - [`viewProgress` in Understanding Triggers](../guides/understanding-triggers.md#6-viewprogress-trigger) and the live [viewProgress chapter](https://wix.github.io/interact/docs/chapters-v2/viewprogress.html)
+- **Pointer-driven animations** - [`pointerMove` in Understanding Triggers](../guides/understanding-triggers.md#7-pointermove-trigger) and the live [pointerMove chapter](https://wix.github.io/interact/docs/chapters-v2/pointermove.html)
+- **Responsive interactions** - [Conditions and Media Queries](../guides/conditions-and-media-queries.md) and the live [Responsive design chapter](https://wix.github.io/interact/docs/chapters-v2/responsive-design.html)
+- **Chained animations** - [`animationEnd` in Understanding Triggers](../guides/understanding-triggers.md#8-animationend-trigger) and the live [animationEnd chapter](https://wix.github.io/interact/docs/chapters-v2/animationend.html)
+- **State management** - [State Management](../guides/state-management.md)
+- **Text splitting** - [Plugins → `@wix/splittext`](../guides/plugins.md#example-wixsplittext)
 
 ## Code Templates
 
@@ -187,6 +126,7 @@ const entranceConfig = {
     'entrance-effect': {
       duration: 800,
       easing: 'ease-out',
+      fill: 'backwards',
       keyframeEffect: {
         name: 'entrance-effect', // Put your effect's name here
         keyframes: [
@@ -220,25 +160,10 @@ const hoverConfig = {
 };
 ```
 
-## Testing Examples
-
-### Unit Tests
-
-- [**Testing Configurations**](testing-examples.md#config) - Validate interaction setup
-- [**Mock Animations**](testing-examples.md#mocks) - Testing without real animations
-- [**State Assertions**](testing-examples.md#state) - Verify effect states
-
-### Integration Tests
-
-- [**End-to-end Tests**](testing-examples.md#e2e) - Full interaction testing
-- [**Performance Tests**](testing-examples.md#performance) - Animation performance
-- [**Accessibility Tests**](testing-examples.md#a11y) - Inclusive interaction testing
-
 ## Next Steps
 
 - **Try the Examples** - Copy and modify examples for your use case
-- **Explore Patterns** - Learn from common interaction patterns
-- **Check Performance** - Use the performance examples for optimization
+- **Validate your configs** - Run [`@wix/interact-validate`](https://github.com/wix/interact/blob/master/packages/interact-validate/README.md) in tests or CI
 - **Read the Guides** - Understand the concepts behind the examples
 
 For more detailed information, see the [API Reference](../api/README.md) or [Integration Guides](../integration/README.md).

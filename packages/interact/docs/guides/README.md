@@ -10,7 +10,7 @@ Your first interaction in under 5 minutes. Learn the basic concepts and create a
 
 ### ⚡ [Understanding Triggers](./understanding-triggers.md)
 
-Complete guide to all 6 trigger types: `hover`, `click`, `viewEnter`, `animationEnd`, `viewProgress`, and `pointerMove`.
+Guide to all eight trigger types: `hover`, `click`, `interest`, `activate`, `viewEnter`, `animationEnd`, `viewProgress`, and `pointerMove`. `click` and `hover` respond to keyboard and focus by default, like `activate` and `interest`.
 
 ### 🎬 [Effects and Animations](./effects-and-animations.md)
 
@@ -30,7 +30,7 @@ CSS custom states vs data attributes - when to use each approach.
 
 ### 📱 [Conditions and Media Queries](./conditions-and-media-queries.md)
 
-Creating responsive interactions that adapt to different screen sizes and conditions.
+Creating responsive interactions that adapt to different screen sizes and conditions, and controlling what effects do under reduced motion with `reducedMotionPolicy`.
 
 ### 📋 [Lists and Dynamic Content](./lists-and-dynamic-content.md)
 
@@ -42,7 +42,7 @@ Coordinate multiple effects with staggered timing using easing-driven delay offs
 
 ### 🔌 [Plugins](./plugins.md)
 
-Extend Interact with external code via `Interact.use()` and `$`-prefixed config fields. Covers the generic bridge, the plugin contract and cleanup lifecycle, type-safe config, and using `@wix/splittext` to split text for staggered reveals.
+Extend Interact with external code via `Interact.use()` and `$`-prefixed config fields. Covers the generic bridge, the plugin contract and cleanup lifecycle, async plugins, deferring until hydration with `Interact.ready()`, SSR styling, type-safe config, and using `@wix/splittext` to split text for staggered reveals.
 
 ## Learning Path
 
@@ -57,6 +57,7 @@ If you're new to `@wix/interact`, we recommend following the guides in this orde
 7. **State Management** - Advanced state handling
 8. **Conditions and Media Queries** - Responsive design
 9. **Sequences & Staggering** - Coordinated multi-effect timing
+10. **Plugins** - Extending Interact with external code
 
 ## Prerequisites
 

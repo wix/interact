@@ -250,3 +250,5 @@ On first paint the container is hidden; once the runtime plugin splits it and se
 ## Validation
 
 `@wix/interact-validate` accepts any `$`-prefixed field as opaque plugin config (via zod's `catchall`) — it does not inspect plugin-specific shapes (it has no knowledge of any plugin). Non-prefixed unknown keys are still rejected, so a typo like `slector` (or forgetting the `$` on a plugin field) is caught.
+
+To check `$splitText` payloads themselves, use the `@wix/interact-validate/splittext` subpath: `validateSplitTextPluginConfig()` validates a `$splitText` value and `validateSplitTextOptions()` validates standalone `SplitText` options (each has an `assertValid…` counterpart).

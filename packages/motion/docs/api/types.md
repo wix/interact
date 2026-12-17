@@ -28,6 +28,7 @@ Options for a time-based (duration/delay-driven) animation — used when no scro
 ```typescript
 type TimeAnimationOptions = {
   id?: string;
+  suffix?: string; // appended to a named effect's @keyframes and custom-property names
   keyframeEffect?: MotionKeyframeEffect;
   namedEffect?: NamedEffect;
   customEffect?: CustomEffect;
@@ -45,6 +46,7 @@ type TimeAnimationOptions = {
 - `keyframeEffect`, `namedEffect`, and `customEffect` are mutually exclusive ways to describe what animates — see [Effects](#effects).
 - `duration`, `delay`, and `endDelay` are all in **milliseconds**.
 - `iterations: 0` means infinite repeats; an omitted `iterations` means `1`.
+- `suffix` lets the same preset run twice on one element without the two animations sharing `@keyframes` or custom properties. A preset opts in by appending it to the names its `getNames()` and `style()` return (the built-in presets do this internally); presets that ignore it are unaffected. `@wix/interact`'s `generate()` sets it (`-1`, `-2`, …) when several effects of the same preset stack on one element.
 
 ### `ScrubAnimationOptions`
 
@@ -53,6 +55,7 @@ Options for a scrub-driven animation — used when a `view-progress` (scroll) or
 ```typescript
 type ScrubAnimationOptions = {
   id?: string;
+  suffix?: string; // same as TimeAnimationOptions.suffix
   keyframeEffect?: MotionKeyframeEffect;
   namedEffect?: NamedEffect;
   customEffect?: CustomEffect;

@@ -77,12 +77,12 @@ Generates CSS animation descriptors for stylesheet-based rendering — the SSR /
 
 ```typescript
 function getCSSAnimation(
-  target: string | null,
+  _: string | null,
   animationOptions: AnimationOptions,
   trigger?: TriggerVariant,
   sequenceOptions?: SequenceOptions,
 ): Array<{
-  target: string;
+  part: string | undefined;
   animation: string;
   composition?: CompositeOperation;
   custom?: Record<string, string | number | undefined>;
@@ -98,7 +98,7 @@ function getCSSAnimation(
 
 | Parameter          | Type               | Description                                                                                                                                                                                                                   |
 | ------------------ | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `target`           | `string \| null`   | Element id or CSS selector. CSS rules target selectors, so — unlike `getWebAnimation` — an `HTMLElement` reference is not accepted here.                                                                                      |
+| `_`                | `string \| null`   | Unused. Kept for signature compatibility; pass `null`. The descriptors carry no selector — you build it (see the example).                                                                                                    |
 | `animationOptions` | `AnimationOptions` | Same shape as `getWebAnimation`.                                                                                                                                                                                              |
 | `trigger`          | `TriggerVariant`   | Optional. `view-progress` animations always resolve to `duration: 'auto'` through this function, regardless of runtime `ViewTimeline` support (the SSR-safe `forCSS` path).                                                   |
 | `sequenceOptions`  | `SequenceOptions`  | Optional. When it carries a `sequenceId` and a non-zero `offset`, the delay slot of the `animation` shorthand becomes a `calc()` staggered by `--motion-<sequenceId>-index`. See [Staggered Sequences](#staggered-sequences). |
@@ -107,24 +107,24 @@ function getCSSAnimation(
 
 **An array of descriptor objects — never a string.** Each entry describes one `@keyframes` block plus the `animation` shorthand that applies it:
 
-| Field               | Type                                                         | Description                                                                                                                       |
-| ------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| `target`            | `string`                                                     | Selector for the animated element or sub-part, e.g. `"#hero"` or `"#hero[data-motion-part~='icon']"`; `""` if no target resolved. |
-| `animation`         | `string`                                                     | The CSS `animation` shorthand value. **Paused by default** — toggle `animation-play-state` or add a class to start it.            |
-| `composition`       | `CompositeOperation \| undefined`                            | Composite operation, if set.                                                                                                      |
-| `custom`            | `Record<string, string \| number \| undefined> \| undefined` | Custom property values referenced by the keyframes.                                                                               |
-| `name`              | `string`                                                     | The `@keyframes` name.                                                                                                            |
-| `keyframes`         | `Record<string, string \| number \| undefined>[]`            | Ordered keyframe declarations, rendered as `@keyframes` steps.                                                                    |
-| `id`                | `string \| undefined`                                        | Effect id, if provided.                                                                                                           |
-| `animationTimeline` | `string`                                                     | `` `--${trigger.id}` `` for `view-progress` triggers, else `""`.                                                                  |
-| `animationRange`    | `string`                                                     | e.g. `"cover 0% cover 100%"` for `view-progress` triggers, else `""`.                                                             |
+| Field               | Type                                                         | Description                                                                                                                                                                      |
+| ------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `part`              | `string \| undefined`                                        | The preset part this entry animates (e.g. `"MEDIA_WRAPPER"`), or `undefined` for the element itself. Select it with `[data-motion-part~="<part>"]` inside your element selector. |
+| `animation`         | `string`                                                     | The CSS `animation` shorthand value. **Paused by default** — toggle `animation-play-state` or add a class to start it.                                                           |
+| `composition`       | `CompositeOperation \| undefined`                            | Composite operation, if set.                                                                                                                                                     |
+| `custom`            | `Record<string, string \| number \| undefined> \| undefined` | Custom property values referenced by the keyframes.                                                                                                                              |
+| `name`              | `string`                                                     | The `@keyframes` name.                                                                                                                                                           |
+| `keyframes`         | `Record<string, string \| number \| undefined>[]`            | Ordered keyframe declarations, rendered as `@keyframes` steps.                                                                                                                   |
+| `id`                | `string \| undefined`                                        | Effect id, if provided.                                                                                                                                                          |
+| `animationTimeline` | `string`                                                     | `` `--${trigger.id}` `` for `view-progress` triggers, else `""`.                                                                                                                 |
+| `animationRange`    | `string`                                                     | e.g. `"cover 0% cover 100%"` for `view-progress` triggers, else `""`.                                                                                                            |
 
 ### Example
 
 ```typescript
 import { getCSSAnimation } from '@wix/motion';
 
-const descriptors = getCSSAnimation('hero', {
+const descriptors = getCSSAnimation(null, {
   keyframeEffect: {
     name: 'fade-up',
     keyframes: [
@@ -135,29 +135,30 @@ const descriptors = getCSSAnimation('hero', {
   duration: 600,
   easing: 'ease-out',
 });
-// descriptors: Array<{ target, animation, name, keyframes, ... }>
+// descriptors: Array<{ part, animation, name, keyframes, ... }>
 
+const elementSelector = '#hero';
 const sheet = new CSSStyleSheet();
 
-descriptors.forEach(({ target, animation, name, keyframes }) => {
+descriptors.forEach(({ part, animation, name, keyframes }) => {
   const steps = keyframes
-    .map((frame, i) => {
-      const percent = (i / (keyframes.length - 1)) * 100;
+    .map(({ offset, ...frame }, i) => {
+      const percent = (offset ?? i / Math.max(keyframes.length - 1, 1)) * 100;
       const decls = Object.entries(frame)
         .map(([prop, value]) => `${prop}: ${value};`)
         .join(' ');
       return `${percent}% { ${decls} }`;
     })
     .join(' ');
+  const selector = part ? `${elementSelector} [data-motion-part~="${part}"]` : elementSelector;
 
   sheet.insertRule(`@keyframes ${name} { ${steps} }`);
-  sheet.insertRule(`${target || '#hero'} { animation: ${animation}; }`);
+  sheet.insertRule(`${selector} { animation: ${animation}; }`);
 });
 
 document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 
-// Or render to a <style> tag on the server using the same fields:
-// descriptors.map((d) => `@keyframes ${d.name} { ... } ${d.target} { animation: ${d.animation}; }`).join('\n')
+// Or render the same strings into a <style> tag on the server.
 ```
 
 ### Staggered Sequences
@@ -166,7 +167,7 @@ Staggering a list from static CSS would normally need one rule per item, since e
 
 ```typescript
 const [{ animation }] = getCSSAnimation(
-  'card',
+  null,
   { namedEffect: { type: 'FadeIn' }, duration: 600 },
   undefined,
   { sequenceId: 'cards', offset: 120, offsetEasing: 'quadIn' },
@@ -294,6 +295,43 @@ const group = getAnimation(document.getElementById('hero'), {
 group?.play();
 ```
 
+## getElementCSSAnimation / getElementAnimation
+
+Look up animations already running on an element (and its preset parts) instead of creating new ones. `getAnimation()` uses `getElementCSSAnimation()` for its CSS-first check.
+
+### Signature
+
+```typescript
+function getElementCSSAnimation(
+  target: HTMLElement | string | null,
+  animationOptions: AnimationOptions,
+): AnimationGroup | null;
+
+function getElementAnimation(
+  target: HTMLElement | string,
+  effectId: string,
+  parts?: string[],
+): AnimationGroup | null;
+```
+
+### Returns
+
+`AnimationGroup | null`
+
+- `getElementCSSAnimation()` resolves `animationOptions.namedEffect` in the registry. For an effect with a `style()` method, it collects the element's CSS animations whose `animationName` matches the effect's `getNames()`. For an effect without `style()`, it falls back to `getElementAnimation()` with `animationOptions.effectId`. Returns `null` for non-named effects, for an unregistered preset, or when nothing matches.
+- `getElementAnimation()` collects the animations on the element and its `parts` whose `id` (or `animationName`) starts with `effectId`. Animations with neither are included too.
+
+### Example
+
+```typescript
+import { getElementCSSAnimation } from '@wix/motion';
+
+const hero = document.getElementById('hero');
+const running = getElementCSSAnimation(hero, { namedEffect: { type: 'FadeIn' } });
+
+running?.play();
+```
+
 ## prepareAnimation
 
 Runs an effect's optional `prepare(options, domApi)` hook — measure/mutate via `fastdom` — before an animation plays.
@@ -386,6 +424,30 @@ registerEffects({
 ```
 
 `@wix/motion-presets` ships a large catalog of ready-made modules built to this same contract — see its docs for the preset list. Motion only documents the registry contract, not the presets themselves.
+
+## getRegisteredEffect
+
+Returns a registered effect module by name.
+
+```typescript
+function getRegisteredEffect(name: string, warn?: boolean): EffectModule | null;
+```
+
+| Parameter | Type      | Description                                                                           |
+| --------- | --------- | ------------------------------------------------------------------------------------- |
+| `name`    | `string`  | The registered name (the `namedEffect.type` value).                                   |
+| `warn`    | `boolean` | Optional, default `true`. Pass `false` to look a name up without the console warning. |
+
+Returns `null` when nothing is registered under `name`.
+
+```typescript
+import { getRegisteredEffect, registerEffects } from '@wix/motion';
+import { FadeUp } from './effects/FadeUp';
+
+if (!getRegisteredEffect('FadeUp', false)) {
+  registerEffects({ FadeUp });
+}
+```
 
 ## getEasing / getJsEasing
 
