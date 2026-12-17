@@ -100,15 +100,18 @@ Quickstart examples use `keyframeEffect` (inline keyframes) so they run without 
 
 ## Core API
 
-| Function             | Purpose                                                     |
-| -------------------- | ----------------------------------------------------------- |
-| `getWebAnimation()`  | Create WAAPI-backed animations (time- or scroll-linked)     |
-| `getCSSAnimation()`  | Generate CSS animation descriptors for stylesheet injection |
-| `getScrubScene()`    | Build scroll-polyfill or pointer-driven scrub scenes        |
-| `prepareAnimation()` | Pre-measure / mutate DOM via `fastdom` before animating     |
-| `getAnimation()`     | Auto-select CSS (if present) or WAAPI path                  |
-| `getSequence()`      | Coordinate staggered groups with easing-based offsets       |
-| `registerEffects()`  | Register named effect modules into the global registry      |
+| Function                           | Purpose                                                                                            |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `getWebAnimation()`                | Create WAAPI-backed animations (time- or scroll-linked)                                            |
+| `getCSSAnimation()`                | Generate CSS animation descriptors for stylesheet injection                                        |
+| `getScrubScene()`                  | Build scroll-polyfill or pointer-driven scrub scenes                                               |
+| `prepareAnimation()`               | Pre-measure / mutate DOM via `fastdom` before animating                                            |
+| `getAnimation()`                   | Auto-select CSS (if present) or WAAPI path                                                         |
+| `getElementAnimation()`            | Wrap the animations on an element whose id starts with an `effectId` in an `AnimationGroup`        |
+| `getElementCSSAnimation()`         | Wrap the CSS animations a named effect already applied to an element in an `AnimationGroup`        |
+| `getSequence()`                    | Coordinate staggered groups with easing-based offsets                                              |
+| `registerEffects()`                | Register named effect modules into the global registry                                             |
+| `getRegisteredEffect(name, warn?)` | Look up a registered effect module; returns `null` (and warns unless `warn` is `false`) if missing |
 
 See [`docs/api/`](https://github.com/wix/interact/blob/master/packages/motion/docs/api/README.md) for full signatures and options.
 

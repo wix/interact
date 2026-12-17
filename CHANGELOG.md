@@ -119,6 +119,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## @wix/interact
 
+### [Unreleased]
+
+#### Added
+
+- `scrollState` trigger types are exported (`ScrollStateParams`, `ScrollStateAxis`, `ScrollStateScroller`, `ScrollDirection`). The trigger has no runtime handler yet, and `@wix/interact-validate` does not accept it (#437)
+
+#### Changed
+
+- `generate()` merges an interaction's `container` conditions onto its effects and sequences, as it already did for `media` conditions; `selector` conditions are still not merged (#437)
+
 ### [2.8.7] - 2026-11-26
 
 #### Fixed
@@ -130,7 +140,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 #### Fixed
 
 - Async plugins: `InteractPlugin` may return a promise, optionally resolving to a cleanup. Until it settles, the interaction, effect, or sequence carrying its `$`-prefixed field is held back (#428)
-- While a `viewEnter` or `animationEnd` unit is held back (deferred or async) (#428)
+- While a `viewEnter` or `animationEnd` unit is held back (deferred or async), its source's viewport entry or matching `animationend` is recorded and replayed once the unit attaches (#428)
 - An interaction's effects and sequences wait for each other while any of them is held back by a plugin, so they attach and play together (#428)
 - An explicit `selector` / `listContainer` query that matches no elements no longer falls back to the root (or its first child) (#428)
 - An effect cancelled by its reduced-motion policy or media conditions no longer holds back the rest of its sequence while its plugin is deferred (#428)
