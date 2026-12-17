@@ -2,7 +2,7 @@
 
 # @wix/motion-presets
 
-Ready-made animation presets for @wix/motion — entrance, scroll, pointer, loop, and background effects.
+Ready-made animation presets for @wix/motion — entrance, scroll, pointer, and loop effects.
 
 [![npm version](https://img.shields.io/npm/v/@wix/motion-presets.svg)](https://www.npmjs.com/package/@wix/motion-presets)
 [![bundle size](https://img.shields.io/bundlephobia/minzip/@wix/motion-presets)](https://bundlephobia.com/package/@wix/motion-presets)
@@ -10,15 +10,14 @@ Ready-made animation presets for @wix/motion — entrance, scroll, pointer, loop
 
 ## What's Included
 
-75 exported animation presets across 5 categories:
+63 ready-made animation presets across 4 categories:
 
-| Category                                             | Count | Description                                      |
-| ---------------------------------------------------- | ----- | ------------------------------------------------ |
-| [Entrance](#entrance)                                | 19    | Play once when an element enters the viewport    |
-| [Scroll](#scroll)                                    | 19    | Progress tied to the element's scroll position   |
-| [Ongoing](#ongoing)                                  | 13    | Continuous looping animations                    |
-| [Mouse](#mouse)                                      | 12    | Real-time response to cursor position            |
-| [Background scroll](#background-scroll-experimental) | 12    | Experimental scroll effects for background media |
+| Category              | Count | Description                                    |
+| --------------------- | ----- | ---------------------------------------------- |
+| [Entrance](#entrance) | 19    | Play once when an element enters the viewport  |
+| [Scroll](#scroll)     | 19    | Progress tied to the element's scroll position |
+| [Ongoing](#ongoing)   | 13    | Continuous looping animations                  |
+| [Mouse](#mouse)       | 12    | Real-time response to cursor position          |
 
 ## Install
 
@@ -177,14 +176,6 @@ Animations driven by pointer position in real time. Transform values respond to 
 
 → [Mouse Preset Reference](https://github.com/wix/interact/blob/master/packages/motion-presets/rules/presets/mouse-presets.md)
 
-### Background scroll (experimental)
-
-> Not production-ready. These presets are exported but not covered by the preset rules files, and the agent guidance below does not apply to them.
-
-Scroll-driven effects for background media: BgCloseUp, BgFade, BgFadeBack, BgFake3D, BgPan, BgParallax, BgPullBack, BgReveal, BgRotate, BgSkew, BgZoom, ImageParallax.
-
-They animate inner elements marked with `data-motion-part`: `MEDIA_CLIP`, `MEDIA_WRAPPER` and `MEDIA`. Each preset lists the parts it uses in its `parts` export. Before 1.0.9 these were named `BG_LAYER`, `BG_MEDIA` and `BG_IMG`.
-
 ## Choosing a Preset
 
 | Intent                       | Category | Example Presets                        |
@@ -288,7 +279,7 @@ A replacement must be the same kind of effect: replace an entrance (time) effect
 
 **Generation constraints** for agents:
 
-- Use only the entrance, scroll, ongoing and mouse preset names listed in this README as `namedEffect.type` values — do not invent types, and don't use the experimental background-scroll presets.
+- Use only the preset names listed in this README as `namedEffect.type` values — do not invent types.
 - When uncertain about a preset's parameters, omit them — the defaults will apply.
 - Always call `registerEffects()` before `generate()` and `Interact.create()` (or before `getWebAnimation()`/`getScrubScene()`) when using `namedEffect`.
 - Presets are JSON-serializable config objects.

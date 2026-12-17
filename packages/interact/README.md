@@ -16,7 +16,7 @@ Declarative, configuration-driven interaction library — web-native, AI-ready, 
 - **Framework-agnostic** — Web Components and vanilla JS integrations; React integration included
 - **AI-ready** — JSON configs are machine-readable and provide guardrails; LLMs can generate and agents can validate them
 - **CSS generation** — `generate(config)` emits complete CSS for the whole config (`@keyframes`, `view-timeline`, transitions, FOUC rules)
-- **Preset ecosystem** — Plug in [`@wix/motion-presets`](https://github.com/wix/interact/tree/master/packages/motion-presets) for 75 ready-made effects.
+- **Preset ecosystem** — Plug in [`@wix/motion-presets`](https://github.com/wix/interact/tree/master/packages/motion-presets) for 63 ready-made effects.
 - **Accessible** — `click` and `hover` respond to keyboard and focus by default, and every effect respects `prefers-reduced-motion` through [`reducedMotionPolicy`](#reduced-motion)
 
 ## Coding-agent skill: Interactor
