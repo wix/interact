@@ -35,9 +35,13 @@ export const KeyframeEffect = z
   })
   .strict();
 
-export const CustomEffect = z.custom<(...args: unknown[]) => unknown>(
-  (v) => typeof v === 'function',
-);
+const CustomEffectStops = z.record(z.string(), z.array(z.number()).min(1));
+
+export const CustomEffect = z.union([
+  z.custom<(...args: unknown[]) => unknown>((v) => typeof v === 'function'),
+  CustomEffectStops,
+  z.object({ x: CustomEffectStops.optional(), y: CustomEffectStops.optional() }).strict(),
+]);
 
 export const exactlyOne = (obj: Record<string, unknown>) =>
   Object.values(obj).filter(Boolean).length === 1;
@@ -132,6 +136,7 @@ const EffectBase = {
   listItemSelector: z.string().optional(),
   conditions: z.array(z.string().min(1)).optional(),
   reducedMotionPolicy: ReducedMotionPolicy.optional(),
+  sceneId: z.string().min(1).optional(),
 };
 
 export const StateEffect = withPluginFields(

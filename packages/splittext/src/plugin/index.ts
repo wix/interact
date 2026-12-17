@@ -15,8 +15,10 @@
 import { splitText } from '../splitText';
 import type { SplitTextPluginConfig } from '../types';
 import type { SplitTextResult } from '../types';
+import { splitTextPluginSchema } from './schema';
 
 export type { SplitTextPluginConfig };
+export { splitTextPluginSchema };
 
 /**
  * Minimal structural mirror of the runtime context Interact passes to a plugin (a subset of
@@ -37,18 +39,8 @@ type PluginStyleRule = {
 
 const READY_ATTR = 'data-splittext-ready';
 
-/**
- * Runtime adapter that lets `@wix/splittext` be driven through an InteractConfig `$splitText` field.
- *
- * Register once, before `Interact.create()`:
- *
- * ```ts
- * import { Interact } from '@wix/interact';
- * import { splitTextPlugin } from '@wix/splittext/plugin';
- * Interact.use('splitText', splitTextPlugin);
- * ```
- */
-export const splitTextPlugin = (value: unknown, { root }: PluginContext): void | (() => void) => {
+/** Splits the `container` elements under `root`, and returns the revert as the cleanup. */
+const applySplitText = (value: unknown, { root }: PluginContext): void | (() => void) => {
   const { container, hideUntilReady, ...options } = value as SplitTextPluginConfig;
 
   const elements = root.querySelectorAll<HTMLElement>(container);
@@ -73,6 +65,22 @@ export const splitTextPlugin = (value: unknown, { root }: PluginContext): void |
     elements.forEach((element) => element.removeAttribute(READY_ATTR));
   };
 };
+
+/**
+ * Runtime adapter that lets `@wix/splittext` be driven through an InteractConfig `$splitText` field.
+ *
+ * Register once, before `Interact.create()`:
+ *
+ * ```ts
+ * import { Interact } from '@wix/interact';
+ * import { splitTextPlugin } from '@wix/splittext/plugin';
+ * Interact.use('splitText', splitTextPlugin);
+ * ```
+ *
+ * It carries the JSON Schema of the value as `schema` ({@link splitTextPluginSchema}), so
+ * `@wix/interact-validate` validates `$splitText` fields once the plugin is registered.
+ */
+export const splitTextPlugin = Object.assign(applySplitText, { schema: splitTextPluginSchema });
 
 /**
  * Build-time (SSR) styling for `$splitText`, passed to `generate()` — NOT the same callback as the

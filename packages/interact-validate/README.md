@@ -125,11 +125,40 @@ const ExperienceSchema = z.object({
 });
 ```
 
-> `InteractConfigSchema` carries a `.transform()`, so a successful `.parse()` returns the config augmented with an internal `warnings` array (`validateInteractConfig` consumes that for you). `customEffect` and function-valued `offsetEasing` are accepted as opaque functions and not deep-validated (a function `offsetEasing` does raise the `FUNCTION_OFFSET_EASING` warning, since `generate()` cannot compile it to CSS). Interactions and effects also accept `$`-prefixed plugin fields (e.g. `$splitText`) — config routed to `Interact.use()` plugins. Their schemas use `.catchall(z.unknown())` + a key check rather than `.strict()`: `$`-prefixed fields are accepted with opaque values, while any non-prefixed unknown key is still rejected as `SCHEMA_UNRECOGNIZED_KEYS`.
+> `InteractConfigSchema` carries a `.transform()`, so a successful `.parse()` returns the config augmented with an internal `warnings` array (`validateInteractConfig` consumes that for you). `customEffect` and function-valued `offsetEasing` are accepted as opaque functions and not deep-validated (a function `offsetEasing` does raise the `FUNCTION_OFFSET_EASING` warning, since `generate()` cannot compile it to CSS). Interactions and effects also accept `$`-prefixed plugin fields (e.g. `$splitText`) — config routed to `Interact.use()` plugins. Their schemas use `.catchall(z.unknown())` + a key check rather than `.strict()`: `$`-prefixed fields are accepted with any value, while any non-prefixed unknown key is still rejected as `SCHEMA_UNRECOGNIZED_KEYS`. `validateInteractConfig` then checks each `$<name>` value against its registered plugin's schema — see [Plugin values](#plugin-values).
+
+### Plugin values
+
+`validateInteractConfig` checks every `$<name>` field against the JSON Schema of the plugin registered as `<name>` with `Interact.use()` — `options.schema`, else the plugin's own `schema` (read with `Interact.getPluginSchema(name)`). It works like `namedEffect` params, which are checked against the `schema` of the effects registered with `Interact.registerEffects()`. Validate has no knowledge of any plugin, so **register plugins before validating**:
+
+```ts
+import { Interact } from '@wix/interact';
+import { splitTextPlugin } from '@wix/splittext/plugin';
+import { canvasPlugin } from '@wix/interact-canvas';
+import { validateInteractConfig } from '@wix/interact-validate';
+
+Interact.use('splitText', splitTextPlugin); // carries its `$splitText` schema
+Interact.use('canvas', canvasPlugin); // carries its `$canvas` schema
+Interact.use('myPlugin', myPlugin, { schema: myPluginSchema }); // a plugin without its own
+
+const { errors } = validateInteractConfig(config);
+// e.g. { code: 'PLUGIN_INVALID_VALUE', path: ['interactions', 0, '$splitText', 'type'],
+//        message: '`$splitText.type`: Invalid option: expected one of "chars"|…; got "letters".',
+//        hint: 'A split type, or an array of them for a nested split. …' }
+```
+
+| Code                        | Severity | When                                                                                                   |
+| --------------------------- | -------- | ------------------------------------------------------------------------------------------------------ |
+| `PLUGIN_INVALID_VALUE`      | error    | The value does not match the schema. `hint` carries the field's schema `description`, when it has one. |
+| `PLUGIN_UNKNOWN_PROPERTY`   | warning  | A property the schema does not declare (e.g. a misspelled option).                                     |
+| `PLUGIN_SCHEMA_UNSUPPORTED` | warning  | The schema cannot be converted by zod's `z.fromJSONSchema` (e.g. `if`/`then`); the value is skipped.   |
+| `PLUGIN_NOT_REGISTERED`     | info     | No plugin is registered under the name, so its value is not checked.                                   |
+
+A registered plugin without a schema is not checked. Schemas are converted with zod's `z.fromJSONSchema`, so keep to the keywords it supports (see the [plugins guide](https://github.com/wix/interact/blob/master/packages/interact/docs/guides/plugins.md#plugin-value-schemas)).
 
 ### `@wix/splittext` plugin config
 
-`validateInteractConfig` does not inspect `$splitText` payloads. To validate `SplitTextOptions` / `SplitTextPluginConfig` statically, use the dedicated subpath (requires `@wix/splittext` as a peer for types):
+`validateInteractConfig` checks `$splitText` values once `splitTextPlugin` is registered (see [Plugin values](#plugin-values)). To validate `SplitTextOptions` / `SplitTextPluginConfig` on their own — including function-valued options and the multi-type `nested` rule — use the dedicated subpath (requires `@wix/splittext` as a peer for types):
 
 ```ts
 import {
@@ -145,21 +174,22 @@ Every issue is `'error'` or `'warning'`. `valid` is `true` **iff** no `'error'` 
 - **`strict: true`** promotes all remaining issues to `'error'`.
 - **`severityOverrides`** is keyed by **rule category**, and only these three categories are registered/overridable:
 
-| Rule category            | Covers codes                                                                | Default severity |
-| ------------------------ | --------------------------------------------------------------------------- | ---------------- |
-| `UNUSED_DEFINITION`      | `UNUSED_EFFECT`, `UNUSED_SEQUENCE`, `UNUSED_CONDITION`                      | warning          |
-| `UNIQUE_DEFINITION_IDS`  | `DUPLICATE_KEYFRAME_NAME`                                                   | warning          |
-| `VALID_MEDIA_QUERIES`    | `INVALID_MEDIA_QUERY`                                                       | error            |
-| `SAME_ELEMENT_RETRIGGER` | `SAME_ELEMENT_RETRIGGER`                                                    | warning          |
-| `HIT_AREA_SHIFT`         | `HIT_AREA_SHIFT`                                                            | warning          |
-| `ANIMATION_END_GRAPH`    | `ANIMATION_END_SELF_REFERENCE`, `ANIMATION_END_CYCLE`                       | warning          |
-| `ELEMENT_SELECTION`      | `LIST_ITEM_SELECTOR_WITHOUT_CONTAINER`, `REDUNDANT_SELECTOR_WITH_LIST_ITEM` | warning          |
-| `STATE_EFFECT`           | `EMPTY_STYLE_PROPERTIES`, `STATE_REMOVE_WITHOUT_EFFECT_ID`                  | warning          |
-| `RECOMMENDED_FILL`       | `RECOMMENDED_FILL_BOTH`                                                     | info             |
-| `POINTER_AXIS`           | `POINTER_AXIS_IGNORED`                                                      | warning          |
-| `CSS_PROPERTY_NAME`      | `INVALID_CSS_PROPERTY_NAME`                                                 | warning          |
-| `VIEW_INSET`             | `INVALID_INSET`                                                             | warning          |
-| `OFFSET_EASING`          | `FUNCTION_OFFSET_EASING`                                                    | warning          |
+| Rule category            | Covers codes                                                                                                           | Default severity |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| `UNUSED_DEFINITION`      | `UNUSED_EFFECT`, `UNUSED_SEQUENCE`, `UNUSED_CONDITION`                                                                 | warning          |
+| `UNIQUE_DEFINITION_IDS`  | `DUPLICATE_KEYFRAME_NAME`                                                                                              | warning          |
+| `VALID_MEDIA_QUERIES`    | `INVALID_MEDIA_QUERY`                                                                                                  | error            |
+| `SAME_ELEMENT_RETRIGGER` | `SAME_ELEMENT_RETRIGGER`                                                                                               | warning          |
+| `HIT_AREA_SHIFT`         | `HIT_AREA_SHIFT`                                                                                                       | warning          |
+| `ANIMATION_END_GRAPH`    | `ANIMATION_END_SELF_REFERENCE`, `ANIMATION_END_CYCLE`                                                                  | warning          |
+| `ELEMENT_SELECTION`      | `LIST_ITEM_SELECTOR_WITHOUT_CONTAINER`, `REDUNDANT_SELECTOR_WITH_LIST_ITEM`                                            | warning          |
+| `STATE_EFFECT`           | `EMPTY_STYLE_PROPERTIES`, `STATE_REMOVE_WITHOUT_EFFECT_ID`                                                             | warning          |
+| `RECOMMENDED_FILL`       | `RECOMMENDED_FILL_BOTH`                                                                                                | info             |
+| `POINTER_AXIS`           | `POINTER_AXIS_IGNORED`                                                                                                 | warning          |
+| `CSS_PROPERTY_NAME`      | `INVALID_CSS_PROPERTY_NAME`                                                                                            | warning          |
+| `VIEW_INSET`             | `INVALID_INSET`                                                                                                        | warning          |
+| `OFFSET_EASING`          | `FUNCTION_OFFSET_EASING`                                                                                               | warning          |
+| `PLUGIN_VALUES`          | `PLUGIN_INVALID_VALUE` (error), `PLUGIN_UNKNOWN_PROPERTY`, `PLUGIN_SCHEMA_UNSUPPORTED`, `PLUGIN_NOT_REGISTERED` (info) | warning          |
 
 Set a category to `'off'` to drop those issues, or `'warning'` / `'error'` to set their severity. **All other codes** (every `SCHEMA_*`, numeric, effect-source, and referential code) are not in a category and **cannot** be silenced or re-leveled via `severityOverrides` — they always emit at their built-in severity. Precedence: `'off'` first (drops the issue), then a `'warning'`/`'error'` override, then `strict` (forces the rest to `'error'`).
 
@@ -200,6 +230,7 @@ The single source of truth for every code the validator emits. The agent-facing 
 | `INTERACTION_EMPTY`              | An interaction has neither `effects` nor `sequences`.                                                                                        |
 | `INVALID_MEDIA_QUERY`            | A `media` condition's `predicate` fails static syntax validation. (`VALID_MEDIA_QUERIES` category.)                                          |
 | `ANIMATION_END_CYCLE`            | A cycle of `animationEnd` interactions wait on each other → deadlock. (`ANIMATION_END_GRAPH` category.)                                      |
+| `PLUGIN_INVALID_VALUE`           | A `$<name>` value does not match its registered plugin's schema. (`PLUGIN_VALUES` category; see [Plugin values](#plugin-values).)            |
 
 ### Warnings (severity: `warning`)
 
@@ -224,6 +255,8 @@ These encode statically-detectable authoring pitfalls from the trigger rule file
 | `INVALID_CSS_PROPERTY_NAME`            | A keyframe or state-effect property name is neither camelCase nor kebab-case (both are accepted).                                           | `CSS_PROPERTY_NAME`      |
 | `INVALID_INSET`                        | `viewEnter` `params.inset` is not 1–4 CSS lengths/percentages.                                                                              | `VIEW_INSET`             |
 | `FUNCTION_OFFSET_EASING`               | A sequence's `offsetEasing` is a function, so `generate()` omits that sequence from the generated CSS.                                      | `OFFSET_EASING`          |
+| `PLUGIN_UNKNOWN_PROPERTY`              | A `$<name>` value has a property its registered plugin's schema does not declare.                                                           | `PLUGIN_VALUES`          |
+| `PLUGIN_SCHEMA_UNSUPPORTED`            | A registered plugin's schema cannot be converted by `z.fromJSONSchema`, so its values are not checked.                                      | `PLUGIN_VALUES`          |
 
 ## Usage recipes
 

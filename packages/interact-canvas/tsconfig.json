@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist/es",
+    "declarationDir": "dist/types",
+    "declaration": true,
+    "composite": true,
+    "baseUrl": "."
+  },
+  "include": ["src", "test", "examples", "e2e"],
+  "exclude": ["examples/**/vite.config.ts", "examples/landing/dist"]
+}
