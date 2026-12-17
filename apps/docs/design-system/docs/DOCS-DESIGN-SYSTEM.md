@@ -6,7 +6,8 @@ Warmer, darker surfaces; a rationed gold accent; Inter + JetBrains Mono, plus Ge
 over a visual example.
 
 - **Tokens (source of truth):** [`docs-tokens.css`](./docs-tokens.css)
-- **Visual guide** at [the local preview](http://localhost:4173/design-system/docs/docs-styleguide.html) after `yarn dev:docs`.
+- **Visual guide** at [the local preview](http://localhost:4173/design-system/docs/docs-styleguide.html) after `yarn dev:docs`,
+  built from [templates/docs-styleguide.ejs](../../templates/docs-styleguide.ejs).
 - **Chapters** in [content/](../../content/), ordered by [navigation.yaml](../../navigation.yaml).
   The build generates `dist/chapters-v2/`. See the [authoring guide](../../README.md).
 
@@ -231,7 +232,7 @@ here scales with the article column.
 were identical except one line: `chapters/config-object.html` computed its banner height as
 `flow.offsetWidth * 0.625`, so that one header shrank in *both* dimensions on resize while the other
 nine only narrowed — invisible unless you resized the window, and the entire bug the designer reported.
-[`vx-headers.mjs`](../../.claude/skills/visual-example-design/assets/vx-headers.mjs) now fails
+[`vx-headers.mjs`](../../scripts/vx-headers.mjs) now fails
 statically on page-level header CSS, a JS copy of the height law, `offsetWidth * 0.625`, hand-rolled
 rigs, missing canonical ids and positional release anchors.
 

@@ -126,11 +126,12 @@ the index; the `references/` files cover units and colour (`design.md`), timing 
 the library (`interact.md`), embedding in a chapter (`chapter.md`), and what each example is meant to
 teach (`brief.md`).
 
-The scripts in `assets/` verify the things you cannot check by eye. They need **Node 22+ and Chrome
-installed**, and `vx-verify.mjs` drives a real headless browser. After building, run them from this folder:
+Two scripts verify the things you cannot check by eye. `yarn test:docs` runs the first.
+`vx-verify.mjs` drives a real headless browser and needs **Node 22+ and Chrome installed**.
+After building, run them from this folder:
 
 ```bash
-node .claude/skills/visual-example-design/assets/vx-headers.mjs           # every chapter header is one of the two shared variations
+node scripts/vx-headers.mjs                                               # every chapter header is one of the two shared variations
 node .claude/skills/visual-example-design/assets/vx-verify.mjs <file>     # one example: geometry, centring, motion
 ```
 

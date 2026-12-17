@@ -6,8 +6,8 @@
   <title>Mobile navigation — component preview</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
   <!-- the real component stylesheets — nothing bespoke here -->
-  <link rel="stylesheet" href="docs-tokens.css?v=56" />
-  <link rel="stylesheet" href="docs-nav-v2.css?v=56" />
+  <link rel="stylesheet" href="docs-tokens.css?v=<%= version %>" />
+  <link rel="stylesheet" href="docs-nav-v2.css?v=<%= version %>" />
   <style>
     * { margin: 0; box-sizing: border-box; }
     body {
@@ -37,7 +37,7 @@
   <!-- the navigation mounts here (renders the mobile bar + menu at ≤900px) -->
   <div id="docsNav"><%- sidebar %></div>
 
-  <script src="docs-nav-v2.js?v=56"></script>
+  <script src="docs-nav-v2.js?v=<%= version %>"></script>
   <script>
     mountDocsNavV2(document.getElementById('docsNav'));
     /* open the menu on load so the component's floating-card state is what you see */

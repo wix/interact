@@ -30,10 +30,10 @@
   <!-- all three families, exactly as a chapter loads them — Geist included, because the injected
        example-control labels are set in it (see §2) -->
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="docs-tokens.css?v=56" />
-  <link rel="stylesheet" href="docs-nav-v2.css?v=56" />
-  <link rel="stylesheet" href="docs-chapter.css?v=56" />
-  <link rel="stylesheet" href="docs-chapter-v2.css?v=56" />
+  <link rel="stylesheet" href="docs-tokens.css?v=<%= version %>" />
+  <link rel="stylesheet" href="docs-nav-v2.css?v=<%= version %>" />
+  <link rel="stylesheet" href="docs-chapter.css?v=<%= version %>" />
+  <link rel="stylesheet" href="docs-chapter-v2.css?v=<%= version %>" />
 
   <style>
     /* ── THE STYLEGUIDE'S OWN CHROME. Not part of the design system. ──────────────────────────
@@ -528,7 +528,7 @@
     <div class="sg-demo">
       <div class="sg-cap"><b>.tg-preview &gt; iframe.tg-frame</b> — cluster and modal injected at runtime</div>
       <div class="tg-preview" style="aspect-ratio:1/1;max-width:493px;margin:0 auto">
-        <iframe class="tg-frame" src="../../visual-examples/hover-modes.html?v=56"
+        <iframe class="tg-frame" src="../../visual-examples/hover-modes.html?v=<%= version %>"
                 title="Hover example: layered plates that lift and separate while the pointer rests on the stack"
                 loading="lazy"></iframe>
       </div>
@@ -658,7 +658,7 @@
       (<code>html.dnm-lock</code>).</p>
     <div class="sg-demo" style="display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start">
       <div style="width:360px;max-width:100%;height:620px;border:1px solid var(--doc-border);border-radius:28px;overflow:hidden;background:var(--doc-bg);box-shadow:0 24px 60px rgba(0,0,0,.5);flex:none">
-        <iframe src="preview-mobile-nav.html?v=56" title="Mobile navigation — live component preview at phone width" style="width:100%;height:100%;border:0;display:block" loading="lazy"></iframe>
+        <iframe src="preview-mobile-nav.html?v=<%= version %>" title="Mobile navigation — live component preview at phone width" style="width:100%;height:100%;border:0;display:block" loading="lazy"></iframe>
       </div>
       <p class="sg-p" style="flex:1 1 240px;min-width:220px">The preview is the live component, shown
         <b>open</b> over faux page content — try closing and reopening it.</p>
@@ -776,13 +776,13 @@
 </script>
 
 <!-- the real navigation menu -->
-<script src="docs-highlights.js?v=56"></script>
-<script src="docs-nav-v2.js?v=56"></script>
+<script src="docs-highlights.js?v=<%= version %>"></script>
+<script src="docs-nav-v2.js?v=<%= version %>"></script>
 <script>
   mountDocsNavV2(document.getElementById('sgNav'));
 </script>
 <!-- the real example-control injector: finds the .tg-preview in §9 and draws the cluster + modal.
      Loaded last, after the preview it enhances, exactly as a chapter loads it. -->
-<script src="docs-example-controls.js?v=56"></script>
+<script src="docs-example-controls.js?v=<%= version %>"></script>
 </body>
 </html>

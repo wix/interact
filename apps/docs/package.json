@@ -5,7 +5,7 @@
   "scripts": {
     "build": "node scripts/build.js",
     "dev": "node scripts/dev.js",
-    "test": "yarn build && node --test scripts/*.test.js && node .claude/skills/visual-example-design/assets/vx-headers.mjs"
+    "test": "yarn build && node --test scripts/*.test.js && node scripts/vx-headers.mjs"
   },
   "devDependencies": {
     "ejs": "^3.1.10",

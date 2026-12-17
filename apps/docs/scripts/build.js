@@ -92,17 +92,13 @@ export function build() {
     .filter((t) => t.type === 'code');
   const solo = renderCode([samples.pop()], render);
   const tabbed = renderCode(samples, render);
+  for (const name of ['docs-styleguide', 'preview-mobile-nav']) {
+    output.set(`design-system/docs/${name}.html`, render(name, { sidebar, tabbed, solo }));
+  }
   for (const file of assets) {
     if (file.endsWith('.md')) continue;
-    if (!file.endsWith('.html')) {
-      output.set(file, readFileSync(file));
-      continue;
-    }
-    let html = read(file).replace(/\?v=\d+/g, `?v=${version}`);
-    if (file.startsWith('design-system/')) {
-      html = ejs.render(html, { sidebar, tabbed, solo }, { filename: file });
-    }
-    output.set(file, html);
+    const html = file.endsWith('.html');
+    output.set(file, html ? read(file).replace(/\?v=\d+/g, `?v=${version}`) : readFileSync(file));
   }
 
   rmSync('dist', { recursive: true, force: true });
