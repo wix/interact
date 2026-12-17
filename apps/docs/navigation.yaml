@@ -1,0 +1,67 @@
+- id: introduction
+  label: Introduction
+  icon: book
+  chapters:
+    - introduction
+
+- id: getting-started
+  label: Getting started
+  icon: rocket
+  chapters:
+    - installation
+    - first-interaction
+    - html-integration
+    - final-result
+
+- id: configuration
+  label: Configuration
+  icon: settings
+  chapters:
+    - config-object
+
+- id: triggers
+  label: Triggers
+  icon: flash
+  chapters:
+    - what-is-a-trigger
+    - viewenter
+    - click-hover
+    - viewprogress
+    - pointermove
+    - animationend
+
+- id: effects
+  label: Effects
+  icon: sparks
+  chapters:
+    - what-are-effects
+    - named-effects
+    - keyframe-effects
+    - transition-effects
+    - custom-effects
+    - plugins
+
+- id: interactions
+  label: Interactions
+  icon: cursor
+  chapters:
+    - what-is-an-interaction
+    - source-target
+    - effects-array
+    - multi-interaction
+
+- id: conditions
+  label: Conditions
+  icon: fork
+  chapters:
+    - understanding-conditions
+    - responsive-design
+
+- id: sequences-lists
+  label: Sequences and lists
+  icon: list
+  chapters:
+    - what-is-a-list
+    - using-lists
+    - what-is-a-sequence
+    - using-sequences

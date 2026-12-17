@@ -432,11 +432,15 @@ p.body a:hover, .lead a:hover, .prose-list a:hover, p.note-line a:hover, .note p
 .code-solo { border: none; border-radius: var(--doc-r-card); background: var(--doc-code-surface); margin: var(--doc-flow-block) 0 0; }
 .code-solo pre { margin: 0; padding: 24px 26px; font-family: var(--font-mono); font-weight: 400; font-size: var(--doc-fs-code); line-height: var(--doc-lh-code); letter-spacing: -0.02em; color: #cdd6f4; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* syntax palette — Catppuccin Mocha */
-.hl-t { color: #89dceb; } /* type / class — sky   */
-.hl-s { color: #a6e3a1; } /* string — green       */
-.hl-c { color: #6c7086; font-style: italic; } /* comment — overlay */
-.hl-k { color: #cba6f7; } /* keyword / property — mauve */
-.hl-n { color: #fab387; } /* number — peach       */
+.code-solo pre code, .codebody pre code { font: inherit; }
+::highlight(syntax-type) { color: #89dceb; }
+::highlight(syntax-string) { color: #a6e3a1; }
+::highlight(syntax-comment) { color: #6c7086; }
+::highlight(syntax-keyword) { color: #cba6f7; }
+::highlight(syntax-number) { color: #fab387; }
+
+/* Align a second sticky demo with its section heading. */
+.sticky-section:not(#chSection) > .sticky-demo { margin-top: var(--doc-flow-section); }
 
 /* ===== reference table with hover-in link glyph ===== */
 table { width: 100%; border-collapse: collapse; font-size: var(--doc-fs-base); margin: var(--doc-flow-block) 0 0; }

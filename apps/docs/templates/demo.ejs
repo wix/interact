@@ -1,0 +1,25 @@
+<% const banner = kind === 'banner' || kind === 'square-banner'; %>
+<% const hero = kind === 'hero'; %>
+<% const example = kind === 'example'; %>
+<% if (hero) { %><div class="ch-runway" id="chRunway" aria-hidden="true"></div><% } %>
+<% if (banner) { %>
+  <div class="ch-banner<%= kind === 'square-banner' ? ' ch-banner--tall ch-banner--square' : '' %>">
+<% } else { %>
+  <div class="<%= example ? 'example-block' : 'sticky-section' %>"<% if (hero) { %> id="chSection"<% } %>>
+    <% if (before) { %><div class="flow"><%- before %></div><% } %>
+    <div class="<%= example ? 'example-media' : 'sticky-demo' %>"<% if (hero) { %> id="chHome"<% } %>>
+<% } %>
+      <div class="tg-preview"<% if (previewId) { %> id="<%= previewId %>"<% } %>>
+        <iframe class="tg-frame"<% if (frameId) { %> id="<%= frameId %>"<% } %>
+          src="<%= link.href %>?v=<%= version %>" data-vx-name="<%= link.text %>"
+          title="<%= link.title %>" loading="<%= hero || banner ? 'eager' : 'lazy' %>"></iframe>
+      </div>
+<% if (!banner) { %>
+    </div>
+    <% if (before) { %>
+      <%- after %>
+    <% } else { %>
+      <div class="<%= example ? 'example-code' : 'flow' %>"><%- after %></div>
+    <% } %>
+<% } %>
+  </div>

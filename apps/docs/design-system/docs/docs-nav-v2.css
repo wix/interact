@@ -230,7 +230,7 @@
   /* chapter names — styled like the desktop panel links, but read-only (NOT links) */
   .dnm-list { list-style: none; margin: 0; padding: 0 0 0 34px; display: flex; flex-direction: column; gap: 14px; }
   /* The chapter rows are LINKS. They were plain text — a read-only overview — which left the mobile
-     menu unable to reach any page at all; see renderMobileMenu() in docs-nav-v2.js. The <a> carries
+     menu unable to reach any page at all; see templates/sidebar.ejs. The <a> carries
      the tap target rather than the <li>, so it fills the row and gets a comfortable 44px-ish height
      without changing the list's rhythm. */
   .dnm-item { font-size: 13px; line-height: 1.3; }

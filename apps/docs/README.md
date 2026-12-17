@@ -1,101 +1,121 @@
-# @wix/interact documentation site
+# @wix/interact documentation
+
+Run from the repository root with the repository's Node version and Yarn dependencies installed.
+
+```sh
+nvm use
+yarn dev:docs     # build, serve on http://localhost:4173 and rebuild on edits
+yarn build:docs   # generate apps/docs/dist/
+yarn test:docs    # rebuild and check the generated site
+```
+
+Reload the browser after an edit. Use HTTP so the example Code panel can fetch its source
+and embedded demos can read the host page width. To preview the shared components, open
+[the style guide](http://localhost:4173/design-system/docs/docs-styleguide.html).
+
+## Add a chapter
+
+1. Create `content/<slug>.md`. Use one plain-text `# Title` and a lead paragraph.
+2. Add the slug to the appropriate section in [navigation.yaml](navigation.yaml). Section and
+   chapter order determine both menus, breadcrumbs, previous and next links, and the entry page.
+   Each section's `icon` names a file in `templates/icons/`.
+3. Link to other chapters with relative Markdown links. Use stable heading IDs for fragments.
+   The build turns `installation.md#install` into `installation.html#install`.
+4. Run `yarn test:docs`. The build rejects duplicate, missing, and unlisted chapters.
+
+The optional YAML front matter supplies a compact menu and breadcrumb title, and an ordered
+map of heading IDs to navigation pill labels. The template adds the Overview pill. End with
+a `## See also` list of links to populate the footer.
+
+````md
+---
+shortTitle: Getting ready
+pills:
+  setup: Setup
+---
+
+# Getting ready to animate
+
+Install the package and pick an entry point.
+
+## Set up your project {#setup}
 
 ```bash
-yarn dev:docs   # from the repo root — serves this folder on http://localhost:4173
+npm install @wix/interact
 ```
 
-Static HTML: one page per chapter plus live, interactive examples. There is no build step and no
-dependencies — the files the browser downloads are the files in this folder. Edit one, reload.
+## See also
 
-Any static file server works (`python3 -m http.server 4173` from this folder). It has to be served
-over `http://`. Two things break on `file://`, both silently:
+- [Installation](installation.md#install)
+````
 
-- the **Code** panel fetches an example's own source, which the browser blocks as a cross-origin read;
-- each example reads the width of the page embedding it to decide whether it is on a phone, which is
-  blocked the same way, so mobile behaviour is wrong.
+## Snippets and callouts
 
-`.github/workflows/interactdocs.yml` deploys it to <https://wix.github.io/interact/docs/> by copying
-`index.html`, `chapters-v2/`, `visual-examples/` and `design-system/docs/` as they are.
+A fenced block with just a language is a standalone snippet. Adjacent fences with a label
+after the language form tabs. Labels can contain spaces. Use `text` for an uncoloured block.
 
-## Folders
-
-| Folder | What it is |
-| --- | --- |
-| `chapters-v2/` | **The documentation itself.** One HTML file per chapter. Holds that chapter's prose, tables and code blocks — and nothing shared. |
-| `visual-examples/` | The live demos. Each is a **standalone** page that works when opened on its own, and that the chapters embed in an iframe. Plus `visual-example.css` (everything shared between demos) and `vx-host.js`. |
-| `design-system/docs/` | The shared CSS and JS every chapter loads. This is where site-wide changes are made. |
-| `design-system/` (root) | Reference documents, not code the site loads: `docs/DOCS-DESIGN-SYSTEM.md` (the documentation's own design language), `DESIGN-SYSTEM.md` + `tokens.css` (the marketing site's system), `styleguide.html` / `docs/docs-styleguide.html` (visual references you can open in a browser), `REFERENCE-animejs-docs.md` (layout inspiration notes). |
-| `.claude/skills/visual-example-design/` | The written rules for how examples and chapters are built, plus scripts that verify them. See [Rules and checks](#rules-and-checks). |
-| `index.html` | Redirects `/docs/` to `chapters-v2/introduction.html`. |
-
-## How a chapter page is assembled
-
-A chapter page is deliberately thin. It carries its own content and loads the shared files from
-`design-system/docs/`:
-
-| File | Job |
-| --- | --- |
-| `docs-tokens.css` | Colours, spacing, type scale |
-| `docs-chapter.css` | Page layout, breakpoints, the controls drawn over each demo, the full-screen modal |
-| `docs-chapter-v2.css` | Chapter components — tables, cards, code blocks |
-| `docs-nav-v2.css` · `docs-nav-v2.js` | The left sidebar. **The chapter list lives in the JS**, not in the pages |
-| `docs-chapter.js` | Page behaviour |
-| `docs-chapter-header.js` | The chapter header (see below) |
-| `docs-example-controls.js` | Injects **Full screen · Code · Replay** over every embedded demo, and owns the modal |
-| `docs-touch-scroll.js` | Touch scrolling: momentum, and handing an example's scroll over to the page |
-| `docs-v2-canonical.js` | Keeps the sidebar to chapters that have a page in `chapters-v2/`. Must be the first script on the page |
-
-Where a chapter needs a demo, it embeds one:
-
-```html
-<div class="tg-preview" style="aspect-ratio: 1/1">
-  <iframe src="../visual-examples/hover-modes.html?v=56"
-          data-vx-name="HOVER"
-          title="The four hover trigger types — alternate, repeat, once and state — on one object">
-  </iframe>
-</div>
+````md
+```ts Config
+const config = { interactions: [] };
 ```
 
-- `aspect-ratio` on the wrapper comes from the design, and is what makes the iframe the right shape.
-- `title` is the iframe's **accessible** description and stays a full sentence.
-- `data-vx-name` is the example's short name (its on-screen label text). Nothing draws it; it becomes
-  the full-screen dialog's accessible name.
-
-**The demo never draws its own controls and neither does the chapter** — `docs-example-controls.js`
-injects them over every `visual-examples/` iframe it finds, so one edit changes all of them.
-
-### Two shared header variations, and only two
-
-A chapter header is either **shrink-and-sticky** (it morphs as you scroll) or a **static wide
-banner**. Both are shared. Do not hand-write a header, do not add per-page header CSS, and do not
-copy the height into a page — it lives in `--doc-hero-h` in `docs-chapter.css`. `vx-headers.mjs`
-(below) checks this.
-
-## `?v=` — read this before you edit any shared file
-
-Every link to a shared file, and every example iframe, carries a version query:
-
-```html
-<link rel="stylesheet" href="../design-system/docs/docs-chapter.css?v=56" />
+```html Markup
+<interact-element data-interact-key="hero"></interact-element>
 ```
 
-It exists to defeat the browser cache. The files are served without cache headers, so a browser that
-already has a copy keeps using it, and your edit appears to do nothing.
+> [!RESULT]
+> The hero is ready to bind.
+````
 
-**It is one number for the whole site, and it moves whenever a shared file or an example changes.**
-Bumping it is a find-and-replace, from this folder:
+Use `[!NOTE]` and `[!RESULT]` for short paragraphs, or `[!WARNING]` and `[!CRITICAL]` for cards.
+Use backticks for inline code. Tables use Markdown pipes. Escape a literal pipe as `\|` even
+inside a table's code spans. Two columns default to name and description, three add a middle
+text column, and four default to name, type, default and description. For other combinations,
+put a line like `::: columns name name desc` above the table, separated by a blank line.
+The template generates mobile labels from the column headings.
 
-```bash
-grep -o '?v=[0-9]*' chapters-v2/introduction.html | head -1   # the current number
-git grep -lzF '?v=56' -- chapters-v2 design-system visual-examples | xargs -0 sed -i '' 's/?v=56/?v=57/g'
+## Live demos
+
+A demo block contains a Markdown link to a standalone page in [visual-examples/](visual-examples/).
+The link text names the full-screen dialog and its quoted title describes the iframe. Encode
+spaces in file paths as `%20`. Keep blank lines around the block markers and link.
+
+```md
+::: banner
+
+[HOVER](../visual-examples/hover-modes.html "The four hover trigger types on one object")
+
+:::
 ```
+
+- `banner` and `square-banner` place a static example above the title.
+- `hero` wraps the title and opening content in the shared shrinking, sticky header.
+  Mark its release point with `::: release` on its own line above a table, code group,
+  or `## See also`. See [Config object](content/config-object.md).
+- `example` pairs a demo with the following code. `sticky` holds a demo beside a section.
+  Put prose before the link to show it above the demo on phones, as in [viewProgress](content/viewprogress.md).
+
+## How the site is built
+
+- [scripts/build.js](scripts/build.js) reads the hierarchy and compiles the [EJS templates](templates/).
+  [scripts/markdown.js](scripts/markdown.js) uses Marked for chapter content.
+- [scripts/highlights.js](scripts/highlights.js) uses Prism at build time. The [code template](templates/code.ejs)
+  emits escaped source as one text node and token offsets as data. [docs-highlights.js](design-system/docs/docs-highlights.js)
+  registers ranges with the CSS Custom Highlight API. The `::highlight()` rules in
+  [docs-chapter.css](design-system/docs/docs-chapter.css) set colours. Browsers without the API show plain code.
+- [design-system/docs/](design-system/docs/) holds the shared styles, navigation, header behaviour,
+  touch scrolling and example controls. [The design guide](design-system/docs/DOCS-DESIGN-SYSTEM.md)
+  describes the layout. The build generates one cache version from the assets and applies it to
+  chapter resources, iframe URLs and the shared resources inside the examples.
+- GitHub Pages publishes `dist/` under `/interact/docs/`. The root redirects to the first chapter.
+  Existing `chapters-v2/<slug>.html` URLs stay valid. Generated files are ignored by Git.
 
 ## What it fetches at runtime
 
 1. **Google Fonts** — Geist, Inter, JetBrains Mono.
 2. **esm.sh** — the published packages, pinned in every example: `@wix/interact@2.8.8` and
    `@wix/motion-presets@1.1.0`. Examples run the published packages, not the workspace build, so bump
-   the pins when a release changes behaviour the docs describe. (`html-integration.html` *shows*
+   the pins when a release changes behaviour the docs describe. (`html-integration.md` *shows*
    `@wix/interact@2` in a code sample — that's teaching material, not an import.)
 3. **cdnjs** — CodeMirror, loaded lazily the first time someone opens a Code panel.
 
@@ -106,11 +126,12 @@ the index; the `references/` files cover units and colour (`design.md`), timing 
 the library (`interact.md`), embedding in a chapter (`chapter.md`), and what each example is meant to
 teach (`brief.md`).
 
-The scripts in `assets/` verify the things you cannot check by eye. They need **Node 22+ and Chrome
-installed**, and `vx-verify.mjs` drives a real headless browser. Run them from this folder:
+Two scripts verify the things you cannot check by eye. `yarn test:docs` runs the first.
+`vx-verify.mjs` drives a real headless browser and needs **Node 22+ and Chrome installed**.
+After building, run them from this folder:
 
 ```bash
-node .claude/skills/visual-example-design/assets/vx-headers.mjs           # every chapter header is one of the two shared variations
+node scripts/vx-headers.mjs                                               # every chapter header is one of the two shared variations
 node .claude/skills/visual-example-design/assets/vx-verify.mjs <file>     # one example: geometry, centring, motion
 ```
 
@@ -119,7 +140,7 @@ node .claude/skills/visual-example-design/assets/vx-verify.mjs <file>     # one 
 - **Two paths contain spaces** — `visual-examples/combo what is trigger.html` and the
   `visual-examples/click example/` folder. Links to them are URL-encoded
   (`combo%20what%20is%20trigger.html`). Harmless in a browser, trips naive scripts.
-- **Three numbers are deliberately written twice**, and each pair must move together. A media query
+- **Keep breakpoint values in sync.** A media query
   can't be read from JS, so there is no way around it; each is commented where it lives:
   - the one-column breakpoint — `1279` in `docs-chapter.css` **and** `MOBILE_Q` in
     `docs-chapter-header.js`;
@@ -127,6 +148,5 @@ node .claude/skills/visual-example-design/assets/vx-verify.mjs <file>     # one 
 - **Breakpoints are measured, not chosen.** 1280 (two columns → one) and 720 (the one-column reading
   measure) come from content floors that were measured; the same is true of the table-stacking
   widths. Don't nudge them without re-measuring.
-- **Prettier skips this folder** (`.prettierignore`). The pages are hand-formatted and their `<pre>`
-  blocks are whitespace-sensitive.
+- **Prettier skips the chapter Markdown** to preserve code whitespace and directive boundaries.
 - **`DOCS-TODO-BACKLOG.txt`** is the list of what is deliberately unfinished.
