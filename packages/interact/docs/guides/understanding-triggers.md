@@ -212,6 +212,7 @@ The `interest` trigger is an accessibility-friendly version of `hover` that resp
 - **Mouse users**: Triggers on `mouseenter` and `mouseleave` events (same as `hover`)
 - **Keyboard users**: Triggers on `focusin` and `focusout` events
 - Automatically sets `tabIndex={0}` on the element to make it keyboard-focusable
+- **When hover and focus overlap** (for example, clicking a hovered element also focuses it): the first enter starts the effect and the first leave ends it, whichever input it comes from. With `triggerType: 'once'`, the effect plays once per input method instead
 
 ## 4. Activate Trigger
 
