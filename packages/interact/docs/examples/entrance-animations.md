@@ -854,7 +854,7 @@ const testimonialConfig = {
 
 When using entrance animations, elements may briefly appear before their animation starts (a "flash"). The `generate()` function produces complete CSS for all interactions in your config — including `@keyframes`, animation properties, scroll-driven timelines, and more. For `viewEnter` + `triggerType: 'once'` effects where source and target are the same element, it also emits FOUC-prevention rules that hide the element until its animation starts.
 
-> **Note**: `generate()` is not limited to FOUC prevention — it generates CSS for every interaction in the config. See the [generate() function documentation](../api/functions.md#generate) for the full scope.
+> **Note**: `generate()` is not limited to FOUC prevention — it generates CSS for every interaction in the config. See the [generate() function documentation](../api/functions.md#generateconfig-options) for the full scope.
 
 ### Server-Side Setup
 
@@ -927,7 +927,7 @@ Wrap entrance content in `<interact-element>` (or set `data-interact-key` on the
 
 Beyond FOUC prevention, `generate()` produces all CSS needed for your animations — `@keyframes`, animation custom properties, scroll-driven timelines, state-effect rules, and more. Because the CSS uses attribute selectors (`[data-interact-key="..."]`), animations bind reactively as elements appear in the DOM. No DOM element references, no lifecycle management, no stale-reference bugs.
 
-See the [generate() function documentation](../api/functions.md#generate) for the full scope, benefits, and examples.
+See the [generate() function documentation](../api/functions.md#generateconfig-options) for the full scope, benefits, and examples.
 
 ---
 
@@ -982,7 +982,7 @@ See the [generate() function documentation](../api/functions.md#generate) for th
 
 ## See Also
 
-- [Scroll Animations](./scroll-animations.md) - Progress-based effects
+- [ViewProgress Trigger](../guides/understanding-triggers.md#6-viewprogress-trigger) - Progress-based scroll effects
 - [List Patterns](./list-patterns.md) - Animating multiple items
 - [Understanding Triggers](../guides/understanding-triggers.md) - Deep dive on viewEnter
 - [Effects and Animations](../guides/effects-and-animations.md) - Effect types reference

@@ -45,7 +45,7 @@ For simple, fire-and-forget effects you can generate CSS `@keyframes`/`animation
 ```typescript
 import { getCSSAnimation } from '@wix/motion';
 
-const cssAnimations = getCSSAnimation('hero', {
+const cssAnimations = getCSSAnimation(null, {
   keyframeEffect: {
     name: 'fade-up',
     keyframes: [
@@ -60,10 +60,10 @@ const cssAnimations = getCSSAnimation('hero', {
 const style = document.createElement('style');
 
 style.textContent = cssAnimations
-  .map(({ target, animation, name, keyframes }) => {
+  .map(({ animation, name, keyframes }) => {
     const steps = keyframes
-      .map((keyframe, i) => {
-        const percent = (i / (keyframes.length - 1)) * 100;
+      .map(({ offset, ...keyframe }, i) => {
+        const percent = (offset ?? i / Math.max(keyframes.length - 1, 1)) * 100;
         const declarations = Object.entries(keyframe)
           .map(([property, value]) => `${property}: ${value};`)
           .join(' ');
@@ -71,7 +71,8 @@ style.textContent = cssAnimations
       })
       .join('\n');
 
-    return `@keyframes ${name} { ${steps} }\n${target} { animation: ${animation}; }`;
+    // the descriptors carry no selector: you choose which element the rule applies to
+    return `@keyframes ${name} { ${steps} }\n#hero { animation: ${animation}; }`;
   })
   .join('\n');
 

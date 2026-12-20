@@ -13,12 +13,12 @@ flash of unstyled/unanimated content (FOUC).
 
 ```typescript
 function getCSSAnimation(
-  target: string | null,
+  _: string | null,
   animationOptions: AnimationOptions,
   trigger?: TriggerVariant,
   sequenceOptions?: SequenceOptions,
 ): Array<{
-  target: string;
+  part: string | undefined;
   animation: string;
   composition?: CompositeOperation;
   custom?: Record<string, string | number | undefined>;
@@ -30,13 +30,13 @@ function getCSSAnimation(
 }>;
 ```
 
-`target` is a string (element id or selector) here, not an `HTMLElement` — unlike `getWebAnimation`, CSS
-rules target selectors, so there's no element reference to accept. One entry is returned per generated
-`@keyframes`/`animation` pair (e.g. one per `data-motion-part` sub-target).
+The first argument is unused — pass `null`. The descriptors carry no selector: you decide which element
+each rule applies to. One entry is returned per generated `@keyframes`/`animation` pair (e.g. one per
+preset part), and `part` names the sub-element it animates.
 
 | Field               | Meaning                                                                                                                                                                                                                                |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `target`            | Selector for the animated element or sub-part, e.g. `"#hero"` or `"#hero[data-motion-part~='icon']"`; `""` if nothing resolved.                                                                                                        |
+| `part`              | The preset part this entry animates (e.g. `"MEDIA_WRAPPER"` for `BgParallax`), or `undefined` for the element itself. Target it with `[data-motion-part~="<part>"]` inside your element's selector.                                    |
 | `animation`         | The CSS `animation` shorthand value. **Paused by default** — see [below](#paused-by-default). The delay becomes a `calc()` when `sequenceOptions` is passed — see [Staggering a list from one rule](#staggering-a-list-from-one-rule). |
 | `composition`       | `CompositeOperation`, if the effect set one.                                                                                                                                                                                           |
 | `custom`            | Custom property values referenced by the keyframes, if any.                                                                                                                                                                            |
@@ -48,36 +48,42 @@ rules target selectors, so there's no element reference to accept. One entry is 
 
 ## Building a stylesheet from descriptors
 
-The `keyframes` array holds plain property maps with no explicit offsets, so distribute them evenly
-across `0%`–`100%` the same way the browser does when keyframe offsets are omitted:
+The `keyframes` array holds plain property maps. A preset's keyframe may carry an `offset` (a number
+from `0` to `1`); keyframes without one are distributed evenly across `0%`–`100%`, the same way the
+browser does when offsets are omitted. A keyframe can also list a single step: `FadeIn` returns only
+`{ offset: 0, opacity: 0 }`, and the browser animates from it to the element's own style.
 
 ```typescript
 import { getCSSAnimation } from '@wix/motion';
 
-function keyframesToCSS(name: string, keyframes: Record<string, string | number | undefined>[]) {
+type Descriptor = ReturnType<typeof getCSSAnimation>[number];
+
+function keyframesToCSS(name: string, keyframes: Descriptor['keyframes']) {
   const steps = keyframes
-    .map((keyframe, i) => {
-      const offset = keyframes.length > 1 ? (i / (keyframes.length - 1)) * 100 : 0;
+    .map(({ offset, ...keyframe }, i) => {
+      const percent =
+        typeof offset === 'number'
+          ? offset * 100
+          : keyframes.length > 1
+            ? (i / (keyframes.length - 1)) * 100
+            : 0;
       const decls = Object.entries(keyframe)
         .filter(([, value]) => value !== undefined)
         .map(([prop, value]) => `${prop}: ${value};`)
         .join(' ');
 
-      return `${offset}% { ${decls} }`;
+      return `${percent}% { ${decls} }`;
     })
     .join('\n  ');
 
   return `@keyframes ${name} {\n  ${steps}\n}`;
 }
 
-function ruleToCSS({
-  target,
-  animation,
-  animationTimeline,
-  animationRange,
-}: ReturnType<typeof getCSSAnimation>[number]) {
-  if (!target) return '';
-
+function ruleToCSS(
+  elementSelector: string,
+  { part, animation, animationTimeline, animationRange }: Descriptor,
+) {
+  const selector = part ? `${elementSelector} [data-motion-part~="${part}"]` : elementSelector;
   const extra = [
     animationTimeline ? `animation-timeline: ${animationTimeline};` : '',
     animationRange ? `animation-range: ${animationRange};` : '',
@@ -85,16 +91,16 @@ function ruleToCSS({
     .filter(Boolean)
     .join(' ');
 
-  return `${target} { animation: ${animation}; ${extra} }`;
+  return `${selector} { animation: ${animation}; ${extra} }`;
 }
 
-const descriptors = getCSSAnimation('hero', {
+const descriptors = getCSSAnimation(null, {
   namedEffect: { type: 'FadeIn' },
   duration: 800,
 });
 
 const css = descriptors
-  .map((d) => `${keyframesToCSS(d.name, d.keyframes)}\n${ruleToCSS(d)}`)
+  .map((d) => `${keyframesToCSS(d.name, d.keyframes)}\n${ruleToCSS('#hero', d)}`)
   .join('\n\n');
 ```
 
@@ -130,7 +136,7 @@ position in the list from two custom properties, so **one rule covers the whole 
 
 ```typescript
 const [{ animation }] = getCSSAnimation(
-  'card',
+  null,
   { namedEffect: { type: 'FadeIn' }, duration: 600 },
   undefined,
   { sequenceId: 'cards', offset: 120, offsetEasing: 'quadIn' },
@@ -163,7 +169,7 @@ they're driven by the scroll timeline instead.
 declarations, state-selector rules, and FOUC-prevention rules that hide entrance-animated elements until
 their animation starts. If you're working with `@wix/interact` configs, use its `generate()` function
 instead of assembling descriptors yourself — see
-[`generate()` in the `@wix/interact` function reference](../../../interact/docs/api/functions.md#generate)
+[`generate()` in the `@wix/interact` function reference](../../../interact/docs/api/functions.md#generateconfig-options)
 for the full contract. Reach for `getCSSAnimation()` directly only when you're generating CSS for a
 `keyframeEffect` or `namedEffect` outside of `@wix/interact`.
 
