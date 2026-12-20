@@ -1,14 +1,18 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { runInNewContext } from 'node:vm';
+import { readChapter, renderArticle } from './markdown.js';
+import { packageDocs } from './routes.js';
 import { test } from 'node:test';
 import { JSDOM } from 'jsdom';
 import { parse } from 'yaml';
 import { highlights } from './highlights.js';
-import { readChapter } from './markdown.js';
+import { navigation } from './build.js';
 
 const read = (file) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
 const chapters = parse(read('navigation.yaml')).flatMap((section) => section.chapters);
+const sources = new Map(navigation().flatMap((s) => s.chapters.map((p) => [p.href, p])));
 const filenames = chapters.map((id) => `${id}.html`);
 const pages = new Map(
   filenames.map((name) => [name, new JSDOM(read(`dist/chapters-v2/${name}`)).window.document]),
@@ -67,7 +71,7 @@ test('local assets, demos and chapter fragments resolve under the Pages subpath'
 
 test('each fenced snippet renders as a single text node with valid custom highlight ranges', () => {
   for (const [name, doc] of pages) {
-    const { blocks } = readChapter(read(`content/${name.replace(/\.html$/, '.md')}`));
+    const { blocks } = sources.get(name);
     const fences = blocks.filter((t) => t.type === 'code');
     const snippets = [...doc.querySelectorAll('pre > code')];
     assert.deepEqual(
@@ -106,4 +110,68 @@ test('offsets address original UTF-16 text, including markup and emoji', () => {
   assert.ok(tokens('keyword').includes('key'));
   assert.deepEqual(tokens('number'), ['300']);
   assert.deepEqual(highlights('plain', 'text'), {});
+});
+
+test('every former package route and raw Markdown URL still works', () => {
+  const script = new JSDOM(read('dist/index.html')).window.document.querySelector(
+    'script',
+  ).textContent;
+  function redirect(hash) {
+    let path;
+    runInNewContext(script, {
+      location: {
+        hash,
+        replace: (value) => {
+          path = value;
+        },
+      },
+    });
+    return path;
+  }
+  const files = readdirSync(packageDocs, { recursive: true }).filter((path) =>
+    path.endsWith('.md'),
+  );
+  for (const file of files) {
+    assert.equal(read(join('dist/docs', file)), read(join(packageDocs, file)));
+    const route = file.replaceAll('\\', '/').replace(/(?:^|\/)README\.md$|\.md$/, '');
+    const target = redirect('#/' + route);
+    if (route) assert.notEqual(target, 'chapters-v2/introduction.html', route);
+    const [path, id] = target.split('#');
+    const doc = pages.get(path.slice('chapters-v2/'.length));
+    assert.ok(doc && (!id || doc.getElementById(id)), route);
+  }
+  assert.equal(redirect('#/api'), 'chapters-v2/api.html');
+  assert.equal(
+    redirect('#/api/functions#generateconfig-options'),
+    'chapters-v2/api-functions.html#generateconfig-options',
+  );
+  assert.equal(redirect('#/guides/plugins#async-plugins'), 'chapters-v2/plugins.html#async');
+  assert.equal(redirect('#/integration/react/'), 'chapters-v2/html-integration.html#react');
+  assert.equal(redirect('#/guides/getting-started'), 'chapters-v2/installation.html');
+  for (const hash of ['', '#/constructor', '#//other.example.com']) {
+    assert.equal(redirect(hash), 'chapters-v2/introduction.html');
+  }
+});
+
+test('search covers every chapter and links to existing headings', () => {
+  const entries = JSON.parse(read('dist/search.json'));
+  assert.deepEqual(
+    entries.filter((e) => !e.heading).map((e) => e.href),
+    filenames,
+  );
+  assert.ok(entries.some((e) => e.href === 'api-interact-class.html#interactgetinstancekey'));
+  for (const { href } of entries) {
+    const [name, id] = href.split('#');
+    assert.ok(pages.has(name) && (!id || pages.get(name).getElementById(id)), href);
+  }
+});
+
+test('Markdown lint rejects unsupported callouts, broken tabs and invalid demo blocks', () => {
+  const parseChapter = (body) => readChapter('# Test\n\nLead.\n\n' + body);
+  assert.throws(() => parseChapter('> [!TYPO]\n> Typo'), /callout/);
+  assert.throws(() => parseChapter('```ts One\nlet x\n```\n\n```ts\nlet y\n```'), /tab group/);
+  assert.throws(
+    () => renderArticle(parseChapter('::: hero bad\n\n:::'), {}, () => ''),
+    /Invalid demo/,
+  );
 });

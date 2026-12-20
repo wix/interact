@@ -9,7 +9,7 @@ pills:
 
 ::: hero
 
-[viewEnter](../visual-examples/viewenter-triangles.html "Four viewEnter trigger types, each demonstrated by a composition scrolling into view")
+[viewEnter](../../visual-examples/viewenter-triangles.html "Four viewEnter trigger types, each demonstrated by a composition scrolling into view")
 
 # Entrance animations (viewEnter)
 
@@ -124,7 +124,7 @@ Also make sure the source is actually observable. A source with no rendered box 
 
 ## Preventing the entrance flash {#fouc}
 
-An element with an entrance animation is authored in its final, visible state, so it paints at full opacity for an instant before Interact applies the first keyframe — a flash of unstyled content (FOUC). Calling `generate(config)` at build time and embedding the CSS before first paint hides those elements from the first render. For the full mechanism, embedding options, and generation script, see [preventing FOUC](html-integration.md#fouc).
+An element with an entrance animation is authored in its final, visible state, so it paints at full opacity for an instant before Interact applies the first keyframe — a flash of unstyled content (FOUC). Calling `generate(config)` at build time and embedding the CSS before first paint hides those elements from the first render. For the full mechanism, embedding options, and generation script, see [preventing FOUC](../getting-started/html-integration.md#fouc).
 
 > [!CRITICAL]
 > The generated initial rules cover `viewEnter` + `once` only, and only where source and target are the same element. Nothing else gets them.
@@ -141,7 +141,7 @@ A `once` effect whose target is not the observed element also misses the generat
 
 ::: example #veCounterPreview
 
-[viewEnter · Counter](../visual-examples/viewenter-counter.html "A counter whose gold fill wipes across the box as the number counts up")
+[viewEnter · Counter](../../visual-examples/viewenter-counter.html "A counter whose gold fill wipes across the box as the number counts up")
 
 ```ts Config
 const config = {
@@ -224,5 +224,5 @@ add(document.querySelector('.stage'), 'counter-scene');
 - [What is a trigger?](what-is-a-trigger.md)
 - [Scroll-driven animations](viewprogress.md)
 - [Named effects](named-effects.md)
-- [HTML integration: preventing FOUC](html-integration.md#fouc)
+- [HTML integration: preventing FOUC](../getting-started/html-integration.md#fouc)
 - [@wix/interact-validate](https://github.com/wix/interact/tree/master/packages/interact-validate)

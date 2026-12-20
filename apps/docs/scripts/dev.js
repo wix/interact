@@ -1,3 +1,4 @@
+import { packageDocs } from './routes.js';
 import { watch } from 'node:fs';
 import { preview } from 'vite';
 import { build } from './build.js';
@@ -25,6 +26,6 @@ function rebuild() {
 watch('.', (_, name) => {
   if (name === 'navigation.yaml') rebuild();
 });
-for (const dir of ['content', 'templates', 'design-system/docs', 'visual-examples']) {
+for (const dir of [packageDocs, 'content', 'templates', 'design-system/docs', 'visual-examples']) {
   watch(dir, { recursive: true }, rebuild);
 }

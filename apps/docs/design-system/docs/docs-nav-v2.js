@@ -85,7 +85,7 @@
       if (!item) return;
       var navH = nav.clientHeight || railEl.clientHeight;
       var ph = panelEl.offsetHeight;
-      var desired = item.offsetTop + item.offsetHeight / 2 - ph / 2;   // centre the card on the icon
+      var desired = item.offsetTop - railEl.scrollTop + item.offsetHeight / 2 - ph / 2;   // centre the card on the icon
       var maxTop = Math.max(8, navH - ph - 8);
       panelEl.style.top = Math.min(Math.max(8, desired), maxTop) + 'px';
     }

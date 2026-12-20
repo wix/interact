@@ -210,8 +210,9 @@ chore: upgrade Vite to v7.2
 
 ### Where Docs Live
 
-- **Package docs:** `packages/interact/docs/` and `packages/motion/docs/`
-- **Docs site:** `apps/docs/` — chapters in `content/`, hierarchy in `navigation.yaml`, live examples in `visual-examples/`. See `apps/docs/README.md`
+- **Interact API reference** lives in [packages/interact/docs/api/](packages/interact/docs/api/). Edit signatures, options and defaults there once. The site builds the reference from those same files.
+- **Package docs** include additional offline patterns in `packages/interact/docs/` and Motion documentation in `packages/motion/docs/`.
+- **Tutorials and guides** live in `apps/docs/content/getting-started/` and `apps/docs/content/guides/`. Link to the package reference for method details. Register chapters in `apps/docs/navigation.yaml` and put live examples in `apps/docs/visual-examples/`. See the [authoring guide](apps/docs/README.md) for link, snippet and lint rules.
 
 ### Adding Examples
 

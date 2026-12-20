@@ -792,3 +792,13 @@ body:has(.ch-runway) { overflow-anchor: none; }
      the geometry stays here. */
   .ch-banner--tall { --doc-hero-mobile-ar: 3 / 5; }
 }
+
+/* Reference pages have dense section lists and long method signatures. */
+.reference { overflow-wrap: anywhere; }
+.reference .pillbar { min-width: 0; }
+.reference .pill-track { overflow-x: auto; scrollbar-width: thin; }
+.reference .nav-prev, .reference .pill-next { flex: none; }
+.reference h4, .reference blockquote, .reference hr { margin-top: var(--doc-flow-heading); }
+.reference hr { border: 0; border-top: 1px solid var(--doc-border-strong); }
+.reference blockquote { border-left: 2px solid var(--doc-gold); padding-left: 16px; }
+.wrap :is(h2,h3,h4)[id] { scroll-margin-top: 100px; }

@@ -7,7 +7,7 @@ pills:
 
 ::: banner
 
-[ABOUT INTERACT](../visual-examples/index-mobile.html "Four sheets numbered 1 to 4 unfolding into a ring of faces as the hero is scrolled")
+[ABOUT INTERACT](../../visual-examples/index-mobile.html "Four sheets numbered 1 to 4 unfolding into a ring of faces as the hero is scrolled")
 
 :::
 
@@ -171,5 +171,5 @@ Ready to build? [Create your first interaction.](first-interaction.md)
 
 - [Installation and entry points](installation.md)
 - [My first interaction](first-interaction.md)
-- [The config object](config-object.md)
-- [Named effects](named-effects.md)
+- [The config object](../guides/config-object.md)
+- [Named effects](../guides/named-effects.md)

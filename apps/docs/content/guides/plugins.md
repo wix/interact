@@ -177,7 +177,7 @@ document.fonts.ready.then(() => Interact.ready('fonts'));
 ```
 
 - A release lasts until `Interact.destroy()`. An element that connects after a name was released is not deferred on it.
-- Pre-generated CSS keeps applying while deferred: content hidden by a plugin's style generator (`hideUntilReady`) or by the entrance [FOUC rules](html-integration.md#fouc) stays hidden until the name is released.
+- Pre-generated CSS keeps applying while deferred: content hidden by a plugin's style generator (`hideUntilReady`) or by the entrance [FOUC rules](../getting-started/html-integration.md#fouc) stays hidden until the name is released.
 
 ### What is replayed {#defer-replay}
 
@@ -195,7 +195,7 @@ Other triggers are not replayed: a `click` or `hover` that happens while the int
 
 A runtime plugin can only touch the DOM once JavaScript has loaded. To style the element *before* that — typically to hide content the plugin is about to replace, avoiding a flash of unstyled content (FOUC) — a plugin also supplies a build-time style generator. This is a **second, separate callback**, passed to `generate()` rather than to `Interact.use()`.
 
-```ts
+```ts {partial}
 import { generate } from '@wix/interact/web';
 
 const css = generate(config, {
@@ -204,7 +204,7 @@ const css = generate(config, {
 });
 ```
 
-`generate()`'s second argument is a `GenerateOptions` bag (it still accepts a bare boolean as the legacy `useFirstChild` form). These are the two options a plugin setup needs; [HTML integration](html-integration.md#generate) lists the rest:
+`generate()`'s second argument is a `GenerateOptions` bag (it still accepts a bare boolean as the legacy `useFirstChild` form). These are the two options a plugin setup needs; [HTML integration](../getting-started/html-integration.md#generate) lists the rest:
 
 | Name | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -290,7 +290,7 @@ const config: InteractConfig = {
 </interact-element>
 ```
 
-```ts Setup
+```ts Setup {partial}
 import { Interact, generate } from '@wix/interact/web';
 import { splitTextPlugin, splitTextStyle } from '@wix/splittext/plugin';
 
@@ -324,6 +324,6 @@ declare module '@wix/interact' {
 
 - [Custom effects](custom-effects.md)
 - [The config object](config-object.md)
-- [HTML integration: preventing FOUC](html-integration.md#fouc)
+- [HTML integration: preventing FOUC](../getting-started/html-integration.md#fouc)
 - [@wix/splittext](https://github.com/wix/interact/tree/master/packages/splittext)
 - [@wix/interact-validate](https://github.com/wix/interact/tree/master/packages/interact-validate)

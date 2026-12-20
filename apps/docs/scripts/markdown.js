@@ -1,21 +1,72 @@
 import { marked, Renderer } from 'marked';
 import { parse } from 'yaml';
 import ejs from 'ejs';
+import GithubSlugger from 'github-slugger';
+import { posix } from 'node:path';
+import { apiDir, chapterHref } from './routes.js';
 import { highlights } from './highlights.js';
 
 const escape = ejs.escapeXML;
-const chapterHref = (href) => href.replace(/^([\w-]+)\.md(?=#|$)/, '$1.html');
+
 const anchor = / \{#([\w-]+)\}$/;
 
-export function readChapter(source) {
+export function readChapter(source, path = 'chapter.md') {
   const front = source.match(/^---\n([\s\S]*?)\n---\n/);
   const { pills = {}, shortTitle } = front ? parse(front[1]) : {};
   const blocks = marked
     .lexer(source.slice(front?.[0].length ?? 0))
     .filter((t) => t.type !== 'space');
+  for (const block of blocks) {
+    if (block.type !== 'code') continue;
+    block.partial = block.lang?.endsWith(' {partial}');
+    if (block.partial) block.lang = block.lang.replace(/ \{partial\}$/, '');
+  }
+  let depth = 0;
+  const slugger = new GithubSlugger();
+  // Reserve the breadcrumb and authored IDs before generating heading links.
+  slugger.slug('overview');
+  for (const [i, block] of blocks.entries()) {
+    if (block.type === 'heading') {
+      if (block.depth > depth + 1)
+        throw new Error(path + ': skipped heading level at ' + block.text);
+      depth = block.depth;
+      const id = block.text.match(anchor)?.[1];
+      if (id) slugger.slug(id);
+    }
+    if (
+      block.type === 'blockquote' &&
+      /^\[!/.test(block.text) &&
+      !/^\[!(NOTE|RESULT|WARNING|CRITICAL)\]\n/.test(block.text)
+    ) {
+      throw new Error(path + ': unsupported or empty callout ' + block.text.split('\n')[0]);
+    }
+    if (block.type === 'code') {
+      if (
+        /\s/.test(block.lang) &&
+        ![blocks[i - 1], blocks[i + 1]].some((t) => t?.type === 'code' && /\s/.test(t.lang))
+      ) {
+        throw new Error(path + ': a labeled fence must be part of a tab group');
+      }
+    }
+  }
   const titles = blocks.filter((t) => t.type === 'heading' && t.depth === 1);
   if (titles.length !== 1) throw new Error('Expected one # title');
   const title = titles[0].text;
+  if (blocks[blocks.indexOf(titles[0]) + 1]?.type !== 'paragraph')
+    throw new Error(path + ': expected a lead paragraph');
+  for (const t of blocks) {
+    if (t.type === 'heading' && t.depth > 1) {
+      t.id = t.text.match(anchor)?.[1] ?? slugger.slug(t.text);
+      t.text = t.text.replace(anchor, '');
+      if (
+        path.startsWith(apiDir + '/') &&
+        t.depth === 2 &&
+        !['Overview', 'Import', 'See Also'].includes(t.text)
+      ) {
+        pills[t.id] = t.text.replaceAll('`', '');
+      }
+    }
+  }
   return { title, shortTitle: shortTitle ?? title, pills, blocks };
 }
 
@@ -31,7 +82,7 @@ class DocsRenderer extends Renderer {
   }
 
   link(token) {
-    return super.link({ ...token, href: chapterHref(token.href) });
+    return super.link({ ...token, href: chapterHref(token.href, this.source) });
   }
 
   strong({ tokens }) {
@@ -61,6 +112,7 @@ export function renderCode(tokens, render, release = false) {
 
 export function renderArticle(page, section, render, icon) {
   const renderer = new DocsRenderer();
+  renderer.source = page.source;
   const parser = new marked.Parser({ renderer });
   function inline(text, plainCode = false) {
     renderer.plainCode = plainCode;
@@ -86,7 +138,7 @@ export function renderArticle(page, section, render, icon) {
       if (text === 'Required' && role === 'default') return '<span class="req">Required</span>';
       if (i === 0 && tokens.length === 1 && tokens[0].type === 'link') {
         const link = tokens[0];
-        return `<a class="trig" href="${escape(chapterHref(link.href))}"><span class="lk">${icon('link')}</span>${inline(link.text, true)}</a>`;
+        return `<a class="trig" href="${escape(chapterHref(link.href, page.source))}"><span class="lk">${icon('link')}</span>${inline(link.text, true)}</a>`;
       }
       return inline(text, role !== 'desc');
     }
@@ -96,6 +148,8 @@ export function renderArticle(page, section, render, icon) {
   const result = { hero: false, related: [], releaseFooter: false };
   const directive = (t) => t?.type === 'paragraph' && t.text.startsWith(':::');
   function demo(open, children) {
+    if (!/^::: [a-z-]+(?: #[\w-]+){0,2}$/.test(open.text))
+      throw new Error('Invalid demo directive: ' + open.text);
     const [, kind, ...ids] = open.text.split(/\s+#?/);
     if (!['banner', 'square-banner', 'hero', 'sticky', 'example'].includes(kind)) {
       throw new Error(`Unknown demo: ${open.text}`);
@@ -105,7 +159,7 @@ export function renderArticle(page, section, render, icon) {
         t.type === 'paragraph' &&
         t.tokens.length === 1 &&
         t.tokens[0].type === 'link' &&
-        t.tokens[0].href.startsWith('../visual-examples/'),
+        posix.join(posix.dirname(page.source), t.tokens[0].href).startsWith('visual-examples/'),
     );
     const link = children[index]?.tokens[0];
     if (!link?.title) throw new Error(`Expected a demo link with a title in ${open.text}`);
@@ -115,7 +169,7 @@ export function renderArticle(page, section, render, icon) {
     }
     return render('demo', {
       kind,
-      link,
+      link: { ...link, href: '../' + posix.join(posix.dirname(page.source), link.href) },
       previewId: ids[0],
       frameId: ids[1],
       before: blocks(children.slice(0, index)),
@@ -157,11 +211,11 @@ export function renderArticle(page, section, render, icon) {
         result.related = list.items.map((item) => {
           const [link, extra] = marked.Lexer.lexInline(item.text);
           if (link.type !== 'link' || extra) throw new Error(`Invalid related link: ${item.text}`);
-          return { href: chapterHref(link.href), text: link.text };
+          return { href: chapterHref(link.href, page.source), text: link.text };
         });
       } else if (t.type === 'heading') {
-        const id = t.text.match(anchor)?.[1];
-        html += `<h${t.depth}${id ? ` id="${id}"` : ''}>${inline(t.text.replace(anchor, ''), true)}</h${t.depth}>\n`;
+        const id = t.id;
+        html += `<h${t.depth}${id ? ` id="${id}"` : ''}>${inline(t.text, true)}</h${t.depth}>\n`;
       } else if (t.type === 'paragraph') {
         const lead = tokens[i - 1]?.depth === 1;
         html += `<p class="${lead ? 'lead' : 'body'}">${inline(t.text)}</p>\n`;

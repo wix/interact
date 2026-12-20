@@ -9,7 +9,7 @@ pills:
 
 ::: hero
 
-[HOVER](../visual-examples/hover-modes.html "The four hover trigger types — alternate, repeat, once and state — on one object")
+[HOVER](../../visual-examples/hover-modes.html "The four hover trigger types — alternate, repeat, once and state — on one object")
 
 # Click and hover
 
@@ -127,7 +127,7 @@ One hover, eleven effects. The keyed element is `.hl-hit` — a box the exact si
 
 ::: example #hoverLayersPreview
 
-[HOVER · LAYERS](../visual-examples/hover-layers.html "A card that builds itself in layers while hovered")
+[HOVER · LAYERS](../../visual-examples/hover-layers.html "A card that builds itself in layers while hovered")
 
 ```ts Config
 const config = {
@@ -295,7 +295,7 @@ const effects = {
 
 ::: sticky #clickHexPreview
 
-[CLICK](../visual-examples/click%20example/click-hexagon.html "Three nested hexagons; click to play a quarter turn, with one mode per triggerType")
+[CLICK](../../visual-examples/click%20example/click-hexagon.html "Three nested hexagons; click to play a quarter turn, with one mode per triggerType")
 
 ## Click {#click}
 

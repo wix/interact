@@ -7,14 +7,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
-  <% for (const name of ['tokens', 'nav-v2', 'chapter', 'chapter-v2']) { %>
+  <% for (const name of ['tokens', 'nav-v2', 'chapter', 'chapter-v2', 'search']) { %>
     <link rel="stylesheet" href="../design-system/docs/docs-<%= name %>.css?v=<%= version %>" />
   <% } %>
 </head>
 <body>
   <div class="doc-shell">
     <aside class="doc-sidebar"><div id="docsNav"><%- sidebar %></div></aside>
-    <div class="wrap<%= previous ? ' has-prev' : '' %>">
+    <div class="wrap<%= page.section === 'api' ? ' reference' : '' %><%= previous ? ' has-prev' : '' %>">
       <div class="subnav">
         <a class="nav-prev"<% if (previous) { %> href="<%= previous.href %>"<% } %>><span class="arw">←</span> Previous chapter</a>
         <div class="pillbar">
@@ -43,7 +43,21 @@
     </div>
   </div>
 
-  <% for (const name of ['highlights', 'chapter', 'touch-scroll', 'nav-v2', 'example-controls']) { %>
+  <button type="button" class="search-open" aria-label="Search documentation" aria-haspopup="dialog" title="Search documentation (Ctrl or ⌘ + K)">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+      <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+    </svg>
+    <span>Search</span>
+  </button>
+  <dialog class="docs-search" aria-label="Search documentation">
+    <form method="dialog">
+      <input type="search" aria-label="Search chapters and API" placeholder="Search chapters and API" autofocus />
+      <button type="submit" aria-label="Close search">Esc</button>
+    </form>
+    <p role="status"></p>
+    <div class="search-results"></div>
+  </dialog>
+  <% for (const name of ['search', 'highlights', 'chapter', 'touch-scroll', 'nav-v2', 'example-controls']) { %>
     <script src="../design-system/docs/docs-<%= name %>.js?v=<%= version %>"></script>
   <% } %>
   <script>mountDocsNavV2(document.getElementById('docsNav'));</script>

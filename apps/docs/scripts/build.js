@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { apiDir, apiSlug, packageDocs, redirects } from './routes.js';
 import { parse } from 'yaml';
 import ejs from 'ejs';
 import { marked } from 'marked';
@@ -13,9 +14,16 @@ const write = (path, contents) => {
   writeFileSync(`dist/${path}`, contents);
 };
 
-function navigation() {
+export function navigation() {
   const sections = parse(read('navigation.yaml'));
-  const remaining = new Set(readdirSync('content').filter((name) => name.endsWith('.md')));
+  const remaining = new Map();
+  for (const path of [...files('content'), ...files(apiDir)]) {
+    if (!path.endsWith('.md')) continue;
+    const name = posix.basename(path, '.md');
+    const slug = path.startsWith(apiDir + '/') ? apiSlug(name) : name;
+    if (remaining.has(slug)) throw new Error('Duplicate slug: ' + slug);
+    remaining.set(slug, path);
+  }
   const ids = new Set();
   for (const section of sections) {
     if (!section.id || ids.has(section.id) || !section.label || !section.chapters?.length) {
@@ -23,14 +31,21 @@ function navigation() {
     }
     ids.add(section.id);
     section.chapters = section.chapters.map((id) => {
-      if (!/^[a-z0-9-]+$/.test(id) || !remaining.delete(`${id}.md`)) {
+      const source = remaining.get(id);
+      if (
+        !/^[a-z0-9-]+$/.test(id) ||
+        !source ||
+        (section.id === 'api') !== source.startsWith(apiDir + '/')
+      ) {
         throw new Error(`Invalid, missing or duplicate chapter: ${id}`);
       }
-      const chapter = readChapter(read(`content/${id}.md`));
-      return { ...chapter, id, section: section.id, href: `${id}.html` };
+      remaining.delete(id);
+      const chapter = readChapter(read(source), source);
+      if (id === 'api') chapter.shortTitle = 'Overview';
+      return { ...chapter, source, id, section: section.id, href: `${id}.html` };
     });
   }
-  if (remaining.size) throw new Error(`Missing from navigation.yaml: ${[...remaining]}`);
+  if (remaining.size) throw new Error(`Missing from navigation.yaml: ${[...remaining.keys()]}`);
   return sections;
 }
 
@@ -41,12 +56,35 @@ function files(dir) {
     .sort();
 }
 
+function searchEntries(page) {
+  const search = [];
+  let entry;
+  for (const block of page.blocks) {
+    // The footer renders related links without a heading.
+    if (block.depth === 2 && block.text === 'See also') break;
+    if (block.type === 'heading' && (block.depth === 1 || block.id)) {
+      entry = {
+        title: page.title,
+        heading: block.depth === 1 ? '' : block.text.replaceAll('`', ''),
+        href: page.href + (block.id ? '#' + block.id : ''),
+        text: '',
+      };
+      search.push(entry);
+    } else if (entry && block.type !== 'code' && !block.raw.startsWith(':::')) {
+      entry.text += ' ' + block.raw;
+    }
+  }
+
+  return search;
+}
+
 export function build() {
   const sections = navigation();
   const pages = sections.flatMap((section) => section.chapters);
   const assets = [...files('visual-examples'), ...files('design-system/docs')];
   const hash = createHash('sha256');
   for (const file of assets) hash.update(readFileSync(file));
+  for (const page of pages) hash.update(page.href).update(read(page.source));
   const version = parseInt(hash.digest('hex').slice(0, 10), 16);
 
   const icons = new Map(files('templates/icons').map((file) => [file, read(file)]));
@@ -64,7 +102,13 @@ export function build() {
 
   // Keep the previous preview intact if parsing or rendering an edit fails.
   const output = new Map();
-  output.set('index.html', render('index', { first: pages[0] }));
+  output.set('index.html', render('index', { first: pages[0], routes: redirects(pages) }));
+  // Pre-migration clients fetched raw Markdown from /docs/docs/<path>.
+  for (const path of files(packageDocs)) {
+    if (path.endsWith('.md'))
+      output.set('docs/' + posix.relative(packageDocs, path), readFileSync(path));
+  }
+  const search = pages.flatMap(searchEntries);
   pages.forEach((page, i) => {
     try {
       const section = sections.find((s) => s.id === page.section);
@@ -85,6 +129,7 @@ export function build() {
     }
   });
 
+  output.set('search.json', JSON.stringify(search));
   const preview = pages.find((p) => p.id === 'click-hover') ?? pages[0];
   const sidebar = render('sidebar', { sections, page: preview, base: '../../chapters-v2/' });
   const samples = marked

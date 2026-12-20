@@ -78,7 +78,7 @@ Interact.create(config);
 > **Result:** Each `<li>` now fades and slides up independently as the list scrolls into view. Add a fifth `<li>` before binding and it animates too — no config change required.
 
 > [!NOTE]
-> **Tip:** Avoid a flash of unstyled content (FOUC). For entrance effects, pass the config through `generate(config, { useFirstChild: true })` and inject the returned CSS into `<head>` so items start hidden before JavaScript runs. `useFirstChild` defaults to `true`, which is the mode that matches the `<interact-element>` markup used here; pass `false` when the keyed element itself is the animation target (vanilla JS or React). See [preventing FOUC](html-integration.md#fouc).
+> **Tip:** Avoid a flash of unstyled content (FOUC). For entrance effects, pass the config through `generate(config, { useFirstChild: true })` and inject the returned CSS into `<head>` so items start hidden before JavaScript runs. `useFirstChild` defaults to `true`, which is the mode that matches the `<interact-element>` markup used here; pass `false` when the keyed element itself is the animation target (vanilla JS or React). See [preventing FOUC](../getting-started/html-integration.md#fouc).
 
 ## Targeting elements inside each item {#inside}
 
@@ -193,4 +193,4 @@ appendPost(2, 'New post');
 - [What is a sequence?](what-is-a-sequence.md)
 - [Using sequences](using-sequences.md)
 - [Entrance animations (viewEnter)](viewenter.md)
-- [HTML integration](html-integration.md)
+- [HTML integration](../getting-started/html-integration.md)

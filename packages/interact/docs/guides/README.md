@@ -6,7 +6,7 @@ This section contains educational content explaining the core concepts and archi
 
 ### 🚀 [Getting Started](./getting-started.md)
 
-Your first interaction in under 5 minutes. Learn the basic concepts and create a simple hover effect.
+Choose an entry point and follow the tutorial for your framework.
 
 ### ⚡ [Understanding Triggers](./understanding-triggers.md)
 

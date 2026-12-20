@@ -9,18 +9,18 @@ pills:
 
 # HTML integration
 
-Interact ships three entry points so you can drop it into any stack — a framework-free page, a React app, or a Web Components setup. All three share the same `Interact` class, the same `generate()` CSS helper, the same [InteractConfig](config-object.md) shape, and the same [triggers](what-is-a-trigger.md) and [effects](what-are-effects.md). The only thing that changes between them is **how a DOM element gets bound to an interaction** `key`.
+Interact ships three entry points so you can drop it into any stack — a framework-free page, a React app, or a Web Components setup. All three share the same `Interact` class, the same `generate()` CSS helper, the same [InteractConfig](../guides/config-object.md) shape, and the same [triggers](../guides/what-is-a-trigger.md) and [effects](../guides/what-are-effects.md). The only thing that changes between them is **how a DOM element gets bound to an interaction** `key`.
 
 Install the package and compare the entry points on [Installation and entry points](installation.md); this page picks up once it is installed.
 
 > [!NOTE]
-> Your package manager installs `@wix/motion` with Interact. Install `@wix/motion-presets` for the built-in [named effects](named-effects.md) and for [custom pointer effects](custom-effects.md#pointer).
+> Your package manager installs `@wix/motion` with Interact. Install `@wix/motion-presets` for the built-in [named effects](../guides/named-effects.md) and for [custom pointer effects](../guides/custom-effects.md#pointer).
 
 ## The integration lifecycle {#lifecycle}
 
 All three entry points follow the same lifecycle. You can skip registration when your config needs no presets.
 
-1. **Define a config** — an [InteractConfig](config-object.md) object describing your interactions.
+1. **Define a config** — an [InteractConfig](../guides/config-object.md) object describing your interactions.
 2. **Register presets** — call `Interact.registerEffects(...)` before [generating CSS and creating the runtime](#presets). Include each preset used by `namedEffect` and register `CustomMouse` for a `pointerMove` callback.
 3. **Generate CSS** — call `generate(config, options)` at build time or on the server, and inject the result into `<head>`. This prepares `@keyframes`, view-timeline declarations, transitions, and — for entrance animations — prevents a flash of unstyled content (FOUC).
 4. **Create the runtime** — call `Interact.create(config)` on the client to start observing triggers and running effects.
@@ -36,7 +36,7 @@ config ─┬─► generate(config, options) ─► CSS → <head>          (bu
 
 `generate()` takes the config plus one optional options bag:
 
-```ts
+```ts {partial}
 import { generate } from '@wix/interact';
 
 const css = generate(config, { useFirstChild: false });
@@ -45,9 +45,9 @@ const css = generate(config, { useFirstChild: false });
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `useFirstChild` | `boolean` | true | Emit rules that target the first child of the keyed element. `true` for the web entry point, where `<interact-element>` wraps the content; `false` for React and vanilla, where the keyed element is the animated element itself. |
-| `plugins` | `InteractPluginStyles` | — | Map of plugin name → SSR style generator. For every `$<name>` field in the config, the matching generator is called and its CSS is appended. See [Plugins](plugins.md#css). |
+| `plugins` | `InteractPluginStyles` | — | Map of plugin name → SSR style generator. For every `$<name>` field in the config, the matching generator is called and its CSS is appended. See [Plugins](../guides/plugins.md#css). |
 | `configIndex` | `number` | — | This config's index, starting at `0`, when the CSS of several configs is on the same page. Must match the `configIndex` passed to that config's `Interact.create()`. See [Several configs on one page](#config-index). |
-| `reducedMotionPolicy` | `ReducedMotionPolicy` | 'collapse' | The policy of effects that set none on their effect, sequence or interaction. Must match the instance's; defaults to the one set by `Interact.setup()`. See [Reduced motion](understanding-conditions.md#reduced). |
+| `reducedMotionPolicy` | `ReducedMotionPolicy` | 'collapse' | The policy of effects that set none on their effect, sequence or interaction. Must match the instance's; defaults to the one set by `Interact.setup()`. See [Reduced motion](../guides/understanding-conditions.md#reduced). |
 | `forceReducedMotion` | `boolean` | false | Emits only the reduced-motion outcome of every effect, unconditionally. Must match the instance's; defaults to the one set by `Interact.setup()`. |
 
 > [!WARNING]
@@ -325,13 +325,13 @@ Three rules matter when wiring this into a build:
 > [!NOTE]
 > **Tip:** Import only the effects your config uses — `Interact.registerEffects({ FadeIn, ParallaxScroll })` — so your bundler can drop the rest.
 
-For the full catalog and each effect's options, see [Named effects](named-effects.md).
+For the full catalog and each effect's options, see [Named effects](../guides/named-effects.md).
 
 ## Generating CSS {#generate}
 
 `generate(config, options?)` produces the complete CSS for **all** interactions in a config in one pass — `@keyframes`, animation and transition custom properties, view-timeline declarations, state-selector rules, and, for entrance animations, the FOUC-prevention rules described below. Run it at build time or on the server and embed the output before first paint.
 
-```ts
+```ts {partial}
 import { generate } from '@wix/interact/web';
 
 const css = generate(config, { useFirstChild: true });
@@ -347,9 +347,9 @@ The second argument is a `GenerateOptions` bag.
 | --- | --- | --- | --- |
 | `config` | `InteractConfig` | — | The same config you pass to `Interact.create()`. |
 | `options.useFirstChild` | `boolean` | true | `true` for the web (`<interact-element>`) entry point; `false` for the vanilla and React integrations. Must match `useCustomElement` on `Interact.create()`. |
-| `options.plugins` | `InteractPluginStyles` | — | Map of plugin name to a build-time style generator. Required to server-render the styles for any `$`-prefixed plugin field in the config. See [Plugins](plugins.md#css). |
+| `options.plugins` | `InteractPluginStyles` | — | Map of plugin name to a build-time style generator. Required to server-render the styles for any `$`-prefixed plugin field in the config. See [Plugins](../guides/plugins.md#css). |
 | `options.configIndex` | `number` | — | This config's index, starting at `0`, when the CSS of several configs is on the same page. Must match the `configIndex` passed to that config's `Interact.create()`. See [Several configs on one page](#config-index). |
-| `options.reducedMotionPolicy` | `ReducedMotionPolicy` | 'collapse' | The policy of effects that set none on their effect, sequence or interaction. Must match the instance's; defaults to the one set by `Interact.setup()`. See [Reduced motion](understanding-conditions.md#reduced). |
+| `options.reducedMotionPolicy` | `ReducedMotionPolicy` | 'collapse' | The policy of effects that set none on their effect, sequence or interaction. Must match the instance's; defaults to the one set by `Interact.setup()`. See [Reduced motion](../guides/understanding-conditions.md#reduced). |
 | `options.forceReducedMotion` | `boolean` | false | Emits only the reduced-motion outcome of every effect, unconditionally. Must match the instance's; defaults to the one set by `Interact.setup()`. |
 
 > [!NOTE]
@@ -440,7 +440,7 @@ The first rule is the guard. It hides the element and neutralizes `clip-path` an
 
 The second rule carries the animation custom properties and stops applying once the animation reports `done`, so a finished entrance leaves no animation shorthand behind.
 
-By default both rules sit inside `@media (prefers-reduced-motion: no-preference)`. Under `reduce` a collapsed entrance keeps only the guard: the element stays hidden until it enters the viewport, then appears in its end state at once. An effect whose `reducedMotionPolicy` is `'ignore'` gets both rules with no media query. See [Reduced motion](understanding-conditions.md#reduced).
+By default both rules sit inside `@media (prefers-reduced-motion: no-preference)`. Under `reduce` a collapsed entrance keeps only the guard: the element stays hidden until it enters the viewport, then appears in its end state at once. An effect whose `reducedMotionPolicy` is `'ignore'` gets both rules with no media query. See [Reduced motion](../guides/understanding-conditions.md#reduced).
 
 ### `data-interact-enter`
 
@@ -506,81 +506,13 @@ If that first frame would be visibly wrong, apply the starting keyframe yourself
 > [!NOTE]
 > **Note:** `generate()` covers the whole config, not just entrance triggers. Always embed its output, even on a page that only uses `hover` and `click`.
 
-## Static API reference {#api}
+## API reference {#api}
 
-Each `Interact.create(config)` call returns an Interact instance. Keep a reference if you need to dynamically bind elements, or to destroy that instance later.
+Keep the instance returned by `Interact.create()` so you can call `instance.destroy()` when the page or component unmounts. Use the [Interact class reference](../../../../packages/interact/docs/api/interact-class.md) for the full method signatures, including [instance cleanup](../../../../packages/interact/docs/api/interact-class.md#destroy) and [looking up an instance by key](../../../../packages/interact/docs/api/interact-class.md#interactgetinstancekey).
 
-| Member | Type | Default | Description |
-| --- | --- | --- | --- |
-| `Interact.create(config, options?)` | `Interact` | — | Initializes a runtime for the config and returns the instance. Multiple configs create separate instances. |
-| `Interact.registerEffects(effects)` | `void` | — | Registers `namedEffect` presets into the effects registry. Call before `generate()` and `create()` when using named effects. Register `CustomMouse` for custom pointer effects. |
-| `Interact.setup(options)` | `void` | — | Sets global defaults for `viewProgress`, `pointerMove`, `viewEnter` and reduced motion, and toggles the accessible trigger upgrades. Call before `create()`. |
-| `Interact.use(name, plugin, options?)` | `void` | — | Registers a plugin under `name`, invoked for a matching `$<name>` config field. Call before `create()`. `options.defer` holds it back until `Interact.ready()`. |
-| `Interact.ready(name, key?)` | `void` | — | Releases a plugin `defer` name — for every element, or only for `key` — and applies what was deferred on it. See [Deferring plugins](plugins.md#defer). |
-| `Interact.getPlugin(name)` | `InteractPlugin \| undefined` | — | Returns the plugin registered under `name`. |
-| `Interact.getPluginsNames()` | `Set<string>` | — | Returns the names of all registered plugins. |
-| `Interact.getRegisteredEffect(name)` | `EffectModule \| null` | — | Returns the preset registered under `name` through `registerEffects()`. |
-| `Interact.destroy()` | `void` | — | Tears down **all** instances (e.g. on full page navigation). |
-| `instance.destroy(options?)` | `void` | — | Tears down a single instance created by `Interact.create()`. Pass `{ clearCache: true }` to also remove the instance's element controllers from Interact's shared cache. |
-| `Interact.forceReducedMotion` | `boolean` | false | Apply the reduced-motion outcome of every effect's `reducedMotionPolicy` regardless of the OS setting. Set it through `Interact.setup()`. |
-| `Interact.reducedMotionPolicy` | `ReducedMotionPolicy` | 'collapse' | What effects do for users who prefer reduced motion, unless an effect, sequence or interaction sets its own. Set it through `Interact.setup()`. See [Reduced motion](understanding-conditions.md#reduced). |
-| `Interact.allowA11yTriggers` | `boolean` | true | Upgrades `hover` to `interest` and `click` to `activate` when triggers are bound. See below. |
-
-### `Interact.create(config, options)`
-
-```ts
-const instance = Interact.create(config, { useCustomElement: true });
-```
-
-| Name | Type | Default | Description |
-| --- | --- | --- | --- |
-| `config` | `InteractConfig` | — | The config to run. |
-| `options.useCustomElement` | `boolean` | entry-point driven | Selects custom-element mode. Must match the `useFirstChild` value passed to `generate()`. |
-| `options.configIndex` | `number` | — | This config's index when several configs are on the same page. Must match the `configIndex` passed to `generate()` for the same config. See [Several configs on one page](#config-index). |
-| `options.reducedMotionPolicy` | `ReducedMotionPolicy` | from `setup()` | Overrides the `Interact.setup()` policy for this instance. Pass the same value to `generate()`. |
-| `options.forceReducedMotion` | `boolean` | from `setup()` | Overrides the `Interact.setup()` flag for this instance. Pass the same value to `generate()`. |
-
-`useCustomElement` defaults to `true` when the `@wix/interact/web` entry point has been imported — importing it is what registers `<interact-element>` — and `false` otherwise. Pass it explicitly only when you import the web entry point but do not wrap your markup in `<interact-element>`.
-
-> [!NOTE]
-> **Note:** `Interact.create()` is a no-op where there is no `window` (server rendering) or no `window.customElements`. Generating CSS on the server and creating the runtime in the browser is the intended split.
-
-### `Interact.setup(options)`
-
-Configure global defaults before creating any instances:
-
-```ts
-Interact.setup({
-  viewEnter: { threshold: 0.25, inset: '10%' },
-  scrollOptionsGetter: () => ({
-    /* … */
-  }),
-  pointerOptionsGetter: () => ({
-    /* … */
-  }),
-  allowA11yTriggers: true,
-  reducedMotionPolicy: 'collapse',
-  forceReducedMotion: false,
-});
-```
-
-| Name | Type | Default | Description |
-| --- | --- | --- | --- |
-| `viewEnter` | `Partial<ViewEnterParams>` | {} | Default `threshold`, `inset` and `useSafeViewEnter` for every `viewEnter` trigger. |
-| `scrollOptionsGetter` | `() => Partial<scrollConfig>` | — | Returns options merged into every scroll controller Interact creates for `viewProgress`. |
-| `pointerOptionsGetter` | `() => Partial<PointerConfig>` | — | Returns options merged into every pointer controller Interact creates for `pointerMove`. |
-| `allowA11yTriggers` | `boolean` | true | Toggles the accessible trigger upgrades described below. |
-| `reducedMotionPolicy` | `ReducedMotionPolicy` | 'collapse' | What effects do for users who prefer reduced motion, unless an effect, sequence or interaction sets its own: `'collapse'`, `'ignore'`, `'cancel'` or an effect id. See [Reduced motion](understanding-conditions.md#reduced). |
-| `forceReducedMotion` | `boolean` | false | Apply the reduced-motion outcome of every effect regardless of the OS setting. |
-
-The two getters are called each time Interact builds a scroll or pointer controller, and their result is spread last — so they also override Interact's own defaults, such as the scroll root. Use them for global smoothing, velocity or a custom scroll root. The full option lists belong to the underlying `fizban` (scroll) and `kuliso` (pointer) controllers; see the [@wix/motion package](https://github.com/wix/interact/tree/master/packages/motion) for how Interact drives them.
-
-> [!WARNING]
-> `Interact.setup()` **replaces**, it does not merge. Every key you pass overwrites the previous value for that key outright — a second call with `{ viewEnter: { inset: '10%' } }` discards a `threshold` set by the first call, and a second `scrollOptionsGetter` replaces the earlier getter. Keys you omit are left untouched. Pass the complete set of defaults in a single call.
-
-`generate()` reads the two reduced-motion defaults at the moment it runs, so call `Interact.setup()` before generating — or pass the same values to `generate()` directly — to keep the CSS and the runtime in agreement.
-
-Per-effect `params` still win: a `viewEnter` trigger that declares its own `threshold` overrides the global default for that trigger only.
+- [Create an instance](../../../../packages/interact/docs/api/interact-class.md#interactcreateconfig) with options matching the CSS you generated.
+- [Configure global defaults](../../../../packages/interact/docs/api/interact-class.md#interactsetupoptions) before generating CSS or creating instances.
+- [Bind elements and generate CSS](../../../../packages/interact/docs/api/functions.md) with the standalone functions.
 
 ### Accessible trigger upgrades `(allowA11yTriggers)`
 
@@ -621,9 +553,9 @@ Interact.use('splitText', (value, context) => {
 > [!WARNING]
 > Register every plugin **before** `Interact.create()`. A `$<name>` field with no registered plugin is silently ignored.
 
-To style plugin-owned elements before the plugin has run — which is what prevents FOUC on, say, pre-split text — pass a matching build-time generator in `generate()`'s `plugins` option. That is a separate callback from the one given to `Interact.use()`. See [Plugins](plugins.md#css) for the full contract.
+To style plugin-owned elements before the plugin has run — which is what prevents FOUC on, say, pre-split text — pass a matching build-time generator in `generate()`'s `plugins` option. That is a separate callback from the one given to `Interact.use()`. See [Plugins](../guides/plugins.md#css) for the full contract.
 
-In an app that hydrates server-rendered markup, a plugin that changes the DOM has to wait for hydration. Register it with `{ defer: 'hydrated' }` and call `Interact.ready('hydrated')` once hydration is done. See [Deferring plugins](plugins.md#defer).
+In an app that hydrates server-rendered markup, a plugin that changes the DOM has to wait for hydration. Register it with `{ defer: 'hydrated' }` and call `Interact.ready('hydrated')` once hydration is done. See [Deferring plugins](../guides/plugins.md#defer).
 
 ## Browser support {#browsers}
 
@@ -648,6 +580,6 @@ All three produce identical animations from the same config; pick the one that m
 ## See also
 
 - [Set up your first interaction](first-interaction.md)
-- [The config object](config-object.md)
-- [Named effects](named-effects.md)
-- [What is a trigger?](what-is-a-trigger.md)
+- [The config object](../guides/config-object.md)
+- [Named effects](../guides/named-effects.md)
+- [What is a trigger?](../guides/what-is-a-trigger.md)

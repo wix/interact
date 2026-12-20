@@ -3,8 +3,21 @@
   <head>
     <meta charset="utf-8" />
     <title>@wix/interact documentation</title>
-    <meta http-equiv="refresh" content="0; url=chapters-v2/<%= first.href %>" />
     <link rel="canonical" href="chapters-v2/<%= first.href %>" />
+    <script>
+      const routes = <%- JSON.stringify(routes) %>;
+      const [path, fragment] = location.hash.slice(1).split('#');
+      const route = path.split('?')[0].replace(/^\/+|\/+$/g, '').replace(/\.md$/, '').replace(/\/README$/, '');
+      let target = 'chapters-v2/<%= first.href %>';
+      if (Object.hasOwn(routes, route)) {
+        target = routes[route];
+        if (fragment && /^[\w-]+$/.test(fragment)) {
+          target = routes[route + '#' + fragment] ?? target.split('#')[0] + '#' + fragment;
+        }
+      }
+      location.replace(target);
+    </script>
+    <noscript><meta http-equiv="refresh" content="0; url=chapters-v2/<%= first.href %>" /></noscript>
   </head>
   <body>
     <a href="chapters-v2/<%= first.href %>">@wix/interact documentation</a>

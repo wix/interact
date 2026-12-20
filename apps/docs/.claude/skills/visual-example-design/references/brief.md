@@ -53,7 +53,7 @@ plain — the code panel is the subject. This is the cheapest place to establish
 labelling convention that the iframe↔code-block examples can then reuse.
 
 **"set up an interaction: use hovering staggered cards - maybe simplify"**
-▸ [first-interaction.md](../../../../content/first-interaction.md) · **built** ·
+▸ [first-interaction.md](../../../../content/getting-started/first-interaction.md) · **built** ·
 `first-interaction-welcome-orbit.html` · **chapter header, sticky for the whole chapter**
 
 **The design superseded this brief line, and by more than "maybe simplify".** The staggered cards
@@ -423,7 +423,7 @@ the table is making.
 
 **"NAMED EFFECTS: GALLERY EXAMPLE ONE: MAKE THE IFRAME AND CODE BLOCK TALK TO EACH OTHER-
 SWITCH EFFECT AND SEE IT IN THE CODE."**
-▸ [named-effects.md](../../../../content/named-effects.md) ·
+▸ [named-effects.md](../../../../content/guides/named-effects.md) ·
 **built: `visual-examples/named-effects-ui.html`, the chapter's static banner header (variation B)**
 · the code-block half is **still not started** · ⚠ **that half contradicts a current rule**
 
@@ -795,7 +795,7 @@ answers a stray drag.
 
 ## introduction — no brief line, but built
 
-▸ [introduction.md](../../../../content/introduction.md) · **built** · `index-mobile.html` ·
+▸ [introduction.md](../../../../content/getting-started/introduction.md) · **built** · `index-mobile.html` ·
 **chapter hero, variation B, NOT sticky** (the designer, 17 Aug 2026: *"lets insert the intro hero. it should
 not be sticky."*)
 

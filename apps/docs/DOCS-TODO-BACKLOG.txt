@@ -25,7 +25,7 @@ WHAT IT IS
   point and was flagged instead of linked.
 
 WHY IT IS NO LONGER A TODO
-  content/plugins.md EXISTS, with section ids including #how, #register,
+  content/guides/plugins.md EXISTS, with section ids including #how, #register,
   #field, #when, #teardown, #css, #validation and #example. So each of these
   four is a link that can simply be written, not work to schedule.
 
@@ -35,28 +35,28 @@ WHY IT IS NO LONGER A TODO
 
 WHERE THEY WERE, AND WHAT EACH ONE SHOULD POINT AT
 
-  1. content/config-object.md
+  1. content/guides/config-object.md
      section: "Fields" (#fields), in the parameter table
      text:    "...the only unknown key @wix/interact-validate accepts on an
               interaction or an effect. See Plugins TODO."
      subject: the $<name> plugin field on an interaction or effect
      target:  plugins.md#field   ("the $-prefixed field")
 
-  2. content/html-integration.md
+  2. content/getting-started/html-integration.md
      section: "generate() options" — parameter table
      text:    "Map of plugin name -> SSR style generator. For every $<name> field
               in the config, the matching generator is called and its CSS is
               appended. See Plugins TODO."
      target:  plugins.md#css
 
-  3. content/html-integration.md
+  3. content/getting-started/html-integration.md
      section: "Parameters" — parameter table
      text:    "Map of plugin name to a build-time style generator. Required to
               server-render the styles for any $-prefixed plugin field in the
               config. See Plugins TODO."
      target:  plugins.md#css
 
-  4. content/html-integration.md
+  4. content/getting-started/html-integration.md
      section: "Plugins" — body prose
      text:    "To style plugin-owned elements before the plugin has run — which
               is what prevents FOUC on, say, pre-split text — pass a matching
@@ -81,7 +81,7 @@ WHAT IT IS
   result".
 
 WHERE IT WAS
-  content/final-result.md
+  content/getting-started/final-result.md
   section: "The final result" — immediately after the lead paragraph, before
            the "It is written end-to-end against the web (Custom Elements) entry
            point" paragraph.
@@ -131,7 +131,7 @@ TO LAND THE REAL EXAMPLE NEXT PHASE
   1. Build the file in visual-examples/ per the visual-example-design skill.
      Name it to the set's convention, <trigger>-<object>.html — though this one
      has three triggers, so the naming needs a decision.
-  2. Add a demo block to content/final-result.md (README, "Live demos"):
+  2. Add a demo block to content/getting-started/final-result.md (README, "Live demos"):
 
        ::: square-banner
 

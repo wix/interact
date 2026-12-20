@@ -8,7 +8,7 @@ pills:
 
 ::: hero
 
-[FIRST INTERACTION](../visual-examples/first-interaction-welcome-orbit.html "A circle labelled Click; clicking it opens the circle onto a turning ring of text reading Welcome to Interact")
+[FIRST INTERACTION](../../visual-examples/first-interaction-welcome-orbit.html "A circle labelled Click; clicking it opens the circle onto a turning ring of text reading Welcome to Interact")
 
 # My first interaction
 
@@ -28,13 +28,13 @@ Interactions live in the `interactions` array of an `InteractConfig`, which you 
 
 ### Types of triggers
 
-Interact ships eight triggers: `hover` and `click`, their keyboard-accessible counterparts `interest` and `activate`, `viewEnter` for entrance animations, `viewProgress` and `pointerMove` for effects that follow scroll or pointer position, and `animationEnd` for chaining one effect after another. This page uses `click`, because a click works the same way on a mouse, a touch screen and a keyboard. See [What is a trigger?](what-is-a-trigger.md)
+Interact ships eight triggers: `hover` and `click`, their keyboard-accessible counterparts `interest` and `activate`, `viewEnter` for entrance animations, `viewProgress` and `pointerMove` for effects that follow scroll or pointer position, and `animationEnd` for chaining one effect after another. This page uses `click`, because a click works the same way on a mouse, a touch screen and a keyboard. See [What is a trigger?](../guides/what-is-a-trigger.md)
 
 ### Types of effects
 
-An effect describes what animates. Pick exactly one kind per effect: `keyframeEffect` for keyframes you write yourself, `namedEffect` for a ready-made animation from `@wix/motion-presets`, `customEffect` for a callback you drive frame by frame, or `transition` / `transitionProperties` for CSS transitions between style states. This page uses `keyframeEffect`. See [What are effects?](what-are-effects.md)
+An effect describes what animates. Pick exactly one kind per effect: `keyframeEffect` for keyframes you write yourself, `namedEffect` for a ready-made animation from `@wix/motion-presets`, `customEffect` for a callback you drive frame by frame, or `transition` / `transitionProperties` for CSS transitions between style states. This page uses `keyframeEffect`. See [What are effects?](../guides/what-are-effects.md)
 
-One element listens and a different one animates: every variant below keys the interaction to the `.orbit` wrapper and points its effect at the `.orbit-disc` inside it. See [Source and target resolving](source-target.md).
+One element listens and a different one animates: every variant below keys the interaction to the `.orbit` wrapper and points its effect at the `.orbit-disc` inside it. See [Source and target resolving](../guides/source-target.md).
 
 All three variants share the same styles. The last three lines are the whole trick: the ring of text is a fixed-size child that is always there and always turning, and the disc clips it — so growing the disc does not animate the ring, it *uncovers* it.
 
@@ -72,7 +72,7 @@ All three variants share the same styles. The last three lines are the whole tri
 > **Note:** The ring's rotation is a plain CSS animation and deliberately not part of the interaction. It has no end state to unwind to, so putting an endless loop on a `triggerType: 'alternate'` timeline would give the library nothing to reverse. Interact animates one thing here: the size of the disc.
 
 > [!NOTE]
-> **Note:** A `click` source that is not a native button needs two attributes from you before a keyboard can reach it: `role="button"` and `tabindex="0"`. Interact upgrades `click` to [activate](click-hover.md#a11y) by default, so Enter and Space already fire the effect, but it does not make a click source focusable — that part is yours. So is the toggle's state, since Interact animates and nothing else: the live example sets `aria-pressed` as the aperture opens and closes.
+> **Note:** A `click` source that is not a native button needs two attributes from you before a keyboard can reach it: `role="button"` and `tabindex="0"`. Interact upgrades `click` to [activate](../guides/click-hover.md#a11y) by default, so Enter and Space already fire the effect, but it does not make a click source focusable — that part is yours. So is the toggle's state, since Interact animates and nothing else: the live example sets `aria-pressed` as the aperture opens and closes.
 
 ## React `(@wix/interact/react)` {#react}
 
@@ -134,7 +134,7 @@ const config: InteractConfig = {
 
 Call `Interact.create()` inside a `useEffect()` hook so it only ever runs in the browser, never during server rendering.
 
-```tsx
+```tsx {partial}
 import { useEffect } from 'react';
 import { Interact, Interaction } from '@wix/interact/react';
 
@@ -227,7 +227,7 @@ const config: InteractConfig = {
 
 Importing from `@wix/interact/web` is what registers the `<interact-element>` custom element; `Interact.create()` starts the runtime and returns the instance.
 
-```ts
+```ts {partial}
 import { Interact } from '@wix/interact/web';
 
 const instance = Interact.create(config);
@@ -300,7 +300,7 @@ const config: InteractConfig = {
 
 ### 3. Create the runtime
 
-```ts
+```ts {partial}
 import { Interact, add } from '@wix/interact';
 
 const instance = Interact.create(config);
@@ -315,7 +315,7 @@ if (orbit) {
 
 `remove(key)` unbinds a single key, which is what you want when one element disappears. `instance.destroy()` tears down everything the config bound.
 
-```ts
+```ts {partial}
 import { remove } from '@wix/interact';
 
 remove('welcome-orbit');
@@ -329,7 +329,7 @@ instance.destroy();
 > The **Code** panel shows how the live example also keeps `aria-pressed` in sync and changes the playback rate so the disc closes in 480 ms.
 
 > [!NOTE]
-> **Tip:** Instead of writing your own keyframes, you can use [named effects](named-effects.md) — ready-made animations from the [@wix/motion-presets](https://github.com/wix/interact/tree/master/packages/motion-presets) package. Register them with `Interact.registerEffects()` before calling `Interact.create()`, then swap `keyframeEffect` for `namedEffect`.
+> **Tip:** Instead of writing your own keyframes, you can use [named effects](../guides/named-effects.md) — ready-made animations from the [@wix/motion-presets](https://github.com/wix/interact/tree/master/packages/motion-presets) package. Register them with `Interact.registerEffects()` before calling `Interact.create()`, then swap `keyframeEffect` for `namedEffect`.
 
 :::
 
@@ -339,6 +339,6 @@ instance.destroy();
 
 - [Installation and entry points](installation.md)
 - [HTML integration](html-integration.md)
-- [The config object](config-object.md)
-- [Click and hover](click-hover.md)
-- [Source and target resolving](source-target.md)
+- [The config object](../guides/config-object.md)
+- [Click and hover](../guides/click-hover.md)
+- [Source and target resolving](../guides/source-target.md)

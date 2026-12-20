@@ -16,7 +16,9 @@ import type {
   InteractOptions,
   // ... other types
 } from '@wix/interact/web';
+```
 
+```typescript
 // From React entry point
 import type {
   InteractConfig,
@@ -28,7 +30,9 @@ import type {
   InteractOptions,
   // ... other types
 } from '@wix/interact/react';
+```
 
+```typescript
 // From base entry point (no framework-specific types)
 import type {
   InteractConfig,
@@ -47,7 +51,8 @@ The main configuration object for defining interactions, effects, and conditions
 
 ```typescript
 type InteractConfig = {
-  effects: Record<string, Effect>;
+  effects?: Record<string, Effect>;
+  sequences?: Record<string, SequenceConfig>;
   conditions?: Record<string, Condition>;
   interactions: Interaction[];
 };
@@ -56,7 +61,8 @@ type InteractConfig = {
 **Properties:**
 
 - `interactions` - Array of interaction definitions (required)
-- `effects` - Map of reusable effect definitions by ID (required)
+- `effects` - Map of reusable effect definitions by ID (optional)
+- `sequences` - Map of reusable sequence definitions by ID (optional)
 - `conditions` - Map of conditional logic definitions by ID (optional)
 
 **Example:**
@@ -116,7 +122,10 @@ type Interaction = {
   listContainer?: string;
   params?: TriggerParams;
   conditions?: string[];
-  effects: ((Effect | EffectRef) & { interactionId?: string })[];
+  reducedMotionPolicy?: ReducedMotionPolicy;
+  listItemSelector?: string;
+  effects?: ((Effect | EffectRef) & { interactionId?: string })[];
+  sequences?: (SequenceConfig | SequenceConfigRef)[];
 } & PluginFields; // `$<name>` plugin fields, e.g. `$splitText`
 ```
 
@@ -129,7 +138,9 @@ type Interaction = {
 - `params` - Optional parameters for the trigger
 - `conditions` - Optional array of condition IDs to evaluate
 - `$<name>` - Optional `$`-prefixed plugin fields (see [Plugin Types](#plugin-types)). Also available on effects.
-- `effects` - Array of effects to apply when triggered
+- `effects` and `sequences` - Supply effects, sequences or both
+- `listItemSelector` - Restrict generated styles to matching list children
+- `reducedMotionPolicy` - Override the default for this interaction
 
 **Example:**
 
@@ -308,6 +319,7 @@ type InteractRef = (node: Element | null) => () => void;
 **Usage:**
 
 ```tsx
+import { useRef } from 'react';
 import { createInteractRef, InteractRef } from '@wix/interact/react';
 
 function MyComponent() {
@@ -760,6 +772,7 @@ type SequenceOptionsConfig = {
   sequenceId?: string;
   conditions?: string[];
   triggerType?: TimeAnimationTriggerType;
+  reducedMotionPolicy?: ReducedMotionPolicy;
 };
 ```
 
@@ -817,6 +830,7 @@ type SequenceConfigRef = {
   offset?: number;
   offsetEasing?: string | ((p: number) => number);
   conditions?: string[];
+  reducedMotionPolicy?: ReducedMotionPolicy;
 };
 ```
 
@@ -834,32 +848,6 @@ const sequenceRef: SequenceConfigRef = {
   offset: 200, // Override the default offset
 };
 ```
-
-### Updated `InteractConfig`
-
-The `InteractConfig` type includes an optional `sequences` map for reusable sequence definitions:
-
-```typescript
-type InteractConfig = {
-  effects: Record<string, Effect>;
-  sequences?: Record<string, SequenceConfig>;
-  conditions?: Record<string, Condition>;
-  interactions: Interaction[];
-};
-```
-
-### Updated `Interaction`
-
-Interactions can include a `sequences` array alongside or instead of `effects`:
-
-```typescript
-type Interaction = InteractionTrigger & {
-  effects?: ((Effect | EffectRef) & { interactionId?: string })[];
-  sequences?: (SequenceConfig | SequenceConfigRef)[];
-};
-```
-
-An interaction can have `effects` only, `sequences` only, or both.
 
 ## Reduced Motion Types
 

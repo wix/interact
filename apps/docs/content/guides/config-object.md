@@ -7,7 +7,7 @@ pills:
 
 ::: hero
 
-[CONFIG OBJECT](../visual-examples/config-object-cards.html "Three named objects — Hexagon, Rectangle, Circles — gliding in on viewEnter")
+[CONFIG OBJECT](../../visual-examples/config-object-cards.html "Three named objects — Hexagon, Rectangle, Circles — gliding in on viewEnter")
 
 # The config object
 

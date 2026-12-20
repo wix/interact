@@ -104,6 +104,12 @@ effects: [{ effectId: 'card-fade', listContainer: '.cards' }];
 
 Since the effect targets the list rather than a single key, newly added children are automatically picked up and animated with the correct recalculated offset — you don't need to re-register anything when the DOM changes.
 
+### Stagger in generated CSS {#generated-css}
+
+`generate()` emits one rule per effect. At runtime the sequence sets custom properties for each item's index and the last index. The browser uses those values to calculate each delay. Keep the sequence ID and config order consistent between the server and the browser.
+
+Use a string for `offsetEasing` when generating CSS. A JavaScript easing function causes `generate()` to skip the sequence, so an entrance can flash before Interact starts.
+
 ## 4. Tune the timing {#timing}
 
 - `offset` — milliseconds between the start of each participant's animation. Must be zero or greater; a negative value raises `NEGATIVE_OFFSET`.
@@ -116,7 +122,7 @@ Run the config through [@wix/interact-validate](https://github.com/wix/interact/
 
 `validateInteractConfig(config)` returns every issue it finds, errors and warnings alike:
 
-```ts
+```ts {partial}
 import { validateInteractConfig } from '@wix/interact-validate';
 
 const result = validateInteractConfig(config);
@@ -128,7 +134,7 @@ result.errors.forEach(({ severity, code, path }) => {
 
 `assertValidInteractConfig(config)` throws an `InteractValidationError` — but only on errors, never on warnings:
 
-```ts
+```ts {partial}
 import { assertValidInteractConfig } from '@wix/interact-validate';
 
 // throws when result.valid === false

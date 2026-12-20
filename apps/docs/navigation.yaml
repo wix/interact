@@ -65,3 +65,15 @@
     - using-lists
     - what-is-a-sequence
     - using-sequences
+
+- id: api
+  label: API Reference
+  icon: api
+  chapters:
+    - api
+    - api-interact-class
+    - api-interaction-controller
+    - api-functions
+    - api-interact-element
+    - api-element-selection
+    - api-types

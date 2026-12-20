@@ -13,15 +13,23 @@ Reload the browser after an edit. Use HTTP so the example Code panel can fetch i
 and embedded demos can read the host page width. To preview the shared components, open
 [the style guide](http://localhost:4173/design-system/docs/docs-styleguide.html).
 
+## Where to edit
+
+- [Getting started](content/getting-started/) and [guides](content/guides/) own the learning path and live demos.
+- [Package API reference](../../packages/interact/docs/api/) owns signatures, defaults and method details. The build reads these files directly. Link to them from guides using relative Markdown paths. Avoid copying reference tables into tutorials.
+- The package also ships additional patterns and examples for offline readers. The site keeps serving the package Markdown at `/interact/docs/docs/` for existing consumers.
+
 ## Add a chapter
 
-1. Create `content/<slug>.md`. Use one plain-text `# Title` and a lead paragraph.
+1. Create `content/guides/<slug>.md` or `content/getting-started/<slug>.md`. Use one plain-text `# Title` and a lead paragraph.
 2. Add the slug to the appropriate section in [navigation.yaml](navigation.yaml). Section and
    chapter order determine both menus, breadcrumbs, previous and next links, and the entry page.
    Each section's `icon` names a file in `templates/icons/`.
 3. Link to other chapters with relative Markdown links. Use stable heading IDs for fragments.
-   The build turns `installation.md#install` into `installation.html#install`.
+   The build turns `../getting-started/installation.md#install` into `installation.html#install`.
 4. Run `yarn test:docs`. The build rejects duplicate, missing, and unlisted chapters.
+
+The filename determines the URL, independent of the guide directory. The API index is `api.html` and other reference files use `api-<filename>.html`. List these slugs under API Reference in the same navigation file. Package headings get GitHub-style IDs automatically.
 
 The optional YAML front matter supplies a compact menu and breadcrumb title, and an ordered
 map of heading IDs to navigation pill labels. The template adds the Overview pill. End with
@@ -48,6 +56,12 @@ npm install @wix/interact
 
 - [Installation](installation.md#install)
 ````
+
+## Checks for authors
+
+The build lints headings, callouts, code tabs, demo directives and navigation. Use consecutive heading levels, one title followed by a lead paragraph, and one of the callouts below. `yarn test:docs` also validates the search index, internal links, legacy routes and highlighted source.
+
+TypeScript and TSX examples with an import are compiled as independent modules against workspace source. Include imports in runnable examples. If an example depends on setup from another block or file, append `{partial}` to its fence info, for example `ts Config {partial}`. The marker is hidden in the published code tabs.
 
 ## Snippets and callouts
 
@@ -83,7 +97,7 @@ spaces in file paths as `%20`. Keep blank lines around the block markers and lin
 ```md
 ::: banner
 
-[HOVER](../visual-examples/hover-modes.html "The four hover trigger types on one object")
+[HOVER](../../visual-examples/hover-modes.html "The four hover trigger types on one object")
 
 :::
 ```
@@ -91,9 +105,9 @@ spaces in file paths as `%20`. Keep blank lines around the block markers and lin
 - `banner` and `square-banner` place a static example above the title.
 - `hero` wraps the title and opening content in the shared shrinking, sticky header.
   Mark its release point with `::: release` on its own line above a table, code group,
-  or `## See also`. See [Config object](content/config-object.md).
+  or `## See also`. See [Config object](content/guides/config-object.md).
 - `example` pairs a demo with the following code. `sticky` holds a demo beside a section.
-  Put prose before the link to show it above the demo on phones, as in [viewProgress](content/viewprogress.md).
+  Put prose before the link to show it above the demo on phones, as in [viewProgress](content/guides/viewprogress.md).
 
 ## How the site is built
 
@@ -108,7 +122,8 @@ spaces in file paths as `%20`. Keep blank lines around the block markers and lin
   describes the layout. The build generates one cache version from the assets and applies it to
   chapter resources, iframe URLs and the shared resources inside the examples.
 - GitHub Pages publishes `dist/` under `/interact/docs/`. The root redirects to the first chapter.
-  Existing `chapters-v2/<slug>.html` URLs stay valid. Generated files are ignored by Git.
+  Existing `chapters-v2/<slug>.html` URLs stay valid. [Route mappings](scripts/routes.js) resolve old hash links before the fallback redirect.
+  Search loads `search.json` on demand. Open it with the Search button or Ctrl/⌘ + K. Generated files are ignored by Git.
 
 ## What it fetches at runtime
 

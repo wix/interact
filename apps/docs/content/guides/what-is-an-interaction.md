@@ -70,7 +70,7 @@ The effect carries no `key` of its own, so it targets the same element the trigg
 > **Result:** The headline is invisible until the visitor scrolls it into view, then fades up to full opacity over 600 ms. `triggerType: 'once'` means it plays on the first entry only — scrolling away and back does not replay it.
 
 > [!NOTE]
-> **Note:** An entrance-animated element is styled in its final, visible state, so it can flash at full opacity before the runtime applies the first keyframe. See [preventing FOUC](html-integration.md#fouc) for the CSS to emit alongside this config.
+> **Note:** An entrance-animated element is styled in its final, visible state, so it can flash at full opacity before the runtime applies the first keyframe. See [preventing FOUC](../getting-started/html-integration.md#fouc) for the CSS to emit alongside this config.
 
 ## One trigger, multiple effects {#multiple}
 

@@ -127,7 +127,7 @@ const config: InteractConfig = {
 > The panel fades in over 400 ms, then the label fades in over 250 ms. The two wrappers are siblings so the label’s `animationend` cannot bubble to the panel and restart the label.
 
 > [!NOTE]
-> Embed the [generated CSS](html-integration.md#fouc) before first paint. The entrance guard hides the panel initially. Leave its resting opacity at 1 so it stays visible after the guard and animation are removed.
+> Embed the [generated CSS](../getting-started/html-integration.md#fouc) before first paint. The entrance guard hides the panel initially. Leave its resting opacity at 1 so it stays visible after the guard and animation are removed.
 
 ### Example: adding a third step {#ex-third-step}
 

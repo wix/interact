@@ -84,7 +84,7 @@ conditions: {
 
 Write the predicate without the `@media` keyword — just the query itself, as it would appear inside the parentheses of a media rule.
 
-Media conditions are evaluated with `window.matchMedia` at runtime and emitted as `@media` rules in the [generated CSS](html-integration.md#generate), so they re-evaluate automatically when the viewport changes. Interact also registers a change listener on each media query list: when the match state flips, the affected element is disconnected and reconnected, so a gated interaction is attached once the query starts matching and torn down when it stops.
+Media conditions are evaluated with `window.matchMedia` at runtime and emitted as `@media` rules in the [generated CSS](../getting-started/html-integration.md#generate), so they re-evaluate automatically when the viewport changes. Interact also registers a change listener on each media query list: when the match state flips, the affected element is disconnected and reconnected, so a gated interaction is attached once the query starts matching and torn down when it stops.
 
 ## Selector conditions {#selector}
 
@@ -288,7 +288,7 @@ Interact.create(config, { reducedMotionPolicy: 'cancel' });
 Interact.setup({ forceReducedMotion: true });
 ```
 
-[generate()](html-integration.md#generate) emits both outcomes of every effect under mutually exclusive `prefers-reduced-motion` media queries, so the pre-generated CSS and the runtime agree. It reads the `Interact.setup()` values when it runs; if an instance overrides them, pass the same `reducedMotionPolicy` and `forceReducedMotion` to `generate()`.
+[generate()](../getting-started/html-integration.md#generate) emits both outcomes of every effect under mutually exclusive `prefers-reduced-motion` media queries, so the pre-generated CSS and the runtime agree. It reads the `Interact.setup()` values when it runs; if an instance overrides them, pass the same `reducedMotionPolicy` and `forceReducedMotion` to `generate()`.
 
 > [!WARNING]
 > The policy applies to every effect that runs under reduced motion — including one you gated yourself on a `(prefers-reduced-motion: reduce)` media condition. Such a hand-written fallback collapses like any other effect unless it sets `reducedMotionPolicy: 'ignore'`. Naming the fallback's effect id as the policy of the main effect does the same job in one line.

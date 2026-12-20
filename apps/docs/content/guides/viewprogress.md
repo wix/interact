@@ -10,7 +10,7 @@ pills:
 
 ::: hero #vpFrame
 
-[viewProgress](../visual-examples/viewprogress-reading-bar.html "Reading-progress bar with a live percentage, driven by scroll")
+[viewProgress](../../visual-examples/viewprogress-reading-bar.html "Reading-progress bar with a live percentage, driven by scroll")
 
 # Scroll-driven animations (viewProgress)
 
@@ -302,7 +302,7 @@ Note that **one** effect covers all nine circles rather than nine effects coveri
 
 There are deliberately **no sequences** here: a sequence distributes *time-based* delay offsets across its effects, which has no meaning on a scroll-scrubbed timeline. On a `viewProgress` interaction, coordinate multiple items with `listContainer` and ranges rather than with a sequence.
 
-[viewProgress](../visual-examples/viewprogress-scrollytelling.html "Nine circles spiralling outwards, pinned while the scroll drives them through ten designed poses")
+[viewProgress](../../visual-examples/viewprogress-scrollytelling.html "Nine circles spiralling outwards, pinned while the scroll drives them through ten designed poses")
 
 ```ts Config
 const config = {

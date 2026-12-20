@@ -1302,10 +1302,13 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@wix/interact-docs@workspace:apps/docs"
   dependencies:
+    "@types/react": "npm:^18.3.2"
     ejs: "npm:^3.1.10"
+    github-slugger: "npm:2.0.0"
     jsdom: "npm:^24.0.0"
     marked: "npm:^17.0.0"
     prismjs: "npm:^1.30.0"
+    typescript: "npm:^5.9.3"
     vite: "npm:^7.2.2"
     yaml: "npm:^2.8.2"
   languageName: unknown
@@ -2771,6 +2774,13 @@ __metadata:
     es-errors: "npm:^1.3.0"
     get-intrinsic: "npm:^1.2.6"
   checksum: 10/a353e3a9595a74720b40fb5bae3ba4a4f826e186e83814d93375182384265676f59e49998b9cdfac4a2225ce95a3d32a68f502a2c5619303987f1c183ab80494
+  languageName: node
+  linkType: hard
+
+"github-slugger@npm:2.0.0":
+  version: 2.0.0
+  resolution: "github-slugger@npm:2.0.0"
+  checksum: 10/2fb15d78262eeba1e68671f048c62d05ed21e51281cccc7b1c9e8e089e8510b3037fb648b8ba27290e60534df2cb251312a1e7e813204495df621220192fd600
   languageName: node
   linkType: hard
 

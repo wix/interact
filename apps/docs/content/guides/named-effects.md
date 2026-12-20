@@ -9,7 +9,7 @@ pills:
 
 ::: square-banner
 
-[NAMED EFFECTS](../visual-examples/named-effects-ui.html "A navigation bar of named-effect names beside four trigger families; the selected preset plays in the stage")
+[NAMED EFFECTS](../../visual-examples/named-effects-ui.html "A navigation bar of named-effect names beside four trigger families; the selected preset plays in the stage")
 
 :::
 
@@ -78,7 +78,7 @@ Interact.registerEffects({ FadeIn, BounceIn });
 
 If you pre-render CSS, register first and then call `generate()`. Pass `useFirstChild` explicitly: it defaults to `true`, which is correct only for the `@wix/interact/web` custom-elements entry point. A bare `generate(config)` in a vanilla or React integration emits `> :first-child` selectors that never match anything.
 
-```tsx
+```tsx {partial}
 import { Interact, generate } from '@wix/interact';
 import { FadeIn } from '@wix/motion-presets';
 
@@ -175,7 +175,7 @@ if (hero instanceof HTMLElement) add(hero, 'hero');
 ```
 
 > [!RESULT]
-> Wrap the hero in `<interact-element data-interact-key="hero">` for the web version. In vanilla JS, use an element with the `.hero` class. With [generated CSS](html-integration.md#fouc) in place, the hero stays hidden until it enters the viewport, then fades in over one second.
+> Wrap the hero in `<interact-element data-interact-key="hero">` for the web version. In vanilla JS, use an element with the `.hero` class. With [generated CSS](../getting-started/html-integration.md#fouc) in place, the hero stays hidden until it enters the viewport, then fades in over one second.
 
 ## Configuring a named effect {#configure}
 
@@ -226,7 +226,7 @@ Entrance presets play once as the element scrolls into view. `triggerType` defau
 > **Note:** All 19 entrance presets default to `fill: 'backwards'`, so the element sits at its first keyframe before the animation starts. Set `fill` explicitly on the effect anyway — [@wix/interact-validate](https://github.com/wix/interact/tree/master/packages/interact-validate) raises an info-level `RECOMMENDED_FILL` nudge when a `viewEnter` effect with `triggerType: 'once'` omits `'backwards'` or `'both'`. Use `'both'` when the final keyframe must also persist after the animation ends.
 
 > [!NOTE]
-> **Note:** An entrance preset starts from a hidden first keyframe (for example `opacity: 0`), but the element is authored in its final, visible state — so it can paint at full opacity for an instant before Interact applies that first keyframe, a flash of unstyled content (FOUC). Prevention is fully automatic: `generate()` emits the guarded initial-state rules itself, and the runtime sets and clears the `data-interact-enter` attribute on the target as the animation starts and finishes. You never add an attribute yourself. See [preventing FOUC](html-integration.md#fouc).
+> **Note:** An entrance preset starts from a hidden first keyframe (for example `opacity: 0`), but the element is authored in its final, visible state — so it can paint at full opacity for an instant before Interact applies that first keyframe, a flash of unstyled content (FOUC). Prevention is fully automatic: `generate()` emits the guarded initial-state rules itself, and the runtime sets and clears the `data-interact-enter` attribute on the target as the animation starts and finishes. You never add an attribute yourself. See [preventing FOUC](../getting-started/html-integration.md#fouc).
 
 ### Example: a card floating up as it scrolls into view
 
@@ -359,5 +359,5 @@ Common choices: `BounceIn` / `SpinIn` / `ArcIn` / `FlipIn` / `TurnIn` → a `Fad
 - [What are effects?](what-are-effects.md)
 - [Entrance animations (viewEnter)](viewenter.md)
 - [Scroll-driven animations](viewprogress.md)
-- [HTML integration: preventing FOUC](html-integration.md#fouc)
+- [HTML integration: preventing FOUC](../getting-started/html-integration.md#fouc)
 - [@wix/motion-presets on GitHub](https://github.com/wix/interact/tree/master/packages/motion-presets)

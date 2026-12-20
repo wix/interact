@@ -5,7 +5,7 @@ pills:
 
 ::: banner #tgPreview #tgFrame
 
-[TRIGGERS](../visual-examples/combo%20what%20is%20trigger.html "One board showing all five triggers at once: a bead following the pointer, a hexagon that opens on click, a creature crawling in on view enter, a deck of cards fanning on hover, and nine circles driven by scroll")
+[TRIGGERS](../../visual-examples/combo%20what%20is%20trigger.html "One board showing all five triggers at once: a bead following the pointer, a hexagon that opens on click, a creature crawling in on view enter, a deck of cards fanning on hover, and nine circles driven by scroll")
 
 :::
 

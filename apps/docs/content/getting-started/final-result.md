@@ -172,13 +172,13 @@ export const config: InteractConfig = {
 > The hover effect targets the card's image, not the card itself. A hover effect that changes the size or position of the hovered element shifts its own hit area, which makes the pointer enter and leave repeatedly and the animation flicker. Point the effect at a child, or at a different key.
 
 > [!NOTE]
-> **Tip:** Swap `trigger: 'hover'` for `trigger: 'interest'` to respond to keyboard focus as well as the pointer. See [Click and hover](click-hover.md).
+> **Tip:** Swap `trigger: 'hover'` for `trigger: 'interest'` to respond to keyboard focus as well as the pointer. See [Click and hover](../guides/click-hover.md).
 
 ## 3. Generate and embed the CSS {#css}
 
 `generate()` turns the whole config into CSS: `@keyframes` for the entrance and the parallax, the view-timeline declaration and `animation-range` for the scroll effect, the transition custom properties for the hover state — and the FOUC rule that hides the hero until its entrance begins. Run it at build time or during SSR; generating it in the browser is a fallback, not the default.
 
-```ts
+```ts {partial}
 // build-css.ts — run at build time or during SSR
 import { writeFileSync } from 'node:fs';
 import { Interact, generate } from '@wix/interact/web';
@@ -205,7 +205,7 @@ This is what prevents FOUC. Without it, the hero paints at full opacity in its f
 
 ## 4. Create the runtime {#runtime}
 
-```ts
+```ts {partial}
 // main.ts
 import { Interact } from '@wix/interact/web';
 import { FloatIn, ParallaxScroll } from '@wix/motion-presets';
@@ -223,8 +223,8 @@ Bundle this to the `./main.js` the page loads in step 1. `Interact.create()` def
 
 ## See also
 
-- [What are effects?](what-are-effects.md)
-- [Named effects](named-effects.md)
-- [Transition effects](transition-effects.md)
-- [Scroll-driven animations](viewprogress.md)
-- [Understanding conditions](understanding-conditions.md)
+- [What are effects?](../guides/what-are-effects.md)
+- [Named effects](../guides/named-effects.md)
+- [Transition effects](../guides/transition-effects.md)
+- [Scroll-driven animations](../guides/viewprogress.md)
+- [Understanding conditions](../guides/understanding-conditions.md)

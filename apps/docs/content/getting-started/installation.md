@@ -38,7 +38,7 @@ import { FadeIn } from '@wix/motion-presets';
 Interact.registerEffects({ FadeIn });
 ```
 
-Keyframes and custom callbacks for time or scroll effects work without this package. A [custom pointer callback](custom-effects.md#pointer) uses `CustomMouse` from `@wix/motion-presets`. Register it before `Interact.create()`.
+Keyframes and custom callbacks for time or scroll effects work without this package. A [custom pointer callback](../guides/custom-effects.md#pointer) uses `CustomMouse` from `@wix/motion-presets`. Register it before `Interact.create()`.
 
 ## Entry points {#entry}
 
@@ -58,7 +58,7 @@ Choose the entry point that matches your project:
 import { Interact, generate } from '@wix/interact/web';
 
 <interact-element data-interact-key="hero">
-  <section class="hero">Hello, animated world!</section>
+  <section className="hero">Hello, animated world!</section>
 </interact-element>
 ```
 
@@ -77,7 +77,8 @@ import { Interact, Interaction, generate } from '@wix/interact/react';
 ```ts
 import { Interact, add, remove, generate } from '@wix/interact';
 
-add(document.querySelector('#hero'), 'hero');
+const hero = document.querySelector<HTMLElement>('#hero');
+if (hero) add(hero, 'hero');
 ```
 
 All three entry points use the same configuration format, triggers, and effects, and all three export the same `Interact` class, the same `generate()` function for build-time or server-side CSS, and the same types. They differ only in how elements are connected to interactions.
@@ -97,5 +98,5 @@ The validator checks configurations statically, without a browser or a DOM.
 - [About Interact](introduction.md)
 - [My first interaction](first-interaction.md)
 - [HTML integration](html-integration.md)
-- [The config object](config-object.md)
+- [The config object](../guides/config-object.md)
 - [@wix/interact-validate](https://github.com/wix/interact/tree/master/packages/interact-validate)

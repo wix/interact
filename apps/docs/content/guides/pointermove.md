@@ -9,7 +9,7 @@ pills:
 
 ::: hero
 
-[POINTER MOVE · NAMED EFFECT](../visual-examples/pointermove-named-ellipse-stack-no-custom-effect.html "Three tilted ellipses that drift apart as the pointer leaves the middle of the board")
+[POINTER MOVE · NAMED EFFECT](../../visual-examples/pointermove-named-ellipse-stack-no-custom-effect.html "Three tilted ellipses that drift apart as the pointer leaves the middle of the board")
 
 # Pointer-driven animations (pointerMove)
 
@@ -234,7 +234,7 @@ Here an **×** follows the pointer across a field. Its position is the sum of tw
 
 ::: example #pmFieldPreview
 
-[POINTER MOVE](../visual-examples/pointermove-shape-color-field-no-custom-effect.html "An × that follows the pointer, rounding square→circle across x and fading gold→black down y")
+[POINTER MOVE](../../visual-examples/pointermove-shape-color-field-no-custom-effect.html "An × that follows the pointer, rounding square→circle across x and fading gold→black down y")
 
 ```ts Config
 const config = {
@@ -339,9 +339,9 @@ The callback reads pointer velocity and redraws the SVG. Register `CustomMouse` 
 
 ::: example #pmSmileyPreview
 
-[POINTER MOVE](../visual-examples/pointermove-smiley-mobile.html "A hanging mobile of thirteen smiley faces that swing when the pointer sweeps through them")
+[POINTER MOVE](../../visual-examples/pointermove-smiley-mobile.html "A hanging mobile of thirteen smiley faces that swing when the pointer sweeps through them")
 
-```ts Config
+```ts Config {partial}
 import { Interact, type InteractConfig } from '@wix/interact/web';
 import { CustomMouse } from '@wix/motion-presets';
 
