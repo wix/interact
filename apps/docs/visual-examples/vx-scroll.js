@@ -27,11 +27,17 @@ export function scrollControls(viewport) {
       interactions: [{
         key, trigger: 'viewEnter', params: { threshold: 0 },
         effects: [{
-          triggerType: 'once', duration: 650, easing: 'ease', fill: 'both',
+          // A forwards fill leaves the finished animation available for reuse on the next trip.
+          triggerType: 'once', duration: 650, easing: 'ease', fill: 'backwards',
           customEffect: (_, progress) => {
-            if (progress === null || active !== instance) return;
-            viewport.scrollTop = from + (top - from) * progress;
-            if (progress === 1) queueMicrotask(() => { if (active === instance) cancel(); });
+            if (active !== instance) return;
+            // With no forwards fill, the last frame can go straight to null.
+            if (progress === null || progress === 1) {
+              viewport.scrollTop = top;
+              queueMicrotask(() => { if (active === instance) cancel(); });
+            } else {
+              viewport.scrollTop = from + (top - from) * progress;
+            }
           },
         }],
       }],

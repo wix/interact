@@ -102,13 +102,19 @@ export function build() {
 
   // Keep the previous preview intact if parsing or rendering an edit fails.
   const output = new Map();
-  output.set('index.html', render('index', { first: pages[0], routes: redirects(pages) }));
+  const search = pages.flatMap(searchEntries);
+  const headings = search.map(
+    ({ href, heading }) => 'chapters-v2/' + href + (heading ? '' : '#overview'),
+  );
+  output.set(
+    'index.html',
+    render('index', { first: pages[0], routes: redirects(pages), headings }),
+  );
   // Pre-migration clients fetched raw Markdown from /docs/docs/<path>.
   for (const path of files(packageDocs)) {
     if (path.endsWith('.md'))
       output.set('docs/' + posix.relative(packageDocs, path), readFileSync(path));
   }
-  const search = pages.flatMap(searchEntries);
   pages.forEach((page, i) => {
     try {
       const section = sections.find((s) => s.id === page.section);

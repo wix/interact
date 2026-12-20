@@ -111,7 +111,9 @@
       moveIndicator(item);
       panelEl.inert = false;
       nav.classList.add('open');
-      if (revealContent) revealContent(panelEl.querySelector('.panel-inner:not([hidden])'));
+      if (revealContent) {
+        revealContent(item.matches(':focus-visible') ? null : panelEl.querySelector('.panel-inner:not([hidden])'));
+      }
     }
 
     function closePanel() {
@@ -122,15 +124,33 @@
     }
 
     items.forEach(function (item) {
-      item.addEventListener('mouseenter', function () { show(item); });
+      item.addEventListener('mouseenter', function () {
+        if (!panelEl.contains(document.activeElement)) show(item);
+      });
       item.addEventListener('focus', function () { show(item); });
       item.addEventListener('click', function (e) {
         if (item.getAttribute('href') === '#') { e.preventDefault(); show(item); }
       });
     });
 
+    // The floating panel follows the entire rail in the DOM. Make its links follow
+    // the open section in the tab order, leaving normal tabbing inside the list alone.
+    nav.addEventListener('keydown', function (e) {
+      if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey || !nav.classList.contains('open')) return;
+      var links = panelEl.querySelectorAll('.panel-inner:not([hidden]) .panel-link');
+      var next;
+      if (e.target === shown && !e.shiftKey) next = links[0];
+      else if (e.target === links[0] && e.shiftKey) next = shown;
+      else if (e.target === links[links.length - 1] && !e.shiftKey) next = shown.nextElementSibling;
+      if (next) {
+        e.preventDefault();
+        next.focus();
+      }
+    });
+
     nav.addEventListener('mouseenter', function () { clearTimeout(closeTimer); });
     nav.addEventListener('mouseleave', function () {
+      if (nav.contains(document.activeElement)) return;
       clearTimeout(closeTimer);
       closeTimer = setTimeout(closePanel, 180);
     });
@@ -179,7 +199,12 @@
       };
       mobile.addEventListener('change', clearContent);
       reduced.addEventListener('change', clearContent);
+      window.addEventListener('pagehide', function (e) {
+        if (!e.persisted) clearContent();
+      });
+    });
 
+    window.docsMotion(function (mount) {
       var elements = {
         'docs-nav-rail': railEl,
         'docs-nav-marker': indicator,
@@ -278,7 +303,6 @@
       }, elements);
       window.addEventListener('pagehide', function (e) {
         if (e.persisted) return;
-        clearContent();
         dispose();
       });
     });

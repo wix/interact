@@ -5,8 +5,10 @@
   window.docsMotion = (setup) => runtime.then((api) => {
     if (!api) return;
 
+    // Each setup owns one live config. Reuse its slot on resize, menu changes and touch glides.
+    // generate() includes CSS lists for every index up to and including this one.
+    const configIndex = nextIndex++;
     function mount(config, elements) {
-      const configIndex = ++nextIndex;
       const bindings = Object.entries(elements);
       for (const [key, element] of bindings) element.dataset.interactKey = key;
       const style = document.createElement('style');

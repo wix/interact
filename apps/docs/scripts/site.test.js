@@ -42,6 +42,43 @@ test('chapter URLs, both menus, and chapter controls follow navigation.yaml', ()
   }
 });
 
+test('desktop keyboard users can enter each chapter panel and return to its section', () => {
+  const { window } = new JSDOM(read('dist/chapters-v2/installation.html'), {
+    runScripts: 'outside-only',
+  });
+  window.matchMedia = () => ({ matches: false, addEventListener() {} });
+  window.eval(read('dist/design-system/docs/docs-nav-v2.js'));
+  const nav = window.document.getElementById('docsNav');
+  window.mountDocsNavV2(nav);
+  function press(key, shiftKey = false) {
+    window.document.activeElement.dispatchEvent(
+      new window.KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true }),
+    );
+  }
+  for (const item of nav.querySelectorAll('.rail-item')) {
+    item.focus();
+    const panel = nav.querySelector('.panel-inner:not([hidden])');
+    assert.equal(panel.dataset.section, item.dataset.section);
+    press('Tab');
+    assert.equal(window.document.activeElement, panel.querySelector('.panel-link'));
+    press('Tab', true);
+    assert.equal(window.document.activeElement, item);
+    press('Tab');
+    press('Escape');
+    assert.equal(window.document.activeElement, item);
+    assert.ok(!nav.querySelector('.docs-nav-v2').classList.contains('open'));
+    if (item.nextElementSibling) {
+      item.blur();
+      item.focus();
+      const links = panel.querySelectorAll('.panel-link');
+      links[links.length - 1].focus();
+      press('Tab');
+      assert.equal(window.document.activeElement, item.nextElementSibling);
+    }
+  }
+  window.close();
+});
+
 test('local assets, demos and chapter fragments resolve under the Pages subpath', () => {
   for (const [name, doc] of pages) {
     const ids = [...doc.querySelectorAll('[id]')].map((el) => el.id);
@@ -147,6 +184,15 @@ test('every former package route and raw Markdown URL still works', () => {
   );
   assert.equal(redirect('#/guides/plugins#async-plugins'), 'chapters-v2/plugins.html#async');
   assert.equal(redirect('#/integration/react/'), 'chapters-v2/html-integration.html#react');
+  for (const fragment of ['quick-start', 'unknown-heading', 'constructor']) {
+    assert.equal(
+      redirect('#/integration/react#' + fragment),
+      'chapters-v2/html-integration.html#react',
+    );
+  }
+  assert.equal(redirect('#/guides/plugins#how'), 'chapters-v2/plugins.html#how');
+  assert.equal(redirect('#/guides/plugins#overview'), 'chapters-v2/plugins.html#overview');
+  assert.equal(redirect('#/api/functions#missing'), 'chapters-v2/api-functions.html');
   assert.equal(redirect('#/guides/getting-started'), 'chapters-v2/installation.html');
   for (const hash of ['', '#/constructor', '#//other.example.com']) {
     assert.equal(redirect(hash), 'chapters-v2/introduction.html');

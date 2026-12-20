@@ -59,6 +59,8 @@
 .docs-nav-v2:not(.open) .docs-nav-panel {
   opacity: 0; visibility: hidden; transform: translateX(-14px) scaleX(.985);
 }
+/* The first chapter must be focusable even if Tab arrives before the next paint. */
+.docs-nav-v2.open:focus-within .docs-nav-panel { transition: none; }
 .docs-nav-v2 .panel-header {
   font-size: 12px; letter-spacing: .02em; color: var(--doc-nav-muted); margin-bottom: 20px;
 }
