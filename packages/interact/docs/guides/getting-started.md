@@ -415,7 +415,7 @@ window.addEventListener('beforeunload', () => {
 
 Congratulations! You've created your first interaction. Here's what to explore next:
 
-1. **[Understanding Triggers](./understanding-triggers.md)** - Learn about all 7 trigger types
+1. **[Understanding Triggers](./understanding-triggers.md)** - Learn about all eight trigger types
 2. **[Effects and Animations](./effects-and-animations.md)** - Discover more animation options
 3. **[Custom Elements](./custom-elements.md)** - Understand how `<interact-element>` works
 4. **[React Integration](../integration/react.md)** - Deep dive into React components and hooks

@@ -180,7 +180,7 @@ Modern evergreen browsers with Web Animations API support (Chrome, Edge, Firefox
 Motion is the engine layer. The other packages in this repo build on top of it:
 
 - [`@wix/interact`](https://github.com/wix/interact/tree/master/packages/interact) — declarative, config-driven interaction layer built on Motion.
-- [`@wix/motion-presets`](https://github.com/wix/interact/tree/master/packages/motion-presets) — ready-made effect catalog (entrance, ongoing, scroll, mouse, background-scroll).
+- [`@wix/motion-presets`](https://github.com/wix/interact/tree/master/packages/motion-presets) — ready-made effect catalog (entrance, ongoing, scroll, mouse).
 
 ## Documentation
 

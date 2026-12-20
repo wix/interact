@@ -43,7 +43,7 @@ Vue, Angular, Svelte and other frameworks use the `@wix/interact/web` custom ele
 
 ## Accessibility
 
-- [**Reduced Motion Policy**](../guides/conditions-and-media-queries.md#reduced-motion-policy) - Effects collapse to their end state by default when the user prefers reduced motion
+- [**Reduced Motion Policy**](../guides/conditions-and-media-queries.md#reduced-motion-policy) - Effects collapse by default when the user prefers reduced motion: finite animations jump to their end state, and looping and scroll- or pointer-driven ones are dropped
 - [**Accessible triggers**](../guides/understanding-triggers.md) - `click` and `hover` also respond to keyboard and focus by default
 
 ## Installation

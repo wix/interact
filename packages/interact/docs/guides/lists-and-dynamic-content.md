@@ -260,7 +260,7 @@ There is no public API for adding list items by hand: the item helpers used by t
 
 ### watchChildList Method
 
-Interact calls `watchChildList(listContainer)` for every `listContainer` in the config, on both the source and the target. You only need to call it yourself for a container the config doesn't name. It is available on the controller (and on `<interact-element>`):
+Interact calls `watchChildList(listContainer)` for every `listContainer` in the config, on both the source and the target. You only need to call it yourself for a container the config doesn't name. It is available on the controller (also reachable as `<interact-element>`'s `controller` property):
 
 ```typescript
 Interact.getController('my-list')?.watchChildList('.dynamic-list');

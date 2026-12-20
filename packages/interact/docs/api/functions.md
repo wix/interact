@@ -237,7 +237,7 @@ type GenerateOptions = {
 The output covers every CSS-expressible aspect of the configuration:
 
 - **`@keyframes`** for every `namedEffect` and `keyframeEffect` across all interactions.
-- **Animation custom properties** (`--animation-*`, `--animation-composition-*`, `--animation-timeline-*`, `--animation-range-*`) that wire each effect to its target.
+- **Animation custom properties** (`--anm-*`, `--anm-cmps-*`, `--anm-tmln-*`, `--anm-rng-*`) that wire each effect to its target.
 - **`view-timeline` declarations** for `viewProgress` triggers, enabling native scroll-driven animations.
 - **Transition custom properties** for `StateEffect` CSS transitions.
 - **State selector rules** using `:state()`, `:--`, and `[data-interact-effect~=]` for state-driven style overrides.

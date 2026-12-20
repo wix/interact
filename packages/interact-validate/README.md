@@ -71,7 +71,7 @@ Calls `validateInteractConfig` with default options and throws `InteractValidati
 ```ts
 type ValidationResult = {
   valid: boolean;
-  errors: ValidationError[]; // all issues — errors and warnings
+  errors: ValidationError[]; // all issues — errors, warnings and info
 };
 ```
 
@@ -204,7 +204,6 @@ The single source of truth for every code the validator emits. The agent-facing 
 | `ITERATIONS_INFINITY_ON_SCRUB`       | `iterations: Infinity` on a `viewProgress`/`pointerMove` effect (time effects DO allow `Infinity`).                                                                                                     |
 | `MULTIPLE_EFFECT_SOURCES`            | Not exactly one of `namedEffect`/`keyframeEffect`/`customEffect` (surfaces when resolving an `effectId` reference).                                                                                     |
 | `MULTIPLE_TRANSITION_SOURCES`        | Not exactly one of `transition`/`transitionProperties` on a state effect.                                                                                                                               |
-| `EFFECT_ID_NOT_FOUND`                | `effectId` references a key absent from `config.effects`.                                                                                                                                               |
 | `ANIMATION_END_EFFECT_NOT_FOUND`     | `animationEnd` `params.effectId` references a missing effect.                                                                                                                                           |
 | `SEQUENCE_ID_NOT_FOUND`              | `sequenceId` references a key absent from `config.sequences`.                                                                                                                                           |
 | `CONDITION_NOT_FOUND`                | A `conditions[]` entry references a key absent from `config.conditions`.                                                                                                                                |
@@ -233,10 +232,11 @@ A `type` that isn't registered is not reported, and its params aren't checked. O
 
 ### Warnings (severity: `warning`)
 
-These encode statically-detectable authoring pitfalls from the trigger rule files. Each belongs to a [rule category](#severity-model), so set the category to `'off'` to silence it or `'error'` to make it fail `valid`.
+These encode statically-detectable authoring pitfalls from the trigger rule files. Each, except `EFFECT_ID_NOT_FOUND`, belongs to a [rule category](#severity-model), so set the category to `'off'` to silence it or `'error'` to make it fail `valid`.
 
 | Code                                           | Trigger                                                                                                                                                                                             | Rule category            |
 | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| `EFFECT_ID_NOT_FOUND`                          | `effectId` references a key absent from `config.effects`.                                                                                                                                           | —                        |
 | `UNUSED_EFFECT`                                | A `config.effects` entry is never referenced. An effect named only by a `reducedMotionPolicy` counts as referenced.                                                                                 | `UNUSED_DEFINITION`      |
 | `UNUSED_SEQUENCE`                              | A `config.sequences` entry is never referenced.                                                                                                                                                     | `UNUSED_DEFINITION`      |
 | `UNUSED_CONDITION`                             | A `config.conditions` entry is never referenced.                                                                                                                                                    | `UNUSED_DEFINITION`      |

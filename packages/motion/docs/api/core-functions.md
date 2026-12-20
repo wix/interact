@@ -143,7 +143,7 @@ const sheet = new CSSStyleSheet();
 descriptors.forEach(({ part, animation, name, keyframes }) => {
   const steps = keyframes
     .map(({ offset, ...frame }, i) => {
-      const percent = (offset ?? i / Math.max(keyframes.length - 1, 1)) * 100;
+      const percent = Number(offset ?? i / Math.max(keyframes.length - 1, 1)) * 100;
       const decls = Object.entries(frame)
         .map(([prop, value]) => `${prop}: ${value};`)
         .join(' ');
@@ -297,7 +297,7 @@ group?.play();
 
 ## getElementCSSAnimation / getElementAnimation
 
-Look up animations already running on an element (and its preset parts) instead of creating new ones. `getAnimation()` uses `getElementCSSAnimation()` for its CSS-first check.
+Look up animations already running on an element (or on its preset parts) instead of creating new ones. `getAnimation()` uses `getElementCSSAnimation()` for its CSS-first check.
 
 ### Signature
 
@@ -318,8 +318,8 @@ function getElementAnimation(
 
 `AnimationGroup | null`
 
-- `getElementCSSAnimation()` resolves `animationOptions.namedEffect` in the registry. For an effect with a `style()` method, it collects the element's CSS animations whose `animationName` matches the effect's `getNames()`. For an effect without `style()`, it falls back to `getElementAnimation()` with `animationOptions.effectId`. Returns `null` for non-named effects, for an unregistered preset, or when nothing matches.
-- `getElementAnimation()` collects the animations on the element and its `parts` whose `id` (or `animationName`) starts with `effectId`. Animations with neither are included too.
+- `getElementCSSAnimation()` resolves `animationOptions.namedEffect` in the registry; a `keyframeEffect` is matched by its `name` (or `effectId`). For an effect with a `style()` method, it collects the element's CSS animations whose `animationName` matches the effect's `getNames()`. For an effect without `style()` (including a `customEffect`), it falls back to `getElementAnimation()` with `animationOptions.effectId`. Returns `null` for an unregistered preset, when there's no effect or no `effectId` to fall back on, or when nothing matches.
+- `getElementAnimation()` collects the animations whose `id` (or `animationName`) starts with `effectId`. Animations with neither are included too. When `parts` is non-empty it searches only those part elements, not the element itself.
 
 ### Example
 

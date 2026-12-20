@@ -3,7 +3,7 @@
 This document contains rules for generating hover-triggered interactions in `@wix/interact`.
 
 **Static site CSS:** For static or pre-rendered sites, prefer including all hover
-interactions in `generate(config, useFirstChild)` at build/generation time and
+interactions in `generate(config, { useFirstChild })` at build/generation time and
 embedding the CSS in the HTML output (`<style>` or linked `.css` in `<head>`, or
 `blocking="render"` at the start of `<body>`). Split runtime-dependent hover
 interactions into a separate config where practical; otherwise generate the

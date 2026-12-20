@@ -46,7 +46,7 @@ type TimeAnimationOptions = {
 - `keyframeEffect`, `namedEffect`, and `customEffect` are mutually exclusive ways to describe what animates — see [Effects](#effects).
 - `duration`, `delay`, and `endDelay` are all in **milliseconds**.
 - `iterations: 0` means infinite repeats; an omitted `iterations` means `1`.
-- `suffix` lets the same preset run twice on one element without the two animations sharing `@keyframes` or custom properties. A preset opts in by appending it to the names its `getNames()` and `style()` return (the built-in presets do this internally); presets that ignore it are unaffected. `@wix/interact`'s `generate()` sets it (`-1`, `-2`, …) when several effects of the same preset stack on one element.
+- `suffix` lets the same preset run twice on one element without the two animations sharing `@keyframes` or custom properties. A preset opts in by appending it to the names its `getNames()` and `style()` return (most built-in presets do this internally); presets that ignore it are unaffected. `@wix/interact`'s `generate()` sets it (`-1`, `-2`, …) when several effects of the same preset stack on one element.
 
 ### `ScrubAnimationOptions`
 

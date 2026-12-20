@@ -202,7 +202,7 @@ if (controller) {
 
 ### `resume()`
 
-Re-runs the add pass while connected, applying what is no longer held back. `Interact.ready()` calls it for the elements whose deferred plugins it releases, and async plugins trigger it when they settle. You don't normally call it yourself.
+Re-runs the add pass while connected, applying what is no longer held back. `Interact.ready(name, key?)` calls it on every cached controller (or only on the one for `key`), and async plugins trigger it when they settle. You don't normally call it yourself.
 
 ```typescript
 resume(): void

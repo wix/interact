@@ -96,7 +96,7 @@ calc((<delay + sequence.delay> + <easing(index / last)> * <offset> * var(--motio
 where `index / last` is spelled `var(--motion-<id>-index, 0) / var(--motion-<id>-last, 1)`.
 
 ```typescript
-getCSSAnimation('card', { namedEffect: { type: 'FadeIn' }, duration: 600 }, undefined, {
+getCSSAnimation(null, { namedEffect: { type: 'FadeIn' }, duration: 600 }, undefined, {
   sequenceId: 'cards',
   offset: 120,
   offsetEasing: 'quadIn',
@@ -225,10 +225,10 @@ getAnimation('hero', { namedEffect: { type: 'FadeIn' }, duration: 800 })?.play()
 ```
 
 The emitted `animation` is paused, so nothing moves until the client plays it. `getAnimation` finds
-the running CSS animation by the names the effect's `getNames()` returns (on the target and its
-declared `parts`) and wraps it; if none is found it falls back to a new WAAPI animation. In the
-browser alone, insert the same string with
-`document.head.insertAdjacentHTML('beforeend', `<style>${css}</style>`)`.
+the running CSS animation by the names the effect's `getNames()` returns (on the target, or on its
+declared `parts` instead when the effect has any) and wraps it; if none is found it falls back to a
+new WAAPI animation. In the browser alone, insert the same string with
+``document.head.insertAdjacentHTML('beforeend', `<style>${css}</style>`)``.
 
 A missing part element is skipped: `getElementCSSAnimation` only collects animations from part
 elements that exist, and a WAAPI animation for a missing part gets a `null` target and animates

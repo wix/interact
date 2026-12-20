@@ -138,7 +138,7 @@ type Interaction = InteractionTrigger & {
 - `listContainer` - Optional selector for list container when targeting list items
 - `listItemSelector` - Optional selector that filters which children of `listContainer` are list items
 - `params` - Optional parameters for the trigger
-- `conditions` - Optional array of condition IDs to evaluate. Media conditions gate the whole interaction at runtime and, in [`generate()`](functions.md#generateconfig-options) output, are also merged onto the interaction's effects and sequences. Selector conditions are applied to the interaction's elements but not merged onto its effects
+- `conditions` - Optional array of condition IDs to evaluate. Media conditions gate the whole interaction at runtime and, in [`generate()`](functions.md#generateconfig-options) output, are also merged onto the interaction's effects and sequences. Selector conditions are not merged onto its effects
 - `reducedMotionPolicy` - Optional default [`ReducedMotionPolicy`](#reducedmotionpolicy) for the interaction's effects and sequences
 - `$<name>` - Optional `$`-prefixed plugin fields (see [Plugin Types](#plugin-types)). Also available on effects, including sequence effects.
 - `effects` - Array of effects to apply when triggered
@@ -185,6 +185,7 @@ interface IInteractionController {
   connect(key?: string): void;
   disconnect(options?: { removeFromCache?: boolean }): void;
   update(): void;
+  resume(): void;
   toggleEffect(
     effectId: string,
     stateAction: StateAction,
@@ -210,6 +211,7 @@ interface IInteractionController {
 - `connect(key?)` - Connects the controller to the interaction system
 - `disconnect(options?)` - Disconnects and cleans up; `removeFromCache: true` removes from `Interact.controllerCache`
 - `update()` - Disconnects and reconnects (refreshes interactions)
+- `resume()` - Re-runs the add pass for what deferred or async plugins no longer hold back (called by `Interact.ready()`)
 - `toggleEffect()` - Toggles a CSS state effect on the element
 - `getActiveEffects()` - Returns array of currently active effect IDs
 - `renderStyle()` - Renders CSS rules to the controller's stylesheet
@@ -872,6 +874,8 @@ What an effect does when the user prefers reduced motion: `(prefers-reduced-moti
 ```typescript
 type ReducedMotionPolicy = 'ignore' | 'cancel' | 'collapse' | (string & {}); // string = effectId
 ```
+
+This alias isn't exported from `@wix/interact`; refer to it as `NonNullable<Interaction['reducedMotionPolicy']>` when you need the type.
 
 Accepted on `Interaction`, `SequenceConfig` / `SequenceConfigRef` and effects, and per instance as an option of `Interact.create()` / `Interact.setup()` (it isn't a config field). The most specific level wins: inline effect → its `effects` registry entry → sequence → interaction → instance → `'collapse'`.
 

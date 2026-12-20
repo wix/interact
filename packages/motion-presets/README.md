@@ -90,7 +90,7 @@ const config = {
   },
 };
 
-const css = generate(config, true);
+const css = generate(config, { useFirstChild: true });
 const instance = Interact.create(config);
 ```
 
@@ -228,7 +228,7 @@ Available on all ongoing presets.
 
 ### `suffix`
 
-Every preset honors the `suffix` animation option from `@wix/motion`: it is appended to the preset's `@keyframes` and custom property names, so the same preset can appear several times in one stylesheet with different parameters. Set it on the `@wix/motion` animation options, not on `namedEffect`. `@wix/interact` sets it for you.
+Every preset except `Cross` honors the `suffix` animation option from `@wix/motion`: it is appended to the preset's `@keyframes` and custom property names, so the same preset can appear several times in one stylesheet with different parameters. Set it on the `@wix/motion` animation options, not on `namedEffect`. `@wix/interact` sets it for you.
 
 For full parameter standards and the coordinate system reference, see [Parameter Standards](https://github.com/wix/interact/blob/master/packages/motion-presets/rules/presets/presets-main.md#parameter-standards) in `presets-main.md`.
 

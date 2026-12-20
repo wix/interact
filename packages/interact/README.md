@@ -91,7 +91,7 @@ const config: InteractConfig = {
 };
 
 // render styles  - e.g. for SSR
-const interactCSS = generate(config, true);
+const interactCSS = generate(config, { useFirstChild: true });
 
 // run on client - e.g. on pagereveal event
 const instance = Interact.create(config);
@@ -134,7 +134,7 @@ const config: InteractConfig = {
 };
 
 export function App () {
-  const interactCSS = generate(config, false);
+  const interactCSS = generate(config, { useFirstChild: false });
   // rest of App logic ...
 
   useEffect(() => {

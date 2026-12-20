@@ -113,7 +113,7 @@ visible effect on its own**:
 
 ## Authoring a Registered Effect Module
 
-The contract you implement for `registerEffects()` is `AnimationEffectAPI` (`../src/types.ts:57-66`):
+The contract you implement for `registerEffects()` is `AnimationEffectAPI` (`../src/types.ts:57-67`):
 
 ```typescript
 type AnimationEffectAPI<Enum extends keyof AnimationOptionsTypes> = {
@@ -168,8 +168,9 @@ effect drives one `AnimationData` per `part`).
 `TimeAnimationOptions` and `ScrubAnimationOptions` carry an optional `suffix`. A module should append it
 to every `@keyframes` name it returns — from `getNames`, `web` and `style` — and to the custom
 properties it declares, so the same effect can be emitted more than once in one stylesheet with
-different parameters. `@wix/interact` sets `suffix` when it generates CSS; every
-`@wix/motion-presets` module honors it. `getNames` MUST return the suffixed names, or
+different parameters. `@wix/interact` sets `suffix` when it generates CSS; most
+`@wix/motion-presets` modules honor it (`Cross` don't, and the mouse presets have no
+`@keyframes`). `getNames` MUST return the suffixed names, or
 `getElementCSSAnimation` won't find the CSS animation.
 
 ```typescript
@@ -262,9 +263,12 @@ function getElementMotionPart(element: Element | null, part: string) {
   (`../src/api/webAnimations.ts:130`): `part ? getElementMotionPart(element, part) : element`.
 - In the CSS path (`./css-generation.md`), each descriptor returned by `getCSSAnimation` carries the
   `part` name (or `undefined` for the target itself), not a selector — the caller scopes it, e.g.
-  `` `${base} [data-motion-part~="${part}"]` `` (`../src/api/cssAnimations.ts:90`).
+  `` `${base} [data-motion-part~="${part}"]` `` (`../src/api/cssAnimations.ts:90`). That descendant
+  selector (also what `@wix/interact`'s `generate()` emits) does not match a part carried by the target
+  itself, which the runtime does match, so put CSS-path parts on descendants.
 - Declare the part names on the module as `parts: string[]` so `getElementAnimation` /
-  `getElementCSSAnimation` (and so `getAnimation`) also look for animations on those inner elements.
+  `getElementCSSAnimation` (and so `getAnimation`) look for animations on those inner elements
+  instead of the target itself.
   A part element that doesn't exist is skipped.
 
 ```html

@@ -63,7 +63,7 @@ style.textContent = cssAnimations
   .map(({ animation, name, keyframes }) => {
     const steps = keyframes
       .map(({ offset, ...keyframe }, i) => {
-        const percent = (offset ?? i / Math.max(keyframes.length - 1, 1)) * 100;
+        const percent = Number(offset ?? i / Math.max(keyframes.length - 1, 1)) * 100;
         const declarations = Object.entries(keyframe)
           .map(([property, value]) => `${property}: ${value};`)
           .join(' ');

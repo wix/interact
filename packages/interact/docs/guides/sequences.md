@@ -240,7 +240,7 @@ When the source element connects, all existing list items are gathered and a Seq
 
 When new items are appended to the DOM (detected by MutationObserver), Interact's internal `addListItems` runs. For sequences, this calls `Interact.addToSequence()` with `IndexedGroup` entries at the correct indices, triggering automatic offset recalculation across the entire Sequence.
 
-Each `addListItems` invocation uses a unique cache key to manage its Sequence independently.
+New items extend the Sequence already cached for the interaction (same cache key), so existing and added items share one stagger.
 
 ### Dynamic Removals
 
@@ -301,7 +301,7 @@ Interact caches Sequences to avoid recreating them:
 - **`Interact.sequenceCache`** (`Map<string, Sequence>`) — maps cache keys to Sequence instances
 - **`Interact.elementSequenceMap`** (`WeakMap<HTMLElement, Set<Sequence>>`) — maps elements to their Sequences for efficient removal
 
-Cache keys are derived from the element key and the sequence ID. Cleanup happens automatically:
+Cache keys are derived from the source element's key and the sequence ID. Cleanup happens automatically:
 
 - `Interact.destroy()` clears both `sequenceCache` and `elementSequenceMap`
 - `clearInteractionStateForKey()` removes cache entries by key prefix

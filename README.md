@@ -112,7 +112,7 @@ Pre-render CSS with `generate()` to avoid a flash of unstyled content on entranc
 ```typescript
 import { generate } from '@wix/interact';
 
-const css = generate(config, true); // `true` = use :first-child as default selectors
+const css = generate(config, { useFirstChild: true }); // use :first-child as default selectors
 
 // then inject into <head>
 ```
@@ -178,7 +178,7 @@ function App() {
 }
 ```
 
-Inject `generate(config, false)` output into your document's `<head>` (e.g. Remix `links`, Next.js layout `<head>`) the same way as the Web Components example.
+Inject `generate(config, { useFirstChild: false })` output into your document's `<head>` (e.g. Remix `links`, Next.js layout `<head>`) the same way as the Web Components example.
 
 ### Vanilla JS
 

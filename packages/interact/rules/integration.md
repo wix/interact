@@ -224,8 +224,8 @@ The target element is what the effect animates. Resolved in priority order:
 
 | Trigger        | Description                            | Trigger `params`                                                                        | Rules                                |
 | :------------- | :------------------------------------- | :-------------------------------------------------------------------------------------- | :----------------------------------- |
-| `hover`        | Mouse enter/leave                      | No params. Set `triggerType` on TimeEffect or `stateAction` on StateEffect.             | [hover.md](./hover.md)               |
-| `click`        | Mouse click                            | Same as `hover`                                                                         | [click.md](./click.md)               |
+| `hover`        | Mouse enter/leave (+ focus by default) | No params. Set `triggerType` on TimeEffect or `stateAction` on StateEffect.             | [hover.md](./hover.md)               |
+| `click`        | Mouse click (+ Enter/Space by default) | Same as `hover`                                                                         | [click.md](./click.md)               |
 | `interest`     | Accessible hover (hover + focus)       | Same as `hover`                                                                         | [hover.md](./hover.md)               |
 | `activate`     | Accessible click (click + Enter/Space) | Same as `click`                                                                         | [click.md](./click.md)               |
 | `viewEnter`    | Element enters viewport                | `threshold?`; `inset?`. Set `triggerType` on TimeEffect or sequence config.             | [viewenter.md](./viewenter.md)       |

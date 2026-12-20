@@ -87,7 +87,7 @@ These are set on the effect configuration level, not on the preset itself:
 - `alternate`: Alternate direction on each iteration
 - `fill`: Animation fill mode. Entrance presets default to `'backwards'`, so the first keyframe applies during the delay; set `fill` on the effect to override it.
 - `reversed`: Reverse the animation
-- `suffix`: Appended to a preset's `@keyframes` and custom property names, so the same preset can appear several times in one stylesheet with different parameters. Every preset honors it. It is a `@wix/motion` animation option, not a `namedEffect` parameter; `@wix/interact` sets it for you, so do not add it to an Interact config.
+- `suffix`: Appended to a preset's `@keyframes` and custom property names, so the same preset can appear several times in one stylesheet with different parameters. Every preset with `@keyframes` honors it except `Cross`. It is a `@wix/motion` animation option, not a `namedEffect` parameter; `@wix/interact` sets it for you, so do not add it to an Interact config.
 
 **Ongoing-specific preset parameter:**
 
