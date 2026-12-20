@@ -10,7 +10,7 @@ interactions into a separate config where practical; otherwise generate the
 complete CSS at runtime before `Interact.create()`.
 See [full-lean.md](./full-lean.md#css-generation--fouc-prevention).
 
-**CRITICAL — Accessible hover**: Use `trigger: 'interest'` instead of `trigger: 'hover'` to also respond to keyboard focus.
+**Accessible hover**: `trigger: 'interest'` responds to keyboard focus as well as the pointer. With `Interact.allowA11yTriggers` (default `true`), `trigger: 'hover'` already does the same, so either works; use `'interest'` when the config must stay focus-accessible even if `Interact.setup({ allowA11yTriggers: false })` is called.
 
 - **CRITICAL**: MUST AVOID using the same element as both trigger source and effect target with effects that change size or position (e.g. `transform: translate(…)`, `scale(…)`). The transform shifts the hit area, causing jittery re-entry cycles. Instead, use `selector` to target a child element for the animation.
 

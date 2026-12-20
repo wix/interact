@@ -1,11 +1,11 @@
 ---
 name: mouse-presets
-description: Full parameter reference for mouse motion presets. Read when configuring AiryMouse, BlobMouse, BlurMouse, BounceMouse, ScaleMouse, SkewMouse, SpinMouse, SwivelMouse, Tilt3DMouse, Track3DMouse, or TrackMouse pointer-driven animations.
+description: Full parameter reference for mouse motion presets. Read when configuring AiryMouse, BlobMouse, BlurMouse, BounceMouse, CustomMouse, ScaleMouse, SkewMouse, SpinMouse, SwivelMouse, Tilt3DMouse, Track3DMouse, or TrackMouse pointer-driven animations.
 ---
 
 # Mouse Presets
 
-Mouse presets drive element transforms in real-time based on pointer position. The element responds to cursor movement with translation, rotation, scale, or other effects. All mouse presets share the `inverted` base parameter.
+Mouse presets drive element transforms in real-time based on pointer position. The element responds to cursor movement with translation, rotation, scale, or other effects. All mouse presets except `CustomMouse` share the `inverted` base parameter.
 
 **Mobile note:** Mouse presets respond to pointer events. On touch devices, behavior may differ — the element responds to touch position rather than a persistent cursor, so effects may only activate during active touch. Consider this when designing for cross-device experiences.
 
@@ -16,6 +16,7 @@ Mouse presets drive element transforms in real-time based on pointer position. T
 - [BlobMouse](#blobmouse)
 - [BlurMouse](#blurmouse)
 - [BounceMouse](#bouncemouse)
+- [CustomMouse](#custommouse)
 - [ScaleMouse](#scalemouse)
 - [SkewMouse](#skewmouse)
 - [SpinMouse](#spinmouse)
@@ -29,7 +30,7 @@ Mouse presets drive element transforms in real-time based on pointer position. T
 
 ## Shared Parameters
 
-These parameters are available on all mouse presets:
+These parameters are available on all mouse presets except `CustomMouse`:
 
 - `inverted`: boolean — reverses the movement/effect direction (default: `false`)
 
@@ -108,6 +109,14 @@ Parameters:
 ```typescript
 { type: 'BounceMouse', travel: { value: 120, unit: 'px' } }
 ```
+
+---
+
+### CustomMouse
+
+Not a visual preset. `@wix/motion` runs a pointer-driven `customEffect` through it, calling the callback with the progress object `{ x, y, v, active }`. Keep it registered when an effect uses `customEffect` with the `pointerMove` trigger; do not set it as `namedEffect.type`.
+
+Parameters: none.
 
 ---
 
