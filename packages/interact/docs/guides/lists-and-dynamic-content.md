@@ -112,6 +112,25 @@ Use both properties to target specific elements within each list item:
 </interact-element>
 ```
 
+### States on List Items
+
+A state effect (`transition` or `transitionProperties`) with `listContainer` applies to one item at a time. The
+state is written on the item that holds the target, or that is the target, as its `data-interact-effect`
+attribute. Hovering, clicking or tapping one item changes only that item, and a `toggle` clears it again.
+
+```typescript
+{
+  key: 'gallery',
+  trigger: 'interest',
+  listContainer: '.items',
+  effects: [{ key: 'gallery', listContainer: '.items', effectId: 'open' }],
+}
+```
+
+The generated rule reads the state on the item: `[data-interact-key="gallery"] .items > *[data-interact-effect~="open"]`.
+With `listItemSelector`, only matching items take the state. With `selector`, the rule covers the selected elements
+inside the item and the item itself.
+
 ## Staggered Animations
 
 Create sequential entrance animations for list items using delays:

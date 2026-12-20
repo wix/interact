@@ -31,7 +31,7 @@ import {
   getReducedMotionVariants,
 } from './reducedMotion';
 import { effectToAnimationOptions } from '../handlers/utilities';
-import { Interact, getSelector } from './Interact';
+import { Interact, getListItemStateSelectors, getSelector } from './Interact';
 import TRIGGER_TO_HANDLER_MODULE_MAP from '../handlers';
 import type { AnimationGroupArgs } from '@wix/motion';
 
@@ -1371,6 +1371,9 @@ function addInteraction<T extends TriggerType>(
         useFirstChild,
       }),
       selectorCondition,
+      ...(effect.listContainer && {
+        itemStateSelectors: getListItemStateSelectors(effect, (effect as Effect).effectId!),
+      }),
     };
 
     targetController = Interact.getController(targetKey);

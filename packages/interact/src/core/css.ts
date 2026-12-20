@@ -18,7 +18,7 @@ import {
   getFullPredicateByType,
   getSelectorCondition,
 } from '../utils';
-import { Interact, getSelector } from './Interact';
+import { Interact, getListItemStateSelectors, getSelector } from './Interact';
 import { resolveEffectForCSS, resolveSequenceForCSS } from './resolvers';
 import { getElementHash } from './utilities';
 import { isReducedMotionVariant, withReducedMotionConditions } from './reducedMotion';
@@ -432,15 +432,21 @@ function effectToCSS(
       wrote.transition = true;
     }
 
-    // adding state rule
-    rules.push({
-      key,
-      media,
-      selectorCondition,
-      childSelector,
-      states: [effectId],
-      declarations: properties,
-    });
+    // adding state rule: a list effect's state sits on its item
+    const stateTargets = effect.listContainer
+      ? getListItemStateSelectors(effect, effectId).map((itemSelector) => ({
+          childSelector: itemSelector,
+        }))
+      : [{ childSelector, states: [effectId] }];
+    rules.push(
+      ...stateTargets.map((stateTarget) => ({
+        key,
+        media,
+        selectorCondition,
+        declarations: properties,
+        ...stateTarget,
+      })),
+    );
   } else {
     if (isInstantEntrance) {
       rules.push({

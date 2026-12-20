@@ -46,4 +46,6 @@ export type CreateTransitionCSSParams = {
   childSelector?: string;
   selectorCondition?: string;
   useFirstChild?: boolean;
+  /** A list effect's state selectors, on the item rather than on the keyed element. */
+  itemStateSelectors?: string[];
 };
