@@ -1,6 +1,8 @@
 <% const banner = kind === 'banner' || kind === 'square-banner'; %>
 <% const hero = kind === 'hero'; %>
 <% const example = kind === 'example'; %>
+<%# Chrome's lazy iframe can skew frame timestamps and stall pointer smoothing. %>
+<% const eager = hero || banner || previewId === 'pmFieldPreview'; %>
 <% if (hero) { %><div class="ch-runway" id="chRunway" aria-hidden="true"></div><% } %>
 <% if (banner) { %>
   <div class="ch-banner<%= kind === 'square-banner' ? ' ch-banner--tall ch-banner--square' : '' %>">
@@ -12,7 +14,7 @@
       <div class="tg-preview"<% if (previewId) { %> id="<%= previewId %>"<% } %>>
         <iframe class="tg-frame"<% if (frameId) { %> id="<%= frameId %>"<% } %>
           src="<%= link.href %>?v=<%= version %>" data-vx-name="<%= link.text %>"
-          title="<%= link.title %>" loading="<%= hero || banner ? 'eager' : 'lazy' %>"></iframe>
+          title="<%= link.title %>" loading="<%= eager ? 'eager' : 'lazy' %>"></iframe>
       </div>
 <% if (!banner) { %>
     </div>
