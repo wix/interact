@@ -1,6 +1,6 @@
 ---
 name: interactor
-description: 'Use when user asks to add/edit motion without specific library, or with @wix/interact - hover, click, view/scroll triggered, scroll-driven, and pointer-driven animations for web. Wire animations to user interactions; install or set up @wix/interact; or edit an existing interact config. Do NOT use for other animation libraries.'
+description: 'Use when user asks to add/edit motion without specific library, or with @wix/interact - hover, click, view/scroll triggered, scroll-driven, and pointer-driven animations for web. Wire animations to user interactions; install or set up @wix/interact; edit an existing interact config; or make motion respect reduced-motion preferences (reducedMotionPolicy). Do NOT use for other animation libraries.'
 ---
 
 # Interactor — build interactions with @wix/interact
@@ -17,7 +17,7 @@ library does the DOM wiring. You almost never call the motion engine directly.
 | `@wix/interact`          | Declarative layer. Binds **triggers → effects** via an `InteractConfig`. Ships vanilla / React / Web-Component entry points. | Always. This is the API.                                                                            |
 | `@wix/motion-presets`    | Ready-made named effects (entrance, scroll, ongoing, mouse). Referenced as `namedEffect: { type: 'FadeIn' }`.                | When you want a prebuilt effect (the common case).                                                  |
 | `@wix/motion`            | The engine (WAAPI, CSS, ViewTimeline, fastdom). Bundled inside interact.                                                     | Rarely — only for programmatic/escape-hatch animation. See `references/motion-engine.md`.           |
-| `@wix/interact-validate` | Static validator for `InteractConfig` shape (schema + referential checks). No DOM.                                           | Agent-side validation always; optional dev/CI guard in user projects. See `references/validate.md`. |
+| `@wix/interact-validate` | Static validator for `InteractConfig` (schema, referential and semantic checks). No DOM.                                     | Agent-side validation always; optional dev/CI guard in user projects. See `references/validate.md`. |
 | `@wix/splittext`         | Splits text into per-char/word/line spans. Ships an Interact adapter at `@wix/splittext/plugin`.                             | When animating text per character, word, or line. See `references/plugins.md`.                      |
 
 The whole job is: **pick a trigger, pick an effect, bind it to an element with a
@@ -88,7 +88,7 @@ import { Interact, generate } from '@wix/interact/web'; // or /react, or '@wix/i
 import { FadeIn } from '@wix/motion-presets';
 
 Interact.registerEffects({ FadeIn }); // BEFORE generate() — see invariants
-const css = generate(config, true); // true=web, false=react/vanilla
+const css = generate(config, { useFirstChild: true }); // true=web, false=react/vanilla
 // Deliver css according to the canonical policy in integration-recipes.md
 ```
 
@@ -98,6 +98,11 @@ import { Interact } from '@wix/interact/web';
 
 const instance = Interact.create(config); // wire triggers
 ```
+
+If the instance gets options — `Interact.create(config, { configIndex, reducedMotionPolicy,
+forceReducedMotion })` or `Interact.setup({ reducedMotionPolicy, forceReducedMotion })` —
+pass `generate()` the **same** values in its options bag (invariant 13). `configIndex` is
+only needed when several configs' CSS shares one page.
 
 For CSS delivery and runtime-only configs, follow the canonical policy in
 `references/integration-recipes.md`.
@@ -149,12 +154,12 @@ This is where most work happens. An `InteractConfig` is:
 ```ts
 {
   interactions: [            // REQUIRED — each binds one source+trigger to effect(s)
-    { key, trigger, params?, effects?, sequences?, conditions?, selector?, listContainer?, listItemSelector? }
+    { key, trigger, params?, effects?, sequences?, conditions?, selector?, listContainer?, listItemSelector?, reducedMotionPolicy? }
   ],
   effects?:   { [effectId]: Effect },        // reusable effects, referenced by effectId
   sequences?: { [sequenceId]: SequenceConfig },
   conditions?:{ [conditionId]: Condition },  // media/selector gates
-}
+}                                            // NO reducedMotionPolicy at the root
 ```
 
 To **add** an interaction:
@@ -172,6 +177,17 @@ To **add** an interaction:
    `.split-l` / `.split-s` spans with `selector` on the **effect** inside a sequence.
    Read `references/plugins.md` for the wiring, and note that on character-sized
    targets a `keyframeEffect` usually beats a preset.
+6. **Reduced motion:** do nothing by default. Every effect has a
+   `reducedMotionPolicy`, and the default `'collapse'` already serves users who
+   prefer reduced motion: finite effects jump to their end state, while looping,
+   `viewProgress` and `pointerMove` effects are dropped and sequence staggers
+   collapse. Only for a high-motion preset (spin, bounce, 3D flip, big travel)
+   set `reducedMotionPolicy: '<effectId>'` on the effect to swap in a gentler
+   registry effect **of the same kind** (time, scroll/pointer-driven, or state), or
+   `'cancel'` to drop it. Set the policy on an effect, sequence or interaction (the
+   most specific wins) — never on the config root. Don't duplicate an interaction
+   behind `(prefers-reduced-motion: reduce)` conditions to swap effects; the policy
+   does that. See "Reduced motion" in `references/config-schema.md`.
 
 To **edit** an existing config: read the current config first, find the
 interaction/effect by its `key`/`effectId`, and change _only_ what's asked.
@@ -211,7 +227,15 @@ construct the config statically:
   the user explicitly asks — do not conflate with the temporary injection above.
 
 Fix every issue with `severity: 'error'` before proceeding; prefer fixing warnings
-too. `valid: false` blocks emit.
+too. `valid: false` blocks emit. `info` issues are hints.
+
+`namedEffect` parameters are checked only against presets **registered in the
+validation process** — so in the scratch/dev script, call
+`Interact.registerEffects(...)` with the presets the config uses before
+`validateInteractConfig()` (then `NAMED_EFFECT_INVALID_PARAM` /
+`NAMED_EFFECT_UNKNOWN_PARAM` catch wrong or renamed params). Reduced-motion
+mistakes surface as `REDUCED_MOTION_*` codes (a policy naming a missing or
+other-kind effect, a self-reference, …). Both still run in scratch or dev code only.
 
 **Before declaring done**, grep the files you're shipping:
 
@@ -230,10 +254,14 @@ Then run the semantic checklist below.
 | :------------------- | :-------------------------------------------------------------- | :-------------------------------------------------------------- |
 | `viewEnter`          | Entrance animations when an element scrolls into view           | Time effect; `triggerType` (default `'once'`)                   |
 | `viewProgress`       | Scroll-driven (parallax, reveal, scrub tied to scroll position) | Scrub effect; `rangeStart`/`rangeEnd`                           |
-| `hover` / `interest` | Hover effects (`interest` = hover+focus, accessible)            | Time effect (`triggerType`) **or** State effect (`stateAction`) |
-| `click` / `activate` | Click toggles (`activate` = click+keyboard, accessible)         | Time effect (`triggerType`) **or** State effect (`stateAction`) |
+| `hover` / `interest` | Hover effects (`interest` = hover+focus)                        | Time effect (`triggerType`) **or** State effect (`stateAction`) |
+| `click` / `activate` | Click toggles (`activate` = click+keyboard)                     | Time effect (`triggerType`) **or** State effect (`stateAction`) |
 | `pointerMove`        | Cursor-following / tilt / parallax-on-mouse                     | Scrub effect; `params.hitArea`, `params.axis`                   |
 | `animationEnd`       | Chain one effect after another finishes                         | `params.effectId` of the preceding effect                       |
+
+`Interact.allowA11yTriggers` defaults to `true`, so `hover` already behaves like
+`interest` and `click` like `activate`; only `Interact.setup({ allowA11yTriggers: false })`
+turns that off.
 
 Per-trigger deep rules and gotchas → **`references/triggers.md`**. Effect catalog (which preset for which look) → **`references/presets.md`**. Full
 field-by-field schema for every config object → **`references/config-schema.md`**.
@@ -251,7 +279,8 @@ animation no-ops. Apply them every time, even if you don't open a reference file
    selective `import { FadeIn, … }` (tree-shakeable) over `import * as presets` in
    bundled apps.
 
-2. **`generate(config, useFirstChild)` parity** (or `generate(config, { useFirstChild })`) — pass `true` for the **web**
+2. **`useFirstChild` parity** — `generate(config, { useFirstChild })` (a bare
+   boolean is the legacy form): pass `true` for the **web**
    (`<interact-element>`) entry point, `false` for **vanilla** and **React**.
    Backwards = the FOUC-prevention selectors target the wrong node and break.
 
@@ -329,6 +358,17 @@ animation no-ops. Apply them every time, even if you don't open a reference file
     container stays `visibility: hidden` forever, because nothing ever sets the ready
     marker the generated CSS is waiting on. See `references/plugins.md`.
 
+13. **Reduced motion is per effect, and `generate()` must match the instance.**
+    `reducedMotionPolicy` goes on effects, sequences or interactions — the config
+    root has no such field (schema error). Swap effects with
+    `reducedMotionPolicy: '<effectId>'`, not with a duplicate interaction behind a
+    `(prefers-reduced-motion: reduce)` condition: that fallback collapses too
+    (a `viewProgress`/`pointerMove` one is dropped entirely) unless it carries
+    `reducedMotionPolicy: 'ignore'`. Whatever `reducedMotionPolicy`,
+    `forceReducedMotion` and `configIndex` the instance gets from
+    `Interact.setup()` / `Interact.create()`, pass the same values to `generate()`
+    — otherwise the CSS and the runtime disagree about what plays.
+
 ## Verify your work (run before declaring done)
 
 Animations are hard to confirm headlessly, so this static check is your reliable
@@ -351,8 +391,10 @@ Items the validator cannot check — walk these after automated validation passe
 - [ ] `useFirstChild` matches the entry point.
 - [ ] Child-target effects put `selector`/`key` on the **effect**, not the interaction. Groups of items use one keyed wrapper + a **descendant** match (no duplicate keys): `selector` on the effect for a one-trigger stagger/sequence, `listContainer` on the interaction for per-item triggers.
 - [ ] Composite elements whose layers animate as one unit are keyed on a **single container** with one effect — the same effect is not copied onto each layer (distinct from intentional per-layer parallax, which uses different rates, or child-targeting to avoid hit-area shift).
-- [ ] Invariants 5–7, 10, 11, and 12 hold for the relevant triggers (separate source/target, child targets, `overflow: clip`, unique keys, layers collapsed to one container, plugins registered and paired).
+- [ ] Invariants 5–7 and 10–13 hold for the relevant triggers (separate source/target, child targets, `overflow: clip`, unique keys, layers collapsed to one container, plugins registered and paired).
 - [ ] When using plugins: both halves wired (`Interact.use()` before `create()`, SSR generator in `generate()`); `$`-prefixed fields only; split targets carry `fill: 'backwards'` and a `.split-*` selector matching the classes the chosen `type` actually produces.
+- [ ] Reduced motion: no `reducedMotionPolicy` on the config root; any effectId policy names a registry effect of the same kind (time / scroll-or-pointer-driven / state); no interaction is duplicated behind `(prefers-reduced-motion: …)` conditions unless it swaps in a genuinely different effect — and such a manual fallback carries `reducedMotionPolicy: 'ignore'`.
+- [ ] `generate()` gets the same `reducedMotionPolicy` / `forceReducedMotion` / `configIndex` as the instance (`Interact.setup()` / `Interact.create()`), and each config sharing a page has its own `configIndex`.
 
 If a dev server is available, load the page and confirm the animation runs and the
 browser console is free of "not found in registry" warnings.
@@ -362,9 +404,9 @@ browser console is free of "not found in registry" warnings.
 Read the one(s) relevant to the task — they are self-contained and source-accurate:
 
 - **`examples/index.md`** — table of contents for the curated demo library, with summaries, tags, and exact file links across all example categories.
-- **`references/config-schema.md`** — every config object field-by-field: `InteractConfig`, `Interaction`, all three effect variants, sequences, conditions, element resolution (source vs target), FOUC, and the full `Interact` static API.
+- **`references/config-schema.md`** — every config object field-by-field: `InteractConfig`, `Interaction`, all three effect variants, sequences, conditions, reduced motion, element resolution (source vs target), FOUC, and the full `Interact` static API.
 - **`references/triggers.md`** — per-trigger deep rules and gotchas: `viewEnter`, `viewProgress`, `hover`/`click` (+ `triggerType`/`stateAction` tables), `pointerMove`, `animationEnd`, accessibility variants, and sequences/stagger.
-- **`references/presets.md`** — the full preset catalog by category with parameters, defaults, accessibility risk tiers + reduced-motion fallbacks, and an "atmosphere → preset" selection guide.
+- **`references/presets.md`** — the full preset catalog by category with parameters, defaults, accessibility risk tiers + `reducedMotionPolicy` fallbacks, and an "atmosphere → preset" selection guide.
 - **`references/integration-recipes.md`** — complete copy-paste setup per entry point (web / React / vanilla / CDN), with SSR, lifecycle/cleanup, and verification.
 - **`references/plugins.md`** — Interact's `$`-field plugin bridge (`Interact.use`, SSR style generators) with `@wix/splittext` as the worked example for per-char/word/line text animation.
 - **`references/validate.md`** — how to run `@wix/interact-validate` (static scratch script vs temporary injection for dynamic configs), options, limitations, and what the validator does not check.
