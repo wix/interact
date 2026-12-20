@@ -85,7 +85,7 @@ body {
 /* previous-chapter control — flanks the pill bar, only when a previous chapter exists (.has-prev on .wrap) */
 /* compact bar (Figma "Frame 554"): ~35px tall. Prev/Next are arrow-only rounded squares —
    the chapter label stays in the DOM (accessible name) but is collapsed with font-size:0. */
-.nav-prev { display: none; box-sizing: border-box; align-items: center; justify-content: center; width: 44px; height: 35px; background: #000; border: 1px solid var(--doc-border); border-radius: 7px; font-size: 0; color: var(--doc-text-muted); text-decoration: none; transition: color var(--doc-transition); }
+.nav-prev { display: none; box-sizing: border-box; align-items: center; justify-content: center; width: 44px; height: 35px; background: #000; border: 1px solid var(--doc-border); border-radius: 7px; font-size: 0; color: var(--doc-text-muted); text-decoration: none; }
 .nav-prev:hover { color: #fff; }
 .nav-prev .arw { color: var(--doc-text-dim); font-size: 14px; }
 .has-prev .nav-prev { display: inline-flex; }
@@ -96,21 +96,14 @@ body {
    vertical padding below, so the indicator grows to hug the bar edge while the bar's outer
    height stays identical. */
 .pill-track { position: relative; display: flex; align-items: center; gap: 4px; overflow: hidden; border-radius: 5px; }
-.pill { position: relative; z-index: 1; font-weight: 700; font-size: 11px; line-height: 1.2; letter-spacing: 0; color: var(--doc-text-muted); padding: 9px 15px; border-radius: 5px; text-decoration: none; transition: color var(--doc-transition); white-space: nowrap; }
-.pill:hover { color: var(--doc-text-2); }
-.pill.active { color: #fff; }   /* fill comes from the sliding indicator behind it */
-/* gooey sliding indicator — carries the X slide (JS); clipped by .pill-track at the edges */
-.pill-indicator { position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; opacity: 0;
-  transition: transform .44s var(--doc-ease-spring), width .44s var(--doc-ease-spring), height .44s var(--doc-ease-spring), opacity .2s ease; }
-.pill-indicator.on { opacity: 1; }
-.pill-indicator.init { transition: opacity .2s ease; }   /* no slide on first placement */
+.pill { position: relative; z-index: 1; font-weight: 700; font-size: 11px; line-height: 1.2; letter-spacing: 0; color: var(--doc-text-muted); padding: 9px 15px; border-radius: 5px; text-decoration: none; white-space: nowrap; }
+.pill:where(:not([data-interact-key])):hover { color: var(--doc-text-2); }
+.pill.active { --indicator-ink: #fff; color: var(--indicator-ink); }
+.pill-indicator { position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; }
 .pill-indicator-fill { position: absolute; inset: 0; background: var(--doc-surface-raised); border-radius: 5px; transform-origin: center bottom; will-change: transform; }
 .pill-next { display: inline-flex; box-sizing: border-box; align-items: center; justify-content: center; width: 44px; height: 35px; background: #000; border: 1px solid var(--doc-border); border-radius: 7px; font-size: 0; color: var(--doc-text-muted); text-decoration: none; }
 .pill-next .arw { color: var(--doc-text-dim); font-size: 14px; }
 .pill-next:hover { color: #fff; }
-@media (prefers-reduced-motion: reduce) {
-  .pill-indicator, .codetab-indicator { transition: opacity .12s linear; }
-}
 
 /* ===== chapter title (breadcrumb + h1) + running prose =====
    vertical rhythm is "space-above only" — each block sets margin-top only */
@@ -250,10 +243,9 @@ p.body a:hover, .lead a:hover, .prose-list a:hover, p.note-line a:hover, .note p
   position: relative;                             /* anchors the touch target below */
   display: inline-flex; align-items: center; justify-content: center;
   background: #584d33;                            /* Figma button fill (gold @30% over #111) */
-  border: none; border-radius: calc(3 * var(--vx-ctl-u)); color: var(--doc-gold); cursor: pointer; padding: 0;
-  transition: background .18s ease, color .18s ease; }
-.vx-cbtn:hover  { background: #6d5f40; color: #ffe6ab; }   /* olive lightens, glyph brightens */
-.vx-cbtn:active { background: #453b26; }
+  border: none; border-radius: calc(3 * var(--vx-ctl-u)); color: var(--doc-gold); cursor: pointer; padding: 0; }
+.vx-cbtn:not([data-interact-key]):hover { background: #6d5f40; color: #ffe6ab; }
+.vx-cbtn:enabled:active { background: #453b26; }
 .vx-cbtn:focus-visible { outline: 2px solid var(--doc-gold); outline-offset: 2px; }
 
 /* ── TOUCH ────────────────────────────────────────────────────────────────────────────────────
@@ -320,15 +312,16 @@ p.body a:hover, .lead a:hover, .prose-list a:hover, p.note-line a:hover, .note p
    Not proven to be the cause, unlike the mechanism change in docs-example-controls.js; this is
    removing a suspect that has no reason to be here. */
 .ex-modal { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;
-  background: rgba(0,0,0,0); -webkit-backdrop-filter: none; backdrop-filter: none; opacity: 0; pointer-events: none;
-  visibility: hidden;
-  transition: background .35s ease, backdrop-filter .35s ease, opacity .35s ease, visibility 0s linear .35s;
+  pointer-events: none;
   /* ONE width for the whole dialog, so nothing inside it can decide how wide it is — see
      .ex-modal-wrapper. The gutter is the action column: 14px gap + a 36px button. */
   --ex-modal-w: min(84vw, 1120px);
   --ex-modal-gutter: 50px; }
+/* Escape and backdrop dismissal must also win over an active button state. */
+.ex-modal, .ex-modal[role="dialog"]:not(.open) {
+  background: rgba(0,0,0,0); -webkit-backdrop-filter: none; backdrop-filter: none; opacity: 0; visibility: hidden; }
 .ex-modal.open { background: rgba(0,0,0,.85); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); opacity: 1; pointer-events: auto;
-  visibility: visible; transition: background .35s ease, backdrop-filter .35s ease, opacity .35s ease, visibility 0s; }
+  visibility: visible; }
 /* THE WIDTH IS DECLARED, NOT INFERRED. It has to be, because a flex column takes the widest
    child's max-content and this one used to hold a heading: what-is-a-trigger's ran 203
    characters, wider than the viewport, so the wrapper stretched to the full 1440 and
@@ -338,29 +331,28 @@ p.body a:hover, .lead a:hover, .prose-list a:hover, p.note-line a:hover, .note p
    names its own trigger on its label plate, so the modal was saying it twice), and the declared
    width stays so that nothing added in here later can move the dialog again. */
 .ex-modal-wrapper { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 16px;
-  width: calc(var(--ex-modal-w) + var(--ex-modal-gutter));
-  transform: scale(.92) translateY(20px); opacity: 0;
-  transition: transform .35s cubic-bezier(.16,1,.3,1), opacity .3s ease; }
-.ex-modal.open .ex-modal-wrapper { transform: none; opacity: 1; }
+  width: calc(var(--ex-modal-w) + var(--ex-modal-gutter)); }
+.ex-modal:not(.open) .ex-modal-wrapper { transform: scale(.92) translateY(20px); opacity: 0; }
 /* container + action gutter sit side by side, centered as a unit → actions always on-screen */
 .ex-modal-row { display: flex; align-items: flex-start; gap: 14px; }
 .ex-modal-container { position: relative; width: var(--ex-modal-w); height: 84vh;
   background: var(--doc-bg); border: 1.5px solid var(--doc-border-strong); border-radius: 32px; overflow: hidden; }
 /* round action buttons — OUTSIDE the container, in the gutter to its right */
 .ex-modal-actions { display: flex; flex-direction: column; align-items: center; gap: 12px; padding-top: 6px; }
-.ex-modal-btn { width: 36px; height: 36px; border-radius: 50%; border: none; background: var(--doc-text); color: var(--doc-bg);
-  cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0;
-  transition: background .2s ease, color .2s ease, transform .2s ease, border-color .2s ease; }
-.ex-modal-btn:hover { background: var(--doc-bg); color: var(--doc-gold); border: 1px solid var(--doc-border); }
-.ex-modal-btn:active { transform: scale(.92); }
+.ex-modal-btn { width: 36px; height: 36px; border-radius: 50%; border: 1px solid transparent; background: var(--doc-text); color: var(--doc-bg);
+  cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
+.ex-modal-btn:not([data-interact-key]):hover { background: var(--doc-bg); color: var(--doc-gold); border-color: var(--doc-border); }
+.ex-modal .ex-modal-btn:active { transform: scale(.92); }
 .ex-modal-btn svg { width: 18px; height: 18px; display: block; }
-.ex-btn-close:hover { transform: rotate(90deg); }
-.ex-btn-code.active { color: var(--doc-gold); background: rgba(255,230,175,.13); border: 1px solid var(--doc-border); }
+.ex-btn-close:not([data-interact-key]):hover svg { transform: rotate(90deg); }
+.ex-modal .ex-btn-code.active { color: var(--doc-gold); background: rgba(255,230,175,.13); border-color: var(--doc-border); }
 /* panels cross-fade inside the container */
-.ex-panel { position: absolute; inset: 0; transition: opacity .3s ease, visibility .3s ease, transform .3s cubic-bezier(.16,1,.3,1); }
+.ex-panel { position: absolute; inset: 0; }
 .ex-preview iframe { width: 100%; height: 100%; border: none; display: block; background: var(--doc-surface-2); }
 .ex-preview.hidden { opacity: 0; visibility: hidden; transform: scale(1.02); }
-.ex-code { opacity: 0; visibility: hidden; transform: scale(.98); overflow: auto; background: #212121; }   /* material-darker bg */
+.ex-modal .ex-preview:not(.hidden) { opacity: 1; visibility: inherit; transform: none; }
+.ex-code { overflow: auto; background: #212121; }   /* material-darker bg */
+.ex-modal .ex-code:not(.visible) { opacity: 0; visibility: hidden; transform: scale(.98); }
 .ex-code.visible { opacity: 1; visibility: visible; transform: scale(1); }
 /* CodeMirror (material-darker) fills the panel — matches the examples site.
    THESE TWO SELECTORS LOOK DEAD AND ARE NOT. .CodeMirror is created at runtime by the CDN
@@ -415,16 +407,11 @@ p.body a:hover, .lead a:hover, .prose-list a:hover, p.note-line a:hover, .note p
 /* pure clipper — same recipe as the sub-nav .pill-track (overflow:hidden + radius, NO padding),
    which clips the spring overshoot cleanly across browsers */
 .codetabs-track { position: relative; display: flex; align-items: center; gap: 4px; overflow: hidden; border-radius: 6px; background: rgba(17, 17, 17, 0.45); }
-.codetab { position: relative; z-index: 1; font-family: var(--font-sans); font-weight: 700; font-size: 11px; line-height: 1.2; letter-spacing: 0; color: var(--doc-gold); opacity: .72; background: transparent; border: none; padding: 5px 14px; border-radius: 4px; cursor: pointer; white-space: nowrap; transition: color var(--doc-transition), opacity var(--doc-transition); }
-.codetab:hover { opacity: 1; }
-.codetab.active { color: #111; opacity: 1; }   /* dark text over the sliding gold indicator */
-/* gooey sliding indicator — transparent moved element (spring overshoot) + a painted fill child;
-   the .codetabs-track clipper masks the overshoot at the edges (same pattern as the sub-nav) */
-.codetab-indicator { position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; opacity: 0;
-  transition: transform .44s var(--doc-ease-spring), width .44s var(--doc-ease-spring), height .44s var(--doc-ease-spring), opacity .2s ease; }
+.codetab { position: relative; z-index: 1; font-family: var(--font-sans); font-weight: 700; font-size: 11px; line-height: 1.2; letter-spacing: 0; color: var(--doc-gold); opacity: .72; background: transparent; border: none; padding: 5px 14px; border-radius: 4px; cursor: pointer; white-space: nowrap; }
+.codetab:where(:not([data-interact-key])):hover { opacity: 1; }
+.codetab.active { --indicator-ink: #111; color: var(--indicator-ink); opacity: 1; }
+.codetab-indicator { position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; }
 .codetab-indicator-fill { position: absolute; inset: 0; background: var(--doc-gold); border-radius: 4px; will-change: transform; }
-.codetab-indicator.on { opacity: 1; }
-.codetab-indicator.init { transition: opacity .2s ease; }
 .codebody { margin: 0; background: transparent; }
 .codebody pre { margin: 0; padding: 12px 26px 26px; font-family: var(--font-mono); font-weight: 400; font-size: var(--doc-fs-code); line-height: var(--doc-lh-code); letter-spacing: -0.02em; color: #cdd6f4; white-space: pre-wrap; overflow-wrap: anywhere; }
 .codebody pre[hidden] { display: none; }
@@ -449,7 +436,7 @@ th { font-weight: 500; color: var(--doc-text-muted); font-size: var(--doc-fs-xs)
 td { font-weight: 400; font-size: var(--doc-fs-body); letter-spacing: 0; line-height: var(--doc-lh-prose-body); color: var(--doc-text-body); }
 code.t { font-family: var(--font-mono); color: var(--doc-gold); font-size: .92em; }
 a.trig { position: relative; display: inline-block; text-decoration: none; outline: none; }
-a.trig .lk { position: absolute; left: -1.55em; top: 50%; transform: translateY(-50%) translateX(-3px); opacity: 0; color: var(--doc-gold); display: inline-flex; align-items: center; transition: opacity .2s ease, transform .2s ease; pointer-events: none; }
+a.trig .lk { position: absolute; left: -1.55em; top: 50%; transform: translateY(-50%) translateX(-3px); opacity: 0; color: var(--doc-gold); display: inline-flex; align-items: center; pointer-events: none; }
 a.trig .lk svg { width: 15px; height: 15px; display: block; }
 a.trig:hover .lk, a.trig:focus-visible .lk { opacity: 1; transform: translateY(-50%) translateX(0); }
 a.trig:hover code.t, a.trig:focus-visible code.t { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
@@ -502,7 +489,7 @@ p.note-line { font-weight: 400; font-size: var(--doc-fs-body); letter-spacing: 0
 .seealso { display: flex; flex-wrap: wrap; align-items: center; gap: var(--doc-space-4); }
 .seealso a { color: var(--doc-text-body); text-decoration: none; font-size: var(--doc-fs-sm); }
 .chapter-nav { display: flex; align-items: center; gap: var(--doc-space-3); }
-.chnav { display: inline-flex; align-items: center; gap: 10px; background: #000; border: 1.5px solid var(--doc-border); border-radius: var(--doc-r-round); padding: 14px 24px; font-weight: 600; font-size: var(--doc-fs-xs); color: var(--doc-text-muted); text-decoration: none; transition: color var(--doc-transition), border-color var(--doc-transition); }
+.chnav { display: inline-flex; align-items: center; gap: 10px; background: #000; border: 1.5px solid var(--doc-border); border-radius: var(--doc-r-round); padding: 14px 24px; font-weight: 600; font-size: var(--doc-fs-xs); color: var(--doc-text-muted); text-decoration: none; }
 .chnav:hover { color: #fff; border-color: var(--doc-border-strong); }
 .chnav .arw { color: var(--doc-text-dim); }
 .chnav.prev { opacity: .35; pointer-events: none; }      /* default: no previous chapter → greyed */

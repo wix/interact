@@ -57,7 +57,7 @@
     <p role="status"></p>
     <div class="search-results"></div>
   </dialog>
-  <% for (const name of ['search', 'highlights', 'chapter', 'touch-scroll', 'nav-v2', 'example-controls']) { %>
+  <% for (const name of ['motion', 'search', 'highlights', 'chapter', 'touch-scroll', 'nav-v2', 'example-controls']) { %>
     <script src="../design-system/docs/docs-<%= name %>.js?v=<%= version %>"></script>
   <% } %>
   <script>mountDocsNavV2(document.getElementById('docsNav'));</script>

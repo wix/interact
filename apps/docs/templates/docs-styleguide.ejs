@@ -426,7 +426,7 @@
       <code>--doc-hairline</code>, <b>not gold</b>; the accent is the brightened label alone.</p>
     <div class="sg-demo">
       <div class="sg-cap"><b>p.result</b></div>
-      <p class="result" style="margin:0"><b>Result:</b> Clicking the circle opens it from 151&nbsp;px to 311&nbsp;px over 1,200&nbsp;ms, uncovering the ring of text; clicking it again plays the same animation backwards. Because <span class="ic">alternate</span> makes the second activation the close, the same two gestures work with a mouse, a finger or the Enter key.</p>
+      <p class="result" style="margin:0"><b>Result:</b> Click the circle to open it over 1,200&nbsp;ms. Click again to close it in 480&nbsp;ms. The ring keeps turning in the same direction because a separate <span class="ic">viewEnter</span> interaction controls its rotation.</p>
     </div>
 
     <h3 class="sg-sub">.prose-list</h3>
@@ -574,9 +574,9 @@
       wrapper. The active tab's colour changes and the fill slides via
       <code>transform: translateX()</code> plus width/height on <code>--doc-ease-spring</code>, so it
       glides <i>and stretches</i>. The track has <code>overflow: hidden</code> and the tab radius, so
-      the spring overshoot is clipped at the edges and never crosses the bar's idle margin. First
-      placement uses an <code>.init</code> guard so nothing slides on load, it repositions on resize,
-      and <code>prefers-reduced-motion</code> collapses it to a fade. Sub-nav fill is
+      the spring overshoot is clipped at the edges and never crosses the bar's idle margin.
+      The indicator starts under the active item before Interact binds its transitions. It repositions
+      on resize and uses a short fade instead of sliding with reduced motion. Sub-nav fill is
       <code>--doc-surface-raised</code>; the code tabs' is solid <code>--doc-gold</code>.</p>
 
     <h3 class="sg-sub">Page-colour scrim <span class="sg-note">— scroll the box</span></h3>
@@ -667,59 +667,9 @@
 
 </div>
 
+<script src="docs-motion.js?v=<%= version %>"></script>
+<script src="docs-chapter.js?v=<%= version %>"></script>
 <script>
-  /* ── the styleguide's own demo wiring. The sliding-indicator LOGIC is the same shape as
-     docs-chapter.js's; it is repeated here only because docs-chapter.js expects a chapter's
-     ids, and a wrong-looking indicator on this page would be worse than a few lines of setup. */
-  function slide(scope, trackSel, itemSel, indClass) {
-    var track = scope.querySelector(trackSel);
-    var items = Array.prototype.slice.call(scope.querySelectorAll(itemSel));
-    if (!track || !items.length) return null;
-    var ind = document.createElement('span'); ind.className = indClass + ' init';
-    var fill = document.createElement('span'); fill.className = indClass + '-fill';
-    ind.appendChild(fill); track.appendChild(ind);
-    function move(el) {
-      if (!el) return;
-      ind.style.width = el.offsetWidth + 'px'; ind.style.height = el.offsetHeight + 'px';
-      ind.style.top = el.offsetTop + 'px'; ind.style.transform = 'translateX(' + el.offsetLeft + 'px)';
-      ind.classList.add('on');
-    }
-    move(scope.querySelector(itemSel + '.active'));
-    requestAnimationFrame(function () { ind.classList.remove('init'); });
-    window.addEventListener('resize', function () { move(scope.querySelector(itemSel + '.active')); }, { passive: true });
-    return { items: items, move: move };
-  }
-
-  /* code tabs — switch the visible <pre> as well */
-  (function () {
-    var cb = document.querySelector('.sg-demo .codeblock');
-    var s = slide(cb, '.codetabs-track', '.codetab', 'codetab-indicator');
-    if (!s) return;
-    s.items.forEach(function (t) {
-      t.addEventListener('click', function () {
-        var lang = t.dataset.lang;
-        s.items.forEach(function (x) { x.classList.toggle('active', x === t); });
-        cb.querySelectorAll('.codebody pre').forEach(function (p) { p.hidden = p.dataset.lang !== lang; });
-        s.move(t);
-      });
-    });
-  })();
-
-  /* sub-nav pills */
-  (function () {
-    var bar = document.querySelector('#sgSubnav .pillbar');
-    if (!bar) return;
-    var s = slide(bar, '.pill-track', '.pill', 'pill-indicator');
-    if (!s) return;
-    s.items.forEach(function (p) {
-      p.addEventListener('click', function (e) {
-        e.preventDefault();
-        s.items.forEach(function (x) { x.classList.toggle('active', x === p); });
-        s.move(p);
-      });
-    });
-  })();
-
   /* ── live readouts, so §4 and §5 can never misquote a token ──────────────────────────────
      --doc-hero-h is a clamp() of viewport units, so getComputedStyle hands back the unresolved
      token string. A throwaway element with that height resolves it exactly — the same trick

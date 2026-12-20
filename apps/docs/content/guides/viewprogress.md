@@ -139,34 +139,36 @@ A sequence distributes *time-based* delay offsets across its effects, so it has 
 
 ## Example: a reading-progress bar with a live percentage {#examples}
 
-One `viewProgress` interaction on the rail drives the deck of circles and the reading meter. The deck uses the rail as its target. The meter has a separate key because only the last matching effect for a given target binds. The snippet shows the meter logic. Open **Code** on the demo for the full `drawDeck` implementation.
+One `viewProgress` interaction drives the circles and the reading meter. The meter uses a `customEffect` to update the number and knob position. Each circle uses a `keyframeEffect` with its own scroll range. This simplified example moves one circle horizontally. Open **Code** to see how `drawDeck` measures each circle and builds the keyframes that fan them out and hold them in place.
 
 ::: release
 
 ```ts Config
 const config = {
-  interactions: [
-    {
-      key: 'reading-rail', // SOURCE — the rail's pass through the scroll container
-      trigger: 'viewProgress',
-      effects: [
-        { key: 'reading-meter', effectId: 'reading-meter' }, // the knob + the live percentage
-        { effectId: 'disc-deck' }, // the circles parking and fanning out
-      ],
-    },
-  ],
+  interactions: [{
+    key: 'reading-rail',
+    trigger: 'viewProgress',
+    effects: [
+      { key: 'reading-meter', effectId: 'reading-meter' },
+      {
+        selector: '.disc',
+        fill: 'both',
+        keyframeEffect: {
+          name: 'disc-slide',
+          keyframes: [{ transform: 'translateX(0)' }, { transform: 'translateX(60vw)' }],
+        },
+      },
+    ],
+  }],
   effects: {
     'reading-meter': {
       fill: 'both',
+      reducedMotionPolicy: 'ignore',
       customEffect: (element, progress) => {
-        const p = progress ?? 0;
-        element.style.setProperty('--p', String(p));
-        element.querySelector('#pct').textContent = `${Math.round(p * 100)}%`;
+        if (progress === null) return;
+        element.style.setProperty('--p', String(progress));
+        element.querySelector('#pct').textContent = `${Math.round(progress * 100)}%`;
       },
-    },
-    'disc-deck': {
-      fill: 'both',
-      customEffect: (element, progress) => drawDeck(progress),
     },
   },
 };
@@ -179,10 +181,10 @@ const config = {
          scrollport height, so `cover 0% → 100%` lines up exactly with
          scrollTop 0 → max — i.e. "how far through the content am I" -->
     <interact-element data-interact-key="reading-rail">
-      <div class="span"></div>
+      <div class="span">
+        <div class="disc">A</div>
+      </div>
     </interact-element>
-
-    <div class="disc"><span>A</span></div>   <!-- … B through J -->
   </div>
 </div>
 
@@ -211,6 +213,15 @@ interact-element { display: contents; }
   position: absolute;
   top: 100vh;
   bottom: 100vh;
+}
+.disc {
+  position: sticky;
+  top: 50vh;
+  width: 3rem;
+  line-height: 3rem;
+  text-align: center;
+  border: 1px solid;
+  border-radius: 50%;
 }
 .meter { position: fixed; left: 1rem; top: 10vh; --p: 0; --knob-h: 2rem; }
 .meter-track { position: relative; height: 80vh; border-left: 1px solid; }
@@ -305,6 +316,12 @@ There are deliberately **no sequences** here: a sequence distributes *time-based
 [viewProgress](../../visual-examples/viewprogress-scrollytelling.html "Nine circles spiralling outwards, pinned while the scroll drives them through ten designed poses")
 
 ```ts Config
+// Ease into and out of each of the nine intervals between poses.
+const stops = Array.from({ length: 9 * 128 + 1 }, (_, n) => {
+  const f = (n % 128) / 128;
+  return (Math.floor(n / 128) + f * f * (3 - 2 * f)) / 9;
+});
+
 const config = {
   interactions: [
     {
@@ -317,8 +334,8 @@ const config = {
     'disc-spiral': {
       // The inset subject maps the default full pass onto the entire scroll distance.
       fill: 'both',
-      // one effect places all nine circles — see the Effect tab
-      customEffect: (element, progress) => draw(progress),
+      easing: CSS.supports('animation-timing-function', 'linear(0, 1)') ? `linear(${stops})` : 'linear',
+      customEffect: (_, progress) => { if (progress !== null) draw(progress); },
     },
   },
 };
@@ -349,16 +366,11 @@ for (let c = 0; c < 9; c++) {
   });
 }
 
-// Smoothstep across each segment, so every designed pose is a moment of rest the eye
-// can read while the motion between them stays continuous and reversible.
-const smooth = (f) => f * f * (3 - 2 * f);
-
-// The whole scene is a pure function of progress — nothing here reads scrollTop, which
-// is what makes resize and replay fall out for free.
+// Interact supplies eased progress. Only the polar geometry remains.
 function draw(progress) {
   const t = progress * (LAYOUTS.length - 1);
   const i = Math.min(LAYOUTS.length - 2, Math.floor(t));
-  const f = smooth(t - i);
+  const f = t - i;
   discs.forEach((disc, c) => {
     const A = POLAR[i][c], B = POLAR[i + 1][c];
     const r = A.r + (B.r - A.r) * f;

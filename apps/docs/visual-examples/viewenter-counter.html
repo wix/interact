@@ -143,29 +143,22 @@
   <span class="vx-tag vx-tag--left vx-row-1">viewEnter</span>
   <span class="vx-tag vx-tag--right vx-row-1">Counter</span>
 
-  <!-- A live region so the value is announced rather than only drawn: the numerals themselves
-       are aria-hidden because two stroked copies of the same string would be read twice. -->
   <p class="vx-sr" id="srValue" role="status" aria-live="polite">0</p>
 
   <script type="module">
     import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
 
-    const BEAT = 600;                                   // the set's unit of time
-    const TARGET = 9999;                                // the design's end value
+    const BEAT = 600;
+    const TARGET = 9999;
     const host = document.getElementById('sceneHost');
     const tpl  = document.getElementById('sceneTpl');
     const sr   = document.getElementById('srValue');
 
-    /* Both the value and the wipe come off the SAME progress, so they cannot disagree with each
-       other whatever easing the effect carries. That is why ease-out is fine here where the
-       reading bar insisted on linear: there the percentage had to match a separately positioned
-       knob, here one number drives both. */
     function draw(target, progress) {
+      if (progress === null) return;
       const p = Math.min(1, Math.max(0, progress));
       const value = Math.round(TARGET * p).toLocaleString('en-US');
-      target.style.setProperty('--p', p.toFixed(5));
-      /* Both copies get the same string — they are the SAME number, drawn twice so the wipe can
-         swap one for the other. Writing them from one place is what guarantees they never differ. */
+      target.style.setProperty('--p', String(p));
       target.querySelectorAll('.num').forEach((n) => { n.textContent = value; });
       sr.textContent = value;
     }
@@ -178,44 +171,32 @@
       ],
       effects: {
         'count-up': {
-          selector: '.box',                             // TARGET — a descendant, not the source
-          triggerType: 'repeat',                        // plays again on every visit
-          duration: BEAT * 3,                           // 1800
+          selector: '.box',
+          triggerType: 'repeat',
+          duration: BEAT * 3,
           easing: 'ease-out',
           fill: 'both',
-          /* A counting number is not a CSS property, so this has to be a customEffect —
-             which is exactly the case the chapter uses this example to make. */
-          customEffect: (element, progress) => {
-            if (progress === null) return;              // cancellation / cleanup
-            draw(element, progress);
-          }
+          customEffect: draw
         }
       }
     };
 
     const genStyle = document.head.appendChild(document.createElement('style'));
+    genStyle.textContent = generate(config, true);
 
-    /* Register FIRST, then mount — the order the hexagon example had to learn. Creating while the
-       host is empty is what produced "No elements found for selector .box": the keyed element's
-       first child did not exist yet, so `selector` had nothing to resolve against and the effect
-       never bound. Mounting a fresh clone afterwards lets the controller pick it up on connect. */
+    let counter;
     function mount() {
-      genStyle.textContent = generate(config, /* useFirstChild: web / interact-element */ true);
-      Interact.create(config);
+      // Disconnect the old scene while its Interact instance still owns it.
+      host.replaceChildren();
+      counter?.destroy();
+      counter = Interact.create(config);
+      sr.textContent = '0';
       host.appendChild(tpl.content.cloneNode(true));
-      draw(host.querySelector('.box'), 0);              // at-rest paint before the trigger fires
     }
     mount();
 
-    /* Replay — the host chrome posts this. A `once`-or-spent viewEnter cannot be re-armed in
-       place, so rebuild. Unmount BEFORE destroy(), so <interact-element>'s own
-       disconnectedCallback still finds its instance and unbinds the element itself. */
-    window.addEventListener('message', (e) => {
-      if ((e.data || {}).type !== 'replay') return;
-      host.replaceChildren();
-      Interact.destroy();
-      document.getAnimations().forEach((a) => a.cancel());
-      mount();
+    window.addEventListener('message', ({ data }) => {
+      if (data?.type === 'replay') mount();
     });
   </script>
 </body>

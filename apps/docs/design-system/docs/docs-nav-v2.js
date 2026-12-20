@@ -1,145 +1,287 @@
-/* =========================================================================
-   @wix/interact — DOCUMENTATION navigation menu behavior — V2 (candidate)
-   Same interaction model as v1 (hover-revealed chapter panel), plus a sliding
-   rectangle in the rail that marks the current section and glides between
-   sections on hover — driven exactly like the page sub-nav pill indicator
-   (spring transition on transform/width/height, .init guard, resize reposition).
-
-   The sidebar template renders all sections and chapter links at build time.
-   Icons: Iconoir (https://iconoir.com), MIT-licensed.
-   ========================================================================= */
+/* Documentation navigation. Icons: Iconoir (https://iconoir.com), MIT-licensed. */
 (function (global) {
   'use strict';
 
-  global.mountDocsNavV2 = function mountDocsNavV2(mount) {
-    if (!mount) return;
+  var spring = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
+  var soft = 'cubic-bezier(0.65, 0, 0.35, 1)';
 
-    /* ---- mobile menu behavior: toggle open/close, scrim + Escape, scroll-lock ---- */
-    (function () {
-      var mobileEl = mount.querySelector('.docs-nav-mobile');
-      if (!mobileEl) return;
-      var toggle = mobileEl.querySelector('.dnm-toggle');
-      var scrim  = mobileEl.querySelector('.dnm-scrim');
-      var root   = document.documentElement;
-      var hideTimer = null;
+  function property(name, value, duration, easing) {
+    return { name: name, value: value, duration: duration, easing: easing };
+  }
 
-      /* THE CARD'S LIST IS SCROLLED BY JS, NOT BY THE BROWSER. The designer, 23 Aug 2026: "nav menu still
-         doesnt scroll" — after two CSS fixes that were each correct in Chrome and each did nothing
-         on her phone (moving the scroller off the animated card, then dropping the `will-change`
-         that kept the card promoted anyway). Both are still in docs-nav-v2.css and still right;
-         neither was sufficient.
+  function panelProperties() {
+    return [
+      property('opacity', '1', 260, soft),
+      property('transform', 'none', 380, spring),
+      property('visibility', 'visible', 380, 'linear'),
+    ];
+  }
 
-         So this uses the mechanism that IS confirmed working on her device: the same one the example
-         iframes now use, where a non-passive touchmove listener owns the gesture and moves scrollTop
-         itself. `element()` rather than `document()` scopes it to this card alone, so the page keeps
-         native scrolling — with its momentum — everywhere else. See docs-touch-scroll.js.
+  function contentMotion(mobile) {
+    return {
+      interactions: [{
+        key: 'docs-nav-content',
+        trigger: 'viewEnter',
+        effects: [{
+          selector: mobile ? '.dnm-section' : ':is(.panel-header, .panel-list)',
+          triggerType: 'once', duration: 300, easing: soft, fill: 'backwards',
+          keyframeEffect: { name: 'docs-nav-fade', keyframes: [{ opacity: 0 }, { opacity: 1 }] },
+        }],
+        sequences: [{
+          triggerType: 'once', delay: mobile ? 90 : 60, offset: mobile ? 24 : 32,
+          effects: [{
+            selector: mobile ? '.dnm-item' : '.panel-list li',
+            duration: 420, easing: spring, fill: 'backwards',
+            keyframeEffect: {
+              name: 'docs-nav-link-in',
+              keyframes: [{ opacity: 0, transform: 'translateX(-12px)' }, { opacity: 1, transform: 'none' }],
+            },
+          }],
+        }],
+      }],
+    };
+  }
 
-         Wired once at mount rather than on open: the listeners ignore any gesture outside the card,
-         and the card is `visibility: hidden` when closed, so there is nothing to gate. */
-      var panelInner = mobileEl.querySelector('.dnm-panel-inner');
-      if (panelInner && window.docsTouchScroll) window.docsTouchScroll.element(panelInner);
-      function openMenu() {
-        clearTimeout(hideTimer);
-        scrim.hidden = false;
-        mobileEl.classList.add('open');
-        toggle.setAttribute('aria-expanded', 'true');
-        root.classList.add('dnm-lock');
-      }
-      function closeMenu() {
-        mobileEl.classList.remove('open');
-        toggle.setAttribute('aria-expanded', 'false');
-        root.classList.remove('dnm-lock');
-        hideTimer = setTimeout(function () {
-          if (!mobileEl.classList.contains('open')) scrim.hidden = true;
-        }, 400);
-      }
-      toggle.addEventListener('click', function () {
-        if (mobileEl.classList.contains('open')) closeMenu(); else openMenu();
-      });
-      scrim.addEventListener('click', closeMenu);
-      document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && mobileEl.classList.contains('open')) closeMenu();
-      });
-    })();
-
-    var nav     = mount.querySelector('.docs-nav-v2');
-    var railEl  = mount.querySelector('.docs-nav-rail');
-    var panelEl = mount.querySelector('.docs-nav-panel');
-    var indicator = mount.querySelector('.rail-indicator');
-    var items   = Array.prototype.slice.call(railEl.querySelectorAll('.rail-item'));
+  global.mountDocsNavV2 = function mountDocsNavV2(container) {
+    if (!container) return;
+    var nav = container.querySelector('.docs-nav-v2');
+    var railEl = nav.querySelector('.docs-nav-rail');
+    var panelEl = nav.querySelector('.docs-nav-panel');
+    var indicator = nav.querySelector('.rail-indicator');
+    var items = railEl.querySelectorAll('.rail-item');
     var activeItem = railEl.querySelector('.rail-item[aria-current="true"]') || items[0];
-    var shown = activeItem.dataset.section;
-    var closeTimer = null;
+    var shown = activeItem;
+    var closeTimer;
+    var mobileEl = container.querySelector('.docs-nav-mobile');
+    var toggle = mobileEl.querySelector('.dnm-toggle');
+    var scrim = mobileEl.querySelector('.dnm-scrim');
+    var drawer = mobileEl.querySelector('.dnm-panel');
+    var panelInner = drawer.querySelector('.dnm-panel-inner');
+    var mobile = window.matchMedia('(max-width: 900px)');
+    var reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    var revealContent;
 
-    /* sliding rectangle — identical mechanics to the sub-nav pill indicator */
-    function moveIndicator(item) {
-      if (!indicator || !item) return;
-      indicator.style.width  = item.offsetWidth + 'px';
-      indicator.style.height = item.offsetHeight + 'px';
-      indicator.style.transform = 'translate(' + item.offsetLeft + 'px,' + item.offsetTop + 'px)';
-      indicator.classList.add('on');
+    if (window.docsTouchScroll) window.docsTouchScroll.element(panelInner);
+
+    function setMenu(open) {
+      scrim.hidden = !open;
+      drawer.inert = !open;
+      mobileEl.classList.toggle('open', open);
+      toggle.setAttribute('aria-expanded', String(open));
+      document.documentElement.classList.toggle('dnm-lock', open);
+      if (open && revealContent) revealContent(panelInner);
     }
 
-    /* place the floating card next to the hovered icon (clamped inside the rail height) */
+    function toggleMenu() {
+      setMenu(!mobileEl.classList.contains('open'));
+    }
+
+    toggle.addEventListener('click', toggleMenu);
+    toggle.addEventListener('keydown', function (e) {
+      // Interact's activate prevents the native Space click.
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (!e.repeat) toggleMenu();
+      }
+    });
+    scrim.addEventListener('click', function () { setMenu(false); });
+
+    function moveIndicator(item) {
+      indicator.style.setProperty('--rail-width', item.offsetWidth + 'px');
+      indicator.style.setProperty('--rail-height', item.offsetHeight + 'px');
+      indicator.style.setProperty('--rail-position', 'translate(' + item.offsetLeft + 'px,' + item.offsetTop + 'px)');
+    }
+
     function positionPanel(item) {
-      if (!item) return;
       var navH = nav.clientHeight || railEl.clientHeight;
       var ph = panelEl.offsetHeight;
-      var desired = item.offsetTop - railEl.scrollTop + item.offsetHeight / 2 - ph / 2;   // centre the card on the icon
+      var desired = item.offsetTop - railEl.scrollTop + item.offsetHeight / 2 - ph / 2;
       var maxTop = Math.max(8, navH - ph - 8);
-      panelEl.style.top = Math.min(Math.max(8, desired), maxTop) + 'px';
+      panelEl.style.setProperty('--panel-top', Math.min(Math.max(8, desired), maxTop) + 'px');
     }
 
-    function show(id, item) {
-      if (id !== shown) {
-        panelEl.querySelectorAll('.panel-inner').forEach(function (panel) {
-          panel.hidden = panel.dataset.section !== id;
-        });
-        shown = id;
-      }
-      positionPanel(item || railEl.querySelector('.rail-item[data-section="' + id + '"]'));
+    function show(item) {
       clearTimeout(closeTimer);
+      if (shown === item && nav.classList.contains('open')) return;
+      shown = item;
+      panelEl.querySelectorAll('.panel-inner').forEach(function (panel) {
+        panel.hidden = panel.dataset.section !== item.dataset.section;
+      });
+      positionPanel(item);
+      moveIndicator(item);
+      panelEl.inert = false;
       nav.classList.add('open');
+      if (revealContent) revealContent(panelEl.querySelector('.panel-inner:not([hidden])'));
     }
-    function scheduleClose() {
+
+    function closePanel() {
       clearTimeout(closeTimer);
-      closeTimer = setTimeout(function () {
-        nav.classList.remove('open');
-        moveIndicator(activeItem);   // slide back to the current chapter only once the floating panel vanishes
-      }, 180);
+      nav.classList.remove('open');
+      panelEl.inert = true;
+      moveIndicator(activeItem);
     }
 
     items.forEach(function (item) {
-      var id = item.getAttribute('data-section');
-      item.addEventListener('mouseenter', function () { show(id, item); moveIndicator(item); });   // glide to hovered
-      item.addEventListener('focus', function () { show(id, item); moveIndicator(item); });
+      item.addEventListener('mouseenter', function () { show(item); });
+      item.addEventListener('focus', function () { show(item); });
       item.addEventListener('click', function (e) {
-        if (item.getAttribute('href') === '#') { e.preventDefault(); show(id); }
+        if (item.getAttribute('href') === '#') { e.preventDefault(); show(item); }
       });
     });
 
-    // stays open while the pointer is over the rail OR the panel; on leave, glide back to current
     nav.addEventListener('mouseenter', function () { clearTimeout(closeTimer); });
-    nav.addEventListener('mouseleave', scheduleClose);   // rectangle stays put until the panel actually closes
+    nav.addEventListener('mouseleave', function () {
+      clearTimeout(closeTimer);
+      closeTimer = setTimeout(closePanel, 180);
+    });
     nav.addEventListener('focusout', function (e) {
-      if (!nav.contains(e.relatedTarget)) { nav.classList.remove('open'); moveIndicator(activeItem); }
+      if (!nav.contains(e.relatedTarget)) closePanel();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      if (mobileEl.classList.contains('open')) {
+        setMenu(false);
+        toggle.focus();
+      } else if (nav.classList.contains('open')) {
+        if (panelEl.contains(document.activeElement)) shown.focus();
+        closePanel();
+      }
     });
 
-    // place the rectangle under the current section without a slide, then enable sliding;
-    // pre-position the (hidden) card next to the current icon so its first reveal is local
-    requestAnimationFrame(function () {
-      moveIndicator(activeItem);
-      positionPanel(activeItem);
-      requestAnimationFrame(function () { if (indicator) indicator.classList.remove('init'); });
+    function layout() {
+      if (mobile.matches) return;
+      var item = nav.classList.contains('open') ? shown : activeItem;
+      indicator.classList.add('init');
+      moveIndicator(item);
+      positionPanel(item);
+      indicator.classList.remove('init');
+    }
+    layout();
+    window.addEventListener('resize', layout, { passive: true });
+    mobile.addEventListener('change', function () {
+      if (mobile.matches) closePanel();
+      else setMenu(false);
     });
-    window.addEventListener('resize', function () {
-      var target = nav.classList.contains('open') ? (railEl.querySelector('.rail-item[data-section="' + shown + '"]') || activeItem) : activeItem;
-      var wasInit = indicator && indicator.classList.contains('init');
-      if (indicator) indicator.classList.add('init');   // reposition without a slide on resize
-      moveIndicator(target);
-      positionPanel(target);
-      if (!wasInit) requestAnimationFrame(function () { if (indicator) indicator.classList.remove('init'); });
-    }, { passive: true });
+
+    if (!window.docsMotion) return;
+    window.docsMotion(function (mount) {
+      var disposeContent;
+
+      function clearContent() {
+        if (disposeContent) disposeContent();
+        disposeContent = null;
+      }
+
+      revealContent = function (content) {
+        clearContent();
+        if (reduced.matches || !content) return;
+        disposeContent = mount(contentMotion(mobile.matches), { 'docs-nav-content': content });
+      };
+      mobile.addEventListener('change', clearContent);
+      reduced.addEventListener('change', clearContent);
+
+      var elements = {
+        'docs-nav-rail': railEl,
+        'docs-nav-marker': indicator,
+        'docs-nav-panel': panelEl,
+        'docs-nav-toggle': toggle,
+        'docs-nav-mobile': mobileEl,
+      };
+      var interactions = [
+        {
+          key: 'docs-nav-marker', selector: '.rail-indicator-fill', trigger: 'viewEnter',
+          effects: [{
+            selector: '.rail-indicator-fill', triggerType: 'once',
+            duration: 200, easing: 'ease', fill: 'backwards',
+            keyframeEffect: { name: 'docs-nav-marker-in', keyframes: [{ opacity: 0 }, { opacity: 1 }] },
+          }],
+        },
+        {
+          key: 'docs-nav-rail', selector: '.rail-item', trigger: 'interest',
+          effects: [
+            { key: 'docs-nav-marker', effectId: 'docs-nav-slide' },
+            { key: 'docs-nav-panel', effectId: 'docs-nav-reveal' },
+          ],
+        },
+        {
+          key: 'docs-nav-toggle', trigger: 'activate',
+          effects: [
+            { key: 'docs-nav-mobile', selector: '.dnm-panel', effectId: 'docs-nav-drawer' },
+            { key: 'docs-nav-mobile', selector: '.dnm-scrim', effectId: 'docs-nav-backdrop' },
+            { key: 'docs-nav-mobile', selector: '.dnm-chev', effectId: 'docs-nav-flip' },
+          ],
+        },
+      ];
+
+      function feedback(selector, effectId) {
+        container.querySelectorAll(selector).forEach(function (element, i) {
+          var key = effectId + '-' + i;
+          elements[key] = element;
+          interactions.push({ key: key, trigger: 'interest', effects: [{ effectId: effectId }] });
+        });
+      }
+      feedback('.rail-item', 'docs-nav-pop');
+      feedback('.panel-link', 'docs-nav-link');
+      feedback('.dnm-link', 'docs-nav-mobile-link');
+
+      var dispose = mount({
+        interactions: interactions,
+        conditions: { placed: { type: 'selector', predicate: '.rail-indicator:not(.init)' } },
+        effects: {
+          'docs-nav-slide': {
+            stateAction: 'toggle', conditions: ['placed'],
+            transitionProperties: [
+              property('transform', 'var(--rail-position)', 440, spring),
+              property('width', 'var(--rail-width)', 440, spring),
+              property('height', 'var(--rail-height)', 440, spring),
+            ],
+          },
+          'docs-nav-reveal': {
+            stateAction: 'toggle', reducedMotionPolicy: 'docs-nav-quick',
+            transitionProperties: panelProperties().concat(property('top', 'var(--panel-top)', 420, spring)),
+          },
+          'docs-nav-pop': {
+            selector: '.rail-icon', stateAction: 'toggle', reducedMotionPolicy: 'cancel',
+            transitionProperties: [
+              property('transform', 'scale(1.12)', 340, spring),
+              property('scale', 'var(--rail-press, 1)', 120, spring),
+            ],
+          },
+          'docs-nav-link': {
+            stateAction: 'toggle', reducedMotionPolicy: 'docs-nav-quick',
+            transitionProperties: [
+              property('opacity', '1', 200, 'ease'),
+              property('padding-left', '3px', 300, spring),
+              property('margin-right', '-3px', 300, spring),
+            ],
+          },
+          'docs-nav-quick': {
+            transitionProperties: [property('opacity', '1', 120, 'linear')],
+          },
+          'docs-nav-drawer': {
+            stateAction: 'toggle', reducedMotionPolicy: 'docs-nav-quick',
+            transitionProperties: panelProperties(),
+          },
+          'docs-nav-backdrop': {
+            stateAction: 'toggle', reducedMotionPolicy: 'docs-nav-quick',
+            transitionProperties: [property('opacity', '1', 260, soft), property('visibility', 'visible', 260, 'linear')],
+          },
+          'docs-nav-flip': {
+            stateAction: 'toggle',
+            transitionProperties: [property('transform', 'rotate(180deg)', 340, spring)],
+          },
+          'docs-nav-mobile-link': {
+            stateAction: 'toggle',
+            transitionProperties: [property('opacity', '1', 160, 'ease-out'), property('color', 'var(--doc-gold)', 160, 'ease-out')],
+          },
+        },
+      }, elements);
+      window.addEventListener('pagehide', function (e) {
+        if (e.persisted) return;
+        clearContent();
+        dispose();
+      });
+    });
   };
 
 })(window);

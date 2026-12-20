@@ -318,7 +318,7 @@ Interact.create(config);
 .pm-marker {
   transform: translate(50.46vmin, 47.99vmin);   /* field centre */
 }
-/* One cell of the ×. Constant size — only the corner and fill animate. */
+/* Pointer position controls corner and fill. The full demo also rotates the cells on hover. */
 .pm-cell {
   width: 2.52vmin; aspect-ratio: 1;
   background-color: #584d33;      /* rest tone */
@@ -331,11 +331,13 @@ Interact.create(config);
 
 ### Example: custom effect {#ex-custom}
 
-Use a `customEffect` when the behavior depends on data that keyframes cannot express, such as pointer velocity, or when the intended effect requires JS (such as updating a canvas, SVGs, etc).
+Use a `customEffect` when the result depends on the pointer's path, not just its current position. Sweep through the thirteen faces below, then stop moving the pointer. Each face keeps swinging, and the shorter strings swing faster than the longer ones.
 
-Here that JS is a small physics engine. Thirteen smiley faces hang from a bar on strings of thirteen different lengths, and the `customEffect` does nothing but feed the pointer's path into it: the swing, the twist, a face lighting solid gold as it is pulled aside, and the blink as the pointer crosses it are all the simulation, not the trigger. Because a pendulum's period grows with its string, one sweep scatters the rig permanently out of phase — the drift is physics, not a staggered delay.
+Register `CustomMouse` before calling `Interact.create()` so the `pointerMove` effect receives both coordinates. The effect converts them to SVG units and pushes the faces near the pointer's path. A separate `viewEnter` effect advances the pendulums and redraws the SVG. With `triggerType: 'state'`, it pauses when the board leaves the viewport and resumes when it returns.
 
-The callback reads pointer velocity and redraws the SVG. Register `CustomMouse` from `@wix/motion-presets` before calling `Interact.create()`. Interact uses that factory to pass both coordinates to your `customEffect`. The keyed board stays still while its child SVG moves.
+The time effect runs in one-second iterations. Subtracting successive progress values and wrapping at 1 gives the elapsed fraction of a second, even across an iteration boundary. Once the faces settle, the effect skips the physics and drawing.
+
+Replay uses a third effect, triggered by `activate`, to trace a curved path through the faces in 1.5 seconds. Focus the board and press Enter or Space to try it. With reduced motion, Replay returns the faces to rest. The pointer and time effects opt out of the default cancellation so the rig can still respond to dragging with stronger damping.
 
 ::: example #pmSmileyPreview
 
@@ -345,31 +347,68 @@ The callback reads pointer velocity and redraws the SVG. Register `CustomMouse` 
 import { Interact, type InteractConfig } from '@wix/interact/web';
 import { CustomMouse } from '@wix/motion-presets';
 
-// pointerMove hands the customEffect the pointer's progress on BOTH axes
-// (0..1 of the hit area) plus its velocity. Here it drives a physics loop
-// of thirteen pendulums — behaviour no keyframe or preset can express.
+const VIEW = 493;
+const CYCLE = 1000;
+let pointer: { x: number; y: number } | null = null;
+let previous: number | null = null;
 const config: InteractConfig = {
+  conditions: {
+    'has-pointer': { type: 'media', predicate: '(hover: hover)' },
+  },
   interactions: [
     {
-      key: 'sm-mobile',          // SOURCE — the 493 board, and it never moves
+      key: 'sm-mobile',
       trigger: 'pointerMove',
-      params: { hitArea: 'self' },  // progress is 0..1 across the board
-      effects: [
-        {
-          selector: '.sm-mobile',   // TARGET the SVG child, never the source
-          fill: 'both',
-          customEffect: (element, progress) => {
-            // pointer gone: stop pushing, let the rig swing on
-            if (!progress || progress.active === false) {
-              ptr.on = false;
-              return;
-            }
-            // feed the pointer's path into the simulation; ×493 puts
-            // it in the same design units as every pivot and string
-            sweep(progress.x * 493, progress.y * 493);
-          },
+      conditions: ['has-pointer'],
+      params: { hitArea: 'self' },
+      effects: [{
+        selector: '.sm-mobile',
+        fill: 'both',
+        reducedMotionPolicy: 'ignore',
+        customEffect: (_el, progress) => {
+          if (!progress || progress.active === false) return forget();
+          const at = { x: progress.x * VIEW, y: progress.y * VIEW };
+          if (grabbed) {
+            grabbed.px = at.x;
+            grabbed.py = at.y;
+          }
+          if (pointer) sweep(pointer, at);
+          pointer = at;
         },
-      ],
+      }],
+    },
+    {
+      key: 'sm-mobile',
+      trigger: 'viewEnter',
+      params: { threshold: 0 },
+      effects: [{
+        selector: '.sm-mobile',
+        triggerType: 'state',
+        duration: CYCLE,
+        iterations: Infinity,
+        easing: 'linear',
+        fill: 'both',
+        reducedMotionPolicy: 'ignore',
+        customEffect: (_el, progress) => {
+          const from = previous;
+          previous = progress;
+          if (!moving || from === null || progress === null) return;
+          const elapsed = ((progress - from + 1) % 1) * CYCLE;
+          if (elapsed > 0) integrate(Math.min(64, elapsed));
+        },
+      }],
+    },
+    {
+      key: 'sm-mobile',
+      trigger: 'activate',
+      effects: [{
+        selector: '.sm-mobile',
+        triggerType: 'repeat',
+        duration: 1500,
+        easing: 'quadInOut',
+        fill: 'both',
+        customEffect: replay,
+      }],
     },
   ],
 };
@@ -379,36 +418,28 @@ Interact.create(config);
 ```
 
 ```html Markup
-<!-- The SOURCE is the board (first child → interact-element). The
-     customEffect targets the SVG inside it via `selector`, so the
-     board's own hit area never moves out from under the pointer. -->
 <interact-element data-interact-key="sm-mobile">
-  <div class="sm-board">
-    <svg class="sm-mobile" viewBox="0 0 493 493">
-      <rect class="sm-bar" ... />      <!-- the gold bar -->
-      <g class="sm-strings"></g>    <!-- every string, painted first -->
-      <g class="sm-discs"></g>      <!-- then every smiley disc -->
+  <div class="sm-board" role="button" tabindex="0" aria-label="Sweep through the smiley mobile">
+    <svg class="sm-mobile" viewBox="0 0 493 493" aria-hidden="true">
+      <rect class="sm-bar" x="107" y="70" width="285" height="15" rx="7.5" />
+      <circle class="sm-eyelet" cx="113.96" cy="77.5" r="6.98" />
+      <g class="sm-strings"></g>
+      <g class="sm-discs"></g>
     </svg>
   </div>
 </interact-element>
 ```
 
 ```css CSS
-/* The board is the design's 493 square, dead-centre. Locking it to the
-   square lets the simulation work entirely in DESIGN units — pivots,
-   strings and the pointer all live in one 493 box, so nothing measured
-   goes stale on a resize. */
 .sm-board {
-  width: 100u; height: 100u;
-  touch-action: none;   /* a dragging finger drives the rig, not the page */
+  width: 100vmin;
+  height: 100vmin;
+  touch-action: pan-y;
 }
 
-/* At rest the rig is line art: gold strings and hairline faces. --lit,
-   written per-face by the loop, fills a disc solid gold as it is pulled
-   aside — a fill moving between two OPAQUE colours, never an alpha. */
 .sm-string { stroke: #ffd882; fill: none; }
 .sm-ring {
-  fill: color-mix(in srgb, #ffd882 calc(var(--lit) * 100%), #111);
+  fill: color-mix(in srgb, #ffd882 calc(var(--lit, 0) * 100%), #111);
   stroke: #ffd882;
 }
 ```

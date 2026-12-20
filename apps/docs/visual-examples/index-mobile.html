@@ -144,10 +144,6 @@
        verified to paint above this element either way. */
   }
   .marquee .track span{display:block}
-  #mqL .track{animation:mqDown 32s linear infinite}
-  #mqR .track{animation:mqUp   32s linear infinite}
-  @keyframes mqDown{from{transform:translateY(-50%)} to{transform:translateY(0)}}
-  @keyframes mqUp  {from{transform:translateY(0)}    to{transform:translateY(-50%)}}
 
   /* ---------- top marquee (narrow layout only) ---------- */
   /* Flush to the top of the viewport, the same way the side columns are flush to
@@ -165,7 +161,8 @@
     display:none;
   }
   #mqH .track{
-    white-space:nowrap;
+    white-space:pre;
+    width:max-content;
     font-weight:700;
     color:var(--vx-gold);
     will-change:transform;
@@ -182,10 +179,9 @@
     will-change:transform;
   }
   svg{display:block;overflow:visible}
-  /* Sheets and labels stay out of the way; the faces need the pointer for their
-     own tap/hover, and the plate is hit-tested against its own rect in script, so
-     nothing can steal the pointer away from it. */
-  #deck,#scrollLabel,#panelHit{pointer-events:none}
+  #deck,#deckFront,#deckOver,#scrollLabel,#panel{pointer-events:none}
+  .sheet,#panelHit{pointer-events:all}
+  #idleZone{position:absolute;inset:0 0 auto;height:8px;pointer-events:none}
 
   /* ── HAIRLINES ARE 1 DEVICE PX AT EVERY FRAME SHAPE ───────────────────────────────────────
      design.md: "Hairlines are 1 device px, always, however far the object scales." #stage carries a
@@ -211,24 +207,15 @@
     stroke-width: calc(1 / (var(--s, 1) * var(--k, 1)));
   }
 
-  .face{cursor:pointer}
-  .face .disc {fill:#111111;stroke:#FFD882;transition:fill .30s ease,stroke .30s ease}
-  .face .eye  {fill:#FFD882;transition:fill .30s ease}
-  .face .mouth{fill:none;stroke:#FFD882;transition:stroke .30s ease}
-  /* One rule for both input models: a fine pointer sets .on while it hovers, a
-     touch sets it for a moment on tap. Same colours, same .30s transition. */
-  .face.on .disc {fill:#FFD882;stroke:#111111}
-  .face.on .eye  {fill:#111111}
-  .face.on .mouth{stroke:#111111}
+  .face{cursor:pointer;fill:#111111;color:#FFD882}
+  .face .disc {stroke:currentColor}
+  .face .eye  {fill:currentColor}
+  .face .mouth{fill:none;stroke:currentColor}
 
   /* Composite the label on its own layer. Its breath is a sub-pixel-per-frame
      drift, and SVG text re-rasterised every frame snaps to the pixel grid, which
      is what made it look stepped. Promoted, it moves at subpixel precision. */
   #scrollLabel{will-change:transform}
-
-  @media (prefers-reduced-motion: reduce){
-    #mqL .track,#mqR .track{animation:none}
-  }
 </style>
 </head>
 <body>
@@ -241,9 +228,15 @@
      the sentence. It was never doing the seam either: the loop is seamless because the phrase repeats
      an even number of times (14) so a 50% shift lands on a whole-phrase boundary, and that is a
      property of one span. -->
-<div class="marquee" id="mqL"><div class="track"><span></span></div><i class="mq-fade"></i></div>
-<div class="marquee" id="mqR"><div class="track"><span></span></div><i class="mq-fade"></i></div>
-<div id="mqH"><div class="track"><span id="mqHText"></span></div></div>
+<interact-element data-interact-key="marquee-left">
+  <div class="marquee" id="mqL"><div class="track"><span></span></div><i class="mq-fade"></i></div>
+</interact-element>
+<interact-element data-interact-key="marquee-right">
+  <div class="marquee" id="mqR"><div class="track"><span></span></div><i class="mq-fade"></i></div>
+</interact-element>
+<interact-element data-interact-key="marquee-top">
+  <div id="mqH"><div class="track"><span id="mqHText"></span></div></div>
+</interact-element>
 
 <!-- .viewport is the scroll container AND therefore the ViewTimeline's source: the timeline resolves
      against the subject's nearest scrolling ancestor, which is this element rather than the document.
@@ -254,6 +247,7 @@
 <div class="viewport" id="viewport">
 <interact-element data-interact-key="unfold-rail">
 <div id="scroller">
+  <div id="idleZone" aria-hidden="true"></div>
   <div id="pin">
     <!-- data-vx-object marks this as the composition for vx-verify, which otherwise looks for
          `.vx-stage`. This file cannot use that class: `.vx-stage` centres absolutely and scales on
@@ -262,7 +256,7 @@
          the narrow 493x642 frames. A single --vx-u cannot express a moving target ratio, so the
          harness is pointed at the object instead of the object being bent to the harness. -->
     <div id="stage" data-vx-object>
-      <svg id="art" viewBox="0 0 493 642" width="493" height="642" aria-hidden="true">
+      <svg id="art" viewBox="0 0 493 642" width="493" height="642" role="group" aria-label="Scroll down to unfold the sheets">
         <defs>
           <clipPath id="panelClip"><rect id="panelClipRect" x="0" y="0" width="1" height="1"/></clipPath>
           <!-- one per sheet: the numeral is confined to its own sheet, so no
@@ -279,7 +273,7 @@
           <g clip-path="url(#panelClip)">
             <g id="rays" stroke="#111111" stroke-width="1" fill="none" shape-rendering="geometricPrecision"></g>
           </g>
-          <rect id="panelHit" x="0" y="0" width="1" height="1" fill="transparent"/>
+          <rect id="panelHit" role="button" tabindex="0" aria-label="Toggle fan" x="0" y="0" width="1" height="1" fill="transparent"/>
         </g>
 
         <!-- sheets "4" and "3": never occlude a face, so they sit below the
@@ -315,18 +309,19 @@
 
 <script type="module">
 import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
+import { CustomMouse } from 'https://esm.sh/@wix/motion-presets@1.1.0';
+
+Interact.registerEffects({ CustomMouse: { web: CustomMouse } });
 
 (function(){
 "use strict";
 
 const GOLD = "#FFD882", INK = "#111111";
 const SVGNS = "http://www.w3.org/2000/svg";
-const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-// The brief's reason for swapping hover out was the device, not the window: a
-// touch screen has no hover and no pointermove. So the capability is what is
-// tested, and a wide window driven by a mouse gets the pointer behaviour back.
-// Tap works either way, so a hybrid laptop is never left without a way in.
-const finePointer = matchMedia("(hover: hover) and (pointer: fine)").matches;
+const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
+const pointerPreference = matchMedia("(hover: hover) and (pointer: fine)");
+let reduced = motionPreference.matches;
+let finePointer = pointerPreference.matches;
 
 /* ============================================================
    1. The two measured designs
@@ -419,38 +414,13 @@ const SMILEY_MOUTH =
   "M -10.8639 1.9379 C -10.8639 1.9379 -7.9536 6.4004 -0.0957 6.4004 " +
   "C 7.7622 6.4004 10.6726 1.9379 10.6726 1.9379";
 
-// One shared travel value for the whole ring, in revolutions. Screen-y points
-// down, so advancing it runs clockwise.
-const RING_TURN  = 1/44;       // rev/s at rest — deliberately slow, so the
+const RING_PERIOD = 44;        // seconds per revolution at rest
 const RING_BOOST = 140;        // scrolling surge reads as a huge jump against it
 const RING_VREF  = 110;        // px/s of scroll that counts as "one boost"
 const RING_CURVE = 1.35;       // >1: drifting barely stirs it, flicking whips it
-let ringTurn = 0;
-
-// Tapping (or clicking) a face sends the whole ring round once. The impulse is
-// additive and eased, so it rides on top of whatever the ring is already doing
-// rather than replacing it — no seam going in or coming out.
-let spinWant = 0, spinGot = 0;
-const SPIN_RATE = 5.2;         // ~1s to land a full turn, front-loaded
-function kickRing(){ spinWant += 1; }
-
-// The breath runs off its own accumulator, never off the ring. Scroll speed
-// cannot reach it, so the pulse stays identical whether the ring is drifting or
-// whipping round, and a tab-away resumes it exactly where it stopped.
-let breathClock = 0;
-
-// Idle breathing, one rate per family and all three mutually incommensurate, so
-// the composition never falls into step with itself and visibly restarts.
-const CARD_BREATH_W   = 0.88;  // rad/s — a ~7.1s breath
-const SMILEY_BREATH_W = 1.45;  // ~4.3s per breath
-// The plate is the largest shape on the page, so its breath is the slowest and
-// by far the shallowest: a ~10s swell about its own centre plus a slight drift,
-// together a little over a pixel on each edge. The fan is carried along with it —
-// the rays are struck to the breathing frame from a focus that breathes with it,
-// so the whole surface flexes as one thing rather than a rectangle changing size.
-// That is what keeps it from reading as dead backdrop while leaving the accordion
-// and the ring the only things actually asking for attention.
-const PLATE_BREATH_W = 0.62;   // rad/s — a ~10.1s breath
+const CARD_BREATH_W   = 0.88;
+const SMILEY_BREATH_W = 1.45;
+const PLATE_BREATH_W  = 0.62;
 const PLATE_BREATH_S = 0.012;  // fractional swell about the centre
 const PLATE_BREATH_T = 1.4;    // and a drift, in WIDE design units
 
@@ -562,7 +532,10 @@ for (let i = 0; i < 4; i++){
   }
   const g = el("g",{});
   // square corners: the sheets are hard-cornered in every source frame
-  const sheet = el("rect",{x:0,y:0,width:1,height:1,fill:INK,stroke:GOLD,"stroke-width":1});
+  const sheet = el("rect",{
+    class:"sheet", role:"button", tabindex:0, "aria-label":"Toggle sheet " + NUMERALS[i],
+    x:0, y:0, width:1, height:1, fill:INK, stroke:GOLD, "stroke-width":1
+  });
   g.appendChild(sheet);
   restLayer(i).appendChild(g);
   deckOrder.push({node:g, owner:i});
@@ -619,17 +592,8 @@ function measureNumerals(){
 }
 
 // --- smileys --------------------------------------------------
-// A fine pointer sets .on while it hovers. Touch has no hover, so the same
-// invert is played back on tap and dropped on a timer rather than on pointerup,
-// so a quick tap still gets the whole .30s transition in both directions.
-const FACE_FLASH = 320;
-function flashFace(node){
-  node.classList.add("on");
-  clearTimeout(node._flash);
-  node._flash = setTimeout(() => node.classList.remove("on"), FACE_FLASH);
-}
 function buildSmiley(){
-  const g = el("g",{class:"face"});
+  const g = el("g",{class:"face", role:"button", tabindex:0, "aria-label":"Spin the ring"});
   const inner = el("g",{});
   const disc  = el("circle",{class:"disc", cx:0, cy:0, r:SMILEY_R0, "stroke-width":1});
   const mouth = el("path",{class:"mouth", d:SMILEY_MOUTH, "stroke-width":1});
@@ -637,11 +601,6 @@ function buildSmiley(){
   for (const [ex, ey] of SMILEY_EYE)
     inner.appendChild(el("circle",{class:"eye", cx:ex, cy:ey, r:SMILEY_EYE_R}));
   g.appendChild(inner);
-  g.addEventListener("click", () => { kickRing(); if (!finePointer) flashFace(g); });
-  if (finePointer){
-    g.addEventListener("pointerenter", () => g.classList.add("on"));
-    g.addEventListener("pointerleave", () => g.classList.remove("on"));
-  }
   return {node:g, inner, disc, mouth};
 }
 // One node per face, so a face is always wholly in front or wholly behind — it
@@ -670,8 +629,7 @@ const smileyNodes = WIDE.tilt.map(() => {
    where either is half-there. The wide design's pair of vertical columns, and the
    narrow design's single band flush across the top of the viewport.
    The band is Geist Bold 20 / -0.6 straight off the frame, in design units scaled
-   with the stage. Its scroll shift is the MEASURED width of one repeat rather
-   than the designed 206.3, so a fallback face still loops without a jump. */
+   with the stage. The track moves by one repeat, even on a fallback font. */
 const MQ_UNIT   = "BUILT WITH INTERACT ";
 const MQ_N      = 24;                 // enough to cover the widest viewport twice
 const MQ_SPEED  = 22;                 // design units/s of drift, leftward
@@ -695,17 +653,32 @@ const mqL = document.getElementById("mqL"), mqR = document.getElementById("mqR")
 mqHText.textContent = MQ_UNIT.repeat(MQ_N);
 document.querySelectorAll(".marquee .track span")
         .forEach(s => s.textContent = "Built With Interact ".repeat(14));
-let mqRepeat = 0, mqShift = 0;        // both in CSS px
-function measureMarquee(){
-  const w = mqHText.getBoundingClientRect().width;
-  if (w > 0) mqRepeat = w / MQ_N;
-}
 
-// Geist arriving swaps the metrics for the numerals and the marquee alike.
-function remeasureType(){ measureNumerals(); measureMarquee(); }
-remeasureType();
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(remeasureType);
-window.addEventListener("load", remeasureType);
+// Use runtime keyframes because display:none discards CSS animations on narrow screens.
+const marqueeConfig = {
+  conditions: { motion: { type: 'media', predicate: '(prefers-reduced-motion: no-preference)' } },
+  interactions: [
+    ['marquee-left', 32000, 'translateY(-50%)'],
+    ['marquee-right', 32000, 'translateY(-50%)'],
+    ['marquee-top', 1000 * 206.3 / MQ_SPEED, `translateX(-${100 / MQ_N}%)`],
+  ].map(([key, duration, transform]) => ({
+    key, trigger: 'viewEnter', params: { threshold: 0 }, conditions: ['motion'],
+    effects: [{
+      selector: '.track', triggerType: 'state',
+      duration, easing: 'linear', iterations: Infinity, fill: 'both',
+      reversed: key === 'marquee-left',
+      keyframeEffect: { name: key, keyframes: [{ transform: 'none' }, { transform }] },
+    }],
+  })),
+};
+const marquees = Interact.create(marqueeConfig);
+window.addEventListener('pagehide', event => {
+  if (!event.persisted) marquees.destroy();
+});
+
+measureNumerals();
+document.fonts?.ready.then(measureNumerals);
+window.addEventListener("load", measureNumerals);
 
 /* ============================================================
    6. Applying a blend
@@ -756,6 +729,7 @@ function applyBlend(m){
   }
 
   const L = D.label;
+  scrollLabel.style.setProperty("--lift", L.lift + "px");
   labelRect.setAttribute("x", L.x.toFixed(2)); labelRect.setAttribute("y", L.y.toFixed(2));
   labelRect.setAttribute("width", L.w.toFixed(2)); labelRect.setAttribute("height", L.h.toFixed(2));
   labelText.setAttribute("x", (L.x + L.w/2).toFixed(2));
@@ -1014,12 +988,17 @@ function breatheRect(R, sx, sy, dx, dy){
 function writePanel(R, h, fx, fy){
   const x = R.x, y = R.y, w = R.w, ht = R.h;
 
-  for (const node of [panelRect, panelClipRect, panelHit]){
+  for (const node of [panelRect, panelClipRect]){
     node.setAttribute("x", x.toFixed(2));
     node.setAttribute("y", y.toFixed(2));
     node.setAttribute("width",  w.toFixed(2));
     node.setAttribute("height", ht.toFixed(2));
   }
+  const hit = panelRectAt(h);
+  panelHit.setAttribute("x", hit.x);
+  panelHit.setAttribute("y", hit.y);
+  panelHit.setAttribute("width", hit.w);
+  panelHit.setAttribute("height", hit.h);
 
   for (let i = 0; i < rayNodes.length; i++){
     const a = (D.rayPath[i].from + D.rayPath[i].delta * h) * Math.PI / 180;
@@ -1056,22 +1035,8 @@ Spring.prototype.step = function(target, dt){
   return this.v;
 };
 
-// one spring per sheet — the fold propagates outward from sheet "4"
-const cardSprings = [
-  new Spring(0, 1.95, 0.68, -0.14, 1.18),
-  new Spring(0, 1.85, 0.66, -0.14, 1.20),
-  new Spring(0, 1.75, 0.64, -0.14, 1.22),
-  new Spring(0, 1.65, 0.62, -0.14, 1.24)
-];
-const openSpring = new Spring(0, 0.58, 1.00, 0, 1);   // critically damped: no bounce
-
-// per-sheet hover response (fine pointers only), and the click latch
-const cardHoverSprings = [0,0,0,0].map(() => new Spring(0, 2.4, 1.0, 0, 1));
-const cardOpen = [false, false, false, false];
-const HOVER_PEEK = 0.055;    // how far a hovered sheet leans into its own fold
-const HOVER_LIFT = 4.5;      // and how far it lifts, in WIDE design units
-let hoveredCard = -1;
-let lastCards = null;        // previous frame's sheet geometry, for hit-testing
+const HOVER_PEEK = 0.055;
+const HOVER_LIFT = 4.5;
 
 // which sheet is under this point? front-most wins, same inverse as the clip.
 function cardAt(X, Y, cs){
@@ -1085,27 +1050,12 @@ function cardAt(X, Y, cs){
   return -1;
 }
 
-// the fan's focal point, once the plate is open, is drawn toward the driver
-const focalXS = new Spring(WIDE.A.panel.fx, 1.25, 0.86);
-const focalYS = new Spring(WIDE.A.panel.fy, 1.25, 0.86);
 const MAGNET  = 0.80;   // how far of the way to the driver the focus is pulled
 const FOCAL_INSET = 0.07;
 
-/* ---- the pointer stand-in --------------------------------------------------
-   A touch screen has no pointermove, so the plate's second half — the magnetised
-   focus chasing the cursor — has nothing to chase. Rather than drop it, the plate
-   drives itself: while it is open with no pointer on the page, a virtual pointer
-   walks a closed Lissajous loop across its interior and is fed into exactly the
-   same magnet and the same focal springs the cursor feeds. The rays therefore
-   sweep with the identical lag and overshoot, and because the path closes on
-   itself the demonstration loops without a seam.
-   Three incommensurate terms per axis keep it from reading as a plain figure of
-   eight, and the amplitudes stop just inside FOCAL_INSET so the fan never
-   collapses onto its own boundary. */
-const LOOP_T = 7.2;             // seconds per lap
-let loopClock = 0;
-function loopPoint(t, R){
-  const a = TAU * t / LOOP_T;
+const LOOP_T = 7.2;
+function loopPoint(phase, R){
+  const a = TAU * phase;
   const u = 0.5 + 0.34*Math.sin(a)         + 0.10*Math.sin(3*a + 0.7);
   const v = 0.5 + 0.32*Math.cos(2*a + 0.4) + 0.09*Math.cos(3*a - 0.9);
   return [R.x + u*R.w, R.y + v*R.h];
@@ -1159,7 +1109,6 @@ function layout(){
     mqTrack.style.fontSize = `${fs}px`;
     mqTrack.style.letterSpacing = `${MQ_LS * scale}px`;
     mqTrack.style.lineHeight = `${MQ_BAND_H * scale}px`;
-    measureMarquee();
   }
 
   if (wide){
@@ -1227,427 +1176,369 @@ window.addEventListener("resize", layout, {passive:true});
 window.addEventListener("orientationchange", layout, {passive:true});
 layout();
 
-/* The side columns are SIZED FROM MEASURED TYPE, so they are font-dependent in exactly the way the
-   numerals and the top band already were — and those two are re-measured on `fonts.ready` for the
-   same reason. Measured before Geist arrives, a column comes out on the fallback face and lands a
-   couple of pixels narrow; the symptom is the left and right margins disagreeing, which is subtle
-   enough to ship. Hooked HERE rather than into remeasureType(), which runs long before the blend
-   state layout() reads has been built. */
+// The side columns depend on the loaded font's width.
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
 
-/* ============================================================
-   10. Scroll state + velocity
-   ============================================================ */
 const scroller = document.getElementById("scroller");
-/* The scroll container. Everything that used to read `window.scrollY` reads this instead — the
-   document no longer scrolls at all (see the .viewport note in the stylesheet). */
 const viewport = document.getElementById("viewport");
-
-/* The rail, and the two numbers the scrub range is derived from. PORT is the scrollport — this file
-   scrolls the document, so that is the frame itself, 100vh. RAIL - PORT = 80vh of travel: the author's
-   "under one screen of scrolling from stacked to fully open", and the reason the range below is not
-   the usual inset-subject trick. */
 const RAIL_VH = 180, PORT_VH = 100;
 scroller.style.height = RAIL_VH + "vh";
 
-let progress = 0;          // 0..1 scroll progress — WRITTEN BY THE SCRUB, see below
-let lastProgress = 0;      // previous frame's raw progress, for scroll direction
-let smoothedP = 0;         // eased scroll progress that everything reads
-let lastScrollY = viewport.scrollTop;
-let velRaw = 0;            // px/s
-let velBoost = 0;          // 0..~3, decays back to 0
+// In 2.8.8 custom scrubs report raw cover progress, even with range offsets.
+const P0 = PORT_VH / (RAIL_VH + PORT_VH);
+const P1 = RAIL_VH / (RAIL_VH + PORT_VH);
+const IDLE_OPEN = 3.4, IDLE_SHUT = 1.5;
+const style = document.createElement("style");
+document.head.appendChild(style);
 
-/* ── The scroll drive is @wix/interact ──────────────────────────────────────────────────────────
-   `viewProgress` on the rail, scrubbing a `customEffect` whose whole job is to publish progress for
-   the frame loop below. This used to be a `scroll` listener doing `scrollY / (railH - portH)`.
+let anchor = 0;
+const travel = () => Math.max(1, scroller.offsetHeight - viewport.clientHeight);
+viewport.addEventListener("scroll", () => { anchor = viewport.scrollTop / travel(); }, {passive:true});
+window.addEventListener("resize", () => { viewport.scrollTop = anchor * travel(); });
 
-   WHY THE RANGE IS OFFSET COVER RATHER THAN THE INSET-SUBJECT TRICK. interact.md's recipe — inset the
-   subject one scrollport from each end of the rail, then take the default `cover 0% -> 100%` — maps a
-   travel of exactly one scrollport, because a zero-height subject's cover range IS the port height.
-   This hero deliberately travels 80vh, LESS than a port, so that recipe cannot express it: it would
-   need a subject of -20vh. The rail itself is therefore the subject and the range is offset instead.
+function startUnfold(){
+  deckAhead = false;
+  passP = frontFromApplied = -1;
+  const cardSprings = [
+    new Spring(0, 1.95, 0.68, -0.14, 1.18),
+    new Spring(0, 1.85, 0.66, -0.14, 1.20),
+    new Spring(0, 1.75, 0.64, -0.14, 1.22),
+    new Spring(0, 1.65, 0.62, -0.14, 1.24)
+  ];
+  const cardHoverSprings = cardNodes.map(() => new Spring(0, 2.4, 1, 0, 1));
+  const openSpring = new Spring(0, 0.58, 1, 0, 1);
+  const focalXS = new Spring(D.A.panel.fx, 1.25, 0.86);
+  const focalYS = new Spring(D.A.panel.fy, 1.25, 0.86);
+  let progress = 0, smoothedP = 0, panelOpen = 0, lastCards = null;
+  let previousTurn = 0, scrollTurn = 0, lastScrollY = viewport.scrollTop;
+  let velRaw = 0, velBoost = 0;
+  let pointerLive = false, pointerX = 0, pointerY = 0;
+  let cardPhase = 0, platePhase = 0, facePhase = 0, fanPhase = 0, fanOrigin = null;
+  let idlePhase = 0, idleOrigin = 0;
 
-   ⚠ AND THE RANGE IS REMAPPED HERE, NOT DECLARED. ON A `customEffect`, @wix/interact 2.8.8 IGNORES
-   `offset` on rangeStart/rangeEnd exactly as interact.md records it ignoring `name: 'contain'` —
-   measured on this file in a real browser: with both offsets declared, progress still arrived as
-   raw `cover 0% -> 100%`, running 0.3571 -> 0.6427 across the travel instead of 0 -> 1. The unfold
-   played only its middle third and never reached the ring. So the offsets are gone (declaring
-   values the runtime discards is worse than not declaring them — the next reader would trust them)
-   and the window is applied inside the effect.
+  // A scroll or idle change can release a latch between two activations.
+  const latches = new Map();
+  function latch(node, open){
+    const state = latches.get(node);
+    state.from = state.value = state.goal = Number(open);
+    node.setAttribute("aria-pressed", String(open));
+    if (node === panelHit && open) fanOrigin = null;
+  }
+  for (const node of [panelHit, ...cardNodes.map(c => c.sheet)]){
+    latches.set(node, {position:0, direction:0});
+    latch(node, false);
+  }
 
-   The two constants are where scrollTop 0 and scrollTop max fall inside the rail's own cover range.
-   For a subject of height S at the top of the document in a port of height P, cover runs from
-   y = -P (subject about to enter) to y = S (subject fully gone), i.e. S + P of scroll. So:
-
-       scrollTop 0    ->  P / (S + P)   = 100/280 = 0.35714
-       scrollTop max  ->  S / (S + P)   = 180/280 = 0.64286      (max = S - P)
-
-   Both are RATIOS OF vh, so they hold at every viewport size and need no recomputing on resize.
-   Derived from RAIL_VH / PORT_VH rather than written as literals so the two cannot drift apart. */
-const COVER_VH = RAIL_VH + PORT_VH;
-const P0 = PORT_VH / COVER_VH;      // raw cover progress at scrollTop 0
-const P1 = RAIL_VH / COVER_VH;      // raw cover progress at scrollTop max
-const config = {
-  interactions: [
-    { key: 'unfold-rail', trigger: 'viewProgress', effects: [{ effectId: 'unfold' }] }
-  ],
-  effects: {
-    unfold: {
-      fill: 'both',
-      /* Publishes progress and nothing else — every pose, spring and boost stays in the frame loop.
-         A scrub effect hands over position, not time, and this animation is position PLUS time: the
-         sheets settle on springs after the scroll stops, the ring surges with scroll speed and the
-         breath never stops. So the loop stays, and this is the one value it no longer computes.
-         A null progress means the scrub is inactive; hold the last value rather than snapping to 0,
-         which would drop the stack open-to-shut if it ever fired past the end of the range. */
-      customEffect: (element, p) => {
-        if (p === null) return;
-        progress = clamp((p - P0) / (P1 - P0), 0, 1);
+  function press(node, p){
+    if (p === null) return;
+    const state = latches.get(node);
+    const direction = Math.sign(p - state.position);
+    if (!direction) return;
+    if (direction !== state.direction){
+      state.direction = direction;
+      state.origin = state.position;
+      state.from = state.value;
+      state.goal = 1 - state.goal;
+      node.setAttribute("aria-pressed", String(!!state.goal));
+      if (node === panelHit){
+        if (state.goal) fanOrigin = null;
+        idleOrigin = idlePhase - (state.goal ? 0 : IDLE_OPEN / (IDLE_OPEN + IDLE_SHUT));
       }
     }
+    state.position = p;
+    const end = direction > 0 ? 1 : 0;
+    state.value = reduced ? state.goal : lerp(state.from, state.goal, (p - state.origin) / (end - state.origin));
+    if (reduced) draw(0);
   }
-};
 
-const style = document.createElement('style');
-style.textContent = generate(config, /* useFirstChild: web / interact-element */ true);
-document.head.appendChild(style);
-Interact.create(config);
-
-/* ============================================================
-   11. Input
-   ============================================================ */
-let pointerLive = false;
-let pointerX = 0, pointerY = 0;
-let panelLatched = false;
-let panelOpen = 0;             // last frame's expansion, used to hit-test
-
-// client px -> stage units. The svg's box is exactly D.W x D.H under a uniform
-// scale, so the ratio is all we need and it survives resize without a cached rect.
-function readPoint(e){
-  const r = art.getBoundingClientRect();
-  if (!r.width || !r.height) return false;
-  pointerX = (e.clientX - r.left) / r.width  * D.W;
-  pointerY = (e.clientY - r.top)  / r.height * D.H;
-  return true;
-}
-function readPointer(e){ if (readPoint(e)) pointerLive = true; }
-
-// A click on a sheet latches it open, a second click releases it. Both run
-// through the same spring the scroll drives, so opening and closing are the
-// identical motion — just triggered by hand instead of by scrolling. The latch
-// only ever holds a sheet *more* open than the scroll wants, and scrolling back
-// up drops it (see the frame loop), so the stack can always be closed by scroll.
-//
-// A click on the yellow surface latches the plate open and, with no pointer to
-// follow, starts the looping fan. Priority is z-order: a face owns its own click,
-// then the sheets, then the plate underneath them.
-window.addEventListener("click", e => {
-  if (e.target.closest && e.target.closest(".face")) return;   // faces spin the ring
-  if (!readPoint(e)) return;
-
-  const i = cardAt(pointerX, pointerY, lastCards);
-  if (i >= 0){ cardOpen[i] = !cardOpen[i]; return; }
-
-  const pr = panelRectAt(panelOpen);
-  if (pointerX >= pr.x && pointerX <= pr.x + pr.w &&
-      pointerY >= pr.y && pointerY <= pr.y + pr.h){
-    panelLatched = !panelLatched;
-    // Restart the lap on every open so the demonstration always begins from the
-    // same place, and the fan's first move is the same one every time.
-    if (panelLatched) loopClock = 0;
-
-    /* RE-PHASE THE IDLE CYCLE ONTO WHAT THE READER JUST DID, rather than suppressing it. Now
-       that the cycle is a live condition on scroll position and no longer latches off, a tap and
-       the timer both write `panelLatched` — so a tap that closed the plate while the timer wanted
-       it open would be undone on the very next frame, which reads as the tap not working.
-       Moving the clock to the start of the phase the tap just chose means the timer already
-       agrees, and the reader gets their full 3.4s or 1.5s before it moves on. */
-    idleClock = panelLatched ? 0 : IDLE_OPEN;
+  function idle(node, p){
+    if (p === null) return;
+    idlePhase = p;
+    const open = ((p - idleOrigin + 1) % 1) < IDLE_OPEN / (IDLE_OPEN + IDLE_SHUT);
+    if (open !== !!latches.get(node).goal) latch(node, open);
   }
-});
 
-if (finePointer){
-  window.addEventListener("pointermove", readPointer, {passive:true});
-  window.addEventListener("pointerdown", readPointer, {passive:true});
-  window.addEventListener("blur", () => pointerLive = false);
-  document.addEventListener("pointerleave", () => pointerLive = false);
-}
+  function unfold(_, p){
+    if (p === null) return;
+    const next = clamp((p - P0) / (P1 - P0), 0, 1);
+    if (next < progress - 1e-4) cardNodes.forEach(c => latch(c.sheet, false));
+    progress = next;
+    if (reduced) draw(0);
+  }
 
-/* ---- idle self-play, where there is no pointer to open the plate ------------
-   The designer, 23 Aug 2026: "lets make this frame do its enlarge and shrink animation every few
-   seconds also in a loop", having chosen self-play that yields to the reader rather than a
-   permanent loop.
-
-   THE PLATE OPENS ON A TAP, NOT ON SCROLL — worth stating because it is easy to assume
-   otherwise: `panelLatched` is toggled by the click handler above, and the scroll drives the
-   SHEETS, which is a different thing entirely. So on a phone the plate stayed shut until
-   somebody guessed to tap it, and because the looping fan only runs once the plate is open
-   (see `grip` below), the whole second half of the design was invisible by default.
-
-   This drives the same `panelLatched` a tap drives, so there is one open/close path and the
-   spring, the magnet and the lap restart all behave identically whether a timer or a finger
-   started it.
-
-   ONLY WHERE A POINTER CANNOT DO THE JOB. With a fine pointer, hovering opens the plate and an
-   uninvited cycle would fight the reader's own hand. And never under reduced motion, which is
-   the one request this file must not talk over. */
-const IDLE_OPEN = 3.4, IDLE_SHUT = 1.5;    // seconds held open / held shut
-const idleAllowed = !finePointer && !reduced;
-let idleClock = 0;
-
-/* IT IS A LIVE CONDITION ON SCROLL POSITION, NOT A ONE-WAY SWITCH. The designer, 23 Aug 2026: "once i
-   scroll back up the looping animation should play again. it should only stop once i scrolled
-   down." The first version latched off on the reader's first move and never came back, so a
-   reader who scrolled down and returned to the top found a dead header.
-
-   Position rather than movement is also the honest test here, because the folded state IS the
-   top of the scroll: the unfold is scrubbed from this same scrollTop, so "at the top" and
-   "folded, with nothing else to show" are the same fact. The loop therefore fills exactly the
-   stretch where the scroll has nothing to say.
-
-   IDLE_TOP is a few px rather than 0 because a phone reports a pixel or two of settling at rest,
-   and a zero test would flicker the cycle on and off while the reader is not touching anything. */
-const IDLE_TOP = 8;
-
-/* ============================================================
-   12. Frame loop
-   ============================================================ */
-let last = performance.now();
-let t0 = last;
-
-function frame(now){
-  const dt = Math.min((now - last) / 1000, 0.05);
-  last = now;
-  const elapsed = (now - t0) / 1000;
-  if (!reduced) breathClock += dt;   // never scaled by anything — it just breathes
-
-  // --- scroll velocity -> smiley boost ---------------------------
-  const y = viewport.scrollTop;      // the scroller is .viewport, not the document
-  const inst = Math.abs(y - lastScrollY) / Math.max(dt, 1/240);
-  lastScrollY = y;
-
-  // --- idle self-play: open, hold, shut, repeat, whenever the scroll is at the top ------
-  // Runs while parked and resumes on the way back up — see IDLE_TOP. The clock keeps its phase
-  // across a trip down the page, so returning to the top rejoins the cycle rather than restarting
-  // it, which is what stops a scroll-up from looking like a reload.
-  if (idleAllowed && y <= IDLE_TOP){
-    idleClock += dt;
-    const openNow = (idleClock % (IDLE_OPEN + IDLE_SHUT)) < IDLE_OPEN;
-    if (openNow !== panelLatched){
-      panelLatched = openNow;
-      // Same restart a tap performs, so the fan's first move is the same one every lap.
-      if (openNow) loopClock = 0;
+  function aim(_, point){
+    pointerLive = !!point && point.active !== false;
+    if (pointerLive){
+      const r = art.getBoundingClientRect();
+      pointerX = (point.x * window.innerWidth - r.left) / scale;
+      pointerY = (point.y * window.innerHeight - r.top) / scale;
     }
+    if (reduced) draw(0);
   }
-  velRaw = lerp(velRaw, inst, 1 - Math.exp(-dt * 9));       // attack
-  const targetBoost = clamp(Math.pow(velRaw / RING_VREF, RING_CURVE), 0, RING_BOOST);
-  // snap up onto the gas, coast back down to base speed
-  const kBoost = targetBoost > velBoost ? 18 : 1.25;
-  velBoost = lerp(velBoost, targetBoost, 1 - Math.exp(-dt * kBoost));
 
-  // --- eased scroll progress -------------------------------------
-  // barely any pre-smoothing — the sheet springs already do the smoothing, and
-  // stacking a second filter in front of them only reads as lag
-  smoothedP = lerp(smoothedP, progress, 1 - Math.exp(-dt * 26));
-  const p = smoothedP;
+  // Restarting an unfinished kick adds a turn without losing its remaining arc.
+  const kicks = new Map();
+  function kick(face, p){
+    if (p === null || p === 1){
+      kicks.delete(face);
+      return;
+    }
+    const k = kicks.get(face) || {p:0, arc:0, turns:1, from:0};
+    if (p < k.p){
+      k.from = k.arc;
+      k.turns++;
+    }
+    k.p = p;
+    k.arc = lerp(k.from, k.turns, p);
+    kicks.set(face, k);
+  }
 
-  // --- sheets: staggered springs, each breathing until its own fold begins ------
-  hoveredCard = (finePointer && pointerLive) ? cardAt(pointerX, pointerY, lastCards) : -1;
+  function cycle(selector, seconds, customEffect){
+    return {selector, duration:seconds * 1000, iterations:Infinity, easing:'linear',
+            triggerType:'state', fill:'both', customEffect};
+  }
 
-  // Scrolling up hands control back to the scroll: any latched sheet is released
-  // the moment the page moves upward, so the stack always collapses with the
-  // scroll however many sheets were opened by hand.
-  if (progress < lastProgress - 1e-4) cardOpen.fill(false);
-  lastProgress = progress;
-
-  const STAGGER = 0.05, SPAN = 1 - STAGGER*3;
-  const cardState = [];
-  for (let i = 0; i < 4; i++){
-    const scrolled = clamp((p - i*STAGGER) / SPAN, 0, 1);
-    const eased    = scrolled*scrolled*(3-2*scrolled);
-
-    // a latched sheet is simply driven to the open pose; the spring below is the
-    // one the scroll uses, so it arrives and departs exactly the same way
-    const hv     = reduced ? (hoveredCard === i ? 1 : 0)
-                           : cardHoverSprings[i].step(hoveredCard === i ? 1 : 0, dt);
-    // the latch can only add to what the scroll already asks for — it never
-    // pins a sheet open below the scroll's own pose
-    const base   = cardOpen[i] ? Math.max(eased, 1) : eased;
-    const target = clamp(base + hv * HOVER_PEEK, 0, 1.08);
-    const v = reduced ? target : cardSprings[i].step(target, dt);
-
-    // The breath never stops. It is loudest before this sheet's own fold begins
-    // and settles to two thirds once open, so the stack is alive whether it is
-    // closed, mid-fold or fully spread.
-    const amp = reduced ? 0 : 0.66 + 0.34 * (1 - smooth(0, 0.13, target));
-    const ph  = elapsed * CARD_BREATH_W + i * 0.80;
-
-    // The accordion itself inhales: a small wobble on how far this sheet has
-    // unfolded reads far more clearly than sliding the whole sheet around, and
-    // it carries the gusset and the numeral along with it for free. Staggering
-    // the phase per sheet ripples it down the run instead of pumping as a block.
-    const vb = v + Math.sin(ph) * 0.042 * amp;
-
-    // Both axes start at zero so an untouched frame is exactly the design, and
-    // the mismatched rates keep the drift from looking like a metronome. All of
-    // it is transform-only — nothing here can reflow anything. The amplitudes are
-    // in WIDE units, so they ride the blend with the sheets they move.
-    const bx = Math.sin(ph) * 3.8 * D.cardScale * amp;
-    const by = Math.sin(ph * 0.83) * 5.2 * D.cardScale * amp;
-    const bs = 1 + Math.sin(ph * 1.17) * 0.015 * amp;
-
-    cardState.push({
-      tx:  lerp(D.A.card[i][0], D.B.card[i][0], vb) + bx,
-      ty:  lerp(D.A.card[i][1], D.B.card[i][1], vb) + by - hv * HOVER_LIFT * D.cardScale,
-      k:   lerp(D.A.k,   D.B.k,   vb),
-      sy:  lerp(D.A.sy,  D.B.sy,  vb) * bs,
-      kn:  lerp(D.A.kn,  D.B.kn,  vb),
-      syn: lerp(D.A.syn, D.B.syn, vb) * bs,
+  // The fractional harmonics all close after 100 breaths.
+  function breathe(selector, rate, setPhase){
+    return cycle(selector, 100 * TAU / rate, (_, p) => {
+      if (p !== null) setPhase(p * 100 * TAU);
     });
   }
-  writeDeck(cardState);
-  lastCards = cardState;      // next frame hit-tests against what is on screen now
 
-  // --- yellow plate ------------------------------------------------------------
-  // Hit-test the plate's own rect rather than listening for enter/leave, so a
-  // sheet or a face passing under the cursor can never read as leaving it. A fine
-  // pointer opens it by hovering, exactly as index.html does; a click latches it
-  // open and holds it there for everyone.
-  const pr = panelRectAt(panelOpen);
-  const hovering = finePointer && pointerLive &&
-    pointerX >= pr.x && pointerX <= pr.x + pr.w &&
-    pointerY >= pr.y && pointerY <= pr.y + pr.h;
-  const want = panelLatched || hovering;
-
-  const h = reduced ? (want ? 1 : 0) : openSpring.step(want ? 1 : 0, dt);
-  panelOpen = h;
-
-  // The breath rides breathClock, not the wall clock, so it cannot jump phase
-  // across a tab-away, and it is never scaled by the scroll or by the expansion —
-  // the plate breathes at exactly the same rate closed, opening and open.
-  const pb = breathClock * PLATE_BREATH_W;
-  const R = breatheRect(panelRectAt(h),
-    reduced ? 1 : 1 + Math.sin(pb)              * PLATE_BREATH_S,
-    reduced ? 1 : 1 + Math.sin(pb*0.79 + 1.9)   * PLATE_BREATH_S * 0.85,
-    reduced ? 0 : Math.sin(pb*0.61 + 0.4)       * PLATE_BREATH_T * D.cardScale,
-    reduced ? 0 : Math.sin(pb*0.87 + 2.6)       * PLATE_BREATH_T * D.cardScale);
-
-  stage.style.cursor = hoveredCard >= 0 ? "pointer" : hovering ? "crosshair" : "";
-
-  // the magnet only wakes once the plate has actually opened out, so the focus
-  // still travels its designed path during the expansion itself
-  const grip = reduced ? 0 : MAGNET * smooth(0.55, 1, h);
-  // A real pointer wins; the loop is what stands in when there is none. The lap
-  // only runs when it is actually driving, and it is not scaled by anything, so a
-  // tab-away resumes it where it stopped.
-  const usingLoop = grip > 0 && !(finePointer && pointerLive);
-  if (usingLoop) loopClock += dt;
-
-  let tfx = R.fx, tfy = R.fy;
-  if (grip > 0 && (usingLoop || (finePointer && pointerLive))){
-    const [dx, dy] = usingLoop ? loopPoint(loopClock, R) : [pointerX, pointerY];
-    // hold the focus off the very edge — a fan collapsing onto its own boundary
-    // loses every ray on that side
-    const cxp = clamp(dx, R.x + R.w*FOCAL_INSET, R.x + R.w*(1-FOCAL_INSET));
-    const cyp = clamp(dy, R.y + R.h*FOCAL_INSET, R.y + R.h*(1-FOCAL_INSET));
-    tfx = lerp(R.fx, cxp, grip);
-    tfy = lerp(R.fy, cyp, grip);
-  }
-  const fx = reduced ? tfx : focalXS.step(tfx, dt);
-  const fy = reduced ? tfy : focalYS.step(tfy, dt);
-  writePanel(R, h, fx, fy);
-
-  // --- smileys: one shared ellipse, scroll-velocity reactive -------
-  // the ring itself tightens and swings as the sheets unfold into it
-  const ring = {
-    cx:  lerp(D.ringA.cx,  D.ringB.cx,  p),
-    cy:  lerp(D.ringA.cy,  D.ringB.cy,  p),
-    rx:  lerp(D.ringA.rx,  D.ringB.rx,  p),
-    ry:  lerp(D.ringA.ry,  D.ringB.ry,  p),
-    rot: lerp(D.ringA.rot, D.ringB.rot, p)
+  const normal = {fill:INK, color:GOLD};
+  const inverted = {fill:GOLD, color:INK};
+  const ease = 'cubic-bezier(0.333333,0,0.666667,1)';
+  const config = {
+    interactions: [
+      { key: 'unfold-rail', trigger: 'viewProgress', effects: [{ effectId: 'unfold' }] },
+      { key:'unfold-rail', trigger:'viewProgress', effects:[{
+        selector:'#scrollLabel', fill:'both', reducedMotionPolicy:'ignore',
+        rangeStart:{name:'contain', offset:{value:0, unit:'percentage'}},
+        rangeEnd:{name:'contain', offset:{value:22, unit:'percentage'}},
+        keyframeEffect:{name:'lift-label', keyframes:[
+          {offset:0, transform:'translateY(0px)', opacity:1, easing:ease},
+          {offset:0.015/0.22, opacity:1, easing:ease},
+          {offset:0.17/0.22, opacity:0},
+          {offset:1, transform:'translateY(var(--lift))', opacity:0}
+        ]}
+      }] },
+      { key:'unfold-rail', trigger:'activate', selector:':is(.sheet, #panelHit)', effects:[{
+        selector:':is(.sheet, #panelHit)', duration:80, easing:'ease-in-out', fill:'both',
+        triggerType:'alternate', reducedMotionPolicy:'ignore', customEffect:press
+      }] },
+      { key:'unfold-rail', trigger:finePointer ? 'interest' : 'activate', selector:'.face', effects:[{
+        selector:'.face', duration:finePointer ? 300 : 620, fill:'both',
+        triggerType:finePointer ? 'alternate' : 'repeat', reducedMotionPolicy:'ignore',
+        keyframeEffect:{name:'face-feedback', keyframes:finePointer
+          ? [{...normal, easing:'ease'}, inverted]
+          : [{...normal, easing:'ease'}, {...inverted, offset:300/620},
+             {...inverted, offset:320/620, easing:'ease'}, normal]}
+      }] }
+    ],
+    effects: {
+      unfold: { fill:'both', reducedMotionPolicy:'ignore', customEffect:unfold }
+    }
   };
-  buildArcTable(ring.rx, ring.ry);
 
+  if (finePointer){
+    config.interactions.push({
+      key:'unfold-rail', trigger:'pointerMove', params:{hitArea:'root'},
+      effects:[{selector:'#art', fill:'both', reducedMotionPolicy:'ignore', customEffect:aim}]
+    });
+  }
   if (!reduced){
-    ringTurn += RING_TURN * (1 + velBoost) * dt;
-    spinGot += (spinWant - spinGot) * (1 - Math.exp(-dt * SPIN_RATE));
-    if (spinWant - spinGot < 1e-4 && spinWant >= 1){
-      // whole turns are invisible to tAtArc, so fold them away to keep the
-      // accumulator small however many times the ring gets kicked
-      const whole = Math.floor(spinWant);
-      spinWant -= whole; spinGot = spinWant;
+    config.interactions.push(
+      { key:'unfold-rail', trigger:'viewEnter', effects:[
+        breathe('#deck', CARD_BREATH_W, a => cardPhase = a),
+        breathe('#rays', PLATE_BREATH_W, a => platePhase = a),
+        breathe('#smileysFront', SMILEY_BREATH_W, a => facePhase = a),
+        cycle('#panel', LOOP_T, (_, p) => { if (p !== null) fanPhase = p; }),
+        cycle('#art', RING_PERIOD, (_, p) => { if (p !== null) draw(p); }),
+        {
+          selector:'#scrollLabel', duration:1000 * TAU / 1.35, iterations:Infinity,
+          triggerType:'state', fill:'both', easing:'linear',
+          keyframeEffect:{name:'breathe-label', keyframes:[
+            {translate:'0 0', easing:'cubic-bezier(0.39,0.575,0.565,1)'},
+            {translate:'0 var(--breath)', easing:'cubic-bezier(0.47,0,0.745,0.715)'},
+            {translate:'0 0', easing:'cubic-bezier(0.39,0.575,0.565,1)'},
+            {translate:'0 calc(-1 * var(--breath))', easing:'cubic-bezier(0.47,0,0.745,0.715)'},
+            {translate:'0 0'}
+          ]}
+        }
+      ] },
+      { key:'unfold-rail', trigger:'activate', selector:'.face', effects:[{
+        selector:'.face', triggerType:'repeat', duration:1333, fill:'both',
+        easing:'expoOut', customEffect:kick
+      }] }
+    );
+    if (!finePointer){
+      config.interactions.push({
+        key:'unfold-rail', trigger:'viewEnter', selector:'#idleZone',
+        effects:[cycle('#panelHit', IDLE_OPEN + IDLE_SHUT, idle)]
+      });
     }
   }
 
-  const facePos = [];
-  for (let i = 0; i < smileyNodes.length; i++){
-    // placed by perimeter, always, whatever shape the ring is in
-    const t = tAtArc(D.arc[i] + ringTurn + spinGot);
-    const [x, yy] = ringPoint(ring, t);
+  // Integrate coupled spring and velocity terms over the arc advanced by Interact.
+  function draw(turn){
+    const dt = Math.min((turn - previousTurn + 1) % 1 * RING_PERIOD, 0.05);
+    previousTurn = turn;
+    const y = viewport.scrollTop;
+    const inst = Math.abs(y - lastScrollY) / Math.max(dt, 1/240);
+    lastScrollY = y;
+    velRaw = lerp(velRaw, inst, 1 - Math.exp(-dt * 9));       // attack
+    const targetBoost = clamp(Math.pow(velRaw / RING_VREF, RING_CURVE), 0, RING_BOOST);
+    const kBoost = targetBoost > velBoost ? 18 : 1.25;
+    velBoost = lerp(velBoost, targetBoost, 1 - Math.exp(-dt * kBoost));
+    scrollTurn = (scrollTurn + velBoost * dt / RING_PERIOD) % 1;
+    smoothedP = reduced ? progress : lerp(smoothedP, progress, 1 - Math.exp(-dt * 26));
+    const p = smoothedP;
+    const hoveredCard = pointerLive ? cardAt(pointerX, pointerY, lastCards) : -1;
+    const STAGGER = 0.05, SPAN = 1 - STAGGER*3;
+    const cardState = [];
+    for (let i = 0; i < 4; i++){
+      const eased = smooth(i*STAGGER, i*STAGGER + SPAN, p);
+      const hover = hoveredCard === i ? 1 : 0;
+      const hv = reduced ? hover : cardHoverSprings[i].step(hover, dt);
+      const base = Math.max(eased, latches.get(cardNodes[i].sheet).value);
+      const target = clamp(base + hv * HOVER_PEEK, 0, 1.08);
+      const v = reduced ? target : cardSprings[i].step(target, dt);
+      const amp = reduced ? 0 : 0.66 + 0.34 * (1 - smooth(0, 0.13, target));
+      const ph = cardPhase + i * 0.80;
+      const vb = v + Math.sin(ph) * 0.042 * amp;
+      const bx = Math.sin(ph) * 3.8 * D.cardScale * amp;
+      const by = Math.sin(ph * 0.83) * 5.2 * D.cardScale * amp;
+      const bs = 1 + Math.sin(ph * 1.17) * 0.015 * amp;
 
-    // Breathing is a gentle rise and fall — never a change of size. Every face
-    // stays exactly its own radius for the whole animation. It runs on its own
-    // clock, so the ring's speed never bleeds into it, and the per-slot phase
-    // offset walks the bob around the ring as a slow wave: coordinated, not
-    // twelve faces bouncing in unison.
-    const bph  = breathClock * SMILEY_BREATH_W + i * 0.83;
-    const bob  = reduced ? 0
-      : (Math.sin(bph) * 7.0 + Math.sin(bph * 0.61 + 1.3) * 3.0) * D.smiley;
-    const sway = Math.sin(bph * 0.47 + 0.8) * 2.0;
-    const tilt = reduced ? D.tilt[i] : D.tilt[i] + sway;
-    const fyy = yy + bob;
-    facePos.push([x, fyy]);
-    const n = smileyNodes[i];
-    n.node.setAttribute("transform",
-      `translate(${x.toFixed(2)},${fyy.toFixed(2)}) rotate(${tilt.toFixed(2)})`);
-
-    // Depth by position, tested against the live ring centre every frame (see
-    // the two-region rule above). The threshold is sticky by FRONT_HYST in
-    // whichever camp the face is already in, which keeps a face bobbing along the
-    // centre line from flickering. The anti-flicker band sits entirely on the
-    // front side of the line, never astride it: a face drops behind the moment it
-    // crosses, and has to come FRONT_HYST clear to be let in front again.
-    const layerWant = x < ring.cx - (n.layer === frontLayer ? 0 : FRONT_HYST)
-      ? frontLayer : underLayer;
-    if (n.layer !== layerWant){
-      n.layer = layerWant;
-      layerWant.appendChild(n.node);
+      cardState.push({
+        tx:  lerp(D.A.card[i][0], D.B.card[i][0], vb) + bx,
+        ty:  lerp(D.A.card[i][1], D.B.card[i][1], vb) + by - hv * HOVER_LIFT * D.cardScale,
+        k:   lerp(D.A.k,   D.B.k,   vb),
+        sy:  lerp(D.A.sy,  D.B.sy,  vb) * bs,
+        kn:  lerp(D.A.kn,  D.B.kn,  vb),
+        syn: lerp(D.A.syn, D.B.syn, vb) * bs,
+      });
     }
+    writeDeck(cardState);
+    lastCards = cardState;      // next frame hit-tests against what is on screen now
+
+    const pr = panelRectAt(panelOpen);
+    const hovering = pointerLive &&
+      pointerX >= pr.x && pointerX <= pr.x + pr.w &&
+      pointerY >= pr.y && pointerY <= pr.y + pr.h;
+    const want = hovering ? 1 : latches.get(panelHit).value;
+    const h = reduced ? want : openSpring.step(want, dt);
+    panelOpen = h;
+    const pb = platePhase;
+    const R = breatheRect(panelRectAt(h),
+      reduced ? 1 : 1 + Math.sin(pb)              * PLATE_BREATH_S,
+      reduced ? 1 : 1 + Math.sin(pb*0.79 + 1.9)   * PLATE_BREATH_S * 0.85,
+      reduced ? 0 : Math.sin(pb*0.61 + 0.4)       * PLATE_BREATH_T * D.cardScale,
+      reduced ? 0 : Math.sin(pb*0.87 + 2.6)       * PLATE_BREATH_T * D.cardScale);
+
+    stage.style.cursor = hoveredCard >= 0 ? "pointer" : hovering ? "crosshair" : "";
+
+    const grip = reduced ? 0 : MAGNET * smooth(0.55, 1, h);
+    let tfx = R.fx, tfy = R.fy;
+    if (!grip || pointerLive) fanOrigin = null;
+    if (grip > 0){
+      fanOrigin ??= fanPhase;
+      const [dx, dy] = pointerLive ? [pointerX, pointerY] : loopPoint(fanPhase - fanOrigin, R);
+      const cxp = clamp(dx, R.x + R.w*FOCAL_INSET, R.x + R.w*(1-FOCAL_INSET));
+      const cyp = clamp(dy, R.y + R.h*FOCAL_INSET, R.y + R.h*(1-FOCAL_INSET));
+      tfx = lerp(R.fx, cxp, grip);
+      tfy = lerp(R.fy, cyp, grip);
+    }
+    const fx = reduced ? tfx : focalXS.step(tfx, dt);
+    const fy = reduced ? tfy : focalYS.step(tfy, dt);
+    writePanel(R, h, fx, fy);
+
+    const ring = {
+      cx:  lerp(D.ringA.cx,  D.ringB.cx,  p),
+      cy:  lerp(D.ringA.cy,  D.ringB.cy,  p),
+      rx:  lerp(D.ringA.rx,  D.ringB.rx,  p),
+      ry:  lerp(D.ringA.ry,  D.ringB.ry,  p),
+      rot: lerp(D.ringA.rot, D.ringB.rot, p)
+    };
+    buildArcTable(ring.rx, ring.ry);
+    let ringTurn = turn + scrollTurn;
+    for (const k of kicks.values()) ringTurn += k.arc;
+    const facePos = [];
+    for (let i = 0; i < smileyNodes.length; i++){
+      const t = tAtArc(D.arc[i] + ringTurn);
+      const [x, yy] = ringPoint(ring, t);
+      const bph = facePhase + i * 0.83;
+      const bob  = reduced ? 0
+        : (Math.sin(bph) * 7.0 + Math.sin(bph * 0.61 + 1.3) * 3.0) * D.smiley;
+      const sway = Math.sin(bph * 0.47 + 0.8) * 2.0;
+      const tilt = reduced ? D.tilt[i] : D.tilt[i] + sway;
+      const fyy = yy + bob;
+      facePos.push([x, fyy]);
+      const n = smileyNodes[i];
+      n.node.setAttribute("transform",
+        `translate(${x.toFixed(2)},${fyy.toFixed(2)}) rotate(${tilt.toFixed(2)})`);
+
+      const layerWant = x < ring.cx - (n.layer === frontLayer ? 0 : FRONT_HYST)
+        ? frontLayer : underLayer;
+      if (n.layer !== layerWant){
+        n.layer = layerWant;
+        layerWant.appendChild(n.node);
+      }
+    }
+    updatePassThrough(facePos, ring, p);
+    const settle = 1 - smooth(0, 0.10, p);
+    scrollLabel.style.setProperty("--breath", 6.5 * D.cardScale * settle + "px");
   }
 
-  // and the other half of the depth story: sheets that have reached the ring
-  updatePassThrough(facePos, ring, p);
-
-  // --- top marquee: one repeat of drift, then wrap ------------------
-  if (!reduced && mqRepeat > 0){
-    mqShift = (mqShift + MQ_SPEED * scale * dt) % mqRepeat;
-    mqTrack.style.transform = `translateX(${(-mqShift).toFixed(2)}px)`;
+  const events = new AbortController();
+  const {signal} = events;
+  const redraw = () => draw(previousTurn);
+  const clearPointer = () => aim(null, null);
+  window.addEventListener("blur", clearPointer, {signal});
+  document.addEventListener("pointerleave", clearPointer, {signal});
+  if (reduced){
+    window.addEventListener("resize", redraw, {signal});
+    window.addEventListener("orientationchange", redraw, {signal});
+    window.addEventListener("load", redraw, {signal});
+    document.fonts?.ready.then(() => { if (!signal.aborted) redraw(); });
   }
-
-  // --- SCROLL DOWN: breathe, then lift away -----------------------
-  // Pure translation, driven through the CSS transform of a promoted layer, so
-  // the glyphs are rasterised once and slid rather than redrawn every frame.
-  const settle = 1 - smooth(0, 0.10, p);                   // breathing authority
-  const breath = reduced ? 0 : Math.sin(elapsed * 1.35) * 6.5 * D.cardScale * settle;
-  const liftT  = smooth(0, 0.22, p);
-  const dy     = breath + liftT * D.label.lift;
-  const op     = 1 - smooth(0.015, 0.17, p);
-  scrollLabel.style.transform = `translate(0px, ${dy.toFixed(3)}px)`;
-  scrollLabel.setAttribute("opacity", op.toFixed(3));
-
-  requestAnimationFrame(frame);
-}
-requestAnimationFrame(frame);
-
-/* keep the simulation honest after a tab-away: reset the clock so the
-   springs and orbits resume from where they were instead of catching up */
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden){
-    last = performance.now();
+  document.addEventListener("visibilitychange", () => {
     lastScrollY = viewport.scrollTop;
-    velRaw = 0; velBoost = 0;
-  }
+    velRaw = velBoost = 0;
+  }, {signal});
+
+  redraw();
+  style.textContent = generate(config, true);
+  const instance = Interact.create(config);
+  return () => {
+    events.abort();
+    instance.destroy();
+  };
+}
+
+let stopUnfold;
+function restart(){
+  stopUnfold?.();
+  stopUnfold = null;
+  // The previous scroll effect cancels when its ready promise settles.
+  queueMicrotask(() => {
+    if (stopUnfold) return;
+    reduced = motionPreference.matches;
+    finePointer = pointerPreference.matches;
+    stopUnfold = startUnfold();
+  });
+}
+motionPreference.addEventListener("change", restart);
+pointerPreference.addEventListener("change", restart);
+window.addEventListener("message", ({source, data}) => {
+  if ((source !== parent && source !== window) || data?.type !== "replay") return;
+  anchor = viewport.scrollTop = 0;
+  restart();
 });
+window.addEventListener("pagehide", e => {
+  if (!e.persisted) stopUnfold?.();
+});
+stopUnfold = startUnfold();
 })();
 </script>
 </body>

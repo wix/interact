@@ -37,6 +37,7 @@
   <!-- the navigation mounts here (renders the mobile bar + menu at ≤900px) -->
   <div id="docsNav"><%- sidebar %></div>
 
+  <script src="docs-motion.js?v=<%= version %>"></script>
   <script src="docs-nav-v2.js?v=<%= version %>"></script>
   <script>
     mountDocsNavV2(document.getElementById('docsNav'));

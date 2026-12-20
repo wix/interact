@@ -94,6 +94,15 @@ A demo block contains a Markdown link to a standalone page in [visual-examples/]
 The link text names the full-screen dialog and its quoted title describes the iframe. Encode
 spaces in file paths as `%20`. Keep blank lines around the block markers and link.
 
+Use Interact for the whole example, including ambient loops, replay and control feedback.
+Prefer named effects, keyframes and state transitions. For procedural artwork, use the progress
+provided to `customEffect` rather than starting another animation loop. Keep teardown scoped to
+the instance that owns the effect so changing a mode cannot stop the other interactions.
+
+The demos share [mode-link feedback](visual-examples/vx-tags.js) and
+[scroll controls](visual-examples/vx-scroll.js). The chapter UI uses the vanilla entry through
+[docs-motion.js](design-system/docs/docs-motion.js) so navigation and controls still work without the CDN.
+
 ```md
 ::: banner
 
