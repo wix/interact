@@ -108,7 +108,7 @@ There is no `easeOutCubic`, `elasticOut`, `bounceOut`, or `bounceIn` — those n
 
 ## Reduced motion
 
-Pass `{ reducedMotion: true }` as the 4th argument to `getWebAnimation()` (or `context.reducedMotion` for `getAnimation()`/`getSequence()`). It only affects **time-based** (non-scrub) animations:
+Pass `{ reducedMotion: true }` as the 4th argument to `getWebAnimation()`, `true` as the 4th argument to `getAnimation()`, or `context.reducedMotion` to `getSequence()` / `createAnimationGroups()`. It only affects **time-based** (non-scrub) animations:
 
 ```typescript
 // single-iteration → collapsed to duration: 1 (still runs, effectively instant)
@@ -124,6 +124,8 @@ getWebAnimation(
   { reducedMotion: true },
 ); // → null
 ```
+
+> `@wix/interact` no longer passes this option. Since `@wix/interact` 2.8.0, it resolves reduced motion itself with `reducedMotionPolicy` (collapse, ignore, cancel or swap to another effect) and hands Motion the already-resolved effect. The option stays available for direct Motion use.
 
 ## Sequences
 

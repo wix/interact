@@ -386,6 +386,70 @@ When neither `listContainer` nor `selector` is specified, depending on the type 
 
 **Rule:** Always specify `selector` and `listContainer` on both `Interaction` and `Effect` if you need them for both.
 
+## Omitted vs Unmatched Selectors
+
+An omitted `selector` and a `selector` that matches nothing behave differently:
+
+| Config                               | What Interact uses                                                                             |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| No `selector` and no `listContainer` | The [fallback](#priority-3-root-element-or-first-child-fallback): the root, or its first child |
+| `selector` that matches nothing      | Nothing. Interact logs a warning and does not fall back to the root                            |
+| `listContainer` that matches nothing | No items. Interact logs a warning                                                              |
+
+So a typo in `selector` leaves the interaction unattached instead of animating the wrong element. Because the interaction is not marked as attached, a later pass can still attach it, for example once a [plugin](../guides/plugins.md) creates the matching elements or a [deferred plugin](../guides/plugins.md#deferring-plugins) is released.
+
+Looking up a key that has no element yet is not an error: `Interact.getController(key)` returns `undefined` without a warning, and the interaction attaches when the element is added.
+
+## Templated Keys for Repeated Elements
+
+Repeated elements (e.g. React components rendered in a loop) can share one config entry through templated keys. Give each element a key with an index in square brackets, such as `card[0]`, `card[1]`, `card[2]`, and use `card[]` in the config:
+
+```tsx
+{
+  items.map((item, i) => (
+    <Interaction key={item.id} tagName="div" interactKey={`card[${i}]`}>
+      {item.title}
+    </Interaction>
+  ));
+}
+```
+
+The way `[]` resolves depends on where it appears:
+
+**Per-item sources.** When the interaction key is templated, each element is its own source, and `[]` in the effect key is filled with that source's index. Clicking `card[1]` animates `card-badge[1]`:
+
+```typescript
+{
+    key: 'card[]',
+    trigger: 'click',
+    effects: [{ key: 'card-badge[]', effectId: 'pop' }]
+}
+```
+
+**One source, every item.** When the source key is not templated, an effect key with `[]` targets every matching element. Clicking `shuffle` animates all cards, including cards added later:
+
+```typescript
+{
+    key: 'shuffle',
+    trigger: 'click',
+    effects: [{ key: 'card[]', effectId: 'spin' }]
+}
+```
+
+If the source carries an interaction-level [plugin](../guides/plugins.md) field, each card attaches the effect once the source's plugins are ready.
+
+**Many sources, one target.** An interaction key with `[]` and a plain effect key wires every item to the same target. Add the target element before the templated sources: a source that connects before its target is not attached later.
+
+```typescript
+{
+    key: 'card[]',
+    trigger: 'click',
+    effects: [{ key: 'cart-icon', effectId: 'bounce' }]
+}
+```
+
+Templated keys only cover one-to-one index mapping (`card[1]` to `card-badge[1]`).
+
 ## Common Patterns
 
 ### Pattern 1: Self-Targeting
@@ -395,10 +459,13 @@ Element triggers effect on itself.
 ```typescript
 {
     key: 'button',
-    trigger: 'hover',
+    trigger: 'click',
     effects: [{
         key: 'button',  // Same key = self-targeting
-        namedEffect: { type: 'Scale' },
+        keyframeEffect: {
+            name: 'flash',
+            keyframes: [{ filter: 'brightness(1)' }, { filter: 'brightness(1.2)' }, { filter: 'brightness(1)' }]
+        },
         duration: 200
     }]
 }
@@ -495,7 +562,7 @@ console.log('Target found:', !!target);
 
 ```javascript
 function debugSelection(key, selector) {
-  const element = Interact.getElement(key);
+  const element = Interact.getController(key)?.element;
   console.log({
     element,
     firstChild: element?.firstElementChild,
@@ -683,6 +750,11 @@ selector: 'div > div.card > div.image > img:first-child';
 - Need specific element in each item
 - Need to filter items
 - Galleries, product grids, card lists
+
+**Use [templated keys](#templated-keys-for-repeated-elements) when:**
+
+- Each repeated item is its own element with its own key (e.g. React components in a loop)
+- An item should animate its matching item elsewhere, or one source should animate every item
 
 ## See Also
 

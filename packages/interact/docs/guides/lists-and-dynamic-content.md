@@ -254,46 +254,37 @@ function removeTodoItem(item) {
 }
 ```
 
-### Manual List Item Management
+Only **direct children** of the container are tracked. Items added deeper inside an existing child are not picked up, and with `listContainer` + `selector`, the selector is matched inside each added child.
 
-For advanced use cases, use the list management API:
-
-```typescript
-import { addListItems, removeListItems } from '@wix/interact';
-
-// Add specific items
-function addItems(containerElement, items) {
-  const root = document.querySelector('interact-element[data-interact-key="my-list"]');
-  addListItems(root, 'my-list', '.list-container', items);
-}
-
-// Remove specific items
-function removeItems(items) {
-  removeListItems(items);
-}
-```
+There is no public API for adding list items by hand: the item helpers used by the observer are internal. Add or remove the DOM nodes and let the observer handle them.
 
 ### watchChildList Method
 
-The custom element's `watchChildList` method sets up mutation observers:
+Interact calls `watchChildList(listContainer)` for every `listContainer` in the config, on both the source and the target. You only need to call it yourself for a container the config doesn't name. It is available on the controller (also reachable as `<interact-element>`'s `controller` property):
 
 ```typescript
-const element = document.querySelector('interact-element');
+Interact.getController('my-list')?.watchChildList('.dynamic-list');
 
-// Start watching for changes in a container
-element.watchChildList('.dynamic-list');
-
-// Now any DOM changes in .dynamic-list will be tracked
+// Now direct children added to or removed from .dynamic-list are tracked
 ```
 
 **How it works:**
 
-1. Creates a `MutationObserver` for the container
-2. Tracks `childList` mutations (additions/removals)
-3. Automatically calls `addListItems` for new elements
-4. Automatically calls `removeListItems` for removed elements
-5. Applies interactions to new items
-6. Cleans up removed items
+1. Creates one `MutationObserver` per container element, watching `childList` mutations
+2. Applies the matching interactions and effects to added items
+3. Cleans up interactions and animations of removed items
+
+### Late Items and Plugins
+
+New items go through the same plugin checks as the initial ones:
+
+- If an interaction is held back by a [deferred plugin](./plugins.md#deferring-plugins) or a pending [async plugin](./plugins.md#async-plugins), items added meanwhile attach together with the rest once it is released.
+- A `viewEnter` entrance or an `animationEnd` chain that happens while held back is replayed when the interaction attaches. See the replay rules in [Deferring plugins](./plugins.md#deferring-plugins).
+- A `selector` that matches nothing in the current DOM (e.g. before a plugin created the elements) is not bound to the root instead. It is retried on a later pass. See [Omitted vs Unmatched Selectors](../api/element-selection.md#omitted-vs-unmatched-selectors).
+
+### Repeated Components with Templated Keys
+
+When each item is its own element with its own key (e.g. `card[0]`, `card[1]` rendered by a framework loop), use a templated key (`card[]`) instead of `listContainer`. One source can then animate every item, or each item can animate its own counterpart. See [Templated Keys for Repeated Elements](../api/element-selection.md#templated-keys-for-repeated-elements).
 
 ## List Animation Patterns
 
@@ -744,6 +735,6 @@ const galleryConfig = {
 ## Next Steps
 
 - **[Element Selection](../api/element-selection.md)** - Understand selector priority
-- **[Performance Guide](./performance.md)** - Optimize animations
-- **[API Reference](../api/functions.md)** - List management functions
+- **[Motion performance guide](https://github.com/wix/interact/blob/master/packages/motion/docs/guides/performance.md)** - Optimize animations
+- **[API Reference](../api/functions.md)** - `add()`, `remove()` and `generate()`
 - **[Examples](../examples/list-patterns.md)** - More list patterns

@@ -258,20 +258,20 @@ const PRESET_OPTIONS: Record<string, OptionDef[]> = {
   ],
   SlideIn: [
     {
-      name: 'direction',
-      label: 'Direction',
+      name: 'from',
+      label: 'From',
       type: 'select',
       options: FOUR_DIRECTIONS,
       defaultValue: 'left',
     },
     {
-      name: 'initialTranslate',
-      label: 'Translate (0-1)',
+      name: 'start',
+      label: 'Start (0-1)',
       type: 'number',
       min: 0,
       max: 1,
       step: 0.1,
-      defaultValue: 1,
+      defaultValue: 0,
     },
   ],
   SpinIn: [
