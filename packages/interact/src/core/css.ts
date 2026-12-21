@@ -671,11 +671,7 @@ function effectToCSS(
 
   const { declarations } = rules[0];
 
-  // a sequence's stagger and reverse need its runtime, so only its effects' paused animations are generated
-  const scrollState = sequence ? undefined : ctx.scrollState;
-  // switching an animation between triggers by the scroll direction re-applies their actions, which in current
-  // browsers rewinds an animation that's already finished in its direction, so a direction is left to the runtime
-  const triggerScrollState = scrollState?.scrolled ? undefined : scrollState;
+  const triggerScrollState = sequence || ctx.scrollState?.scrolled ? undefined : ctx.scrollState;
 
   // Non-state overrides participate too: winning the slot turns off any earlier state.
   if (gate?.onWrapper) {
