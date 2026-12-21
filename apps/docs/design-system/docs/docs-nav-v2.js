@@ -17,30 +17,41 @@
     ];
   }
 
-  function contentMotion(mobile) {
+  function reveal(layout, groups, links, delay, offset) {
     return {
-      interactions: [{
-        key: 'docs-nav-content',
-        trigger: 'viewEnter',
+      key: 'docs-nav-content',
+      trigger: 'viewEnter',
+      conditions: [layout],
+      reducedMotionPolicy: 'cancel',
+      effects: [{
+        selector: groups,
+        triggerType: 'once', duration: 300, easing: soft, fill: 'backwards',
+        keyframeEffect: { name: 'docs-nav-fade', keyframes: [{ opacity: 0 }, { opacity: 1 }] },
+      }],
+      sequences: [{
+        triggerType: 'once', delay: delay, offset: offset,
         effects: [{
-          selector: mobile ? '.dnm-section' : ':is(.panel-header, .panel-list)',
-          triggerType: 'once', duration: 300, easing: soft, fill: 'backwards',
-          keyframeEffect: { name: 'docs-nav-fade', keyframes: [{ opacity: 0 }, { opacity: 1 }] },
-        }],
-        sequences: [{
-          triggerType: 'once', delay: mobile ? 90 : 60, offset: mobile ? 24 : 32,
-          effects: [{
-            selector: mobile ? '.dnm-item' : '.panel-list li',
-            duration: 420, easing: spring, fill: 'backwards',
-            keyframeEffect: {
-              name: 'docs-nav-link-in',
-              keyframes: [{ opacity: 0, transform: 'translateX(-12px)' }, { opacity: 1, transform: 'none' }],
-            },
-          }],
+          selector: links,
+          duration: 420, easing: spring, fill: 'backwards',
+          keyframeEffect: {
+            name: 'docs-nav-link-in',
+            keyframes: [{ opacity: 0, transform: 'translateX(-12px)' }, { opacity: 1, transform: 'none' }],
+          },
         }],
       }],
     };
   }
+
+  var contentMotion = {
+    conditions: {
+      'docs-nav-narrow': { type: 'media', predicate: '(max-width: 900px)' },
+      'docs-nav-wide': { type: 'media', predicate: '(min-width: 901px)' },
+    },
+    interactions: [
+      reveal('docs-nav-narrow', '.dnm-section', '.dnm-item', 90, 24),
+      reveal('docs-nav-wide', ':is(.panel-header, .panel-list)', '.panel-list li', 60, 32),
+    ],
+  };
 
   global.mountDocsNavV2 = function mountDocsNavV2(container) {
     if (!container) return;
@@ -58,7 +69,6 @@
     var drawer = mobileEl.querySelector('.dnm-panel');
     var panelInner = drawer.querySelector('.dnm-panel-inner');
     var mobile = window.matchMedia('(max-width: 900px)');
-    var reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     var revealContent;
 
     if (window.docsTouchScroll) window.docsTouchScroll.element(panelInner);
@@ -194,11 +204,8 @@
 
       revealContent = function (content) {
         clearContent();
-        if (reduced.matches || !content) return;
-        disposeContent = mount(contentMotion(mobile.matches), { 'docs-nav-content': content });
+        if (content) disposeContent = mount(contentMotion, { 'docs-nav-content': content });
       };
-      mobile.addEventListener('change', clearContent);
-      reduced.addEventListener('change', clearContent);
       window.addEventListener('pagehide', function (e) {
         if (!e.persisted) clearContent();
       });

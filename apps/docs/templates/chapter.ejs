@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
-  <% for (const name of ['tokens', 'nav-v2', 'chapter', 'chapter-v2', 'search']) { %>
+  <% for (const name of ['tokens', 'nav-v2', 'chapter', 'chapter-v2', 'search', 'motion']) { %>
     <link rel="stylesheet" href="../design-system/docs/docs-<%= name %>.css?v=<%= version %>" />
   <% } %>
 </head>
@@ -16,7 +16,7 @@
     <aside class="doc-sidebar"><div id="docsNav"><%- sidebar %></div></aside>
     <div class="wrap<%= page.section === 'api' ? ' reference' : '' %><%= previous ? ' has-prev' : '' %>">
       <div class="subnav">
-        <a class="nav-prev"<% if (previous) { %> href="<%= previous.href %>"<% } %>><span class="arw">←</span> Previous chapter</a>
+        <interact-element data-interact-key="docs-previous"><a class="nav-prev"<% if (previous) { %> href="<%= previous.href %>"<% } %>><span class="arw">←</span> Previous chapter</a></interact-element>
         <div class="pillbar">
           <div class="pill-track">
             <a class="pill active" href="#overview">Overview</a>
@@ -28,15 +28,15 @@
         <a class="pill-next" href="<%= next.href %>"><%= nextLabel %> <span class="arw">→</span></a>
       </div>
       <%- article %>
-      <div class="footer-nav"<% if (releaseFooter) { %> id="chRelease"<% } %>>
+      <div class="footer-nav">
         <div class="seealso">
           <% for (const link of related) { %>
             <a href="<%= link.href %>">↗ <%= link.text %></a>
           <% } %>
         </div>
         <nav class="chapter-nav">
-          <a class="chnav prev"<% if (previous) { %> href="<%= previous.href %>"<% } %>><span class="arw">←</span> Previous chapter</a>
-          <a class="chnav next" href="<%= next.href %>"><%= nextLabel %> <span class="arw">→</span></a>
+          <interact-element data-interact-key="docs-footer-previous"><a class="chnav prev"<% if (previous) { %> href="<%= previous.href %>"<% } %>><span class="arw">←</span> Previous chapter</a></interact-element>
+          <interact-element data-interact-key="docs-footer-next"><a class="chnav next" href="<%= next.href %>"><%= nextLabel %> <span class="arw">→</span></a></interact-element>
         </nav>
       </div>
       <footer class="pg">@wix/interact · <%= page.title %></footer>
@@ -61,14 +61,5 @@
     <script src="../design-system/docs/docs-<%= name %>.js?v=<%= version %>"></script>
   <% } %>
   <script>mountDocsNavV2(document.getElementById('docsNav'));</script>
-  <% if (hero) { %>
-    <script src="../design-system/docs/docs-chapter-header.js?v=<%= version %>"></script>
-    <script>
-      mountChapterHeader({
-        preview: 'chPreview', home: 'chHome', section: 'chSection',
-        runway: 'chRunway', release: 'chRelease'
-      });
-    </script>
-  <% } %>
 </body>
 </html>

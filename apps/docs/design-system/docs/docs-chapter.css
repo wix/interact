@@ -22,6 +22,11 @@
   box-sizing: border-box;
 }
 
+/* Interact's wrapper binds its first child and takes no part in layout. */
+interact-element {
+  display: contents;
+}
+
 /* NO SIDEWAYS DRIFT. The designer, 23 Aug 2026: "i see the entire page is scrolling to the sides -
    horizontaly - a bit. i dont want that."
    Measured first: no chapter overflows horizontally at 390, 360 or 320 wide, and no fixed element
@@ -1001,7 +1006,7 @@ td a:not(.trig):hover {
 }
 
 /* Align a second sticky demo with its section heading. */
-.sticky-section:not(#chSection) > .sticky-demo {
+:not(.ch-hero) > .sticky-section > .sticky-demo {
   margin-top: var(--doc-flow-section);
 }
 
@@ -1372,12 +1377,11 @@ footer.pg {
    variations, with shrink and sticky, and without. thats it. i do not want to edit this again in
    the future."
 
-     A. MORPH  — shrink + sticky.  .ch-runway + .sticky-section, driven by docs-chapter-header.js.
+     A. MORPH  — shrink + sticky.  .ch-runway + .ch-hero, scrubbed by docs-motion-config.js.
      B. STATIC — a wide banner that scrolls away with the article.  .ch-banner, no JavaScript.
 
    Both take their height from --doc-hero-h below, and both are a 3:4 PORTRAIT under 820px. A new
    header picks one of the two and writes no geometry of its own. Do not hand-roll a third.
-   See the header block in docs-chapter-header.js for the full contract.
 
    ── THE HEIGHT LAW ──────────────────────────────────────────────────────────────────────────
    The designer, 16 Aug 2026: "responsive meaning not scaling down in height. not a jump in size, a fluid
@@ -1389,10 +1393,12 @@ footer.pg {
    wide. Nothing here scales with the article column — that is what made config-object's banner
    shrink in both dimensions on resize while every other header only narrowed.
 
-   THIS IS THE ONLY PLACE THE HEADER HEIGHT IS WRITTEN. The morph reads it back out of the
-   computed style rather than recomputing it in JS; see headerHeight() in docs-chapter-header.js. */
+   THIS IS THE ONLY PLACE THE HEADER HEIGHT IS WRITTEN. The morph's keyframes read it as a
+   custom property. */
 :root {
   --doc-hero-h: clamp(200px, min(57vh, 100vw / 1.9), 515px);
+  /* The scroll distance over which a morph header shrinks into the rail. */
+  --doc-hero-runway: calc(var(--doc-hero-h) * 1.6);
 }
 
 /* ── THE MOBILE HEADER RATIO — ONE NUMBER, EVERY HEADER ──────────────────────────────────────
@@ -1409,30 +1415,78 @@ footer.pg {
 }
 
 /* ── A. MORPH ────────────────────────────────────────────────────────────────────────────────
-   The runway is an empty scroll zone the fixed banner is drawn over; its height is set once per
-   measure by the rig. margin-top clears the sticky sub-nav's fade tail. overflow-anchor is off
-   because the runway's height changes on resize and scroll anchoring would fight it — scoped with
-   :has() so pages without a morph header keep the browser default. */
-body:has(.ch-runway) {
+   The banner starts at the full width of the section and --doc-hero-h tall, pinned under the
+   sub-nav. Over --doc-hero-runway of scroll it shrinks into the 1:1 square of the left rail while
+   the article rises beside it, then it stays pinned until the release point reaches its top edge.
+
+   Layout lives here and the scrubbed keyframes in docs-motion-config.js. Scroll anchoring is off
+   because the banner changes size as the page scrolls. */
+body:has(.ch-hero) {
   overflow-anchor: none;
 }
+/* The morph's timeline source: it starts at the top of the page and is one runway tall, so it
+   leaves the viewport over exactly the scroll distance of the morph. */
 .ch-runway {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: var(--doc-hero-runway);
+  visibility: hidden;
+}
+/* Two sections: the square sticks inside the first, and content after ::: release is the second. */
+.ch-hero {
   grid-column: 1 / -1;
-  margin-top: var(--doc-space-10);
 }
-/* FIXED banner: a constant top-left corner, so only width/height animate → no vertical lag. */
-.tg-preview.ch-fixed {
-  position: fixed;
-  z-index: 60;
-  margin: 0;
-  will-change: width, height;
-}
-/* A morph header always LANDS on the 1:1 square of the left rail, so its example is square and the
-   8:5 .tg-preview default is wrong for it. The rig writes explicit width/height once it runs; this
-   is the correct shape for the first paint before it does. Every morph header uses the id #chPreview
-   (see the mount block on any of the five pages), which is what lets this live here and not there. */
+/* The square a morph header lands on, and its shape wherever the morph does not run. */
 #chPreview {
   aspect-ratio: 1 / 1;
+}
+@media (min-width: 1280px) {
+  /* The header pins a fixed distance under the sub-nav. */
+  .subnav {
+    height: var(--doc-subnav-h);
+  }
+  .ch-hero {
+    margin-top: var(--doc-space-10);
+  }
+  .ch-hero .sticky-demo {
+    /* Its width is the side of the square: 100cqw in the height keyframes. */
+    container-type: inline-size;
+    grid-row: 1 / span 2;
+    top: calc(var(--doc-subnav-h) + var(--doc-space-10));
+    z-index: 1;
+  }
+  /* The header lets go when the release point reaches its top edge, not its bottom. A second row
+     extends the area it sticks to by one square plus the space above the released table or code
+     block, and what follows the section moves up over that row. */
+  .ch-hero > .sticky-section:first-child::after {
+    content: '';
+    grid-area: 2 / 1 / auto / 5;
+    aspect-ratio: 1 / 1;
+    margin-top: var(--doc-flow-block);
+  }
+  /* Four columns and three gaps are the side of that square. */
+  .ch-hero > .sticky-section:first-child {
+    margin-bottom: calc(
+      (100% - 11 * var(--doc-col-gap)) / -3 - 3 * var(--doc-col-gap) - var(--doc-flow-block)
+    );
+  }
+  .ch-hero .sticky-demo + .flow {
+    margin-top: var(--ch-runway, 0px);
+  }
+}
+/* The runway is empty space unless something scrubs the article over it: a native scroll
+   timeline, or Interact's polyfill once it has loaded. */
+@media (min-width: 1280px) and (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .ch-hero {
+      --ch-runway: var(--doc-hero-runway);
+    }
+  }
+  interact-element:defined > .ch-hero {
+    --ch-runway: var(--doc-hero-runway);
+  }
 }
 /* The breadcrumb is the flow's first child on these pages, so the h1 needs its margin back. */
 .sticky-section .flow > .breadcrumb + h1 {
@@ -1510,16 +1564,11 @@ body:has(.ch-runway) {
    STILL ONLY TWO VARIATIONS. The square is the phone form of the static banner, not a third
    header. A morph page simply becomes a static one below 1280 and a portrait one below 820.
 
-   The rig carries the matching JS guard (MOBILE_Q / park() / refit()) because `!important`
-   cannot undo the inline transform it writes on .flow; these declarations are the belt to that
-   brace, so a resize across the breakpoint cannot leave a fixed banner stranded. park() also
-   removes .ch-fixed, which is why the shape below is written on #chPreview — the id every morph
-   header mounts on — and the .ch-fixed rules are the fallback for a parked-late or scriptless
-   paint. A wide composition letterboxes into the square and gains field above and below — the
-   trade for one consistent header shape on a phone. */
+   A wide composition letterboxes into the portrait and gains field above and below — the trade
+   for one consistent header shape on a phone. */
 @media (max-width: 1279px) {
   .ch-runway {
-    display: none !important;
+    display: none;
   }
   .sticky-demo {
     position: static !important;
@@ -1546,7 +1595,7 @@ body:has(.ch-runway) {
 
      So: one gap, 24, and only in this arrangement. `:has()` is how "a demo with code directly under
      it" gets said at all — there is no other way to select an element by what follows it, and the
-     stylesheet already relies on it (see body:has(.ch-runway)). */
+     stylesheet already relies on it (see body:has(.ch-hero)). */
   .sticky-demo:has(+ .codeblock),
   .sticky-demo:has(+ .code-solo) {
     margin-bottom: 0;
@@ -1555,18 +1604,10 @@ body:has(.ch-runway) {
   .sticky-demo + .code-solo {
     margin-top: var(--doc-space-6);
   }
-  /* the parked morph header, now a static wide banner — same height as .ch-banner's */
+  /* a morph header below the collapse: a static wide banner, the same height as .ch-banner's */
   #chPreview {
     aspect-ratio: auto;
     height: var(--doc-hero-h);
-  }
-  .tg-preview.ch-fixed {
-    position: static !important;
-    left: auto !important;
-    top: auto !important;
-    width: auto !important;
-    height: var(--doc-hero-h) !important;
-    aspect-ratio: auto !important;
   }
 }
 /* ≤820 — EVERY EXAMPLE IS THE SAME SHAPE, not just the headers.
@@ -1577,10 +1618,10 @@ body:has(.ch-runway) {
    INLINE examples came out 350×350. The headers had been moved to --doc-hero-mobile-ar and the
    inline ones left behind — because their shape came from a per-page `#somePreview
    { aspect-ratio: 1 / 1 }` in an inline <style> in six different chapters. That is exactly the
-   drift the shared header rig exists to prevent, wearing a different hat. Those six are deleted and
+   drift the shared header rules exist to prevent, wearing a different hat. Those six are deleted and
    the shape is stated here, once, for anything holding an example.
 
-   Plain .tg-preview is enough now that the default is 1/1. The three header rules below are the
+   Plain .tg-preview is enough now that the default is 1/1. The two header rules below are the
    same value and repeat it only because they must ALSO clear the explicit HEIGHT that --doc-hero-h
    sets above 820 — a ratio cannot win against a height. */
 @media (max-width: 820px) {
@@ -1590,10 +1631,6 @@ body:has(.ch-runway) {
   #chPreview {
     aspect-ratio: var(--doc-hero-mobile-ar);
     height: auto;
-  }
-  .tg-preview.ch-fixed {
-    height: auto !important;
-    aspect-ratio: var(--doc-hero-mobile-ar) !important;
   }
   .ch-banner .tg-preview {
     height: auto;

@@ -105,9 +105,9 @@ function snippet({ lang = 'text', text }) {
   return { label: label.join(' '), language, source: text, ranges: highlights(text, language) };
 }
 
-export function renderCode(tokens, render, release = false) {
+export function renderCode(tokens, render) {
   const snippets = tokens.map(snippet);
-  return render('code', { snippets, tabs: Boolean(snippets[0].label), release });
+  return render('code', { snippets, tabs: Boolean(snippets[0].label) });
 }
 
 export function renderArticle(page, section, render, icon) {
@@ -119,7 +119,8 @@ export function renderArticle(page, section, render, icon) {
     return parser.parseInline(marked.Lexer.lexInline(text));
   }
 
-  function table({ header, rows }, release, roles = defaultColumns[header.length] ?? []) {
+  let references = 0;
+  function table({ header, rows }, roles = defaultColumns[header.length] ?? []) {
     if (
       roles.length &&
       (roles.length !== header.length ||
@@ -138,15 +139,18 @@ export function renderArticle(page, section, render, icon) {
       if (text === 'Required' && role === 'default') return '<span class="req">Required</span>';
       if (i === 0 && tokens.length === 1 && tokens[0].type === 'link') {
         const link = tokens[0];
-        return `<a class="trig" href="${escape(chapterHref(link.href, page.source))}"><span class="lk">${icon('link')}</span>${inline(link.text, true)}</a>`;
+        return `<interact-element data-interact-key="docs-reference[${references++}]"><a class="trig" href="${escape(chapterHref(link.href, page.source))}"><span class="lk">${icon('link')}</span>${inline(link.text, true)}</a></interact-element>`;
       }
       return inline(text, role !== 'desc');
     }
-    return render('table', { columns, rows: rows.map((row) => row.map(cell)), release });
+    return render('table', { columns, rows: rows.map((row) => row.map(cell)) });
   }
 
-  const result = { hero: false, related: [], releaseFooter: false };
+  const result = { related: [] };
+  let hero = false;
+  let released = false;
   const directive = (t) => t?.type === 'paragraph' && t.text.startsWith(':::');
+  const releases = (t) => directive(t) && t.text === '::: release';
   function demo(open, children) {
     if (!/^::: [a-z-]+(?: #[\w-]+){0,2}$/.test(open.text))
       throw new Error('Invalid demo directive: ' + open.text);
@@ -163,9 +167,14 @@ export function renderArticle(page, section, render, icon) {
     );
     const link = children[index]?.tokens[0];
     if (!link?.title) throw new Error(`Expected a demo link with a title in ${open.text}`);
+    const body = children.slice(index + 1);
+    let rest = body.length;
     if (kind === 'hero') {
-      result.hero = true;
+      hero = true;
       ids.unshift('chPreview');
+      // The square sticks to the first part and lets go where the second begins.
+      const release = body.findIndex(releases);
+      if (release >= 0) rest = release;
     }
     return render('demo', {
       kind,
@@ -173,7 +182,8 @@ export function renderArticle(page, section, render, icon) {
       previewId: ids[0],
       frameId: ids[1],
       before: blocks(children.slice(0, index)),
-      after: blocks(children.slice(index + 1)),
+      after: blocks(body.slice(0, rest)),
+      released: blocks(body.slice(rest)),
     });
   }
 
@@ -181,8 +191,11 @@ export function renderArticle(page, section, render, icon) {
     let html = '';
     for (let i = 0; i < tokens.length; i++) {
       let t = tokens[i];
-      const release = directive(t) && t.text === '::: release';
-      if (release) t = tokens[++i];
+      const release = releases(t);
+      if (release) {
+        released = true;
+        t = tokens[++i];
+      }
       let roles;
       if (directive(t) && t.text.startsWith('::: columns ')) {
         roles = t.text.split(/\s+/).slice(2);
@@ -203,7 +216,6 @@ export function renderArticle(page, section, render, icon) {
       } else if (t.type === 'heading' && t.depth === 1) {
         html += render('title', { page, section });
       } else if (footer) {
-        result.releaseFooter = release;
         const list = tokens[++i];
         if (list?.type !== 'list' || i !== tokens.length - 1) {
           throw new Error('Expected final list of related links');
@@ -223,14 +235,14 @@ export function renderArticle(page, section, render, icon) {
         const [label, ...body] = t.text.split('\n');
         html += render('note', { kind: label.slice(2, -1), body: inline(body.join('\n')) });
       } else if (t.type === 'table') {
-        html += table(t, release, roles);
+        html += table(t, roles);
       } else if (t.type === 'code') {
         const snippets = [t];
         const tabs = /\s/.test(t.lang);
         while (tabs && tokens[i + 1]?.type === 'code' && /\s/.test(tokens[i + 1].lang)) {
           snippets.push(tokens[++i]);
         }
-        html += renderCode(snippets, render, release);
+        html += renderCode(snippets, render);
       } else {
         renderer.plainCode = false;
         html += parser.parse([t]);
@@ -239,5 +251,6 @@ export function renderArticle(page, section, render, icon) {
     return html;
   }
   result.article = blocks(page.blocks);
+  if (hero && !released) throw new Error('Expected ::: release after ::: hero');
   return result;
 }

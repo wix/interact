@@ -30,7 +30,7 @@ The navigation template generates both menus from the same hierarchy.
 | `docs-touch-scroll.js` | touch scrolling in menus and examples |
 | `docs-nav-v2.js` | sidebar and mobile interactions |
 | `docs-example-controls.js` | Full screen, Code and Replay controls |
-| `docs-chapter-header.js` | shrinking headers only |
+| `docs-motion-config.js` | shrinking headers and link feedback; the build generates `docs-motion.css` from it |
 
 A page supplies content markup and nothing else. There is no page-level layout CSS, no page-level
 header CSS and no page-level scroll handler — if you are about to write one, the thing you want is
@@ -206,7 +206,7 @@ future."*
 
 | | Variation | Markup | Script |
 |---|---|---|---|
-| **A** | **Morph** — shrink + sticky | `.ch-runway` + `.sticky-section > .sticky-demo > .tg-preview#chPreview` | one `mountChapterHeader()` call |
+| **A** | **Morph** — shrink + sticky | `.ch-runway` + `.ch-hero > .sticky-section > .sticky-demo > .tg-preview#chPreview` | **none** — CSS layout, scrubbed by `docs-motion-config.js` |
 | **B** | **Static** — wide banner that scrolls away | `.ch-banner > .tg-preview` | **none, ever** |
 
 A header picks one and **writes no geometry of its own**: no per-page header CSS, no per-page scroll
@@ -224,8 +224,7 @@ one does not get an absurd one, and `100vw / 1.9`, inert above about a 975px win
 easing the band down rather than leaving a narrow window a strip taller than it is wide.
 
 **This is the only place the header height is written**, and it lives in `docs-chapter.css` beside the
-variations rather than in the tokens, because the morph rig reads it back out of the computed style
-(`headerHeight()` in `docs-chapter-header.js` resolves the `clamp()` with a throwaway probe). Nothing
+variations rather than in the tokens, and the morph's keyframes read it as a custom property. Nothing
 here scales with the article column.
 
 **Why the rule is written this hard.** The rig was once an 80-line IIFE pasted into ten pages. They
@@ -234,7 +233,7 @@ were identical except one line: `chapters/config-object.html` computed its banne
 nine only narrowed — invisible unless you resized the window, and the entire bug the designer reported.
 [`vx-headers.mjs`](../../scripts/vx-headers.mjs) now fails
 statically on page-level header CSS, a JS copy of the height law, `offsetWidth * 0.625`, hand-rolled
-rigs, missing canonical ids and positional release anchors.
+rigs and a missing canonical id.
 
 **The header's two breakpoints, and why they are not one number.** At **≤1279** nothing morphs —
 the morph shrinks a banner *into* the left rail and below the grid collapse there is no rail, so
@@ -246,7 +245,8 @@ The square is the phone form of the static banner, **not a third variation**.
 Variation A is used by viewenter, viewprogress, click-hover, pointermove, config-object and
 first-interaction; B by what-is-a-trigger and introduction. The **release anchor** is the one thing
 that legitimately differs per chapter — it is where the prose takes over from the demo — and it is
-pinned by **id**, never positionally, so a later content edit cannot silently move it.
+marked with `::: release` in the Markdown, never positionally, so a later content edit cannot
+silently move it.
 
 ---
 

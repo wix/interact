@@ -147,7 +147,7 @@ Each is expanded in its reference; these are the ones whose failure is silent.
 - **Examples must work standalone.** Any message to the parent is an enhancement, never a
   dependency.
 - **A chapter header is one of two shared components, and you write neither.** Variation A =
-  shrink + sticky (`.ch-runway` + one `mountChapterHeader()` call); variation B = static wide
+  shrink + sticky (`::: hero`, no script); variation B = static wide
   banner (`.ch-banner`, no script). **No per-page header CSS, no per-page scroll handler, and no
   JS copy of the height** — the height is `--doc-hero-h` in `docs-chapter.css` and nothing else.
   The designer, 17 Aug 2026: *"there are only two variations, with shrink and sticky, and without. thats

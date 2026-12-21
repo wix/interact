@@ -9,6 +9,7 @@ import { JSDOM } from 'jsdom';
 import { parse } from 'yaml';
 import { highlights } from './highlights.js';
 import { navigation } from './build.js';
+import { config as motion } from '../design-system/docs/docs-motion-config.js';
 
 const read = (file) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
 const chapters = parse(read('navigation.yaml')).flatMap((section) => section.chapters);
@@ -87,7 +88,7 @@ test('local assets, demos and chapter fragments resolve under the Pages subpath'
     assert.equal(doc.querySelectorAll('.lead').length, 1);
     assert.equal(
       doc.querySelectorAll('.ch-runway').length,
-      doc.querySelectorAll('#chRelease').length,
+      doc.querySelectorAll('.ch-hero').length,
     );
     for (const node of doc.querySelectorAll('[href], [src]')) {
       const href = node.getAttribute('href') ?? node.getAttribute('src');
@@ -212,6 +213,20 @@ test('search covers every chapter and links to existing headings', () => {
   }
 });
 
+test('page motion has generated CSS and every wrapped element has an interaction', () => {
+  const css = read('dist/design-system/docs/docs-motion.css');
+  const keys = motion.interactions.flatMap((i) => [i.key, ...i.effects.map((e) => e.key ?? i.key)]);
+  for (const key of keys.filter((key) => !key.endsWith('[]'))) {
+    assert.ok(css.includes(`[data-interact-key="${key}"]`), key);
+  }
+  for (const [name, doc] of pages) {
+    for (const el of doc.querySelectorAll('interact-element')) {
+      const key = el.getAttribute('data-interact-key').replace(/\[\d+\]$/, '[]');
+      assert.ok(keys.includes(key), `${name} → ${key}`);
+    }
+  }
+});
+
 test('Markdown lint rejects unsupported callouts, broken tabs and invalid demo blocks', () => {
   const parseChapter = (body) => readChapter('# Test\n\nLead.\n\n' + body);
   assert.throws(() => parseChapter('> [!TYPO]\n> Typo'), /callout/);
@@ -219,5 +234,10 @@ test('Markdown lint rejects unsupported callouts, broken tabs and invalid demo b
   assert.throws(
     () => renderArticle(parseChapter('::: hero bad\n\n:::'), {}, () => ''),
     /Invalid demo/,
+  );
+  const hero = parseChapter('::: hero\n\n[Demo](../../visual-examples/demo.html "Demo")\n\n:::');
+  assert.throws(
+    () => renderArticle({ ...hero, source: 'content/guides/test.md' }, {}, () => ''),
+    /::: release/,
   );
 });

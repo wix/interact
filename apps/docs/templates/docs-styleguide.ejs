@@ -331,7 +331,7 @@
       rather than leaving a narrow window a strip taller than it is wide.</p>
     <div class="sg-live" id="sgHero">measuring…</div>
 
-    <h3 class="sg-sub">A · Morph — shrink + sticky <span class="sg-note">— .ch-runway + one mountChapterHeader() call</span></h3>
+    <h3 class="sg-sub">A · Morph — shrink + sticky <span class="sg-note">— ::: hero, no script</span></h3>
     <p class="sg-p">A full-width banner drawn over an empty scroll runway. Scrolling retracts its
       right edge toward a static top-left corner and eases its height down until it is the 1:1 square
       of the left rail; it then pins beside the article and releases top-aligned to a named anchor.
@@ -344,8 +344,8 @@
     </div>
     <p class="sg-p">Used by viewenter, viewprogress, click-hover, pointermove, config-object and
       first-interaction. The release anchor is the one thing that legitimately differs per chapter —
-      it is where the prose takes over from the demo — and it is pinned <b>by id</b>, never
-      positionally, so a later content edit cannot silently move it.</p>
+      it is where the prose takes over from the demo — and it is marked with
+      <code>::: release</code>, never positionally, so a later content edit cannot silently move it.</p>
 
     <h3 class="sg-sub">B · Static — a wide banner that scrolls away <span class="sg-note">— .ch-banner, no JavaScript at all</span></h3>
     <p class="sg-p">For an example with no square form to dock into — what-is-a-trigger's board holds
@@ -672,8 +672,7 @@
 <script>
   /* ── live readouts, so §4 and §5 can never misquote a token ──────────────────────────────
      --doc-hero-h is a clamp() of viewport units, so getComputedStyle hands back the unresolved
-     token string. A throwaway element with that height resolves it exactly — the same trick
-     docs-chapter-header.js uses to keep the height defined in exactly one place. */
+     token string. A throwaway element with that height resolves it exactly. */
   (function () {
     function resolve(expr) {
       var probe = document.createElement('div');

@@ -137,8 +137,8 @@ shared components. Do not hand-write geometry, a scroll handler, or a height for
 | | Variation A — MORPH | Variation B — STATIC |
 |---|---|---|
 | What it does | wide banner shrinks into the 1:1 rail square, pins, releases | wide banner scrolls away with the article |
-| Markup | `.ch-runway` + `.sticky-section` > `.sticky-demo` > `#chPreview` | `.ch-banner` > `.tg-preview` |
-| Script | `docs-chapter-header.js`, one `mountChapterHeader()` call | **none** |
+| Markup | `.ch-runway` + `.ch-hero` > `.sticky-section` > `.sticky-demo` > `#chPreview` | `.ch-banner` > `.tg-preview` |
+| Script | **none** — CSS layout, scrubbed by `docs-motion-config.js` | **none** |
 | Page CSS | **none** | **none** |
 | Used by | viewenter, viewprogress, click-hover, pointermove, config-object, first-interaction | what-is-a-trigger, introduction |
 
@@ -150,26 +150,25 @@ none; otherwise assume A.
 Both take their height from `--doc-hero-h` and both become a 1:1 square below 820px. The whole of
 variation A is:
 
-```html
-<div class="ch-runway" id="chRunway" aria-hidden="true"></div>
-<div class="sticky-section" id="chSection">
-  <div class="sticky-demo" id="chHome">
-    <div class="tg-preview" id="chPreview"><iframe class="tg-frame" src="../visual-examples/…"></iframe></div>
-  </div>
-  <div class="flow"> … <div class="codeblock" id="chRelease"> … </div>
-</div>
-…
-<script src="../design-system/docs/docs-chapter-header.js?v=29"></script>
-<script>
-  mountChapterHeader({ preview: 'chPreview', home: 'chHome', section: 'chSection',
-                       runway: 'chRunway', release: 'chRelease' });
-</script>
+```md
+::: hero
+
+[TITLE](../../visual-examples/….html "What the example shows")
+
+# Chapter title
+
+…the prose the square stays beside…
+
+::: release
+
+…the table or code block where the prose takes over…
+
+:::
 ```
 
-The ids are **canonical, not per-chapter** — that is what lets `#chPreview { aspect-ratio: 1/1 }`
-live in `docs-chapter.css` instead of on the page. The mount call is byte-identical on all five
-pages. Read the header block of `docs-chapter-header.js` for the contract; it is the only place the
-motion exists.
+`templates/demo.ejs` renders the markup. The layout is the MORPH block of `docs-chapter.css` and
+the scrubbed keyframes are in `docs-motion-config.js`; the build generates their CSS into
+`docs-motion.css`. No script measures anything.
 
 ### WHY IT IS ONE FILE — the mistake this replaced, so it is not made again
 
@@ -202,8 +201,7 @@ not handed a strip taller than it is wide. Three terms, no breakpoints, and **no
 with the article column** — that last part is the whole point.
 
 **This is the only place the header height is written.** Variation B uses the property directly;
-variation A's rig reads it back out of a resolved computed style (`headerHeight()`) rather than
-recomputing it in JS. A JS copy of the formula is precisely the drift that was removed — do not
+variation A's keyframes read it as a custom property. A JS copy of the formula is precisely the drift that was removed — do not
 reintroduce one, and if you need the number in a test, measure it.
 
 Current, and identical on all twelve header pages (v1 and v2), at a 900-tall window:
@@ -219,14 +217,14 @@ gaps between them move.
 
 ### THE ONE THING THAT IS PER-CHAPTER: the release anchor
 
-`#chRelease` is where the square stops and hands off — i.e. **where the prose takes over from the
+`::: release` is where the square stops and hands off — i.e. **where the prose takes over from the
 demo**. It is an editorial choice and the only one: `click-hover` releases at its `triggerType`
 table, `pointermove` at the named effect example's code block (the designer: "make the sticky stop when
 reaching code block of the named effect example"), `config-object` at the demo's own config.
 
-**Pin it by id, never positionally.** Every page used `querySelector('table')` or
-`querySelector('.codeblock')` once, which silently grabs whatever now comes first — inserting one
-table above it moves the release point with no error anywhere.
+**Mark it in the Markdown, never positionally.** A selector such as `querySelector('table')`
+silently grabs whatever now comes first — inserting one table above it moves the release point with
+no error anywhere.
 
 Note the asymmetry with the plain sticky-section rule above: a section *closes after* what it
 explains, but a morph header *releases at the top of* its anchor. Confirm which is wanted.
@@ -237,9 +235,8 @@ Below **820px** the page is one column, so there is no left rail for a banner to
 Every header is a **1:1 square in the flow with no scroll animation** (the designer, 16 Aug: *"in mobile, we
 dont need the acroll resize animation for the header since the design is one column… lets fix it for
 all headers and mark this change going forward every time we design a header."*). Both halves are
-shared now — the `@media` block in `docs-chapter.css` and the `MOBILE`/`park()`/`refit()` guard in
-the rig. **You need both:** `!important` cannot undo the inline `transform` the rig writes on
-`.flow`, which is exactly how v1 config-object ended up dragging its article 82px over the demo.
+shared — the `@media` blocks in `docs-chapter.css` and the `two-column` condition in
+`docs-motion-config.js`, which keeps the scrub off below the one-column breakpoint.
 
 Variation B exists because the morph needs a **square version of the example to shrink to**.
 `what-is-a-trigger`'s board has none: it is one 1837 × 995 composition holding all five triggers at
@@ -256,9 +253,6 @@ the ratio changes; do not crop.
 **Measuring a header is a trap worth knowing.** `.flow` carries a scroll-linked `translateY` inside
 the runway, so reading the anchor's position at scroll 0 gives a number the reader never sees — I
 measured a release point 232px off that way. Scroll past the runway first, where the transform is 0.
-And in a headless harness, an **offscreen iframe has its rAF throttled**, so the scroll handler never
-runs and every row reads as "no morph": put the iframe on screen, or call
-`iframe.contentWindow.__chapterHeader.refit()` after setting the scroll, which is deterministic.
 
 **Check the reader can still scroll past it.** A banner that fills most of the fold and contains
 a `viewProgress` example forwarding the wheel to an inner scroller *can* trap the page. This one

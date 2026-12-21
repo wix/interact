@@ -4,6 +4,7 @@ Run from the repository root with the repository's Node version and Yarn depende
 
 ```sh
 nvm use
+yarn build        # once, and after package changes: the docs build imports @wix/interact's output
 yarn dev:docs     # build, serve on http://localhost:4173 and rebuild on edits
 yarn build:docs   # generate apps/docs/dist/
 yarn test:docs    # rebuild and check the generated site
@@ -100,8 +101,11 @@ provided to `customEffect` rather than starting another animation loop. Keep tea
 the instance that owns the effect so changing a mode cannot stop the other interactions.
 
 The demos share [mode-link feedback](visual-examples/vx-tags.js) and
-[scroll controls](visual-examples/vx-scroll.js). The chapter UI uses the vanilla entry through
-[docs-motion.js](design-system/docs/docs-motion.js) so navigation and controls still work without the CDN.
+[scroll controls](visual-examples/vx-scroll.js). The chapter UI binds through
+[docs-motion.js](design-system/docs/docs-motion.js). The page's own `<interact-element>`s use
+[docs-motion-config.js](design-system/docs/docs-motion-config.js), whose CSS the build generates into
+`docs-motion.css`. Scripts mount the configs they build from their own elements. Navigation and
+controls still work without the CDN.
 
 ```md
 ::: banner
@@ -166,8 +170,8 @@ node .claude/skills/visual-example-design/assets/vx-verify.mjs <file>     # one 
   (`combo%20what%20is%20trigger.html`). Harmless in a browser, trips naive scripts.
 - **Keep breakpoint values in sync.** A media query
   can't be read from JS, so there is no way around it; each is commented where it lives:
-  - the one-column breakpoint — `1279` in `docs-chapter.css` **and** `MOBILE_Q` in
-    `docs-chapter-header.js`;
+  - the one-column breakpoint — `1279` in `docs-chapter.css` **and** the `two-column` condition in
+    `docs-motion-config.js`;
   - the examples' mobile switch — `820` in `visual-examples/vx-host.js`.
 - **Breakpoints are measured, not chosen.** 1280 (two columns → one) and 720 (the one-column reading
   measure) come from content floors that were measured; the same is true of the table-stacking

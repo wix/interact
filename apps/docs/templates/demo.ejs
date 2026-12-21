@@ -3,13 +3,16 @@
 <% const example = kind === 'example'; %>
 <%# Chrome's lazy iframe can skew frame timestamps and stall pointer smoothing. %>
 <% const eager = hero || banner || previewId === 'pmFieldPreview'; %>
-<% if (hero) { %><div class="ch-runway" id="chRunway" aria-hidden="true"></div><% } %>
+<% if (hero) { %>
+  <interact-element data-interact-key="chapter-runway"><div class="ch-runway" aria-hidden="true"></div></interact-element>
+  <interact-element data-interact-key="chapter-hero"><div class="ch-hero">
+<% } %>
 <% if (banner) { %>
   <div class="ch-banner<%= kind === 'square-banner' ? ' ch-banner--tall ch-banner--square' : '' %>">
 <% } else { %>
-  <div class="<%= example ? 'example-block' : 'sticky-section' %>"<% if (hero) { %> id="chSection"<% } %>>
+  <div class="<%= example ? 'example-block' : 'sticky-section' %>">
     <% if (before) { %><div class="flow"><%- before %></div><% } %>
-    <div class="<%= example ? 'example-media' : 'sticky-demo' %>"<% if (hero) { %> id="chHome"<% } %>>
+    <div class="<%= example ? 'example-media' : 'sticky-demo' %>">
 <% } %>
       <div class="tg-preview"<% if (previewId) { %> id="<%= previewId %>"<% } %>>
         <iframe class="tg-frame"<% if (frameId) { %> id="<%= frameId %>"<% } %>
@@ -25,3 +28,7 @@
     <% } %>
 <% } %>
   </div>
+<% if (hero) { %>
+    <% if (released) { %><div class="sticky-section"><div class="flow"><%- released %></div></div><% } %>
+  </div></interact-element>
+<% } %>

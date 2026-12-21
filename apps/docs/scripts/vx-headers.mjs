@@ -15,13 +15,14 @@
    Exit code 1 on any violation, so it can gate a commit.
 
    WHAT IT ENFORCES
-     1. A header is variation A (.ch-runway + mountChapterHeader) or B (.ch-banner). Never both,
-        never a hand-rolled third.
+     1. A header is variation A (.ch-runway + .ch-hero) or B (.ch-banner). Never both, never a
+        hand-rolled third.
      2. Variation A pages carry NO header geometry of their own: no inline morph IIFE, no runway or
-        fixed-banner CSS, no JS copy of the height law, and the canonical #ch* ids.
-     3. Variation B pages carry NO script and no height.
+        hero CSS, no JS copy of the height law, and the canonical #chPreview id.
+     3. Neither variation takes a script or a height of its own.
      4. The height law appears exactly once in the whole repo — as --doc-hero-h in docs-chapter.css.
-     5. The release anchor is pinned by id, never by querySelector position.
+     5. The release point is marked with ::: release in the Markdown; the build rejects a hero
+        without one.
      6. Every asset link on a chapter page shares one ?v= generation, so a stale cached stylesheet
         cannot masquerade as a layout bug (it did, for most of a session).
    =============================================================================================== */
@@ -31,7 +32,7 @@ import { join } from 'node:path';
 const ROOT = join(process.cwd(), 'dist');
 const CHAPTER_DIRS = ['chapters', 'chapters-v2'].filter((d) => existsSync(join(ROOT, d)));
 const SHARED_CSS = 'design-system/docs/docs-chapter.css';
-const SHARED_JS = 'design-system/docs/docs-chapter-header.js';
+const SHARED_MOTION = 'design-system/docs/docs-motion.css';
 
 const fail = [];
 const note = (file, msg) => fail.push(`${file}\n    ${msg}`);
@@ -45,7 +46,12 @@ const sharedCss = readFileSync(join(ROOT, SHARED_CSS), 'utf8');
 if (!HEIGHT_LAW.test(sharedCss) || !/--doc-hero-h\s*:/.test(sharedCss)) {
   note(SHARED_CSS, 'the header height law (--doc-hero-h) is missing — it must be defined here');
 }
-if (!existsSync(join(ROOT, SHARED_JS))) note(SHARED_JS, 'the shared morph rig is missing');
+if (
+  !existsSync(join(ROOT, SHARED_MOTION)) ||
+  !/@keyframes chapter-height\b/.test(readFileSync(join(ROOT, SHARED_MOTION), 'utf8'))
+) {
+  note(SHARED_MOTION, 'the generated morph keyframes are missing');
+}
 
 /* ── the pages ─────────────────────────────────────────────────────────────────────────────── */
 let headerPages = 0;
@@ -112,10 +118,10 @@ for (const dir of CHAPTER_DIRS) {
       /<script>[\s\S]*?(?:pageYOffset|scrollY)[\s\S]*?(?:style\.height|style\.width)[\s\S]*?<\/script>/.test(
         code,
       );
-    if (inlineRig && !/mountChapterHeader/.test(code)) {
+    if (inlineRig) {
       note(
         rel,
-        'looks like a hand-written header rig — use mountChapterHeader() (variation A) or ' +
+        'looks like a hand-written header rig — use ::: hero (variation A) or ' +
           '.ch-banner (variation B). There is no third variation.',
       );
     }
@@ -138,7 +144,7 @@ for (const dir of CHAPTER_DIRS) {
       .replace(/\/\*[\s\S]*?\*\//g, ''); // comments may legitimately quote the rules
     for (const [re, what] of [
       [/\.ch-runway\s*\{/, '.ch-runway'],
-      [/\.tg-preview\.ch-fixed\s*\{/, '.tg-preview.ch-fixed'],
+      [/\.ch-hero\b[^{]*\{/, '.ch-hero'],
       [/#chPreview\s*\{/, '#chPreview'],
       [/overflow-anchor\s*:/, 'overflow-anchor'],
       [/\.ch-banner\s*\{/, '.ch-banner'],
@@ -160,34 +166,12 @@ for (const dir of CHAPTER_DIRS) {
     }
 
     if (isA) {
-      if (!new RegExp(SHARED_JS.replace(/[/.]/g, '\\$&')).test(code)) {
-        note(rel, `has .ch-runway but does not load ${SHARED_JS}`);
+      if (!hasClass('ch-hero')) note(rel, 'has .ch-runway but no .ch-hero');
+      if (!new RegExp(SHARED_MOTION.replace(/[/.]/g, '\\$&')).test(src)) {
+        note(rel, `has .ch-runway but does not load ${SHARED_MOTION}`);
       }
-      if (!/mountChapterHeader\s*\(/.test(code)) {
-        note(rel, 'has .ch-runway but never calls mountChapterHeader()');
-      }
-      /* 2. canonical ids — they are what let the shared CSS style #chPreview */
-      for (const id of ['chPreview', 'chHome', 'chSection', 'chRunway']) {
-        if (!src.includes(`id="${id}"`)) note(rel, `missing the canonical id #${id}`);
-      }
-      /* 5. release pinned by id */
-      if (!src.includes('id="chRelease"')) {
-        note(
-          rel,
-          'no #chRelease — the release anchor must be pinned by id. A positional ' +
-            "querySelector('table'|'.codeblock') silently moves when content is inserted.",
-        );
-      }
-      if (/querySelector\(\s*['"](?:table|\.codeblock|\.code-solo)/.test(code)) {
-        note(rel, 'selects the release anchor positionally — use id="chRelease"');
-      }
-    }
-
-    if (isB && /mountChapterHeader|__chapterHeader/.test(code)) {
-      note(
-        rel,
-        'variation B is a static banner and takes no script — remove the rig, or make it A',
-      );
+      /* 2. the canonical id is what lets the shared CSS style #chPreview */
+      if (!src.includes('id="chPreview"')) note(rel, 'missing the canonical id #chPreview');
     }
   }
 }
@@ -206,7 +190,7 @@ if (fail.length) {
   );
   for (const f of fail) console.error('  ' + f + '\n');
   console.error(
-    'The rule: a header is variation A (.ch-runway + mountChapterHeader) or B ' +
+    'The rule: a header is variation A (.ch-runway + .ch-hero) or B ' +
       '(.ch-banner). Nothing else, and no page-level geometry.\n',
   );
   process.exit(1);

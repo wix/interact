@@ -6,6 +6,7 @@ import { apiDir, apiSlug, packageDocs, redirects } from './routes.js';
 import { parse } from 'yaml';
 import ejs from 'ejs';
 import { marked } from 'marked';
+import { generate } from '@wix/interact/web';
 import { readChapter, renderArticle, renderCode } from './markdown.js';
 
 const read = (file) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
@@ -78,7 +79,7 @@ function searchEntries(page) {
   return search;
 }
 
-export function build() {
+export async function build() {
   const sections = navigation();
   const pages = sections.flatMap((section) => section.chapters);
   const assets = [...files('visual-examples'), ...files('design-system/docs')];
@@ -136,6 +137,9 @@ export function build() {
   });
 
   output.set('search.json', JSON.stringify(search));
+  // The version makes a rebuild load an edited config instead of the cached module.
+  const motion = await import(`../design-system/docs/docs-motion-config.js?v=${version}`);
+  output.set('design-system/docs/docs-motion.css', generate(motion.config, motion.options));
   const preview = pages.find((p) => p.id === 'click-hover') ?? pages[0];
   const sidebar = render('sidebar', { sections, page: preview, base: '../../chapters-v2/' });
   const samples = marked
@@ -157,4 +161,4 @@ export function build() {
   console.log(`Built ${pages.length} chapters in apps/docs/dist`);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) build();
+if (process.argv[1] === fileURLToPath(import.meta.url)) await build();
