@@ -129,6 +129,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - `generate()` merges an interaction's `container` conditions onto its effects and sequences, as it already did for `media` conditions; `selector` conditions are still not merged (#437)
 
+#### Fixed
+
+- `generate()` escapes effect and sequence ids it writes into CSS, so an id with a character that isn't valid in a CSS identifier (such as `@`, `.` or `:`) or a leading digit no longer produces an `@keyframes` rule or `animation` declaration that the browser drops (#455)
+
 ### [2.8.7] - 2026-11-26
 
 #### Fixed
@@ -533,6 +537,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ---
 
 ## @wix/motion
+
+### [Unreleased]
+
+#### Added
+
+- `escapeCSSIdentifier()` escapes a string for use as a CSS identifier, like `CSS.escape()` but also available during SSR (#455)
+
+#### Fixed
+
+- `getCSSAnimation()` escapes the animation name and the sequence id in the stagger `var(--motion-<id>-index)` / `var(--motion-<id>-last)`, so an id with a character that isn't valid in a CSS identifier no longer makes the browser drop the `animation` declaration (#455)
 
 ### [2.2.1] - 2026-11-16
 
