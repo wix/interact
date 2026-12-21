@@ -54,7 +54,7 @@ type AnimationGroupArgs = {
 
 #### `context` (optional)
 
-Context object forwarded to the animation creation pipeline. Supports `{ reducedMotion: boolean }` to respect reduced-motion preferences.
+Context object forwarded to the animation creation pipeline. Supports `{ reducedMotion: boolean }` to respect reduced-motion preferences (see [Reduced motion](../core-concepts.md#reduced-motion)). `@wix/interact` doesn't pass it: since 2.8.0 it applies its own `reducedMotionPolicy` before calling `getSequence()`.
 
 ### Returns
 

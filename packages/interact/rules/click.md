@@ -3,14 +3,14 @@
 This document contains rules for generating click-triggered interactions in `@wix/interact`.
 
 **Static site CSS:** For static or pre-rendered sites, prefer including all click
-interactions in `generate(config, useFirstChild)` at build/generation time and
+interactions in `generate(config, { useFirstChild })` at build/generation time and
 embedding the CSS in the HTML output (`<style>` or linked `.css` in `<head>`, or
 `blocking="render"` at the start of `<body>`). Split runtime-dependent click
 interactions into a separate config where practical; otherwise generate the
 complete CSS at runtime before `Interact.create()`.
 See [full-lean.md](./full-lean.md#css-generation--fouc-prevention).
 
-**CRITICAL — Accessible click**: Use `trigger: 'activate'` instead of `trigger: 'click'` to also respond to keyboard activation (Enter / Space).
+**Accessible click**: `trigger: 'activate'` responds to keyboard activation (Enter / Space) as well as clicks. With `Interact.allowA11yTriggers` (default `true`), `trigger: 'click'` already does the same, so either works; use `'activate'` when the config must stay keyboard-accessible even if `Interact.setup({ allowA11yTriggers: false })` is called.
 
 ## Table of Contents
 

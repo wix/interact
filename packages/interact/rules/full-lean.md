@@ -60,7 +60,7 @@ import { Interact, generate } from '@wix/interact/web';
 import { FadeIn } from '@wix/motion-presets';
 
 Interact.registerEffects({ FadeIn });
-const css = generate(config, true); // useFirstChild = true for web
+const css = generate(config, { useFirstChild: true }); // true for web
 // Embed css in HTML — see CSS Generation & FOUC Prevention
 const instance = Interact.create(config);
 ```
@@ -69,7 +69,7 @@ The `config` object is an `InteractConfig` containing `interactions` (required),
 
 **React:**
 
-- Call `generate(config, false)` during SSR/build and embed the CSS in document `<head>` (`<style>` or a linked `.css` file).
+- Call `generate(config, { useFirstChild: false })` during SSR/build and embed the CSS in document `<head>` (`<style>` or a linked `.css` file).
 - Wrap the `Interact.create()` call in a `useEffect` hook to prevent it from running on server-side.
 - Store the returned instance, and call its `.destroy()` method on the effect's cleanup function.
 
@@ -77,7 +77,7 @@ The `config` object is an `InteractConfig` containing `interactions` (required),
 import { useEffect } from 'react';
 import { Interact, generate } from '@wix/interact/react';
 
-const css = generate(config, false); // useFirstChild = false for React
+const css = generate(config, { useFirstChild: false }); // false for React
 
 useEffect(() => {
   const instance = Interact.create(config);
@@ -95,7 +95,7 @@ import { Interact, add, remove, generate } from '@wix/interact';
 import { FadeIn } from '@wix/motion-presets';
 
 Interact.registerEffects({ FadeIn });
-const css = generate(config, false); // useFirstChild = false for vanilla
+const css = generate(config, { useFirstChild: false }); // false for vanilla
 // Embed css in HTML — see CSS Generation & FOUC Prevention
 const instance = Interact.create(config);
 add(element, 'hero'); // bind after element exists in DOM
@@ -224,7 +224,7 @@ For most use cases, `key` alone is sufficient for both source and target resolut
       - OPTIONAL. A CSS selector used to select items within `listContainer`.
     - **trigger: TriggerType**
       - REQUIRED. One of:
-        - `'hover' | 'click' | 'activate' | 'interest'`: Pointer interactions (`activate` = click with keyboard Space/Enter; `interest` = hover with focus).
+        - `'hover' | 'click' | 'activate' | 'interest'`: Pointer interactions (`activate` = click with keyboard Space/Enter; `interest` = hover with focus). With `Interact.allowA11yTriggers` (default `true`), `click` already behaves like `activate` and `hover` like `interest`.
         - `'viewEnter' | 'viewProgress'`: Viewport visibility/progress triggers.
         - `'animationEnd'`: Fires when a specific effect completes on the source element.
         - `'pointerMove'`: Continuous pointer motion over an area.
@@ -609,6 +609,8 @@ Named conditions that gate interactions, effects, or sequences.
 
 Attach via `conditions: ['[CONDITION_ID]']` on interactions, effects, or sequences. On an interaction, conditions gate the entire trigger; on an effect, only that specific effect is skipped. All listed conditions must pass.
 
+In `generate()` output, an interaction's `media` conditions are also merged onto each of its effects and sequences, so their CSS sits under the same `@media` as the runtime gate. `selector` conditions are not merged: put them on the effect or sequence that needs them. The schema also accepts `type: 'container'`, but neither `generate()` nor the runtime applies container conditions yet — do not rely on them.
+
 ### Examples
 
 ```ts
@@ -647,7 +649,7 @@ What an effect does when the user prefers reduced motion (`(prefers-reduced-moti
 
 ### Generating CSS
 
-Call `generate(config, useFirstChild)` at build/generation time to produce complete CSS for **all** interactions in the config — including initial state for entrance effects triggered by `viewEnter`. The output includes `@keyframes`, animation/transition custom properties, `view-timeline` declarations, state-selector rules, coordinated-list aggregation, and FOUC-prevention initial rules.
+Call `generate(config, options)` at build/generation time to produce complete CSS for **all** interactions in the config — including initial state for entrance effects triggered by `viewEnter`. The output includes `@keyframes`, animation/transition custom properties, `view-timeline` declarations, state-selector rules, coordinated-list aggregation, and FOUC-prevention initial rules.
 
 **Static site policy:** For static or pre-rendered HTML, prefer calling
 `generate()` for the complete config at build/generation time and embedding the
@@ -658,15 +660,25 @@ splitting is impractical, generating the complete CSS at runtime is an acceptabl
 fallback. Call `registerEffects()` before each `generate()` when using
 `namedEffect`.
 
-The `useFirstChild` argument tells Interact whether to render `:first-child` selectors for custom-element (`web`) integration: `true` for **web**, `false` for **react** and **vanilla**.
+`options` is an options bag (a bare boolean is the legacy `useFirstChild` form):
+
+| Option                | Description                                                                                                                                    |
+| :-------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------- |
+| `useFirstChild`       | Render `:first-child` selectors for custom-element integration: `true` for **web**, `false` for **react** and **vanilla**. Defaults to `true`. |
+| `plugins`             | Per-plugin SSR style generators (see [Plugins](#plugins)).                                                                                     |
+| `configIndex`         | The config's index when several configs' CSS is on one page (see below). MUST match the `configIndex` given to its `Interact.create()`.        |
+| `reducedMotionPolicy` | The instance default policy (see [Reduced Motion](#reduced-motion)). MUST match the instance's at runtime. Defaults to `Interact.setup()`'s.   |
+| `forceReducedMotion`  | Generate only the reduced-motion outcome. MUST match the instance's at runtime. Defaults to `Interact.setup()`'s.                              |
 
 ```ts
-import { generate } from '@wix/interact/web';
+import { Interact, generate } from '@wix/interact/web';
 import { FadeIn } from '@wix/motion-presets';
 
 Interact.registerEffects({ FadeIn });
-const css = generate(config, true); // true for web; false for react/vanilla
+const css = generate(config, { useFirstChild: true }); // true for web; false for react/vanilla
 ```
+
+**Several configs on one page:** when the CSS of more than one config is on the same page, give each its own `configIndex` (`0`, `1`, …), pass the same index to `generate()` and to `Interact.create(config, { configIndex })`, and insert the stylesheets in index order. The index suffixes generated custom properties, timeline names and fallback ids, so one config's CSS doesn't override another's animations.
 
 **Embed the CSS** in the HTML output using one of:
 
@@ -698,7 +710,7 @@ const css = generate(config, true); // true for web; false for react/vanilla
 
 **Problem:** Elements with entrance animations (e.g. `viewEnter` + `triggerType: 'once'` with `FadeIn`) start in their final visible state. Before the animation framework initializes and applies the starting keyframe (e.g. `opacity: 0`), the element is briefly visible at full opacity — causing a flash of unstyled/un-animated content (FOUC).
 
-**Solution:** Call `generate(config, useFirstChild)` at build/generation time and embed the resulting CSS before first paint. The generated initial rules hide entrance-animated elements from the moment the page renders.
+**Solution:** Call `generate(config, { useFirstChild })` at build/generation time and embed the resulting CSS before first paint. The generated initial rules hide entrance-animated elements from the moment the page renders.
 
 ### Scroll-driven CSS (viewProgress)
 
@@ -727,9 +739,9 @@ The source element is what the trigger attaches to. Resolved in priority order:
 
 1. **`listContainer` + `listItemSelector`** — trigger attaches to each element matching `listItemSelector` within the `listContainer`. Use `listItemSelector` only when you need to **filter** which children participate (e.g. select only `.active` items). If all immediate children should participate, omit `listItemSelector`.
 2. **`listContainer` only** — trigger attaches to each immediate child of the container. This is the common case for lists.
-3. **`listContainer` + `selector`** — trigger attaches to the element found via `querySelector` within each immediate child of the container.
+3. **`listContainer` + `selector`** — trigger attaches to every element matching `selector` (`querySelectorAll`) within the container.
 4. **`selector` only** — trigger attaches to all elements matching `querySelectorAll` within the root `<interact-element>`.
-5. **Fallback** — first child of `<interact-element>` (web) or the root element (react/vanilla).
+5. **Fallback** — first child of `<interact-element>` (web) or the root element (react/vanilla), only when neither `selector` nor `listContainer` is set. An explicit `selector` / `listContainer` that matches nothing does NOT fall back — the interaction gets no source.
 
 ### Target element resolution (Effect level)
 
@@ -790,28 +802,29 @@ Default split wrapper classes: `.split-c` (chars), `.split-w` (words), `.split-l
 
 ## Static API
 
-| Method / Property                   | Description                                                                                                                                                                                                                                               |
-| :---------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `generate(config, options?)`        | Produce complete CSS for all interactions. Call at build/generation time; embed in HTML. `options` = `{ useFirstChild?, plugins? }`, or a bare boolean for legacy `useFirstChild`. `plugins` = per-plugin SSR style generators (see [Plugins](#plugins)). |
-| `Interact.create(config, options?)` | Initialize with a config. Returns the instance. Store the instance to manage its lifecycle. `options.forceReducedMotion` / `options.reducedMotionPolicy` override `Interact.setup()`'s for the instance.                                                  |
-| `Interact.registerEffects(presets)` | Register named effect presets. MUST be called before `generate()` and `create`.                                                                                                                                                                           |
-| `Interact.destroy()`                | Tear down all instances. Call on unmount or route change to prevent memory leaks.                                                                                                                                                                         |
-| `Interact.forceReducedMotion`       | `boolean` (default: `false`) — apply the reduced-motion outcome of `reducedMotionPolicy` regardless of OS setting. Set by `Interact.setup()`.                                                                                                             |
-| `Interact.allowA11yTriggers`        | `boolean` (default: `true`) — enable accessibility trigger variants (`interest`, `activate`).                                                                                                                                                             |
-| `Interact.setup(options)`           | Configure global options for scroll, pointer, and viewEnter systems. Call before `create`. See options below.                                                                                                                                             |
-| `Interact.use(name, plugin, opts?)` | Register an external plugin by name (see [Plugins](#plugins)). Call before `create`. `opts.defer` defers it until `Interact.ready()`.                                                                                                                     |
-| `Interact.ready(name, key?)`        | Release a plugin `defer` name — for all elements, or only `key` — and apply what was deferred on it.                                                                                                                                                      |
+| Method / Property                    | Description                                                                                                                                                                                                                                                                        |
+| :----------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `generate(config, options?)`         | Produce complete CSS for all interactions. Call at build/generation time; embed in HTML. `options` = `{ useFirstChild?, plugins?, configIndex?, reducedMotionPolicy?, forceReducedMotion? }`, or a bare boolean for legacy `useFirstChild`. See [Generating CSS](#generating-css). |
+| `Interact.create(config, options?)`  | Initialize with a config. Returns the instance. Store the instance to manage its lifecycle. `options` = `{ configIndex?, reducedMotionPolicy?, forceReducedMotion? }`; the last two override `Interact.setup()`'s for the instance. Pass `generate()` the same values.             |
+| `Interact.registerEffects(presets)`  | Register named effect presets. MUST be called before `generate()` and `create`.                                                                                                                                                                                                    |
+| `Interact.getRegisteredEffect(name)` | Look up a registered preset; returns `null` (and warns, unless the 2nd argument is `false`) when it isn't registered.                                                                                                                                                              |
+| `Interact.destroy()`                 | Tear down all instances. Call on unmount or route change to prevent memory leaks.                                                                                                                                                                                                  |
+| `Interact.forceReducedMotion`        | `boolean` (default: `false`) — apply the reduced-motion outcome of `reducedMotionPolicy` regardless of OS setting. Set by `Interact.setup()`.                                                                                                                                      |
+| `Interact.allowA11yTriggers`         | `boolean` (default: `true`) — `click` also listens for Enter/Space (like `activate`) and `hover` also for focus (like `interest`). `activate` and `interest` work either way.                                                                                                      |
+| `Interact.setup(options)`            | Configure global options for scroll, pointer, and viewEnter systems. Call before `create`. See options below.                                                                                                                                                                      |
+| `Interact.use(name, plugin, opts?)`  | Register an external plugin by name (see [Plugins](#plugins)). Call before `create`. `opts.defer` defers it until `Interact.ready()`.                                                                                                                                              |
+| `Interact.ready(name, key?)`         | Release a plugin `defer` name — for all elements, or only `key` — and apply what was deferred on it.                                                                                                                                                                               |
 
 **`Interact.setup(options)`** — optional configuration object:
 
-| Option                 | Type                           | Description                                                           |
-| :--------------------- | :----------------------------- | :-------------------------------------------------------------------- |
-| `scrollOptionsGetter`  | `() => Partial<scrollConfig>`  | Function returning defaults for scroll-driven animation configuration |
-| `pointerOptionsGetter` | `() => Partial<PointerConfig>` | Function returning defaults for pointer-move animation configuration  |
-| `viewEnter`            | `Partial<ViewEnterParams>`     | Defaults for all viewEnter triggers (`threshold`,`inset`)             |
-| `allowA11yTriggers`    | `boolean`                      | Enable accessibility trigger variants (use `interest` and `activate`) |
-| `forceReducedMotion`   | `boolean`                      | Apply the reduced-motion outcome regardless of OS setting             |
-| `reducedMotionPolicy`  | `ReducedMotionPolicy`          | Default policy of effects (default `'collapse'`)                      |
+| Option                 | Type                           | Description                                                                                  |
+| :--------------------- | :----------------------------- | :------------------------------------------------------------------------------------------- |
+| `scrollOptionsGetter`  | `() => Partial<scrollConfig>`  | Function returning defaults for scroll-driven animation configuration                        |
+| `pointerOptionsGetter` | `() => Partial<PointerConfig>` | Function returning defaults for pointer-move animation configuration                         |
+| `viewEnter`            | `Partial<ViewEnterParams>`     | Defaults for all viewEnter triggers (`threshold`,`inset`)                                    |
+| `allowA11yTriggers`    | `boolean`                      | Default `true`: `click` and `hover` get the keyboard/focus behavior of `activate`/`interest` |
+| `forceReducedMotion`   | `boolean`                      | Apply the reduced-motion outcome regardless of OS setting                                    |
+| `reducedMotionPolicy`  | `ReducedMotionPolicy`          | Default policy of effects (default `'collapse'`)                                             |
 
 Use `setup()` when you need to override default observer thresholds or provide global configuration that applies to all interactions of a given trigger type.
 
