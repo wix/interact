@@ -404,6 +404,15 @@ export class Interact {
 
 let interactionIdCounter = 0;
 
+/**
+ * A list effect's state is written on the item that holds its target (or is it), so its rule reads the state on
+ * that item: one selector for targets inside the item, one for the item itself.
+ */
+export function getListItemStateSelectors(d: Effect, effectId: string): string[] {
+  const item = `${d.listContainer} > ${d.listItemSelector || '*'}[data-interact-effect~="${effectId}"]`;
+  return d.selector ? [`${item} :is(${d.selector})`, `${item}:is(${d.selector})`] : [item];
+}
+
 export function getSelector(
   d: Interaction | Effect,
   {

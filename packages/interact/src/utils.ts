@@ -109,6 +109,7 @@ export function createTransitionCSS({
   transitionProperties,
   childSelector = '> :first-child',
   selectorCondition,
+  itemStateSelectors,
 }: CreateTransitionCSSParams): string[] {
   const transitions: string[] = transitionEffectToTransitionsList({
     transition,
@@ -119,21 +120,20 @@ export function createTransitionCSS({
     (property) => `${property.name}: ${property.value};`,
   );
   const escapedKey = key.replace(/"/g, "'");
+  const withCondition = (selector: string) =>
+    selectorCondition ? applySelectorCondition(selector, selectorCondition) : selector;
 
-  // Build selectors, applying condition if present
-  const stateSelector = `:is(:state(${effectId}), :--${effectId}) ${childSelector}`;
-  const dataAttrSelector = `[data-interact-effect~="${effectId}"] ${childSelector}`;
-
-  const finalStateSelector = selectorCondition
-    ? applySelectorCondition(stateSelector, selectorCondition)
-    : stateSelector;
-  const finalDataAttrSelector = selectorCondition
-    ? applySelectorCondition(dataAttrSelector, selectorCondition)
-    : dataAttrSelector;
+  // A list item's state is only ever written as its data attribute: items are not custom elements
+  const stateSelectors = itemStateSelectors
+    ? itemStateSelectors.map((selector) => `[data-interact-key="${escapedKey}"] ${selector}`)
+    : [
+        `:is(:state(${effectId}), :--${effectId}) ${childSelector}`,
+        `[data-interact-effect~="${effectId}"] ${childSelector}`,
+      ];
 
   const result = [
-    `${finalStateSelector},
-    ${finalDataAttrSelector} {
+    `${stateSelectors.map(withCondition).join(`,
+    `)} {
       ${styleProperties.join(`
       `)}
     }`,

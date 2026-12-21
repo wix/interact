@@ -156,9 +156,8 @@ export class InteractionController {
       return;
     }
 
-    const currentEffects = new Set(
-      this.element.dataset[INTERACT_EFFECT_DATA_ATTR]?.split(' ') || [],
-    );
+    const host = item || this.element;
+    const currentEffects = new Set(host.dataset[INTERACT_EFFECT_DATA_ATTR]?.split(' ') || []);
 
     if (stateAction === 'toggle') {
       if (currentEffects.has(effectId)) {
@@ -174,8 +173,7 @@ export class InteractionController {
       currentEffects.clear();
     }
 
-    (item || this.element).dataset[INTERACT_EFFECT_DATA_ATTR] =
-      Array.from(currentEffects).join(' ');
+    host.dataset[INTERACT_EFFECT_DATA_ATTR] = Array.from(currentEffects).join(' ');
   }
 
   getActiveEffects(): string[] {

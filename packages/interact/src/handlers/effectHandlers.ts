@@ -99,6 +99,24 @@ export function createTimeEffectHandler(
   };
 }
 
+/**
+ * The item of `root`'s list that holds `element`, or is `element` itself: a state toggled from the list is
+ * written on it. The list is the first `listContainer` in `root`, as targets are resolved.
+ */
+export function listItemOf(
+  element: HTMLElement,
+  root: HTMLElement,
+  listContainer: string,
+  listItemSelector?: string,
+): HTMLElement | null {
+  const container = root.querySelector(listContainer);
+  let node: HTMLElement | null = element;
+  while (node && node.parentElement !== container) {
+    node = node.parentElement;
+  }
+  return node && (!listItemSelector || node.matches(listItemSelector)) ? node : null;
+}
+
 export function createTransitionHandler(
   element: HTMLElement,
   targetController: IInteractionController,
@@ -119,9 +137,7 @@ export function createTransitionHandler(
     if (selectorCondition && !element.matches(selectorCondition)) return;
 
     const item: HTMLElement | null | undefined = shouldSetStateOnElement
-      ? (element.closest(
-          `${listContainer} > ${listItemSelector || ''}:has(:scope)`,
-        ) as HTMLElement | null)
+      ? listItemOf(element, targetController.element, listContainer, listItemSelector)
       : undefined; // undefined when no listContainer so controller delegates to element.toggleEffect
     const isToggleMode = !enterLeave;
     const isEnter = enterLeave?.enter?.includes(event.type);
