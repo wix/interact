@@ -1,24 +1,24 @@
 ---
 name: Docs refresh PRs
-overview: "Refresh documentation against master at a88dee18 (Interact 2.8.8, Motion 2.2.4, motion-presets 1.1.0, interact-validate 0.3.0, SplitText 0.2.1). Six PRs: READMEs, agent instructions, package Markdown, the static docs site, rules and generated indexes, then the interactor skill."
+overview: 'Refresh documentation against master at a88dee18 (Interact 2.8.8, Motion 2.2.4, motion-presets 1.1.0, interact-validate 0.3.0, SplitText 0.2.1). Six PRs: READMEs, agent instructions, package Markdown, the static docs site, rules and generated indexes, then the interactor skill.'
 todos:
   - id: pr-readmes
-    content: "PR 1: update the root and package READMEs, CONTRIBUTING.md and CHANGELOG.md gaps (reduced motion, generate/setup options, presets inventory and parameter fixes, validator catalogue)"
+    content: 'PR 1: update the root and package READMEs, CONTRIBUTING.md and CHANGELOG.md gaps (reduced motion, generate/setup options, presets inventory and parameter fixes, validator catalogue)'
     status: pending
   - id: pr-agents
-    content: "PR 2: refresh both AGENTS.md files, preserve and verify both CLAUDE.md symlinks"
+    content: 'PR 2: refresh both AGENTS.md files, preserve and verify both CLAUDE.md symlinks'
     status: completed
   - id: pr-docs
-    content: "PR 3: reconcile Interact and Motion Markdown indexes, signatures, examples, links and design notes with source"
+    content: 'PR 3: reconcile Interact and Motion Markdown indexes, signatures, examples, links and design notes with source'
     status: completed
   - id: pr-site
-    content: "PR 4: reconcile static chapters with package docs, check sidebar, fragments, deployed paths, demo pins and controls"
+    content: 'PR 4: reconcile static chapters with package docs, check sidebar, fragments, deployed paths, demo pins and controls'
     status: pending
   - id: pr-rules
-    content: "PR 5: update Interact, Motion and preset rules, generate-llms.mjs and its spec; verify both ignored outputs"
+    content: 'PR 5: update Interact, Motion and preset rules, generate-llms.mjs and its spec; verify both ignored outputs'
     status: completed
   - id: pr-skill
-    content: "PR 6: align the repository interactor skill, references, examples, fixtures and evals with the reviewed rules; verify the archive"
+    content: 'PR 6: align the repository interactor skill, references, examples, fixtures and evals with the reviewed rules; verify the archive'
     status: pending
 isProject: false
 ---
