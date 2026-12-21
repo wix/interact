@@ -156,8 +156,9 @@ export class InteractionController {
       return;
     }
 
+    const target = item || this.element;
     const currentEffects = new Set(
-      this.element.dataset[INTERACT_EFFECT_DATA_ATTR]?.split(' ') || [],
+      target.dataset[INTERACT_EFFECT_DATA_ATTR]?.split(' ').filter(Boolean) || [],
     );
 
     if (stateAction === 'toggle') {
@@ -174,8 +175,7 @@ export class InteractionController {
       currentEffects.clear();
     }
 
-    (item || this.element).dataset[INTERACT_EFFECT_DATA_ATTR] =
-      Array.from(currentEffects).join(' ');
+    target.dataset[INTERACT_EFFECT_DATA_ATTR] = Array.from(currentEffects).join(' ');
   }
 
   getActiveEffects(): string[] {

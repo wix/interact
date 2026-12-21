@@ -2919,6 +2919,64 @@ describe('interact (web)', () => {
       interactElement.toggleEffect('state-1', 'toggle');
       expect(interactElement.getActiveEffects()).toEqual([]);
     });
+
+    it('sets a state on a list item that is itself the trigger', () => {
+      // Each item renders its own CSS, so the sheet needs the rules it appends after
+      (window as any).CSSStyleSheet = class CSSStyleSheet {
+        constructor() {
+          return { cssRules: [], replaceSync: vi.fn(), insertRule: vi.fn() };
+        }
+      };
+      Interact.create(
+        {
+          effects: {},
+          interactions: [
+            {
+              key: 'list-source',
+              trigger: 'click',
+              listContainer: '.list',
+              effects: [
+                {
+                  key: 'list-source',
+                  listContainer: '.list',
+                  effectId: 'item-state',
+                  transitionProperties: [],
+                  stateAction: 'toggle',
+                },
+              ],
+            },
+          ],
+        },
+        { useCustomElement: true },
+      );
+      const interactElement = document.createElement('interact-element') as IInteractElement;
+      interactElement.innerHTML = '<div><ul class="list"><li></li><li></li></ul></div>';
+      interactElement.dataset.interactKey = 'list-source';
+      document.body.append(interactElement);
+      const [first, second] = Array.from(interactElement.querySelectorAll('li'));
+
+      first.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+
+      expect([first.dataset.interactEffect, second.dataset.interactEffect]).toEqual([
+        'item-state',
+        undefined,
+      ]);
+      interactElement.remove();
+    });
+
+    it('keeps every state a list item holds when another one is set on it', () => {
+      Interact.create({ effects: {}, interactions: [] }, { useCustomElement: true });
+      const interactElement = document.createElement('interact-element') as IInteractElement;
+      interactElement.innerHTML = '<ul class="list"><li></li></ul>';
+      const item = interactElement.querySelector('li') as HTMLElement;
+
+      interactElement.toggleEffect('click-state', 'toggle', item);
+      interactElement.toggleEffect('hover-state', 'add', item);
+      expect(item.dataset.interactEffect).toBe('click-state hover-state');
+
+      interactElement.toggleEffect('hover-state', 'remove', item);
+      expect(item.dataset.interactEffect).toBe('click-state');
+    });
   });
 
   describe('breakpoint media query listeners', () => {
