@@ -68,7 +68,7 @@
     "url": "https://github.com/wix/interact/issues"
   },
   "dependencies": {
-    "@wix/motion": "^2.2.4",
+    "@wix/motion": "^2.2.5",
     "fastdom": "^1.0.12",
     "fizban": "^0.8.0",
     "kuliso": "^0.4.13"
