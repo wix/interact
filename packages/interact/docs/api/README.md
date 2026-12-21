@@ -7,11 +7,10 @@ Look up classes, functions, element bindings and configuration types in `@wix/in
 ### Classes
 
 - [**Interact**](interact-class.md) - Main interaction manager class
-  - [Static methods](interact-class.md#static-methods): `create()`, `getInstance()`, `destroy()`, `setup()`, `registerEffects()`
+  - [Static methods](interact-class.md#static-methods): `create()`, `getInstance()`, `destroy()`, `setup()`, `registerEffects()`, `getRegisteredEffect()`, `use()`, `ready()`, `getController()`, and the sequence cache helpers
   - [Instance methods](interact-class.md#instance-methods): `init()`, `destroy()`, `has()`, `get()`
   - [Error handling](interact-class.md#error-handling)
-
-- [**InteractionController**](interaction-controller.md) - Connect elements, toggle effects and watch list items
+- [**InteractionController**](interaction-controller.md) - Per-element controller returned by `Interact.getController()`
 
 ### Functions
 
@@ -62,9 +61,12 @@ Validate an `InteractConfig` statically — schema, referential, and semantic ch
 
 ### Controllers and sequences
 
+- [**IInteractionController**](types.md#iinteractioncontroller) - Controller interface
 - [**IInteractElement**](types.md#iinteractelement) - Custom element interface
-- [**IInteractionController**](types.md#iinteractioncontroller) - Element controller interface
-- [**SequenceOptionsConfig**](types.md#sequenceoptionsconfig) - Timing and stagger options
+- [**EffectProperty**](types.md#effectproperty) - Animation content types
+- [**Sequence types**](types.md#sequence-types) - `SequenceOptionsConfig`, `SequenceConfig`, `SequenceConfigRef`
+- [**ReducedMotionPolicy**](types.md#reducedmotionpolicy) - What effects do under reduced motion
+- [**Plugin types**](types.md#plugin-types) - `InteractPlugin`, `InteractPluginOptions`, and SSR style generators
 
 ## Quick start
 

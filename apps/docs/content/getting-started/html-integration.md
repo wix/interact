@@ -508,9 +508,9 @@ If that first frame would be visibly wrong, apply the starting keyframe yourself
 
 ## API reference {#api}
 
-Keep the instance returned by `Interact.create()` so you can call `instance.destroy()` when the page or component unmounts. Use the [Interact class reference](../../../../packages/interact/docs/api/interact-class.md) for the full method signatures, including [instance cleanup](../../../../packages/interact/docs/api/interact-class.md#destroy) and [looking up an instance by key](../../../../packages/interact/docs/api/interact-class.md#interactgetinstancekey).
+Keep the instance returned by `Interact.create()` so you can call `instance.destroy()` when the page or component unmounts. Use the [Interact class reference](../../../../packages/interact/docs/api/interact-class.md) for the full method signatures, including [instance cleanup](../../../../packages/interact/docs/api/interact-class.md#destroyoptions) and [looking up an instance by key](../../../../packages/interact/docs/api/interact-class.md#interactgetinstancekey).
 
-- [Create an instance](../../../../packages/interact/docs/api/interact-class.md#interactcreateconfig) with options matching the CSS you generated.
+- [Create an instance](../../../../packages/interact/docs/api/interact-class.md#interactcreateconfig-options) with options matching the CSS you generated.
 - [Configure global defaults](../../../../packages/interact/docs/api/interact-class.md#interactsetupoptions) before generating CSS or creating instances.
 - [Bind elements and generate CSS](../../../../packages/interact/docs/api/functions.md) with the standalone functions.
 

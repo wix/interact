@@ -892,41 +892,47 @@ const config = {
 
 ### Accessibility
 
-```css
-/* Respect reduced motion preference */
-@media (prefers-reduced-motion: reduce) {
-  * {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
-}
-```
+**Keyboard and focus.** With the default `allowA11yTriggers: true`, a `hover` interaction also plays on focus and reverses on blur, so keyboard users get the same feedback. Interact sets `tabIndex = 0` on the source so it can receive focus.
+
+**Reduced motion.** You don't need a global CSS override or a `prefers-reduced-motion` condition: every effect collapses to its end state for users who prefer reduced motion. For hover effects that should stay visible but calmer, swap in a gentler effect with `reducedMotionPolicy`; to remove one entirely, use `'cancel'`:
 
 ```typescript
-// Configuration with reduced motion support
 const config = {
-  conditions: {
-    'motion-ok': {
-      type: 'media',
-      predicate: '(prefers-reduced-motion: no-preference)',
+  effects: {
+    'hover-tint': {
+      transition: {
+        duration: 150,
+        styleProperties: [{ name: 'background-color', value: '#eef2ff' }],
+      },
     },
   },
   interactions: [
     {
       key: 'animated-hover',
       trigger: 'hover',
-      conditions: ['motion-ok'],
       effects: [
-        /* complex animations */
+        {
+          transition: {
+            duration: 300,
+            styleProperties: [
+              { name: 'transform', value: 'translateY(-8px) rotate(-2deg)' },
+              { name: 'background-color', value: '#eef2ff' },
+            ],
+          },
+          // same kind of effect (a state transition), minus the movement
+          reducedMotionPolicy: 'hover-tint',
+        },
       ],
     },
   ],
 };
 ```
 
+See [Reduced Motion Policy](../guides/conditions-and-media-queries.md#reduced-motion-policy).
+
 ## See Also
 
 - [Click Interactions](./click-interactions.md) - Click-based feedback
 - [Entrance Animations](./entrance-animations.md) - Viewport-triggered effects
 - [Understanding Triggers](../guides/understanding-triggers.md) - Hover trigger details
-- [Performance Guide](../guides/performance.md) - Optimization techniques
+- [Motion performance guide](https://github.com/wix/interact/blob/master/packages/motion/docs/guides/performance.md) - Optimization techniques

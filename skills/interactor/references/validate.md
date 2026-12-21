@@ -31,11 +31,17 @@ type ValidationError = {
   code: string;
   message: string;
   path: (string | number)[];
-  severity: 'error' | 'warning';
+  severity: 'error' | 'warning' | 'info'; // only 'error' makes valid: false; 'info' is a hint
 };
 ```
 
-**Options:** `strict` (promote warnings to errors), `max` (truncate issue list), `severityOverrides` (per rule category — see full docs). `namedEffect` params are validated against the `schema` of the effects registered with `Interact.registerEffects`, so register them before validating.
+**Options:** `strict` (promote warnings and infos to errors), `max` (truncate issue list), `severityOverrides` (per rule category — see full docs).
+
+**Register presets first.** `namedEffect` params are validated against the `schema`
+of the presets registered on `Interact` **in the same process**. In the scratch/dev
+script, call `Interact.registerEffects(...)` with the presets the config uses before
+validating (see the example below). Unregistered `type` names are not reported and
+their params go unchecked.
 
 ---
 
@@ -52,17 +58,19 @@ type ValidationError = {
 
 ```js
 // validate-scratch.mjs — delete after use; never commit to user project
+import { Interact } from '@wix/interact';
+import { FadeIn } from '@wix/motion-presets'; // the presets the config uses
 import { validateInteractConfig } from '@wix/interact-validate';
+
+Interact.registerEffects({ FadeIn }); // so namedEffect params get checked
 
 const config = {
   /* paste the literal you authored */
 };
 const { valid, errors } = validateInteractConfig(config);
-if (!valid) {
-  for (const e of errors)
-    console.error(`[${e.severity}] ${e.code} at ${e.path.join('.')}: ${e.message}`);
-  process.exit(1);
-}
+for (const e of errors)
+  console.error(`[${e.severity}] ${e.code} at ${e.path.join('.')}: ${e.message}`);
+if (!valid) process.exit(1);
 ```
 
 ---
@@ -96,9 +104,9 @@ Only when scaffolding a new project or the user asks for CI — **not** the temp
 ```ts
 import { assertValidInteractConfig } from '@wix/interact-validate';
 
+Interact.registerEffects({ FadeIn }); // first, so namedEffect params get checked
 assertValidInteractConfig(config); // throws InteractValidationError
-Interact.registerEffects({ FadeIn });
-const css = generate(config, false);
+const css = generate(config, { useFirstChild: false });
 Interact.create(config);
 ```
 
@@ -115,12 +123,13 @@ surfaces as a validation error.
 
 Keep applying the semantic checklist in SKILL.md and trigger/preset references for:
 
-- **Preset registry** — whether `namedEffect.type` is a registered preset or has valid options
+- **Unregistered presets** — a `namedEffect.type` that isn't registered in the validation process is not reported, and its params are not checked (registered presets' params **are** checked — register before validating)
 - **DOM / markup** — element existence for keys/selectors, matching `data-interact-key` / `interactKey`
 - **`registerEffects()` order** — unregistered presets log a warning, not a validation error
 - **FOUC / `generate()`** — CSS injection, `useFirstChild` parity (validator also emits `RECOMMENDED_FILL_BACKWARDS` when a `viewEnter` + `once` named/keyframe effect targeting another element or using a same-element delay omits `backwards`/`both`, and `FUNCTION_OFFSET_EASING` when a sequence's function easing keeps it out of the generated CSS)
 - **Plugin registration / value shape** — whether the plugin is registered via `Interact.use()`, whether the `$<name>` value is valid for the plugin, or whether a `container` selector matches anything in the DOM
 - **`overflow: clip`** — ancestors with `overflow: hidden` break `viewProgress`
+- **Instance options** — whether `generate()` got the same `reducedMotionPolicy` / `forceReducedMotion` / `configIndex` as `Interact.setup()` / `Interact.create()`
 
 ---
 

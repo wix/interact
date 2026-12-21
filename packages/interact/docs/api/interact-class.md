@@ -50,11 +50,27 @@ class Interact {
   static ready(name: string, key?: string): void;
   static getPlugin(name: string): InteractPlugin | undefined;
   static getPluginsNames(): Set<string>;
+  static getSequence(
+    cacheKey: string,
+    sequenceOptions: SequenceOptions,
+    animationGroupArgs: AnimationGroupArgs[],
+  ): Sequence;
+  static addToSequence(
+    cacheKey: string,
+    animationGroupArgs: AnimationGroupArgs[],
+    indices: number[],
+  ): boolean;
+  static removeFromSequences(elements: HTMLElement[]): void;
 
   // Instance methods
   init(
     config: InteractConfig,
-    options?: { useCustomElement?: boolean; configIndex?: number },
+    options?: {
+      useCustomElement?: boolean;
+      configIndex?: number;
+      forceReducedMotion?: boolean;
+      reducedMotionPolicy?: ReducedMotionPolicy;
+    },
   ): void;
   destroy(options?: { clearCache?: boolean }): void;
   has(key: string): boolean;
@@ -64,7 +80,7 @@ class Interact {
 
 ## Static Methods
 
-### `Interact.create(config)`
+### `Interact.create(config, options?)`
 
 Creates a new `Interact` instance with the provided configuration and initializes it.
 
@@ -103,12 +119,17 @@ const config: InteractConfig = {
 };
 
 const interact = Interact.create(config);
+
+// A second config on the same page, with CSS from generate(config2, { configIndex: 1 })
+const config2: InteractConfig = { interactions: [] };
+const second = Interact.create(config2, { configIndex: 1 });
 ```
 
 **Details:**
 
 - Returns the fully initialized instance ready for use
 - When using the web entry point, registers the custom `interact-element` if not already registered
+- If you also inject [`generate()`](./functions.md#generateconfig-options) CSS for this config, pass `generate()` the same `configIndex`, `reducedMotionPolicy` and `forceReducedMotion`
 
 ### `Interact.getInstance(key)`
 
@@ -134,7 +155,7 @@ if (instance) {
 
 ### `Interact.destroy()`
 
-Destroys all `Interact` instances and clears all cached controllers.
+Destroys all `Interact` instances and clears all cached controllers, cached sequences, and released `defer` names. To tear down a single instance, use the instance [`destroy()`](#destroyoptions) method instead.
 
 **Returns:** `void`
 
@@ -157,7 +178,7 @@ Call `Interact.setup()` before creating instances. Each supplied key replaces it
 - `options.scrollOptionsGetter` - Optional callback returning default partial scroll config for `viewProgress` trigger
 - `options.pointerOptionsGetter` - Optional callback returning default partial pointer config for `pointerMove` trigger
 - `options.viewEnter` - Optional default partial `ViewEnterParams` (e.g. `threshold`, `inset`, `useSafeViewEnter`)
-- `options.allowA11yTriggers` - When `true`, `click` and `hover` triggers also respond to keyboard (Enter/Space) and focus
+- `options.allowA11yTriggers` - Defaults to `true`, so `click` also responds to keyboard activation (Enter/Space, like `activate`) and `hover` also responds to focus (like `interest`). Pass `false` to restrict them to pointer events
 - `options.forceReducedMotion` - When `true`, applies the reduced-motion outcome of each effect's `reducedMotionPolicy` regardless of the OS setting (sets `Interact.forceReducedMotion`)
 - `options.reducedMotionPolicy` - The default [`ReducedMotionPolicy`](./types.md#reducedmotionpolicy) of every instance's effects (`'collapse'` unless set; sets `Interact.reducedMotionPolicy`)
 
@@ -184,9 +205,9 @@ Interact.setup({
 // Keep effects as they are for users who prefer reduced motion, unless an effect sets its own policy
 Interact.setup({ reducedMotionPolicy: 'ignore' });
 
-// Enable accessibility for all click and hover triggers
+// Opt out of the default keyboard/focus behavior of click and hover triggers
 Interact.setup({
-  allowA11yTriggers: true,
+  allowA11yTriggers: false,
 });
 ```
 
@@ -255,6 +276,30 @@ Interact.registerEffects({
 
 - Effects must be registered before calling `Interact.create()` with configurations that reference them
 - Registration is global — once registered, effects are available to all Interact instances
+- Named effects can declare `parts`; their part animations run on (and `generate()` writes them onto) the target's `[data-motion-part~="<part>"]` descendants
+
+### `Interact.getRegisteredEffect(name, warn?)`
+
+Returns the effect module registered under `name`, or `null`. This is `@wix/motion`'s `getRegisteredEffect`, re-exposed on `Interact` so you don't need a direct `@wix/motion` import.
+
+**Parameters:**
+
+- `name: string` - The registered effect name (the `namedEffect.type`)
+- `warn?: boolean` - Whether to log a warning when the name is not registered (default `true`)
+
+**Returns:** `EffectModule | null`
+
+**Example:**
+
+```typescript
+import { Interact } from '@wix/interact';
+import { FadeIn } from '@wix/motion-presets';
+
+Interact.registerEffects({ FadeIn });
+
+Interact.getRegisteredEffect('FadeIn'); // the FadeIn module
+Interact.getRegisteredEffect('SlideIn', false); // null, without a console warning
+```
 
 ### `Interact.use(name, plugin, options?)`
 
@@ -352,16 +397,44 @@ if (controller) {
 - Cache is cleared when `remove()` is called or when elements disconnect
 - Useful for programmatic element manipulation
 - Returns the controller that manages the element's interactions
+- Returns `undefined` without a warning when no controller is cached for the key
+
+### Sequence cache: `getSequence()`, `addToSequence()`, `removeFromSequences()`
+
+Interact caches the `Sequence` instances it builds for config `sequences`, so list items added later join the existing sequence instead of starting a new one. These static methods manage that cache. Interact calls them itself; you only need them to drive a cached sequence from your own code. See the [Sequences guide](../guides/sequences.md) for the config side.
+
+```typescript
+static getSequence(
+  cacheKey: string,
+  sequenceOptions: SequenceOptions,
+  animationGroupArgs: AnimationGroupArgs[],
+): Sequence;
+
+static addToSequence(
+  cacheKey: string,
+  animationGroupArgs: AnimationGroupArgs[],
+  indices: number[],
+): boolean;
+
+static removeFromSequences(elements: HTMLElement[]): void;
+```
+
+- `getSequence()` - Returns the cached `Sequence` for `cacheKey`, or creates one with `@wix/motion`'s `getSequence(sequenceOptions, animationGroupArgs)` and caches it.
+- `addToSequence()` - Adds animation groups to the cached sequence at the given `indices` (appending when an index is missing) and recalculates its offsets. Returns `false` when nothing is cached under `cacheKey`.
+- `removeFromSequences()` - Removes the groups animating any of `elements` from every cached sequence they belong to.
+
+`SequenceOptions`, `AnimationGroupArgs` and `Sequence` are `@wix/motion` types. These methods no longer take a trailing `context` argument (removed in 2.8.0); reduced motion is resolved from the config's [`reducedMotionPolicy`](./types.md#reducedmotionpolicy) instead.
 
 ## Instance Methods
 
-### `init(config)`
+### `init(config, options?)`
 
-Initializes the instance with a configuration object.
+Initializes the instance with a configuration object. `Interact.create()` calls it for you.
 
 **Parameters:**
 
 - `config: InteractConfig` - The interaction configuration
+- `options?` - The same options as [`Interact.create()`](#interactcreateconfig-options)
 
 **Returns:** `void`
 
@@ -381,7 +454,7 @@ const config = {
   effects: {
     bounce: {
       duration: 500,
-      namedEffect: 'bounce',
+      namedEffect: { type: 'Bounce' }, // registered with Interact.registerEffects()
     },
   },
 };
@@ -393,9 +466,13 @@ instance.init(config);
 
 - Can be called multiple times to update configuration
 
-### `destroy()`
+### `destroy(options?)`
 
-Disconnects this instance’s controllers and removes the instance from `Interact.instances`. By default the controllers stay in the shared cache. Pass `instance.destroy({ clearCache: true })` to remove them from the cache as well.
+Destroys this instance and cleans up all its resources. Unlike the static [`Interact.destroy()`](#interactdestroy), it leaves other instances alone.
+
+**Parameters:**
+
+- `options.clearCache?: boolean` - Also remove this instance's controllers from `Interact.controllerCache` (default `false`). Keep the default when the same elements will be picked up by a new instance, as with React StrictMode remounts.
 
 **Returns:** `void`
 
@@ -406,11 +483,14 @@ const instance = Interact.create(config);
 
 // Later, clean up this specific instance
 instance.destroy();
+
+// Or also drop its cached controllers
+instance.destroy({ clearCache: true });
 ```
 
 **Details:**
 
-- Disconnects all controllers managed by this instance
+- Disconnects all controllers managed by this instance, which cancels animations started by their event triggers
 - Removes all media query listeners
 - Clears all interaction state
 - Removes this instance from `Interact.instances`

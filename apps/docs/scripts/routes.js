@@ -32,6 +32,8 @@ export function apiSlug(file) {
 }
 
 const guideAnchors = {
+  'guides/conditions-and-media-queries#reduced-motion-policy': 'understanding-conditions#reduced',
+  'guides/lists-and-dynamic-content#dynamic-list-management': 'using-lists#dynamic',
   'guides/plugins#async-plugins': 'plugins#async',
   'guides/plugins#deferring-plugins': 'plugins#defer',
   'guides/plugins#ssr-styling-fouc-prevention': 'plugins#css',
