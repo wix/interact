@@ -22,6 +22,7 @@ let currentInstance: Interact | null = null;
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 let stageElement: HTMLElement | null = null;
 let paused = false;
+let forceReducedMotion = false;
 
 export function setStageElement(el: HTMLElement): void {
   stageElement = el;
@@ -44,7 +45,13 @@ export function pauseInteract(): void {
 
 export function resumeInteract(): void {
   paused = false;
-  debouncedApply(store.getState().config);
+  refreshPreview();
+}
+
+export function refreshPreview(reduced = forceReducedMotion): void {
+  forceReducedMotion = reduced;
+  if (debounceTimer) clearTimeout(debounceTimer);
+  apply(store.getState().config);
 }
 
 function reconnectShadowElements(): void {
@@ -95,20 +102,22 @@ function apply(config: InteractConfig): void {
     cancelStaleAnimations();
   }
 
+  removeGeneratedCSS();
   if (config.interactions.length === 0) return;
 
   ensurePresets();
 
-  const validConfig: InteractConfig = {
+  // Interact assigns runtime interaction IDs to refs. Keep them out of undo and export.
+  const validConfig: InteractConfig = structuredClone({
     ...config,
     interactions: config.interactions.filter((i) => i.key),
-  };
+  });
 
   if (validConfig.interactions.length === 0) return;
 
-  injectGeneratedCSS(generate(validConfig));
+  injectGeneratedCSS(generate(validConfig, { useFirstChild: true, forceReducedMotion }));
 
-  currentInstance = Interact.create(validConfig);
+  currentInstance = Interact.create(validConfig, { forceReducedMotion });
 
   reconnectShadowElements();
 }
@@ -119,9 +128,12 @@ function debouncedApply(config: InteractConfig): void {
 }
 
 export function initInteractManager(): void {
+  let previous = store.getState().config;
   store.addEventListener('state-change', () => {
-    const state = store.getState();
-    debouncedApply(state.config);
+    const { config } = store.getState();
+    if (config === previous) return;
+    previous = config;
+    if (!paused) debouncedApply(config);
   });
 
   debouncedApply(store.getState().config);

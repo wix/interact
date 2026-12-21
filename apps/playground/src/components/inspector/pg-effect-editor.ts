@@ -11,7 +11,7 @@ import {
 } from '../../store/actions';
 import { generateId } from '../../utils/id';
 import { hasFocusedEditableInside } from '../../utils/dom';
-import { getComponent } from '../../library';
+import { address, getComponent, matchesKey } from '../../library';
 import type { ComponentKey } from '../../library/types';
 
 type EffectType = 'time' | 'scrub' | 'transition';
@@ -238,7 +238,7 @@ export class PgEffectEditor extends BaseComponent {
 
       .tab.active {
         background: var(--pg-color-accent);
-        color: var(--pg-color-text-primary);
+        color: var(--pg-color-text-inverse);
       }
 
       .empty {
@@ -359,16 +359,10 @@ export class PgEffectEditor extends BaseComponent {
           : '';
 
       const inlineKey = selectedInlineRef?.key as string | undefined;
-      const inlineListContainer = selectedInlineRef?.listContainer as string | undefined;
 
       const targetKeyOptions = keys
         .map((k) => {
-          let isSelected: boolean;
-          if (k.isList && k.parentKey) {
-            isSelected = inlineKey === k.parentKey && inlineListContainer === k.listContainer;
-          } else {
-            isSelected = k.key === inlineKey && !inlineListContainer;
-          }
+          const isSelected = selectedInlineRef && matchesKey(k, selectedInlineRef);
           return `<option value="${k.key}" ${isSelected ? 'selected' : ''}>${k.label}</option>`;
         })
         .join('');
@@ -434,25 +428,8 @@ export class PgEffectEditor extends BaseComponent {
     selectedKey: string,
     componentKeys: ComponentKey[],
   ): Record<string, unknown> {
-    const updated = { ...ref };
-    if (selectedKey) {
-      const keyDef = componentKeys.find((k) => k.key === selectedKey);
-      if (keyDef?.isList && keyDef.parentKey) {
-        updated.key = keyDef.parentKey;
-        updated.listContainer = keyDef.listContainer;
-        updated.listItemSelector = keyDef.listItemSelector;
-      } else {
-        updated.key = selectedKey;
-        delete updated.listContainer;
-        delete updated.listItemSelector;
-      }
-    } else {
-      delete updated.key;
-      delete updated.listContainer;
-      delete updated.listItemSelector;
-    }
-    delete updated.selector;
-    return updated;
+    const key = componentKeys.find((k) => k.key === selectedKey);
+    return { ...ref, ...address(key), key: key?.parentKey ?? key?.key };
   }
 
   private _attachListeners(state: PlaygroundState, interactionIdx: number): void {

@@ -32,6 +32,7 @@ export type Action =
   | { type: 'SELECT_COMPONENT'; payload: string }
   | { type: 'SET_CONFIG'; payload: InteractConfig }
   | { type: 'ADD_INTERACTION' }
+  | { type: 'ADD_CARD_HOVER' }
   | { type: 'REMOVE_INTERACTION'; payload: number }
   | {
       type: 'UPDATE_INTERACTION';

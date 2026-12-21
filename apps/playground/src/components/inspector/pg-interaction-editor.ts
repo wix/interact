@@ -2,7 +2,7 @@ import { BaseComponent } from '../base/BaseComponent';
 import type { PlaygroundState } from '../../types';
 import type { Effect, TriggerType } from '@wix/interact';
 import { updateEffect, updateInteraction } from '../../store/actions';
-import { getComponent } from '../../library';
+import { address, getComponent, matchesKey } from '../../library';
 
 type EffectType = 'time' | 'scrub' | 'transition';
 
@@ -118,16 +118,9 @@ export class PgInteractionEditor extends BaseComponent {
     const component = getComponent(state.activeComponentId);
     const keys = component?.keys ?? [];
 
-    const interactionRecord = interaction as Record<string, unknown>;
     const keyOptions = keys
       .map((k) => {
-        let isSelected: boolean;
-        if (k.isList && k.parentKey) {
-          isSelected =
-            interaction.key === k.parentKey && interactionRecord.listContainer === k.listContainer;
-        } else {
-          isSelected = k.key === interaction.key && !interactionRecord.listContainer;
-        }
+        const isSelected = matchesKey(k, interaction);
         return `<option value="${k.key}" ${isSelected ? 'selected' : ''}>${k.label}</option>`;
       })
       .join('');
@@ -172,17 +165,7 @@ export class PgInteractionEditor extends BaseComponent {
     keySelect.addEventListener('change', () => {
       const selectedKey = keySelect.value;
       const keyDef = keys.find((k) => k.key === selectedKey);
-      const data: Record<string, unknown> = {};
-      if (keyDef?.isList && keyDef.parentKey) {
-        data.key = keyDef.parentKey;
-        data.listContainer = keyDef.listContainer;
-        data.listItemSelector = keyDef.listItemSelector;
-      } else {
-        data.key = selectedKey;
-        data.listContainer = undefined;
-        data.listItemSelector = undefined;
-      }
-      this.store.dispatch(updateInteraction(idx, data));
+      this.store.dispatch(updateInteraction(idx, address(keyDef)));
     });
 
     triggerSelect.addEventListener('change', () => {

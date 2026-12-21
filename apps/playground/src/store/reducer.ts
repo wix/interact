@@ -1,11 +1,69 @@
 import type { PlaygroundState, Action } from '../types';
+import { cards, images } from '../library/card-grid/targets';
 
-export function createInitialState(componentId = 'card'): PlaygroundState {
+function addCardHover(state: PlaygroundState): PlaygroundState {
+  const { effects, interactions } = state.config;
+  for (const [index, interaction] of interactions.entries()) {
+    if (
+      interaction.trigger !== 'hover' ||
+      interaction.key !== cards.key ||
+      interaction.listContainer !== cards.listContainer ||
+      interaction.selector
+    )
+      continue;
+    const ref = interaction.effects?.find(
+      (item) =>
+        item.effectId &&
+        effects[item.effectId] &&
+        item.selector === images.selector &&
+        item.listContainer === images.listContainer,
+    );
+    if (ref?.effectId) {
+      return {
+        ...state,
+        selectedInteractionIndex: index,
+        selectedEffectId: ref.effectId,
+        selectedEffectContext: { source: 'interaction' },
+      };
+    }
+  }
+  let id = 'zoom';
+  for (let i = 2; id in effects; i++) id = `zoom${i}`;
   return {
+    ...state,
     config: {
-      effects: {},
-      interactions: [],
+      ...state.config,
+      interactions: [
+        ...interactions,
+        {
+          ...cards,
+          trigger: 'hover',
+          effects: [{ ...images, effectId: id }],
+        },
+      ],
+      effects: {
+        ...effects,
+        [id]: {
+          triggerType: 'alternate',
+          duration: 450,
+          easing: 'ease-out',
+          fill: 'both',
+          keyframeEffect: {
+            name: 'ImageZoom',
+            keyframes: [{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }],
+          },
+        },
+      },
     },
+    selectedInteractionIndex: interactions.length,
+    selectedEffectId: id,
+    selectedEffectContext: { source: 'interaction' },
+  };
+}
+
+export function createInitialState(componentId = 'card-grid'): PlaygroundState {
+  const state: PlaygroundState = {
+    config: { effects: {}, interactions: [] },
     activeComponentId: componentId,
     selectedInteractionIndex: null,
     selectedEffectId: null,
@@ -16,10 +74,13 @@ export function createInitialState(componentId = 'card'): PlaygroundState {
       stageHeight: 3,
     },
   };
+  return componentId === 'card-grid' ? addCardHover(state) : state;
 }
 
 export function reduce(state: PlaygroundState, action: Action): PlaygroundState {
   switch (action.type) {
+    case 'ADD_CARD_HOVER':
+      return addCardHover(state);
     case 'SELECT_COMPONENT':
       return {
         ...createInitialState(action.payload),
@@ -47,6 +108,8 @@ export function reduce(state: PlaygroundState, action: Action): PlaygroundState 
           interactions: [...state.config.interactions, newInteraction],
         },
         selectedInteractionIndex: state.config.interactions.length,
+        selectedEffectId: null,
+        selectedEffectContext: null,
       };
     }
 

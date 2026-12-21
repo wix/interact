@@ -5,6 +5,7 @@ export interface ComponentKey {
   parentKey?: string;
   listContainer?: string;
   listItemSelector?: string;
+  selector?: string;
 }
 
 export interface ComponentDefinition {

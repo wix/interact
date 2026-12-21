@@ -1,5 +1,5 @@
 import { BaseComponent } from '../base/BaseComponent';
-import type { PlaygroundState, Action } from '../../types';
+import type { PlaygroundState } from '../../types';
 import { setBottomPanel, resetConfig, setConfig } from '../../store/actions';
 
 export class PgToolbar extends BaseComponent {
@@ -25,10 +25,6 @@ export class PgToolbar extends BaseComponent {
         color: var(--pg-color-accent);
       }
 
-      .component-slot {
-        flex: 0 0 auto;
-      }
-
       .actions {
         display: flex;
         gap: var(--pg-space-2);
@@ -39,6 +35,15 @@ export class PgToolbar extends BaseComponent {
         background: var(--pg-color-accent-muted);
         border-color: var(--pg-color-accent);
       }
+      @media (max-width: 1050px) {
+        .title { display: none; }
+      }
+      @media (max-width: 900px) {
+        :host { flex-wrap: wrap; gap: 6px; padding: 6px 8px; justify-content: space-between; }
+        .actions { width: 100%; gap: 4px; }
+        button.pg-button { padding-inline: 6px; }
+        .actions button { flex: 1; }
+      }
     `;
   }
 
@@ -46,8 +51,10 @@ export class PgToolbar extends BaseComponent {
     if (this.shadowRoot!.querySelector('.toolbar')) return;
     this.shadowRoot!.innerHTML = `
       <div class="toolbar" style="display:contents">
-        <div class="title"><span>Interact</span> Playground</div>
+        <button class="pg-button pg-button--secondary" id="outline">Outline</button>
+        <div class="title"><span>Interact</span> Studio</div>
         <slot name="component-selector"></slot>
+        <button class="pg-button pg-button--secondary" id="inspector">Inspector</button>
         <div class="actions">
           <button class="pg-button pg-button--secondary" id="import-btn">Import</button>
           <button class="pg-button pg-button--secondary" id="export-btn">Export</button>
@@ -58,6 +65,11 @@ export class PgToolbar extends BaseComponent {
       </div>
     `;
 
+    for (const id of ['outline', 'inspector']) {
+      this.shadowRoot!.getElementById(id)!.onclick = () => {
+        this.dispatchEvent(new CustomEvent('toggle-panel', { detail: id, bubbles: true }));
+      };
+    }
     this.shadowRoot!.getElementById('json-toggle')!.addEventListener('click', () => {
       const current = this.store.getState().bottomPanel;
       this.store.dispatch(setBottomPanel(current === 'json' ? 'none' : 'json'));
@@ -83,15 +95,15 @@ export class PgToolbar extends BaseComponent {
     this._syncButtonStates(state.bottomPanel);
   }
 
-  protected onStateChange(state: PlaygroundState, action: Action): void {
-    if (action.type === 'SET_BOTTOM_PANEL' || action.type === 'UNDO') {
-      this._syncButtonStates(state.bottomPanel);
-    }
+  protected onStateChange(state: PlaygroundState): void {
+    this._syncButtonStates(state.bottomPanel);
   }
 
   private _syncButtonStates(panel: string): void {
     const jsonBtn = this.shadowRoot?.getElementById('json-toggle');
     const timelineBtn = this.shadowRoot?.getElementById('timeline-toggle');
+    jsonBtn?.setAttribute('aria-expanded', String(panel === 'json'));
+    timelineBtn?.setAttribute('aria-expanded', String(panel === 'timeline'));
     jsonBtn?.classList.toggle('pg-button--active', panel === 'json');
     timelineBtn?.classList.toggle('pg-button--active', panel === 'timeline');
   }

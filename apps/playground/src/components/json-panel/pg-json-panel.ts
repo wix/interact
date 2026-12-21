@@ -29,6 +29,9 @@ export class PgJsonPanel extends BaseComponent {
       }
 
       .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
         padding: var(--pg-space-1) var(--pg-panel-padding);
         font-size: var(--pg-font-size-xs);
         font-weight: var(--pg-font-weight-bold);
@@ -88,7 +91,9 @@ export class PgJsonPanel extends BaseComponent {
     if (!this.shadowRoot!.querySelector('.json-panel')) {
       this.shadowRoot!.innerHTML = `
         <div class="json-panel" style="display:contents">
-          <div class="header">InteractConfig JSON</div>
+          <div class="header">InteractConfig JSON
+            <button class="pg-button pg-button--small" aria-live="polite">Copy JSON</button>
+          </div>
           <div
             class="editor"
             contenteditable="plaintext-only"
@@ -99,6 +104,20 @@ export class PgJsonPanel extends BaseComponent {
         </div>
       `;
       this._editor = this.shadowRoot!.querySelector('.editor');
+      const copy = this.shadowRoot!.querySelector('button')!;
+      copy.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(
+            JSON.stringify(this.store.getState().config, null, 2),
+          );
+          copy.textContent = 'Copied';
+        } catch {
+          copy.textContent = 'Copy failed';
+        }
+        setTimeout(() => {
+          copy.textContent = 'Copy JSON';
+        }, 1800);
+      };
       this._editor!.addEventListener('input', () => this._handleInput());
       this._editor!.addEventListener('blur', () => this._handleBlur());
     }
@@ -144,6 +163,7 @@ export class PgJsonPanel extends BaseComponent {
     if (!this._editor) return;
 
     const text = this._draft;
+    if (text === this._lastValidText) return;
 
     try {
       const config = JSON.parse(text);

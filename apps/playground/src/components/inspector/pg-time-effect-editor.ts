@@ -139,7 +139,7 @@ export class PgTimeEffectEditor extends BaseComponent {
 
       .source-option.active {
         background: var(--pg-color-accent);
-        color: var(--pg-color-text-primary);
+        color: var(--pg-color-text-inverse);
       }
     `;
   }
@@ -187,28 +187,17 @@ export class PgTimeEffectEditor extends BaseComponent {
       </div>`;
 
     this.shadowRoot!.innerHTML = `
-      <div class="section-title">Animation Source</div>
-      <div class="source-toggle">
-        <button class="source-option ${source === 'named' ? 'active' : ''}" data-source="named">Named Effect</button>
-        <button class="source-option ${source === 'keyframes' ? 'active' : ''}" data-source="keyframes">Keyframes</button>
-      </div>
-
-      <div id="animation-source">
-        ${source === 'named' ? '<pg-named-effect-picker id="named-picker"></pg-named-effect-picker>' : '<pg-keyframe-editor id="keyframe-editor"></pg-keyframe-editor>'}
-      </div>
-
-      <div class="divider"></div>
       <div class="section-title">Timing</div>
 
       ${triggerBehaviorHtml}
 
       <div class="field-row">
         <div class="field">
-          <label>Duration (ms)</label>
+          <label for="duration">Duration (ms)</label>
           <input type="number" class="pg-input" id="duration" min="0" max="30000" step="50" value="${duration}">
         </div>
         <div class="field">
-          <label>Delay (ms)</label>
+          <label for="delay">Delay (ms)</label>
           <input type="number" class="pg-input" id="delay" min="0" max="30000" step="50" value="${delay}">
         </div>
       </div>
@@ -241,6 +230,16 @@ export class PgTimeEffectEditor extends BaseComponent {
         <input type="checkbox" id="reversed" ${reversed ? 'checked' : ''}>
         <label for="reversed">Reversed</label>
       </div>
+
+      <div class="divider"></div>
+      <div class="section-title">Animation Source</div>
+      <div class="source-toggle">
+        <button class="source-option ${source === 'named' ? 'active' : ''}" data-source="named">Named Effect</button>
+        <button class="source-option ${source === 'keyframes' ? 'active' : ''}" data-source="keyframes">Keyframes</button>
+      </div>
+      <div id="animation-source">
+        ${source === 'named' ? '<pg-named-effect-picker id="named-picker"></pg-named-effect-picker>' : '<pg-keyframe-editor id="keyframe-editor"></pg-keyframe-editor>'}
+      </div>
     `;
 
     if (source === 'named') {
@@ -262,20 +261,20 @@ export class PgTimeEffectEditor extends BaseComponent {
       editor?.setKeyframeEffect(getKeyframeEffect(effect));
     }
 
-    this._attachListeners(effectId, effect);
+    this._attachListeners(effectId);
   }
 
-  private _attachListeners(effectId: string, effect: Effect): void {
+  private _attachListeners(effectId: string): void {
     const shadow = this.shadowRoot!;
-
+    const currentEffect = () => this.store.getState().config.effects[effectId];
     const update = (patch: Record<string, unknown>) => {
-      this.store.dispatch(updateEffect(effectId, { ...effect, ...patch } as Effect));
+      this.store.dispatch(updateEffect(effectId, { ...currentEffect(), ...patch } as Effect));
     };
 
     shadow.querySelectorAll<HTMLButtonElement>('[data-source]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const target = btn.dataset.source as AnimationSource;
-        const current = detectSource(effect);
+        const current = detectSource(currentEffect());
         if (target === current) return;
 
         const {
@@ -283,7 +282,7 @@ export class PgTimeEffectEditor extends BaseComponent {
           keyframeEffect: _kf,
           customEffect: _ce,
           ...rest
-        } = effect as Record<string, unknown>;
+        } = currentEffect() as Record<string, unknown>;
 
         if (target === 'keyframes') {
           this.store.dispatch(
@@ -343,7 +342,7 @@ export class PgTimeEffectEditor extends BaseComponent {
           customEffect: _ce,
           namedEffect: _ne,
           ...rest
-        } = effect as Record<string, unknown>;
+        } = currentEffect() as Record<string, unknown>;
         this.store.dispatch(updateEffect(effectId, { ...rest, namedEffect } as Effect));
       } else {
         const {
@@ -351,7 +350,7 @@ export class PgTimeEffectEditor extends BaseComponent {
           keyframeEffect: _kf,
           customEffect: _ce,
           ...rest
-        } = effect as Record<string, unknown>;
+        } = currentEffect() as Record<string, unknown>;
         this.store.dispatch(updateEffect(effectId, rest as Effect));
       }
     });
@@ -364,7 +363,7 @@ export class PgTimeEffectEditor extends BaseComponent {
           keyframeEffect: _kf,
           customEffect: _ce,
           ...rest
-        } = effect as Record<string, unknown>;
+        } = currentEffect() as Record<string, unknown>;
         this.store.dispatch(updateEffect(effectId, { ...rest, keyframeEffect } as Effect));
       }
     });

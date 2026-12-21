@@ -198,7 +198,7 @@ export class PgScrubEffectEditor extends BaseComponent {
 
       .source-option.active {
         background: var(--pg-color-accent);
-        color: var(--pg-color-text-primary);
+        color: var(--pg-color-text-inverse);
       }
     `;
   }

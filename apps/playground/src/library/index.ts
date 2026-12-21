@@ -1,4 +1,4 @@
-import type { ComponentDefinition } from './types';
+import type { ComponentDefinition, ComponentKey } from './types';
 
 import { card } from './card/template';
 import { cardList } from './card-list/template';
@@ -22,6 +22,23 @@ export const components: ComponentDefinition[] = [
 
 export function getComponent(id: string): ComponentDefinition | undefined {
   return components.find((c) => c.id === id);
+}
+
+export function address(key?: ComponentKey) {
+  return {
+    key: key?.parentKey ?? key?.key ?? '',
+    listContainer: key?.listContainer,
+    listItemSelector: key?.listItemSelector,
+    selector: key?.selector,
+  };
+}
+
+export function matchesKey(key: ComponentKey, ref: Partial<ReturnType<typeof address>>) {
+  return (
+    address(key).key === ref.key &&
+    key.listContainer === ref.listContainer &&
+    key.selector === ref.selector
+  );
 }
 
 export type { ComponentDefinition, ComponentKey } from './types';
