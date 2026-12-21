@@ -1250,6 +1250,33 @@ describe('css._generate', () => {
   });
 
   describe('sequences', () => {
+    it('should escape effect and sequence ids that are not valid CSS identifiers', () => {
+      const config: InteractConfig = {
+        effects: {
+          'fade@mobile': {
+            duration: 300,
+            keyframeEffect: { keyframes: [{ opacity: '0' }, { opacity: '1' }] },
+          },
+        },
+        sequences: {
+          'copy-lines@mobile': {
+            offset: 60,
+            effects: [{ key: 'el', effectId: 'fade@mobile' }],
+          },
+        },
+        interactions: [
+          { key: 'el', trigger: 'viewEnter', sequences: [{ sequenceId: 'copy-lines@mobile' }] },
+        ],
+      };
+
+      const css = generate(config, { reducedMotionPolicy: 'ignore' });
+
+      expect(css).toContain('@keyframes fade\\@mobile {');
+      expect(css).toContain('var(--motion-copy-lines\\@mobile-index, 0)');
+      expect(css).not.toMatch(/var\(--motion-copy-lines@mobile/);
+      expect(css).not.toMatch(/(@keyframes|animation:|--anm-\d+:) fade@mobile/);
+    });
+
     it('should produce unique custom prop names per effect in a sequence', () => {
       const config: InteractConfig = {
         effects: {},
