@@ -671,7 +671,11 @@ function effectToCSS(
 
   const { declarations } = rules[0];
 
-  const triggerScrollState = sequence || ctx.scrollState?.scrolled ? undefined : ctx.scrollState;
+  // a sequence's stagger and reverse need its runtime, so only its effects' paused animations are generated
+  const scrollState = sequence ? undefined : ctx.scrollState;
+  // switching an animation between triggers by the scroll direction re-applies their actions, which in current
+  // browsers rewinds an animation that's already finished in its direction, so a direction is left to the runtime
+  const triggerScrollState = scrollState?.scrolled ? undefined : scrollState;
 
   // Non-state overrides participate too: winning the slot turns off any earlier state.
   if (gate?.onWrapper) {
@@ -1111,36 +1115,29 @@ function normalizeGenerateOptions(options: boolean | GenerateOptions = {}): Gene
   return typeof options === 'boolean' ? { useFirstChild: options } : options;
 }
 
-function parseConfig(
-  config: InteractConfig,
-  options: GenerateOptions & { collectSlots?: boolean },
-) {
+type RuntimeSlots = {
+  keyframes: Map<string, string>;
+  stateGates: Map<string, StateGate>;
+};
+
+// without slots, only collects them (see getRuntimeSlots)
+function parseConfig(config: InteractConfig, options: GenerateOptions, slots?: RuntimeSlots) {
   const {
     useFirstChild = true,
     plugins,
     configIndex,
-    collectSlots = false,
     forceReducedMotion = Interact.forceReducedMotion,
     reducedMotionPolicy = Interact.reducedMotionPolicy,
   } = options;
-  const collected = collectSlots
-    ? undefined
-    : parseConfig(config, {
-        configIndex,
-        useFirstChild,
-        forceReducedMotion,
-        reducedMotionPolicy,
-        collectSlots: true,
-      }).ctx;
   const ctx: GenerateContext = {
     config,
     configConditions: withReducedMotionConditions(config.conditions),
     targetsMap: new Map<string, TargetContext>(),
     keyframesMap: new Map<string, Keyframe[]>(),
-    keyframeSlots: collected ? getKeyframeSlotsOf(collected) : new Map(),
-    stateGates: collected?.stateGates ?? new Map(),
+    keyframeSlots: slots?.keyframes ?? new Map(),
+    stateGates: slots?.stateGates ?? new Map(),
     scopedTimelines: [],
-    collectSlots,
+    collectSlots: !slots,
     useFirstChild,
     forceReducedMotion,
     reducedMotionPolicy,
@@ -1185,9 +1182,18 @@ export function getSlotKey(interactionIndex: number, effectIndex: number, sequen
  */
 export function getRuntimeSlots(
   config: InteractConfig,
-  options: Pick<GenerateOptions, 'configIndex' | 'forceReducedMotion' | 'reducedMotionPolicy'> = {},
-) {
-  const { ctx } = parseConfig(config, { ...options, collectSlots: true });
+  options: Pick<
+    GenerateOptions,
+    'useFirstChild' | 'configIndex' | 'forceReducedMotion' | 'reducedMotionPolicy'
+  > = {},
+): RuntimeSlots {
+  const { useFirstChild, configIndex, forceReducedMotion, reducedMotionPolicy } = options;
+  const { ctx } = parseConfig(config, {
+    useFirstChild,
+    configIndex,
+    forceReducedMotion,
+    reducedMotionPolicy,
+  });
   return { keyframes: getKeyframeSlotsOf(ctx), stateGates: ctx.stateGates };
 }
 
@@ -1229,7 +1235,12 @@ export function _generate(
   timelineScopeRule: string;
   scrollStateRule: string;
 } {
-  const { ctx, cssRules } = parseConfig(config, normalizeGenerateOptions(options));
+  const generateOptions = normalizeGenerateOptions(options);
+  const { ctx, cssRules } = parseConfig(
+    config,
+    generateOptions,
+    getRuntimeSlots(config, generateOptions),
+  );
 
   const targets = [...ctx.targetsMap.values()];
   const lengthsOf = (targets: TargetContext[]) =>
