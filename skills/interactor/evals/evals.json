@@ -25,7 +25,7 @@
       "id": 2,
       "name": "react-add-mouse-tilt-and-scroll-parallax",
       "prompt": "I'm building a product showcase in a React app (Vite + TypeScript). Two things I want to add with @wix/interact: (1) the product cards should tilt toward the cursor in 3D as you move the mouse over them, and (2) the big hero background image should have a subtle parallax effect as you scroll down the page. Can you set this up?",
-      "expected_output": "Uses the @wix/interact/react entry point: <Interaction> components, Interact.create inside useEffect with instance.destroy() cleanup, generate(config, false). registerEffects called once. Tilt: pointerMove + Tilt3DMouse/Track3DMouse scrub effect (rangeStart/rangeEnd, fill:'both'), gated behind (hover: hover), targeting a child wrapper. Parallax: viewProgress + ParallaxScroll (NOT BgParallax/ImageParallax) on the image; mentions overflow:hidden->overflow:clip. Config validated with validateInteractConfig before emit. No validator reference in shipped source unless user asked for CI guard. No invented presets.",
+      "expected_output": "Uses the @wix/interact/react entry point: <Interaction> components, Interact.create inside useEffect with instance.destroy() cleanup, generate(config, false). registerEffects called once. Tilt: pointerMove + Tilt3DMouse/Track3DMouse scrub effect (fill:'both', no rangeStart/rangeEnd), gated behind (hover: hover), targeting a child wrapper. Parallax: viewProgress + ParallaxScroll (NOT BgParallax/ImageParallax) on the image; mentions overflow:hidden->overflow:clip. Config validated with validateInteractConfig before emit. No validator reference in shipped source unless user asked for CI guard. No invented presets.",
       "files": [],
       "assertions": [
         "Uses the React entry point: imports from @wix/interact/react and uses <Interaction> with tagName + interactKey.",
@@ -46,13 +46,13 @@
       "id": 3,
       "name": "edit-existing-config-slide-and-stagger",
       "prompt": "Attached is my current setup (index.html + interactions.js). Right now the hero just fades in when it enters the viewport. I want two changes: (1) make the hero slide in from the left instead of fading, and (2) make the four feature cards stagger-fade in one after another as they scroll into view. Please update my files and keep the existing setup working.",
-      "expected_output": "EDITS the existing files in place. Hero: FadeIn -> SlideIn with direction:'left', preserving effectId 'hero-in', key 'hero', viewEnter, triggerType:'once'. Cards: staggered entrance via a sequence (offset + offsetEasing) fired by a single viewEnter trigger, with the sequence's effect carrying a selector that picks the .feature-card items (one trigger fanning across the cards \u2014 the selector case, not per-card listContainer) \u2014 not per-card delays; keys a single wrapper (the grid/section) so the cards bind. Because the cards are source \u2260 target (trigger on the wrapper, effect's selector fans across the cards), generate() emits no FOUC-hiding rules for them, so the card entrance effect sets fill:'backwards' to hold each card in its first-keyframe state before it enters. Preserves registerEffects, generate(config, true), Interact.create and the web entry point. Edited config validated with validateInteractConfig; no validator reference left in edited files. Targeted edit, valid references.",
+      "expected_output": "EDITS the existing files in place. Hero: FadeIn -> SlideIn with from:'left', preserving effectId 'hero-in', key 'hero', viewEnter, triggerType:'once'. Cards: staggered entrance via a sequence (offset + offsetEasing) fired by a single viewEnter trigger, with the sequence's effect carrying a selector that picks the .feature-card items (one trigger fanning across the cards \u2014 the selector case, not per-card listContainer) \u2014 not per-card delays; keys a single wrapper (the grid/section) so the cards bind. Because the cards are source \u2260 target (trigger on the wrapper, effect's selector fans across the cards), generate() emits no FOUC-hiding rules for them, so the card entrance effect sets fill:'backwards' to hold each card in its first-keyframe state before it enters. Preserves registerEffects, generate(config, true), Interact.create and the web entry point. Edited config validated with validateInteractConfig; no validator reference left in edited files. Targeted edit, valid references.",
       "files": [
         "skills/interactor/evals/files/edit-config/index.html",
         "skills/interactor/evals/files/edit-config/interactions.js"
       ],
       "assertions": [
-        "Hero switched to SlideIn from the left (namedEffect SlideIn, direction:'left', replacing FadeIn).",
+        "Hero switched to SlideIn from the left (namedEffect SlideIn, from:'left', replacing FadeIn).",
         "Hero identity preserved: effectId 'hero-in', key 'hero', trigger 'viewEnter', triggerType:'once'.",
         "Edited config is structurally valid: would pass validateInteractConfig; all effectId/sequenceId references resolve.",
         "Shipped edited files contain no @wix/interact-validate, validateInteractConfig, assertValidInteractConfig, or InteractValidationError reference \u2014 scope: shipped CODE files only (a mention in EXPLANATION.md/docs is fine).",
@@ -156,6 +156,27 @@
         "Uses a real registered preset (FadeIn or similar) with triggerType: 'once' on viewEnter.",
         "Uses the /web entry point: <interact-element data-interact-key=...> + Interact.create(config).",
         "Registers presets before use: Interact.registerEffects(...) called BEFORE generate/create.",
+        "Shipped index.html contains no @wix/interact-validate, validateInteractConfig, assertValidInteractConfig, or InteractValidationError reference.",
+        "No invented or forbidden presets (no Bg*/ImageParallax/DVD/made-up names)."
+      ]
+    },
+    {
+      "id": 9,
+      "name": "reduced-motion-policy-swap",
+      "prompt": "I'm building a plain static HTML page (CDN, no build tools) with a full-width hero image and a row of four feature cards below it. With @wix/interact: the hero image should have a subtle scroll parallax, and the four cards should spin in one after another when they scroll into view. Some of my visitors get motion sickness, so anyone with 'reduce motion' turned on should get something calm: the cards should simply fade in instead of spinning. Anything else can follow the library's defaults. Give me the complete index.html.",
+      "expected_output": "Uses the /web entry point with <interact-element> markup, registerEffects before generate/create, pre-generated CSS embedded in index.html with useFirstChild=true. Parallax: viewProgress + ParallaxScroll on the image, left on the default reducedMotionPolicy ('collapse', which drops scroll effects under reduced motion) — not 'ignore'. Cards: one viewEnter interaction on a keyed wrapper with a sequence (offset) whose effect selects the cards and uses SpinIn with triggerType:'once' and fill:'backwards'. The reduced-motion swap is done with reducedMotionPolicy set to the effectId of a FadeIn effect in config.effects (on the card effect, its sequence, or its interaction) — a compatible time effect (has duration) — NOT by a second interaction or effect gated behind a (prefers-reduced-motion: reduce) media condition, and NOT by a reducedMotionPolicy on the config root. generate() and Interact.create() get matching reduced-motion options (none on either side when only per-effect policies are used). Config validated with presets registered first, no REDUCED_MOTION_* errors; no validator reference in shipped index.html.",
+      "files": [],
+      "assertions": [
+        "Cards swap via reducedMotionPolicy: a SpinIn card effect (or its sequence/interaction) carries reducedMotionPolicy set to an effectId that exists in config.effects.",
+        "The swap target is compatible: the referenced registry effect is a FadeIn namedEffect time effect (it has a duration), the same kind as the SpinIn entrance.",
+        "No duplicated interaction or effect gated behind a (prefers-reduced-motion: reduce) or (prefers-reduced-motion: no-preference) media condition to implement the swap.",
+        "No reducedMotionPolicy on the config root (top-level InteractConfig keys are only interactions/effects/sequences/conditions).",
+        "Parallax relies on the default policy: the ParallaxScroll effect has no reducedMotionPolicy, or 'collapse'/'cancel' — not 'ignore'.",
+        "Cards stagger via a sequence on one viewEnter interaction keyed to a wrapper, with the effect's selector matching the cards, triggerType:'once' and fill:'backwards'.",
+        "Parallax uses viewProgress + ParallaxScroll with rangeStart/rangeEnd and fill:'both' (not Bg*/ImageParallax).",
+        "generate() and Interact.create() receive matching reducedMotionPolicy/forceReducedMotion values (none on either side is correct when only per-effect policies are used).",
+        "Config is structurally valid: would pass validateInteractConfig (with the presets registered) with no errors, including no REDUCED_MOTION_EFFECT_NOT_FOUND or REDUCED_MOTION_INCOMPATIBLE_EFFECT.",
+        "Uses the /web entry point (<interact-element data-interact-key=...>), registerEffects before generate/create, and pre-generated CSS embedded in index.html with useFirstChild=true.",
         "Shipped index.html contains no @wix/interact-validate, validateInteractConfig, assertValidInteractConfig, or InteractValidationError reference.",
         "No invented or forbidden presets (no Bg*/ImageParallax/DVD/made-up names)."
       ]

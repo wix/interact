@@ -19,6 +19,17 @@ Interact.registerEffects(presets);
 Default to the selective form in bundled apps; reach for `import *` only for
 CDN/quick-start or when you genuinely use most of the catalog.
 
+**No bundler:** `@wix/motion-presets/browser` is a self-contained ES module with
+`@wix/motion` inlined, so it loads straight from a CDN without an import map:
+
+```js
+const presets =
+  await import('https://cdn.jsdelivr.net/npm/@wix/motion-presets@1/dist/browser/motion-presets.js');
+Interact.registerEffects(presets);
+```
+
+With a bundler, keep importing from `@wix/motion-presets`.
+
 ## Two parameter layers (don't confuse them)
 
 - **Animation options** go on the **effect** (outside `namedEffect`): `duration`, `delay`, `easing`, `iterations`, `alternate`, `fill`, `reversed`; for scroll add `rangeStart`/`rangeEnd`, `transition*`.
@@ -151,7 +162,8 @@ idle pause appended after each cycle.
 
 Cursor-position-driven transforms (`x:0.5, y:0.5` = center). **All share `inverted`
 boolean (`false`)**; where present, `direction` ∈ `both | horizontal | vertical`
-(default `'both'`). Use a scrub effect with `rangeStart`/`rangeEnd` and `fill:'both'`;
+(default `'both'`). Use a scrub effect with `fill:'both'` and **no**
+`rangeStart`/`rangeEnd` (those are `viewProgress`-only; the pointer drives progress);
 gate with a `(hover: hover)` condition.
 
 | Preset         | Params (default)                                                                                                  |
@@ -196,30 +208,46 @@ one exists (`FadeIn`↔`FadeScroll`, `SlideIn`↔`SlideScroll`, `RevealIn`↔`Re
 
 ## Accessibility & reduced motion
 
-Motion is a host responsibility: gate risky effects with a
-`(prefers-reduced-motion: reduce)` condition and swap to a calmer effect (conditions
-re-evaluate when the preference changes). Apply constraints **only when the user
-asks** for "accessible" / "reduced-motion safe" / "subtle" / "tone it down" — don't
-limit creativity by default.
+Every `@wix/interact` effect follows a `reducedMotionPolicy` when the user prefers
+reduced motion. The default, `'collapse'`, already covers most presets: finite
+entrances jump to their end state; looping (ongoing), scroll and mouse effects are
+dropped; sequence staggers collapse. Set the policy on an effect, sequence or
+interaction (most specific wins), or per instance via `Interact.setup()` /
+`Interact.create()` — never on the config root. Full semantics: "Reduced motion" in
+`config-schema.md`.
+
+Go beyond the default **only when the user asks** for "accessible" / "reduced-motion
+safe" / "subtle" / "tone it down", or when a high-motion preset deserves a gentler
+swap — don't limit creativity by default.
 
 - **High-risk** (spin/bounce/flash/3D/large parallax): `SpinIn`, `Spin`, `SpinScroll`, `Spin3dScroll`, `BounceIn`, `Bounce`, `ArcIn`, `ArcScroll`, `FlipIn`, `FlipScroll`, `Tilt3DMouse`, `Flash`, `Jello`, `Wiggle`.
 - **Safe**: `FadeIn`, `FadeScroll`, `BlurIn`, `BlurScroll`, `Pulse` (subtle), `Breathe`, `SlideIn`/`GlideIn` (subtle).
-- **Reduced-motion fallbacks:** `BounceIn`/`SpinIn`/`ArcIn`/`FlipIn`/`TurnIn` → `FadeIn`; `Spin`/`Bounce`/`Wiggle` → stop or subtle `Pulse`; `Flash` → reduce to <3/sec; `ParallaxScroll` → static; `*Scroll` → `FadeScroll` or disable; mouse presets → static state.
 
-Reduced-motion pattern with conditions:
+| Original                                          | `reducedMotionPolicy`                                                               |
+| :------------------------------------------------ | :---------------------------------------------------------------------------------- |
+| `BounceIn`, `SpinIn`, `ArcIn`, `FlipIn`, `TurnIn` | The effectId of a `FadeIn` effect (same kind: time)                                 |
+| `Spin`, `Bounce`, `Wiggle` (looping)              | Default `'collapse'` — looping effects are dropped                                  |
+| `Flash`                                           | Default `'collapse'`; if kept with `'ignore'`, stay under 3 flashes a second        |
+| `ParallaxScroll`, other `*Scroll`                 | Default `'collapse'` — scroll effects are dropped; or swap in a `FadeScroll` effect |
+| Mouse presets                                     | Default `'collapse'` — pointer effects are dropped                                  |
+
+Swap pattern — one interaction, the policy picks the gentler effect:
 
 ```ts
 { interactions: [
-    { key: 'hero', trigger: 'viewEnter', conditions: ['ok'],  effects: [{ effectId: 'spin-in' }] },
-    { key: 'hero', trigger: 'viewEnter', conditions: ['rm'],  effects: [{ effectId: 'fade-in' }] },
+    { key: 'hero', trigger: 'viewEnter', effects: [{ effectId: 'spin-in', reducedMotionPolicy: 'fade-in' }] },
   ],
   effects: {
-    'spin-in': { duration: 800, namedEffect: { type: 'SpinIn' }, triggerType: 'once' },
-    'fade-in': { duration: 400, namedEffect: { type: 'FadeIn' }, triggerType: 'once' },
-  },
-  conditions: { ok: { type: 'media', predicate: '(prefers-reduced-motion: no-preference)' },
-                rm: { type: 'media', predicate: '(prefers-reduced-motion: reduce)' } } }
+    'spin-in': { duration: 800, fill: 'backwards', namedEffect: { type: 'SpinIn' }, triggerType: 'once' },
+    'fade-in': { duration: 400, fill: 'backwards', namedEffect: { type: 'FadeIn' }, triggerType: 'once' },
+  } }
 ```
+
+Do **not** duplicate interactions behind `(prefers-reduced-motion: …)` media
+conditions to swap presets — the policy does it. A fallback gated manually behind
+`(prefers-reduced-motion: reduce)` collapses too (scroll/mouse ones are dropped)
+unless it sets `reducedMotionPolicy: 'ignore'`. Media conditions remain for other
+gates (viewport size, `(hover: hover)`).
 
 ## Duration guidance
 
