@@ -115,7 +115,7 @@ yarn workspace @wix/interact-demo dev
 | `packages/*/test/`            | Test suites (Vitest)                                         |
 | `packages/*/docs/`            | Package Markdown documentation (Interact and Motion)         |
 | `packages/*/rules/`           | Agent rules files                                            |
-| `apps/docs/`                  | Documentation site (Markdown and EJS)                   |
+| `apps/docs/`                  | Documentation site (Markdown and EJS)                        |
 | `apps/website/`               | Landing site and examples gallery (`@wix/interact-website`)  |
 | `apps/playground/`            | Interactive playground (`@wix/interact-playground`)          |
 | `apps/demo/`                  | Demo app (`@wix/interact-demo`)                              |
