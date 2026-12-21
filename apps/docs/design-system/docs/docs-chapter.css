@@ -13,9 +13,14 @@
    and any morph behavior stay inline in the individual chapter page.
    ========================================================================= */
 
-:root { --doc-header-h: 0px; }   /* site header removed → reclaim the top gutter */
+:root {
+  --doc-header-h: 0px;
+} /* site header removed → reclaim the top gutter */
 
-* { margin: 0; box-sizing: border-box; }
+* {
+  margin: 0;
+  box-sizing: border-box;
+}
 
 /* NO SIDEWAYS DRIFT. The designer, 23 Aug 2026: "i see the entire page is scrolling to the sides -
    horizontaly - a bit. i dont want that."
@@ -28,7 +33,9 @@
    scroll CONTAINER — which is the trap index-mobile.html documents, and it would silently break any
    scroll-driven timeline on the page. And deliberately not `touch-action: pan-y` either, which would
    take horizontal panning away from the code blocks and tables that genuinely need it. */
-html { overscroll-behavior-x: none; }
+html {
+  overscroll-behavior-x: none;
+}
 
 /* body reserves the fixed rail (left) gutter; header gutter is 0 by default */
 body {
@@ -38,92 +45,301 @@ body {
   line-height: var(--doc-lh-body);
   -webkit-font-smoothing: antialiased;
   padding-top: var(--doc-header-h);
-  padding-left: 101px;   /* fixed icon-rail width */
+  padding-left: 101px; /* fixed icon-rail width */
 }
 
 /* ===== persistent left navigation ===== */
-.doc-sidebar { position: fixed; top: var(--doc-header-h); left: 0; height: calc(100vh - var(--doc-header-h)); z-index: 70; }
-.doc-sidebar #docsNav, .doc-sidebar .docs-nav, .doc-sidebar .docs-nav-v2 { height: 100%; }
-.doc-shell { display: block; }
+.doc-sidebar {
+  position: fixed;
+  top: var(--doc-header-h);
+  left: 0;
+  height: calc(100vh - var(--doc-header-h));
+  z-index: 70;
+}
+.doc-sidebar #docsNav,
+.doc-sidebar .docs-nav,
+.doc-sidebar .docs-nav-v2 {
+  height: 100%;
+}
+.doc-shell {
+  display: block;
+}
 
 /* ===== 12-column content grid ===== */
 .wrap {
-  max-width: var(--doc-content-max); margin: 0 auto; padding: 0 var(--doc-space-8);
-  display: grid; grid-template-columns: repeat(12, 1fr);
-  column-gap: var(--doc-col-gap); row-gap: 0; align-items: start;
+  max-width: var(--doc-content-max);
+  margin: 0 auto;
+  padding: 0 var(--doc-space-8);
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  column-gap: var(--doc-col-gap);
+  row-gap: 0;
+  align-items: start;
 }
 /* main flow = cols 5–11 (col 12 empty); left-rail visuals = cols 1–4, and the only things that
    sit there now are .sticky-demo (a morph header docking) and .example-media (a worked example).
    The old free-standing .demo-left / .mini-demo rail canvas is gone — v2 puts every visual in a
    .tg-preview iframe from visual-examples/, so there is no hand-drawn rail motif to place. */
-.wrap > * { grid-column: 5 / 12; min-width: 0; }
-.subnav { grid-column: 1 / -1; }
+.wrap > * {
+  grid-column: 5 / 12;
+  min-width: 0;
+}
+.subnav {
+  grid-column: 1 / -1;
+}
 
 /* sticky-scroll section: pinned demo (left) + scrolling article (right) */
-.sticky-section { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(12, 1fr); column-gap: var(--doc-col-gap); align-items: start; }
+.sticky-section {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  column-gap: var(--doc-col-gap);
+  align-items: start;
+}
 /* grid-row: 1 / -1 so the square stays pinned across EVERY row of the section, not just the row its
    neighbour occupies. It matters wherever a section puts the code block outside .flow — see
    viewprogress's scrollytelling section, whose source order is prose → demo → code so that a phone
    reads it in that order. Explicit column placement ignores source order, which is what lets one
    source serve both layouts; without the row span the demo would unpin as soon as the prose ended. */
-.sticky-demo { grid-column: 1 / 5; grid-row: 1 / -1; position: sticky; top: 96px; align-self: start; }
-.flow { grid-column: 5 / 12; min-width: 0; }
+.sticky-demo {
+  grid-column: 1 / 5;
+  grid-row: 1 / -1;
+  position: sticky;
+  top: 96px;
+  align-self: start;
+}
+.flow {
+  grid-column: 5 / 12;
+  min-width: 0;
+}
 /* A code block promoted to a grid sibling of .sticky-demo sits in the prose column, under .flow. */
-.sticky-section > .codeblock, .sticky-section > .code-solo { grid-column: 5 / 12; min-width: 0; }
+.sticky-section > .codeblock,
+.sticky-section > .code-solo {
+  grid-column: 5 / 12;
+  min-width: 0;
+}
 
 /* ===== chapter sub-nav pill bar (sticky) ===== */
 /* Page-colour scrim: solid --doc-bg behind/above the pills, fading to transparent at the band's
    bottom edge. Content scrolling up into the band fades out cleanly before it reaches the top,
    while at-rest content below the band stays fully visible (the fade is contained in the band). */
-.subnav { position: sticky; top: var(--doc-header-h); z-index: 50; display: flex; justify-content: center; align-items: center; gap: 6px; padding: var(--doc-space-4) 0 var(--doc-space-6);
-  background: var(--doc-bg); }
+.subnav {
+  position: sticky;
+  top: var(--doc-header-h);
+  z-index: 50;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  padding: var(--doc-space-4) 0 var(--doc-space-6);
+  background: var(--doc-bg);
+}
 /* fade tail — extends the page-colour scrim below the bar into the gap above the content, for a
    cleaner separation between the sticky bar and the page. 32px stays clear of the 64px content
    offset, so nothing is dimmed at rest; content scrolling up fades through it before the solid bar. */
-.subnav::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: var(--doc-space-8);
-  background: linear-gradient(to bottom, var(--doc-bg), transparent); pointer-events: none; }
+.subnav::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: var(--doc-space-8);
+  background: linear-gradient(to bottom, var(--doc-bg), transparent);
+  pointer-events: none;
+}
 /* previous-chapter control — flanks the pill bar, only when a previous chapter exists (.has-prev on .wrap) */
 /* compact bar (Figma "Frame 554"): ~35px tall. Prev/Next are arrow-only rounded squares —
    the chapter label stays in the DOM (accessible name) but is collapsed with font-size:0. */
-.nav-prev { display: none; box-sizing: border-box; align-items: center; justify-content: center; width: 44px; height: 35px; background: #000; border: 1px solid var(--doc-border); border-radius: 7px; font-size: 0; color: var(--doc-text-muted); text-decoration: none; }
-.nav-prev:hover { color: #fff; }
-.nav-prev .arw { color: var(--doc-text-dim); font-size: 14px; }
-.has-prev .nav-prev { display: inline-flex; }
-.pillbar { position: relative; display: inline-flex; background: var(--doc-surface-2); border: 1px solid var(--doc-border); border-radius: 7px; padding: 2px; }
+.nav-prev {
+  display: none;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 35px;
+  background: #000;
+  border: 1px solid var(--doc-border);
+  border-radius: 7px;
+  font-size: 0;
+  color: var(--doc-text-muted);
+  text-decoration: none;
+}
+.nav-prev:hover {
+  color: #fff;
+}
+.nav-prev .arw {
+  color: var(--doc-text-dim);
+  font-size: 14px;
+}
+.has-prev .nav-prev {
+  display: inline-flex;
+}
+.pillbar {
+  position: relative;
+  display: inline-flex;
+  background: var(--doc-surface-2);
+  border: 1px solid var(--doc-border);
+  border-radius: 7px;
+  padding: 2px;
+}
 /* inner clipper — its box IS the idle margin: a uniform 2px on every side, matching the
    code-block tab track, so the indicator's spring overshoot is masked at the edges instead of
    spilling into that margin. The 3px of vertical air removed here is added back into the pill's
    vertical padding below, so the indicator grows to hug the bar edge while the bar's outer
    height stays identical. */
-.pill-track { position: relative; display: flex; align-items: center; gap: 4px; overflow: hidden; border-radius: 5px; }
-.pill { position: relative; z-index: 1; font-weight: 700; font-size: 11px; line-height: 1.2; letter-spacing: 0; color: var(--doc-text-muted); padding: 9px 15px; border-radius: 5px; text-decoration: none; white-space: nowrap; }
-.pill:where(:not([data-interact-key])):hover { color: var(--doc-text-2); }
-.pill.active { --indicator-ink: #fff; color: var(--indicator-ink); }
-.pill-indicator { position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; }
-.pill-indicator-fill { position: absolute; inset: 0; background: var(--doc-surface-raised); border-radius: 5px; transform-origin: center bottom; will-change: transform; }
-.pill-next { display: inline-flex; box-sizing: border-box; align-items: center; justify-content: center; width: 44px; height: 35px; background: #000; border: 1px solid var(--doc-border); border-radius: 7px; font-size: 0; color: var(--doc-text-muted); text-decoration: none; }
-.pill-next .arw { color: var(--doc-text-dim); font-size: 14px; }
-.pill-next:hover { color: #fff; }
+.pill-track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  border-radius: 5px;
+}
+.pill {
+  position: relative;
+  z-index: 1;
+  font-weight: 700;
+  font-size: 11px;
+  line-height: 1.2;
+  letter-spacing: 0;
+  color: var(--doc-text-muted);
+  padding: 9px 15px;
+  border-radius: 5px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.pill:where(:not([data-interact-key])):hover {
+  color: var(--doc-text-2);
+}
+.pill.active {
+  --indicator-ink: #fff;
+  color: var(--indicator-ink);
+}
+.pill-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.pill-indicator-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--doc-surface-raised);
+  border-radius: 5px;
+  transform-origin: center bottom;
+  will-change: transform;
+}
+.pill-next {
+  display: inline-flex;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 35px;
+  background: #000;
+  border: 1px solid var(--doc-border);
+  border-radius: 7px;
+  font-size: 0;
+  color: var(--doc-text-muted);
+  text-decoration: none;
+}
+.pill-next .arw {
+  color: var(--doc-text-dim);
+  font-size: 14px;
+}
+.pill-next:hover {
+  color: #fff;
+}
 
 /* ===== chapter title (breadcrumb + h1) + running prose =====
    vertical rhythm is "space-above only" — each block sets margin-top only */
-.breadcrumb { font-family: var(--font-sans); font-weight: 300; font-size: var(--doc-fs-sm); color: var(--doc-text-muted); margin: 0; }
-.breadcrumb b { color: inherit; font-weight: 500; }   /* current page — same color as the rest of the breadcrumb */
-h1 { font-weight: 500; font-size: var(--doc-fs-h1); letter-spacing: var(--doc-tracking-tighter); line-height: var(--doc-lh-h1); color: var(--doc-text); margin: var(--doc-flow-para) 0 0; }
-.wrap > .breadcrumb { margin-top: var(--doc-space-16); }  /* 64px above the breadcrumb — clears the sticky-bar fade tail at load */
-.breadcrumb + h1 { margin-top: var(--doc-flow-para); }    /* breadcrumb → H1 = 24px (same as the morph page) */
-.lead { font-weight: 400; font-size: var(--doc-fs-lead); letter-spacing: var(--doc-tracking-snug); line-height: var(--doc-lh-lead); color: var(--doc-text-body); margin: var(--doc-flow-heading) 0 0; }
-h2 { font-weight: 600; font-size: var(--doc-fs-h2); letter-spacing: var(--doc-tracking-snug); line-height: var(--doc-lh-h2); color: var(--doc-text); margin: var(--doc-flow-section) 0 0; }
-h3 { font-weight: 600; font-size: var(--doc-fs-xl); letter-spacing: -0.01em; line-height: 1.3; color: var(--doc-text); margin: var(--doc-flow-heading) 0 0; }
-p.body { font-weight: 400; font-size: var(--doc-fs-body); letter-spacing: 0; line-height: var(--doc-lh-prose-body); color: var(--doc-text-body); margin: var(--doc-flow-para) 0 0; }
-h3 + p.body { margin-top: var(--doc-flow-para); }
+.breadcrumb {
+  font-family: var(--font-sans);
+  font-weight: 300;
+  font-size: var(--doc-fs-sm);
+  color: var(--doc-text-muted);
+  margin: 0;
+}
+.breadcrumb b {
+  color: inherit;
+  font-weight: 500;
+} /* current page — same color as the rest of the breadcrumb */
+h1 {
+  font-weight: 500;
+  font-size: var(--doc-fs-h1);
+  letter-spacing: var(--doc-tracking-tighter);
+  line-height: var(--doc-lh-h1);
+  color: var(--doc-text);
+  margin: var(--doc-flow-para) 0 0;
+}
+.wrap > .breadcrumb {
+  margin-top: var(--doc-space-16);
+} /* 64px above the breadcrumb — clears the sticky-bar fade tail at load */
+.breadcrumb + h1 {
+  margin-top: var(--doc-flow-para);
+} /* breadcrumb → H1 = 24px (same as the morph page) */
+.lead {
+  font-weight: 400;
+  font-size: var(--doc-fs-lead);
+  letter-spacing: var(--doc-tracking-snug);
+  line-height: var(--doc-lh-lead);
+  color: var(--doc-text-body);
+  margin: var(--doc-flow-heading) 0 0;
+}
+h2 {
+  font-weight: 600;
+  font-size: var(--doc-fs-h2);
+  letter-spacing: var(--doc-tracking-snug);
+  line-height: var(--doc-lh-h2);
+  color: var(--doc-text);
+  margin: var(--doc-flow-section) 0 0;
+}
+h3 {
+  font-weight: 600;
+  font-size: var(--doc-fs-xl);
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  color: var(--doc-text);
+  margin: var(--doc-flow-heading) 0 0;
+}
+p.body {
+  font-weight: 400;
+  font-size: var(--doc-fs-body);
+  letter-spacing: 0;
+  line-height: var(--doc-lh-prose-body);
+  color: var(--doc-text-body);
+  margin: var(--doc-flow-para) 0 0;
+}
+h3 + p.body {
+  margin-top: var(--doc-flow-para);
+}
 /* bulleted / numbered prose list */
-.prose-list { margin: var(--doc-flow-para) 0 0; padding-left: 1.3em; color: var(--doc-text-body); font-size: var(--doc-fs-body); line-height: var(--doc-lh-prose-body); }
-.prose-list li { margin: 8px 0; }
-.prose-list li b { color: var(--doc-text); font-weight: 600; }
-.code-solo + .prose-list, .codeblock + .prose-list, table + .prose-list { margin-top: var(--doc-flow-block); }
-.lead + p.body { margin-top: var(--doc-flow-lead); }    /* first body after the lead */
-h2 + p.body    { margin-top: var(--doc-flow-heading); }  /* text right under a section heading */
+.prose-list {
+  margin: var(--doc-flow-para) 0 0;
+  padding-left: 1.3em;
+  color: var(--doc-text-body);
+  font-size: var(--doc-fs-body);
+  line-height: var(--doc-lh-prose-body);
+}
+.prose-list li {
+  margin: 8px 0;
+}
+.prose-list li b {
+  color: var(--doc-text);
+  font-weight: 600;
+}
+.code-solo + .prose-list,
+.codeblock + .prose-list,
+table + .prose-list {
+  margin-top: var(--doc-flow-block);
+}
+.lead + p.body {
+  margin-top: var(--doc-flow-lead);
+} /* first body after the lead */
+h2 + p.body {
+  margin-top: var(--doc-flow-heading);
+} /* text right under a section heading */
 /* equal flow-block space BELOW code/table blocks (matches the space above),
    unless a section break (h2 / NOTE / see-also) follows and keeps its larger gap */
 .code-solo + p.body, .code-solo + p.note-line,
@@ -135,28 +351,68 @@ table + p.body,      table + p.note-line,
    the 24px paragraph step. Halving the top without this would have left the card 48 above / 24
    below — reading as attached to the paragraph beneath it instead of separate from both. */
 .note-wrap + p.body, .note-wrap + p.note-line,
-.note-wrap + p.result, .note-wrap + .prose-list { margin-top: var(--doc-flow-block); }
+.note-wrap + p.result, .note-wrap + .prose-list {
+  margin-top: var(--doc-flow-block);
+}
 /* prose links across every context (body, lead, lists, note lines, notes, table cells):
    underlined, same color as the surrounding text — brighten slightly on hover */
-p.body a, .lead a, .prose-list a, p.note-line a, .note p a, td a:not(.trig) {
-  color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px;
+p.body a,
+.lead a,
+.prose-list a,
+p.note-line a,
+.note p a,
+td a:not(.trig) {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
 }
-p.body a:hover, .lead a:hover, .prose-list a:hover, p.note-line a:hover, .note p a:hover, td a:not(.trig):hover {
+p.body a:hover,
+.lead a:hover,
+.prose-list a:hover,
+p.note-line a:hover,
+.note p a:hover,
+td a:not(.trig):hover {
   color: var(--doc-text);
 }
-.ic { font-family: var(--font-mono); font-size: .88em; background: var(--doc-surface-raised); border: 1px solid var(--doc-border); border-radius: 6px; padding: 1px 6px; color: #fff; }
+.ic {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  background: var(--doc-surface-raised);
+  border: 1px solid var(--doc-border);
+  border-radius: 6px;
+  padding: 1px 6px;
+  color: #fff;
+}
 
 /* ===== worked-example block: live demo (left rail) + its code (main column) =====
    a self-contained 2-column row so the demo aligns with its code regardless of the
    surrounding prose. Intro/Result paragraphs stay OUTSIDE this block (normal flow). */
-.example-block { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(12, 1fr); column-gap: var(--doc-col-gap); align-items: start; margin-top: var(--doc-flow-block); }
-.example-media { grid-column: 1 / 5; min-width: 0; }
+.example-block {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  column-gap: var(--doc-col-gap);
+  align-items: start;
+  margin-top: var(--doc-flow-block);
+}
+.example-media {
+  grid-column: 1 / 5;
+  min-width: 0;
+}
 /* .example-media needs no ratio of its own: .tg-preview is already the 1/1 of the example it
    holds. It carried `aspect-ratio: 8 / 5` here, and a 1/1 override in the one-column block, so
    the two cancelled out to the value the default now states once. */
-.example-code { grid-column: 5 / 12; min-width: 0; }
-.example-code > * { margin-top: var(--doc-space-4); }
-.example-code > :first-child { margin-top: 0; }
+.example-code {
+  grid-column: 5 / 12;
+  min-width: 0;
+}
+.example-code > * {
+  margin-top: var(--doc-space-4);
+}
+.example-code > :first-child {
+  margin-top: 0;
+}
 /* NO CAPTION UNDER AN EXAMPLE. A .demo-cap rule lived here for the mono line that used to sit
    under a preview naming the file and telling the reader what to do ("Live · hover-layers.html ·
    hover the card"). The designer, 19 Aug 2026: "some of the vis examples have a short line under them that
@@ -174,7 +430,13 @@ p.body a:hover, .lead a:hover, .prose-list a:hover, p.note-line a:hover, .note p
    to undo it. Those are gone; the default is now simply right, and a header still overrides it with
    a HEIGHT (--doc-hero-h) rather than a ratio. The mobile shape is one rule at the end of this
    file, so no page has to know about it. */
-.tg-preview { position: relative; background: var(--doc-surface-2); border-radius: var(--doc-r-card); aspect-ratio: 1 / 1; overflow: hidden; }
+.tg-preview {
+  position: relative;
+  background: var(--doc-surface-2);
+  border-radius: var(--doc-r-card);
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+}
 
 /* ── SQUARE CORNERS, for an example whose field bleeds to its own edges ──────────────────────────
    The designer, 23 Aug 2026: "the dot grid is not the same as the other examples since we dont have the
@@ -192,8 +454,18 @@ p.body a:hover, .lead a:hover, .prose-list a:hover, p.note-line a:hover, .note p
    Kept separate from `.ch-banner--tall` deliberately — a future bleeding example might want square
    corners in a normal 3/4 box, or a tall box with a radius. */
 .ch-banner--square .tg-preview,
-.ch-banner--square .tg-frame { border-radius: 0; }
-.tg-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--doc-surface-2); }
+.ch-banner--square .tg-frame {
+  border-radius: 0;
+}
+.tg-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  background: var(--doc-surface-2);
+}
 
 /* ===== example controls — Figma "Frame 635" cluster ===============
    A label bar (opaque #111 plate) stacked over three olive icon buttons —
@@ -223,30 +495,71 @@ p.body a:hover, .lead a:hover, .prose-list a:hover, p.note-line a:hover, .note p
    the Figma design px, held at 1:1 through --vx-ctl-u, which is the ONE knob if the
    whole bar should get bigger: raise it and the cluster grows in proportion.
    Do not reintroduce a cq or vw unit here. ------------------------------------- */
-.vx-controls { --vx-ctl-u: 1px;                  /* 1 Figma design px — the only scale knob */
-  position: absolute; left: 50%; bottom: calc(28 * var(--vx-ctl-u)); transform: translateX(-50%);
-  z-index: 6; display: flex; flex-direction: column; gap: calc(3 * var(--vx-ctl-u));
-  pointer-events: none; }                        /* only the buttons are clickable → clicks pass to the demo */
+.vx-controls {
+  --vx-ctl-u: 1px; /* 1 Figma design px — the only scale knob */
+  position: absolute;
+  left: 50%;
+  bottom: calc(28 * var(--vx-ctl-u));
+  transform: translateX(-50%);
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: calc(3 * var(--vx-ctl-u));
+  pointer-events: none;
+} /* only the buttons are clickable → clicks pass to the demo */
 /* label bar — ONE opaque #111 plate (reads as a hole punched in the demo's dot field,
    matching the example set's type plates). The 3px gaps between the three label cells
    reveal the plate, so it reads as a single continuous bar with each label centred
    over its button. */
-.vx-controls-labels { display: flex; gap: calc(3 * var(--vx-ctl-u)); align-items: center;
+.vx-controls-labels {
+  display: flex;
+  gap: calc(3 * var(--vx-ctl-u));
+  align-items: center;
   height: calc(20.87 * var(--vx-ctl-u));
-  background: var(--doc-bg); border-radius: calc(3 * var(--vx-ctl-u)); }
-.vx-controls-label { width: calc(81.9 * var(--vx-ctl-u));   /* same as a button, so labels sit centred over them */
-  text-align: center; font-family: var(--font-example); font-weight: 400;
+  background: var(--doc-bg);
+  border-radius: calc(3 * var(--vx-ctl-u));
+}
+.vx-controls-label {
+  width: calc(81.9 * var(--vx-ctl-u)); /* same as a button, so labels sit centred over them */
+  text-align: center;
+  font-family: var(--font-example);
+  font-weight: 400;
   font-size: calc(9.85 * var(--vx-ctl-u));
-  line-height: 1.08; letter-spacing: 0.02em; color: var(--doc-gold); white-space: nowrap; }
-.vx-controls-buttons { display: flex; gap: calc(3 * var(--vx-ctl-u)); pointer-events: auto; }
-.vx-cbtn { width: calc(81.9 * var(--vx-ctl-u)); height: calc(20.87 * var(--vx-ctl-u));
-  position: relative;                             /* anchors the touch target below */
-  display: inline-flex; align-items: center; justify-content: center;
-  background: #584d33;                            /* Figma button fill (gold @30% over #111) */
-  border: none; border-radius: calc(3 * var(--vx-ctl-u)); color: var(--doc-gold); cursor: pointer; padding: 0; }
-.vx-cbtn:not([data-interact-key]):hover { background: #6d5f40; color: #ffe6ab; }
-.vx-cbtn:enabled:active { background: #453b26; }
-.vx-cbtn:focus-visible { outline: 2px solid var(--doc-gold); outline-offset: 2px; }
+  line-height: 1.08;
+  letter-spacing: 0.02em;
+  color: var(--doc-gold);
+  white-space: nowrap;
+}
+.vx-controls-buttons {
+  display: flex;
+  gap: calc(3 * var(--vx-ctl-u));
+  pointer-events: auto;
+}
+.vx-cbtn {
+  width: calc(81.9 * var(--vx-ctl-u));
+  height: calc(20.87 * var(--vx-ctl-u));
+  position: relative; /* anchors the touch target below */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #584d33; /* Figma button fill (gold @30% over #111) */
+  border: none;
+  border-radius: calc(3 * var(--vx-ctl-u));
+  color: var(--doc-gold);
+  cursor: pointer;
+  padding: 0;
+}
+.vx-cbtn:not([data-interact-key]):hover {
+  background: #6d5f40;
+  color: #ffe6ab;
+}
+.vx-cbtn:enabled:active {
+  background: #453b26;
+}
+.vx-cbtn:focus-visible {
+  outline: 2px solid var(--doc-gold);
+  outline-offset: 2px;
+}
 
 /* ── TOUCH ────────────────────────────────────────────────────────────────────────────────────
    Two separate problems, because the fix for one cannot fix the other.
@@ -278,26 +591,58 @@ p.body a:hover, .lead a:hover, .prose-list a:hover, p.note-line a:hover, .note p
       nothing to collide with: the label plate above is pointer-events:none, so a tap on a label
       now activates the button under it, which is what a reader would expect anyway. */
 @media (pointer: coarse) {
-  .vx-controls { --vx-tap: 44px; }
+  .vx-controls {
+    --vx-tap: 44px;
+  }
   /* the hit area, centred on the button: inset = −(44 − buttonHeight) / 2 */
-  .vx-cbtn::after { content: ""; position: absolute; left: 0; right: 0;
-    top:    calc((calc(20.87 * var(--vx-ctl-u)) - var(--vx-tap)) / 2);
-    bottom: calc((calc(20.87 * var(--vx-ctl-u)) - var(--vx-tap)) / 2); }
+  .vx-cbtn::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc((calc(20.87 * var(--vx-ctl-u)) - var(--vx-tap)) / 2);
+    bottom: calc((calc(20.87 * var(--vx-ctl-u)) - var(--vx-tap)) / 2);
+  }
 }
 @media (pointer: coarse) and (min-width: 360px) {
-  .vx-controls { --vx-ctl-u: 1.2px; }
+  .vx-controls {
+    --vx-ctl-u: 1.2px;
+  }
 }
 /* icons — exact Figma glyphs, each sized to its own design box (Frame 635), 1px non-scaling gold line.
    overflow:visible so the 1px stroke, centred on the glyph's edge paths, isn't clipped at the viewBox. */
-.vx-cbtn svg { display: block; overflow: visible; }
-.vx-cbtn svg path { vector-effect: non-scaling-stroke; }
-.vx-cbtn--full   svg { width: calc(10.344 * var(--vx-ctl-u)); height: calc(10.344 * var(--vx-ctl-u)); }
-.vx-cbtn--code   svg { width: calc(10.383 * var(--vx-ctl-u)); height: calc( 7.624 * var(--vx-ctl-u)); }
-.vx-cbtn--replay svg { width: calc(12.912 * var(--vx-ctl-u)); height: calc(10.974 * var(--vx-ctl-u)); }
+.vx-cbtn svg {
+  display: block;
+  overflow: visible;
+}
+.vx-cbtn svg path {
+  vector-effect: non-scaling-stroke;
+}
+.vx-cbtn--full svg {
+  width: calc(10.344 * var(--vx-ctl-u));
+  height: calc(10.344 * var(--vx-ctl-u));
+}
+.vx-cbtn--code svg {
+  width: calc(10.383 * var(--vx-ctl-u));
+  height: calc(7.624 * var(--vx-ctl-u));
+}
+.vx-cbtn--replay svg {
+  width: calc(12.912 * var(--vx-ctl-u));
+  height: calc(10.974 * var(--vx-ctl-u));
+}
 /* code panel: plaintext fallback lives inside the injected mount, not as a direct child */
-.ex-code .vx-code-mount { height: 100%; }
-.ex-code .vx-code-mount > pre { margin: 0; padding: 28px 30px; font-family: var(--font-mono);
-  font-size: var(--doc-fs-code); line-height: var(--doc-lh-code); color: #cdd6f4; white-space: pre; }
+.ex-code .vx-code-mount {
+  height: 100%;
+}
+.ex-code .vx-code-mount > pre {
+  margin: 0;
+  padding: 28px 30px;
+  font-family: var(--font-mono);
+  font-size: var(--doc-fs-code);
+  line-height: var(--doc-lh-code);
+  color: #cdd6f4;
+  white-space: pre;
+}
 
 /* ===== examples-style modal: blurred overlay · rounded container · round action
    buttons floating OUTSIDE the container · preview ⇄ full-code panels (no tabs) ===== */
@@ -311,17 +656,36 @@ p.body a:hover, .lead a:hover, .prose-list a:hover, p.note-line a:hover, .note p
    fade finishes, the same trick the nav panel uses — which takes it out of hit-testing entirely.
    Not proven to be the cause, unlike the mechanism change in docs-example-controls.js; this is
    removing a suspect that has no reason to be here. */
-.ex-modal { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;
+.ex-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   pointer-events: none;
   /* ONE width for the whole dialog, so nothing inside it can decide how wide it is — see
      .ex-modal-wrapper. The gutter is the action column: 14px gap + a 36px button. */
   --ex-modal-w: min(84vw, 1120px);
-  --ex-modal-gutter: 50px; }
+  --ex-modal-gutter: 50px;
+}
 /* Escape and backdrop dismissal must also win over an active button state. */
-.ex-modal, .ex-modal[role="dialog"]:not(.open) {
-  background: rgba(0,0,0,0); -webkit-backdrop-filter: none; backdrop-filter: none; opacity: 0; visibility: hidden; }
-.ex-modal.open { background: rgba(0,0,0,.85); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); opacity: 1; pointer-events: auto;
-  visibility: visible; }
+.ex-modal,
+.ex-modal[role='dialog']:not(.open) {
+  background: rgba(0, 0, 0, 0);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  opacity: 0;
+  visibility: hidden;
+}
+.ex-modal.open {
+  background: rgba(0, 0, 0, 0.85);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  opacity: 1;
+  pointer-events: auto;
+  visibility: visible;
+}
 /* THE WIDTH IS DECLARED, NOT INFERRED. It has to be, because a flex column takes the widest
    child's max-content and this one used to hold a heading: what-is-a-trigger's ran 203
    characters, wider than the viewport, so the wrapper stretched to the full 1440 and
@@ -330,38 +694,126 @@ p.body a:hover, .lead a:hover, .prose-list a:hover, p.note-line a:hover, .note p
    modals without a headline at all ... we have the labels in the examples already" — the example
    names its own trigger on its label plate, so the modal was saying it twice), and the declared
    width stays so that nothing added in here later can move the dialog again. */
-.ex-modal-wrapper { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 16px;
-  width: calc(var(--ex-modal-w) + var(--ex-modal-gutter)); }
-.ex-modal:not(.open) .ex-modal-wrapper { transform: scale(.92) translateY(20px); opacity: 0; }
+.ex-modal-wrapper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  width: calc(var(--ex-modal-w) + var(--ex-modal-gutter));
+}
+.ex-modal:not(.open) .ex-modal-wrapper {
+  transform: scale(0.92) translateY(20px);
+  opacity: 0;
+}
 /* container + action gutter sit side by side, centered as a unit → actions always on-screen */
-.ex-modal-row { display: flex; align-items: flex-start; gap: 14px; }
-.ex-modal-container { position: relative; width: var(--ex-modal-w); height: 84vh;
-  background: var(--doc-bg); border: 1.5px solid var(--doc-border-strong); border-radius: 32px; overflow: hidden; }
+.ex-modal-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.ex-modal-container {
+  position: relative;
+  width: var(--ex-modal-w);
+  height: 84vh;
+  background: var(--doc-bg);
+  border: 1.5px solid var(--doc-border-strong);
+  border-radius: 32px;
+  overflow: hidden;
+}
 /* round action buttons — OUTSIDE the container, in the gutter to its right */
-.ex-modal-actions { display: flex; flex-direction: column; align-items: center; gap: 12px; padding-top: 6px; }
-.ex-modal-btn { width: 36px; height: 36px; border-radius: 50%; border: 1px solid transparent; background: var(--doc-text); color: var(--doc-bg);
-  cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
-.ex-modal-btn:not([data-interact-key]):hover { background: var(--doc-bg); color: var(--doc-gold); border-color: var(--doc-border); }
-.ex-modal .ex-modal-btn:active { transform: scale(.92); }
-.ex-modal-btn svg { width: 18px; height: 18px; display: block; }
-.ex-btn-close:not([data-interact-key]):hover svg { transform: rotate(90deg); }
-.ex-modal .ex-btn-code.active { color: var(--doc-gold); background: rgba(255,230,175,.13); border-color: var(--doc-border); }
+.ex-modal-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding-top: 6px;
+}
+.ex-modal-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: var(--doc-text);
+  color: var(--doc-bg);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.ex-modal-btn:not([data-interact-key]):hover {
+  background: var(--doc-bg);
+  color: var(--doc-gold);
+  border-color: var(--doc-border);
+}
+.ex-modal .ex-modal-btn:active {
+  transform: scale(0.92);
+}
+.ex-modal-btn svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+.ex-btn-close:not([data-interact-key]):hover svg {
+  transform: rotate(90deg);
+}
+.ex-modal .ex-btn-code.active {
+  color: var(--doc-gold);
+  background: rgba(255, 230, 175, 0.13);
+  border-color: var(--doc-border);
+}
 /* panels cross-fade inside the container */
-.ex-panel { position: absolute; inset: 0; }
-.ex-preview iframe { width: 100%; height: 100%; border: none; display: block; background: var(--doc-surface-2); }
-.ex-preview.hidden { opacity: 0; visibility: hidden; transform: scale(1.02); }
-.ex-modal .ex-preview:not(.hidden) { opacity: 1; visibility: inherit; transform: none; }
-.ex-code { overflow: auto; background: #212121; }   /* material-darker bg */
-.ex-modal .ex-code:not(.visible) { opacity: 0; visibility: hidden; transform: scale(.98); }
-.ex-code.visible { opacity: 1; visibility: visible; transform: scale(1); }
+.ex-panel {
+  position: absolute;
+  inset: 0;
+}
+.ex-preview iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+  display: block;
+  background: var(--doc-surface-2);
+}
+.ex-preview.hidden {
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(1.02);
+}
+.ex-modal .ex-preview:not(.hidden) {
+  opacity: 1;
+  visibility: inherit;
+  transform: none;
+}
+.ex-code {
+  overflow: auto;
+  background: #212121;
+} /* material-darker bg */
+.ex-modal .ex-code:not(.visible) {
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(0.98);
+}
+.ex-code.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: scale(1);
+}
 /* CodeMirror (material-darker) fills the panel — matches the examples site.
    THESE TWO SELECTORS LOOK DEAD AND ARE NOT. .CodeMirror is created at runtime by the CDN
    library that docs-example-controls.js lazy-loads the first time the Code panel opens, so the
    class name appears in no file in this repo. A grep-driven cleanup will read it as unused —
    don't. The plaintext fallback is styled at .ex-code .vx-code-mount > pre above; the editor and
    the fallback both mount INSIDE .vx-code-mount, never as a direct child of .ex-code. */
-.ex-code .CodeMirror { height: 100%; font-family: var(--font-mono); font-size: 13px; line-height: 1.6; }
-.ex-code .CodeMirror-gutters { border-right: none; }
+.ex-code .CodeMirror {
+  height: 100%;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.ex-code .CodeMirror-gutters {
+  border-right: none;
+}
 /* ---- mobile: the action gutter becomes a row UNDER the container ----
    The designer, 20 Aug 2026: "i dont like the button placement on the top right. so lets move it to the
    bottom center and make sure the modal is centered on the screen." A 50px gutter beside the
@@ -388,68 +840,282 @@ p.body a:hover, .lead a:hover, .prose-list a:hover, p.note-line a:hover, .note p
    max-height: 100dvh is a belt, not the mechanism. Where dvh is supported it clamps to the visible
    viewport too; where it is not, it is ignored and `height: 100%` has already done the job. */
 @media (max-width: 900px) {
-  .ex-modal { --ex-modal-w: calc(100vw - 40px); --ex-modal-gutter: 0px; }
-  .ex-modal-wrapper { height: 100%; max-height: 100dvh; padding-block: 18px;
-                      align-items: center; justify-content: center; }
-  .ex-modal-row { flex-direction: column; align-items: center; gap: 14px;
-                  flex: 1 1 auto; min-height: 0; width: 100%; }
-  .ex-modal-container { height: auto; flex: 1 1 auto; min-height: 0; border-radius: 24px; }
-  .ex-modal-actions { flex-direction: row; gap: 10px; padding-top: 0; flex: 0 0 auto; }
+  .ex-modal {
+    --ex-modal-w: calc(100vw - 40px);
+    --ex-modal-gutter: 0px;
+  }
+  .ex-modal-wrapper {
+    height: 100%;
+    max-height: 100dvh;
+    padding-block: 18px;
+    align-items: center;
+    justify-content: center;
+  }
+  .ex-modal-row {
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+  }
+  .ex-modal-container {
+    height: auto;
+    flex: 1 1 auto;
+    min-height: 0;
+    border-radius: 24px;
+  }
+  .ex-modal-actions {
+    flex-direction: row;
+    gap: 10px;
+    padding-top: 0;
+    flex: 0 0 auto;
+  }
 }
 
 /* ===== code block with language tabs (Figma "Frame 618") =====
    One unified warm gold-tinted panel; the language tabs float top-right as a compact segmented
    control — a gold indicator slides to the active tab (dark text on gold), inactive tabs are gold
    text on a translucent-dark track. */
-.codeblock { position: relative; background: var(--doc-code-surface); border: 1px solid var(--doc-border); border-radius: var(--doc-r-card); overflow: hidden; margin: var(--doc-flow-block) 0 0; }
-.codetabs { display: flex; justify-content: flex-end; padding: 8px 8px 0; }
+.codeblock {
+  position: relative;
+  background: var(--doc-code-surface);
+  border: 1px solid var(--doc-border);
+  border-radius: var(--doc-r-card);
+  overflow: hidden;
+  margin: var(--doc-flow-block) 0 0;
+}
+.codetabs {
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 8px 0;
+}
 /* segmented-control track: dark bar + inner clipper masking the indicator's spring overshoot */
 /* pure clipper — same recipe as the sub-nav .pill-track (overflow:hidden + radius, NO padding),
    which clips the spring overshoot cleanly across browsers */
-.codetabs-track { position: relative; display: flex; align-items: center; gap: 4px; overflow: hidden; border-radius: 6px; background: rgba(17, 17, 17, 0.45); }
-.codetab { position: relative; z-index: 1; font-family: var(--font-sans); font-weight: 700; font-size: 11px; line-height: 1.2; letter-spacing: 0; color: var(--doc-gold); opacity: .72; background: transparent; border: none; padding: 5px 14px; border-radius: 4px; cursor: pointer; white-space: nowrap; }
-.codetab:where(:not([data-interact-key])):hover { opacity: 1; }
-.codetab.active { --indicator-ink: #111; color: var(--indicator-ink); opacity: 1; }
-.codetab-indicator { position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; }
-.codetab-indicator-fill { position: absolute; inset: 0; background: var(--doc-gold); border-radius: 4px; will-change: transform; }
-.codebody { margin: 0; background: transparent; }
-.codebody pre { margin: 0; padding: 12px 26px 26px; font-family: var(--font-mono); font-weight: 400; font-size: var(--doc-fs-code); line-height: var(--doc-lh-code); letter-spacing: -0.02em; color: #cdd6f4; white-space: pre-wrap; overflow-wrap: anywhere; }
-.codebody pre[hidden] { display: none; }
+.codetabs-track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: rgba(17, 17, 17, 0.45);
+}
+.codetab {
+  position: relative;
+  z-index: 1;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 11px;
+  line-height: 1.2;
+  letter-spacing: 0;
+  color: var(--doc-gold);
+  opacity: 0.72;
+  background: transparent;
+  border: none;
+  padding: 5px 14px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.codetab:where(:not([data-interact-key])):hover {
+  opacity: 1;
+}
+.codetab.active {
+  --indicator-ink: #111;
+  color: var(--indicator-ink);
+  opacity: 1;
+}
+.codetab-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.codetab-indicator-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--doc-gold);
+  border-radius: 4px;
+  will-change: transform;
+}
+.codebody {
+  margin: 0;
+  background: transparent;
+}
+.codebody pre {
+  margin: 0;
+  padding: 12px 26px 26px;
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-size: var(--doc-fs-code);
+  line-height: var(--doc-lh-code);
+  letter-spacing: -0.02em;
+  color: #cdd6f4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.codebody pre[hidden] {
+  display: none;
+}
 /* single (untabbed) code card */
-.code-solo { border: none; border-radius: var(--doc-r-card); background: var(--doc-code-surface); margin: var(--doc-flow-block) 0 0; }
-.code-solo pre { margin: 0; padding: 24px 26px; font-family: var(--font-mono); font-weight: 400; font-size: var(--doc-fs-code); line-height: var(--doc-lh-code); letter-spacing: -0.02em; color: #cdd6f4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.code-solo {
+  border: none;
+  border-radius: var(--doc-r-card);
+  background: var(--doc-code-surface);
+  margin: var(--doc-flow-block) 0 0;
+}
+.code-solo pre {
+  margin: 0;
+  padding: 24px 26px;
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-size: var(--doc-fs-code);
+  line-height: var(--doc-lh-code);
+  letter-spacing: -0.02em;
+  color: #cdd6f4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 /* syntax palette — Catppuccin Mocha */
-.code-solo pre code, .codebody pre code { font: inherit; }
-::highlight(syntax-type) { color: #89dceb; }
-::highlight(syntax-string) { color: #a6e3a1; }
-::highlight(syntax-comment) { color: #6c7086; }
-::highlight(syntax-keyword) { color: #cba6f7; }
-::highlight(syntax-number) { color: #fab387; }
+.code-solo pre code,
+.codebody pre code {
+  font: inherit;
+}
+::highlight(syntax-type) {
+  color: #89dceb;
+}
+::highlight(syntax-string) {
+  color: #a6e3a1;
+}
+::highlight(syntax-comment) {
+  color: #6c7086;
+}
+::highlight(syntax-keyword) {
+  color: #cba6f7;
+}
+::highlight(syntax-number) {
+  color: #fab387;
+}
 
 /* Align a second sticky demo with its section heading. */
-.sticky-section:not(#chSection) > .sticky-demo { margin-top: var(--doc-flow-section); }
+.sticky-section:not(#chSection) > .sticky-demo {
+  margin-top: var(--doc-flow-section);
+}
 
 /* ===== reference table with hover-in link glyph ===== */
-table { width: 100%; border-collapse: collapse; font-size: var(--doc-fs-base); margin: var(--doc-flow-block) 0 0; }
-th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--doc-border); vertical-align: top; }
-th { font-weight: 500; color: var(--doc-text-muted); font-size: var(--doc-fs-xs); text-transform: uppercase; letter-spacing: .05em; }
-td { font-weight: 400; font-size: var(--doc-fs-body); letter-spacing: 0; line-height: var(--doc-lh-prose-body); color: var(--doc-text-body); }
-code.t { font-family: var(--font-mono); color: var(--doc-gold); font-size: .92em; }
-a.trig { position: relative; display: inline-block; text-decoration: none; outline: none; }
-a.trig .lk { position: absolute; left: -1.55em; top: 50%; transform: translateY(-50%) translateX(-3px); opacity: 0; color: var(--doc-gold); display: inline-flex; align-items: center; pointer-events: none; }
-a.trig .lk svg { width: 15px; height: 15px; display: block; }
-a.trig:hover .lk, a.trig:focus-visible .lk { opacity: 1; transform: translateY(-50%) translateX(0); }
-a.trig:hover code.t, a.trig:focus-visible code.t { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
-p.note-line { font-weight: 400; font-size: var(--doc-fs-body); letter-spacing: 0; line-height: var(--doc-lh-prose-body); color: var(--doc-text-body); margin-top: var(--doc-flow-para); }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--doc-fs-base);
+  margin: var(--doc-flow-block) 0 0;
+}
+th,
+td {
+  text-align: left;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--doc-border);
+  vertical-align: top;
+}
+th {
+  font-weight: 500;
+  color: var(--doc-text-muted);
+  font-size: var(--doc-fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+td {
+  font-weight: 400;
+  font-size: var(--doc-fs-body);
+  letter-spacing: 0;
+  line-height: var(--doc-lh-prose-body);
+  color: var(--doc-text-body);
+}
+code.t {
+  font-family: var(--font-mono);
+  color: var(--doc-gold);
+  font-size: 0.92em;
+}
+a.trig {
+  position: relative;
+  display: inline-block;
+  text-decoration: none;
+  outline: none;
+}
+a.trig .lk {
+  position: absolute;
+  left: -1.55em;
+  top: 50%;
+  transform: translateY(-50%) translateX(-3px);
+  opacity: 0;
+  color: var(--doc-gold);
+  display: inline-flex;
+  align-items: center;
+  pointer-events: none;
+}
+a.trig .lk svg {
+  width: 15px;
+  height: 15px;
+  display: block;
+}
+a.trig:hover .lk,
+a.trig:focus-visible .lk {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0);
+}
+a.trig:hover code.t,
+a.trig:focus-visible code.t {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+p.note-line {
+  font-weight: 400;
+  font-size: var(--doc-fs-body);
+  letter-spacing: 0;
+  line-height: var(--doc-lh-prose-body);
+  color: var(--doc-text-body);
+  margin-top: var(--doc-flow-para);
+}
 
 /* ===== editorial TODO placeholder (verbatim from the source doc, flagged for later cleanup) ===== */
-.todo { margin-top: var(--doc-flow-block); display: flex; gap: 10px; align-items: baseline;
-  background: var(--doc-gold-10); border: 1px dashed var(--doc-gold-deep-40); border-radius: var(--doc-r-inner);
-  padding: 12px 16px; color: var(--doc-text-body); font-size: var(--doc-fs-sm); line-height: 1.5; }
-.todo::before { content: "TODO"; flex: none; font-family: var(--font-mono); font-size: 10px; font-weight: 700;
-  letter-spacing: .1em; color: var(--doc-gold); background: rgba(255, 216, 130, .14); border-radius: 5px; padding: 3px 7px; }
-.todo-tag { font-family: var(--font-mono); font-size: 10px; font-weight: 700; letter-spacing: .1em;
-  color: var(--doc-gold); background: rgba(255, 216, 130, .14); border-radius: 5px; padding: 3px 7px; }
+.todo {
+  margin-top: var(--doc-flow-block);
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  background: var(--doc-gold-10);
+  border: 1px dashed var(--doc-gold-deep-40);
+  border-radius: var(--doc-r-inner);
+  padding: 12px 16px;
+  color: var(--doc-text-body);
+  font-size: var(--doc-fs-sm);
+  line-height: 1.5;
+}
+.todo::before {
+  content: 'TODO';
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--doc-gold);
+  background: rgba(255, 216, 130, 0.14);
+  border-radius: 5px;
+  padding: 3px 7px;
+}
+.todo-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--doc-gold);
+  background: rgba(255, 216, 130, 0.14);
+  border-radius: 5px;
+  padding: 3px 7px;
+}
 
 /* ===== NOTE callout =====
    ONE CARD, AND THE HEADING IS THE ONLY DIFFERENCE. Neutral surface, full column width, no
@@ -476,25 +1142,107 @@ p.note-line { font-weight: 400; font-size: var(--doc-fs-body); letter-spacing: 0
 
    The card's own padding is --doc-space-8 (32px, symmetric) and is deliberately unchanged — it is
    the card's proportion, not its distance from the prose. */
-.note-wrap { position: relative; margin: var(--doc-flow-block) 0 0; }
-.note { position: relative; background: var(--doc-surface); border: 1px solid var(--doc-hairline); border-radius: var(--doc-r-card); padding: var(--doc-space-8); }
-.note-head { display: flex; align-items: center; gap: 12px; margin-bottom: var(--doc-space-5); }
-.note-ico { color: #fff; flex: none; }
-.note-head .lbl { font-family: var(--font-mono); font-weight: 400; font-size: var(--doc-fs-lg); letter-spacing: var(--doc-tracking-wide); color: #fff; }
-.note p { font-weight: 400; font-size: var(--doc-fs-body); letter-spacing: 0; line-height: var(--doc-lh-prose-body); color: var(--doc-text-body); }
-.note p .ic { color: #fff; }
+.note-wrap {
+  position: relative;
+  margin: var(--doc-flow-block) 0 0;
+}
+.note {
+  position: relative;
+  background: var(--doc-surface);
+  border: 1px solid var(--doc-hairline);
+  border-radius: var(--doc-r-card);
+  padding: var(--doc-space-8);
+}
+.note-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: var(--doc-space-5);
+}
+.note-ico {
+  color: #fff;
+  flex: none;
+}
+.note-head .lbl {
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-size: var(--doc-fs-lg);
+  letter-spacing: var(--doc-tracking-wide);
+  color: #fff;
+}
+.note p {
+  font-weight: 400;
+  font-size: var(--doc-fs-body);
+  letter-spacing: 0;
+  line-height: var(--doc-lh-prose-body);
+  color: var(--doc-text-body);
+}
+.note p .ic {
+  color: #fff;
+}
 
 /* ===== see-also + footer chapter nav ===== */
-.footer-nav { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--doc-space-6); border-top: 1px solid var(--doc-border); margin-top: var(--doc-flow-section); padding-top: var(--doc-space-8); }
-.seealso { display: flex; flex-wrap: wrap; align-items: center; gap: var(--doc-space-4); }
-.seealso a { color: var(--doc-text-body); text-decoration: none; font-size: var(--doc-fs-sm); }
-.chapter-nav { display: flex; align-items: center; gap: var(--doc-space-3); }
-.chnav { display: inline-flex; align-items: center; gap: 10px; background: #000; border: 1.5px solid var(--doc-border); border-radius: var(--doc-r-round); padding: 14px 24px; font-weight: 600; font-size: var(--doc-fs-xs); color: var(--doc-text-muted); text-decoration: none; }
-.chnav:hover { color: #fff; border-color: var(--doc-border-strong); }
-.chnav .arw { color: var(--doc-text-dim); }
-.chnav.prev { opacity: .35; pointer-events: none; }      /* default: no previous chapter → greyed */
-.has-prev .chnav.prev { opacity: 1; pointer-events: auto; }
-footer.pg { grid-column: 1 / -1; color: var(--doc-text-dim); font-size: var(--doc-fs-sm); padding: var(--doc-space-12) 0 var(--doc-space-12); }
+.footer-nav {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--doc-space-6);
+  border-top: 1px solid var(--doc-border);
+  margin-top: var(--doc-flow-section);
+  padding-top: var(--doc-space-8);
+}
+.seealso {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--doc-space-4);
+}
+.seealso a {
+  color: var(--doc-text-body);
+  text-decoration: none;
+  font-size: var(--doc-fs-sm);
+}
+.chapter-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--doc-space-3);
+}
+.chnav {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: #000;
+  border: 1.5px solid var(--doc-border);
+  border-radius: var(--doc-r-round);
+  padding: 14px 24px;
+  font-weight: 600;
+  font-size: var(--doc-fs-xs);
+  color: var(--doc-text-muted);
+  text-decoration: none;
+}
+.chnav:hover {
+  color: #fff;
+  border-color: var(--doc-border-strong);
+}
+.chnav .arw {
+  color: var(--doc-text-dim);
+}
+.chnav.prev {
+  opacity: 0.35;
+  pointer-events: none;
+} /* default: no previous chapter → greyed */
+.has-prev .chnav.prev {
+  opacity: 1;
+  pointer-events: auto;
+}
+footer.pg {
+  grid-column: 1 / -1;
+  color: var(--doc-text-dim);
+  font-size: var(--doc-fs-sm);
+  padding: var(--doc-space-12) 0 var(--doc-space-12);
+}
 
 /* ═════════════════════════════════════════════════════════════════════════════════════════════
    RESPONSIVE — THE TWO NUMBERS
@@ -542,40 +1290,79 @@ footer.pg { grid-column: 1 / -1; color: var(--doc-text-dim); font-size: var(--do
 @media (max-width: 1279px) {
   /* one track, at most --doc-prose-max, centred in whatever the wrap has. justify-content is
      what makes minmax() behave as a cap rather than a stretch: the track takes min(720, free). */
-  .wrap { grid-template-columns: minmax(0, var(--doc-prose-max)); justify-content: center; }
-  .wrap > *, .subnav { grid-column: 1 / -1; }
-  .sticky-section { grid-template-columns: 1fr; }
+  .wrap {
+    grid-template-columns: minmax(0, var(--doc-prose-max));
+    justify-content: center;
+  }
+  .wrap > *,
+  .subnav {
+    grid-column: 1 / -1;
+  }
+  .sticky-section {
+    grid-template-columns: 1fr;
+  }
   /* grid-row: auto undoes the desktop row span — on one column each block takes its own row in
      SOURCE order, which is the phone reading order the source is written in. Leaving the span here
      would make the demo overlap everything below it. */
-  .sticky-demo { position: static; grid-column: 1 / -1; grid-row: auto; align-self: auto; }
-  .flow { grid-column: 1 / -1; }
-  .sticky-section > .codeblock, .sticky-section > .code-solo { grid-column: 1 / -1; }
-  .example-block { grid-template-columns: 1fr; }
-  .example-media, .example-code { grid-column: 1 / -1; }
-  .example-media { margin-bottom: var(--doc-space-6); }
+  .sticky-demo {
+    position: static;
+    grid-column: 1 / -1;
+    grid-row: auto;
+    align-self: auto;
+  }
+  .flow {
+    grid-column: 1 / -1;
+  }
+  .sticky-section > .codeblock,
+  .sticky-section > .code-solo {
+    grid-column: 1 / -1;
+  }
+  .example-block {
+    grid-template-columns: 1fr;
+  }
+  .example-media,
+  .example-code {
+    grid-column: 1 / -1;
+  }
+  .example-media {
+    margin-bottom: var(--doc-space-6);
+  }
 }
 
 /* ≤900px: the desktop rail is replaced by the mobile top bar (docs-nav-v2.css).
    Drop the reserved rail gutter, reserve the mobile bar's height at the top, and
    remove the in-page pill/prev-next sub-nav (the "top nav bar") on mobile. */
 @media (max-width: 900px) {
-  body { padding-left: 0; padding-top: var(--doc-mnav-h); }
-  .subnav { display: none; }
+  body {
+    padding-left: 0;
+    padding-top: var(--doc-mnav-h);
+  }
+  .subnav {
+    display: none;
+  }
 }
 
 /* ≤820 — phone. The sub-nav is already gone at 900; this is type and gutters. */
 @media (max-width: 820px) {
-  .subnav { flex-direction: column; align-items: stretch; }
-  .pill-track { overflow-x: auto; }
-  h1 { font-size: 2rem; }
+  .subnav {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .pill-track {
+    overflow-x: auto;
+  }
+  h1 {
+    font-size: 2rem;
+  }
 }
 
 /* ≤480 — the wrap's 32px side padding is the difference between a usable example and one under
    its 300px floor: at a 360px window it leaves a 296 square, and 20px leaves 320. Nothing else
    on the page is close enough to its floor to care, so this is the only thing the rule changes. */
 @media (max-width: 480px) {
-  .wrap { padding: 0 var(--doc-space-5); }
+  .wrap {
+    padding: 0 var(--doc-space-5);
+  }
 }
 
 /* ═════════════════════════════════════════════════════════════════════════════════════════════
@@ -604,7 +1391,9 @@ footer.pg { grid-column: 1 / -1; color: var(--doc-text-dim); font-size: var(--do
 
    THIS IS THE ONLY PLACE THE HEADER HEIGHT IS WRITTEN. The morph reads it back out of the
    computed style rather than recomputing it in JS; see headerHeight() in docs-chapter-header.js. */
-:root { --doc-hero-h: clamp(200px, min(57vh, 100vw / 1.9), 515px); }
+:root {
+  --doc-hero-h: clamp(200px, min(57vh, 100vw / 1.9), 515px);
+}
 
 /* ── THE MOBILE HEADER RATIO — ONE NUMBER, EVERY HEADER ──────────────────────────────────────
    Below 820 a header stops taking --doc-hero-h and takes this instead: the width is the column
@@ -615,33 +1404,59 @@ footer.pg { grid-column: 1 / -1; color: var(--doc-text-dim); font-size: var(--do
 
    ⚠ NOT the same 1:1 as #chPreview above, which is the shape the MORPH LANDS ON — the left rail's
    square, at desktop. That one is geometry of the two-column grid and does not move with this. */
-:root { --doc-hero-mobile-ar: 3 / 4; }
+:root {
+  --doc-hero-mobile-ar: 3 / 4;
+}
 
 /* ── A. MORPH ────────────────────────────────────────────────────────────────────────────────
    The runway is an empty scroll zone the fixed banner is drawn over; its height is set once per
    measure by the rig. margin-top clears the sticky sub-nav's fade tail. overflow-anchor is off
    because the runway's height changes on resize and scroll anchoring would fight it — scoped with
    :has() so pages without a morph header keep the browser default. */
-body:has(.ch-runway) { overflow-anchor: none; }
-.ch-runway { grid-column: 1 / -1; margin-top: var(--doc-space-10); }
+body:has(.ch-runway) {
+  overflow-anchor: none;
+}
+.ch-runway {
+  grid-column: 1 / -1;
+  margin-top: var(--doc-space-10);
+}
 /* FIXED banner: a constant top-left corner, so only width/height animate → no vertical lag. */
-.tg-preview.ch-fixed { position: fixed; z-index: 60; margin: 0; will-change: width, height; }
+.tg-preview.ch-fixed {
+  position: fixed;
+  z-index: 60;
+  margin: 0;
+  will-change: width, height;
+}
 /* A morph header always LANDS on the 1:1 square of the left rail, so its example is square and the
    8:5 .tg-preview default is wrong for it. The rig writes explicit width/height once it runs; this
    is the correct shape for the first paint before it does. Every morph header uses the id #chPreview
    (see the mount block on any of the five pages), which is what lets this live here and not there. */
-#chPreview { aspect-ratio: 1 / 1; }
+#chPreview {
+  aspect-ratio: 1 / 1;
+}
 /* The breadcrumb is the flow's first child on these pages, so the h1 needs its margin back. */
-.sticky-section .flow > .breadcrumb + h1 { margin-top: var(--doc-flow-para); }
+.sticky-section .flow > .breadcrumb + h1 {
+  margin-top: var(--doc-flow-para);
+}
 
 /* ── B. STATIC ───────────────────────────────────────────────────────────────────────────────
    A plain wide banner at the top of the page that scrolls away with the article, for an example
    with no square form to dock into (what-is-a-trigger's board holds all five triggers at once).
    No script: the height is correct on first paint. What changes with the width is the
    COMPOSITION'S SPREAD, not its scale — that part lives inside the example. */
-.ch-banner { grid-column: 1 / -1; margin-top: var(--doc-space-10); margin-bottom: var(--doc-flow-block); }
-.ch-banner .tg-preview { aspect-ratio: auto; height: var(--doc-hero-h); }   /* .tg-preview is 8:5 by default */
-.wrap > .ch-banner + .breadcrumb + h1, .wrap > .breadcrumb + h1 { margin-top: var(--doc-flow-para); }
+.ch-banner {
+  grid-column: 1 / -1;
+  margin-top: var(--doc-space-10);
+  margin-bottom: var(--doc-flow-block);
+}
+.ch-banner .tg-preview {
+  aspect-ratio: auto;
+  height: var(--doc-hero-h);
+} /* .tg-preview is 8:5 by default */
+.wrap > .ch-banner + .breadcrumb + h1,
+.wrap > .breadcrumb + h1 {
+  margin-top: var(--doc-flow-para);
+}
 
 /* ── THE GAP UNDER A HEADER IS ONE NUMBER, AND IT IS --doc-flow-block ───────────────────────────
    The designer, 19 Aug 2026: "look at the first header in the doc, the padding there is too big, the others
@@ -669,7 +1484,9 @@ body:has(.ch-runway) { overflow-anchor: none; }
    TOP PADDING IS DELIBERATELY UNTOUCHED here — the designer: "the top padding of the headers should stay
    the same." Note it is NOT equal between the variations either (96 vs 56 at ≤820, 40 vs 0 above
    it); that is a separate call, not an oversight of this one. */
-.wrap > .ch-banner + .breadcrumb { margin-top: 0; }
+.wrap > .ch-banner + .breadcrumb {
+  margin-top: 0;
+}
 
 /* ── THE HEADER'S TWO BREAKPOINTS, AND WHY THEY ARE NOT THE SAME ONE ─────────────────────────
    These used to be one rule at 820. They are two different facts and they moved apart when the
@@ -701,13 +1518,19 @@ body:has(.ch-runway) { overflow-anchor: none; }
    paint. A wide composition letterboxes into the square and gains field above and below — the
    trade for one consistent header shape on a phone. */
 @media (max-width: 1279px) {
-  .ch-runway { display: none !important; }
-  .sticky-demo { position: static !important; }
+  .ch-runway {
+    display: none !important;
+  }
+  .sticky-demo {
+    position: static !important;
+  }
   /* Below the collapse the parked header sits ABOVE the article, so it needs the same gap under it
      that .ch-banner has — the one number, from the block above. Scoped to this band on purpose:
      from 1280 up, .sticky-demo is the docked square in the left rail BESIDE the prose, and a
      bottom margin there would push the rail's content out of line with the article for no reason. */
-  .sticky-demo { margin-bottom: var(--doc-flow-block); }
+  .sticky-demo {
+    margin-bottom: var(--doc-flow-block);
+  }
 
   /* EXCEPT WHEN ITS CODE BLOCK IS DIRECTLY BELOW IT, where the rule above produced a 96px chasm.
      The designer, 23 Aug 2026: "the scrollytelling example bootom gap from its code block seems to big
@@ -724,14 +1547,25 @@ body:has(.ch-runway) { overflow-anchor: none; }
      So: one gap, 24, and only in this arrangement. `:has()` is how "a demo with code directly under
      it" gets said at all — there is no other way to select an element by what follows it, and the
      stylesheet already relies on it (see body:has(.ch-runway)). */
-  .sticky-demo:has(+ .codeblock), .sticky-demo:has(+ .code-solo) { margin-bottom: 0; }
-  .sticky-demo + .codeblock, .sticky-demo + .code-solo { margin-top: var(--doc-space-6); }
+  .sticky-demo:has(+ .codeblock),
+  .sticky-demo:has(+ .code-solo) {
+    margin-bottom: 0;
+  }
+  .sticky-demo + .codeblock,
+  .sticky-demo + .code-solo {
+    margin-top: var(--doc-space-6);
+  }
   /* the parked morph header, now a static wide banner — same height as .ch-banner's */
-  #chPreview { aspect-ratio: auto; height: var(--doc-hero-h); }
+  #chPreview {
+    aspect-ratio: auto;
+    height: var(--doc-hero-h);
+  }
   .tg-preview.ch-fixed {
     position: static !important;
-    left: auto !important; top: auto !important;
-    width: auto !important; height: var(--doc-hero-h) !important;
+    left: auto !important;
+    top: auto !important;
+    width: auto !important;
+    height: var(--doc-hero-h) !important;
     aspect-ratio: auto !important;
   }
 }
@@ -750,10 +1584,21 @@ body:has(.ch-runway) { overflow-anchor: none; }
    same value and repeat it only because they must ALSO clear the explicit HEIGHT that --doc-hero-h
    sets above 820 — a ratio cannot win against a height. */
 @media (max-width: 820px) {
-  .tg-preview { aspect-ratio: var(--doc-hero-mobile-ar); }
-  #chPreview { aspect-ratio: var(--doc-hero-mobile-ar); height: auto; }
-  .tg-preview.ch-fixed { height: auto !important; aspect-ratio: var(--doc-hero-mobile-ar) !important; }
-  .ch-banner .tg-preview { height: auto; aspect-ratio: var(--doc-hero-mobile-ar); }
+  .tg-preview {
+    aspect-ratio: var(--doc-hero-mobile-ar);
+  }
+  #chPreview {
+    aspect-ratio: var(--doc-hero-mobile-ar);
+    height: auto;
+  }
+  .tg-preview.ch-fixed {
+    height: auto !important;
+    aspect-ratio: var(--doc-hero-mobile-ar) !important;
+  }
+  .ch-banner .tg-preview {
+    height: auto;
+    aspect-ratio: var(--doc-hero-mobile-ar);
+  }
 
   /* ── ONE BANNER IS TALLER, AND IT IS A CLASS RATHER THAN PAGE CSS ─────────────────────────
      The designer, 23 Aug 2026: "we can change the ration of the iframe to be slightly longer than the
@@ -777,15 +1622,39 @@ body:has(.ch-runway) { overflow-anchor: none; }
      A modifier, not an inline <style> on the chapter: the six per-page `aspect-ratio` rules
      described above are exactly what this file exists to have removed. A page names a variant;
      the geometry stays here. */
-  .ch-banner--tall { --doc-hero-mobile-ar: 3 / 5; }
+  .ch-banner--tall {
+    --doc-hero-mobile-ar: 3 / 5;
+  }
 }
 
 /* Reference pages have dense section lists and long method signatures. */
-.reference { overflow-wrap: anywhere; }
-.reference .pillbar { min-width: 0; }
-.reference .pill-track { overflow-x: auto; scrollbar-width: thin; }
-.reference .nav-prev, .reference .pill-next { flex: none; }
-.reference h4, .reference blockquote, .reference hr { margin-top: var(--doc-flow-heading); }
-.reference hr { border: 0; border-top: 1px solid var(--doc-border-strong); }
-.reference blockquote { border-left: 2px solid var(--doc-gold); padding-left: 16px; }
-.wrap :is(h2,h3,h4)[id] { scroll-margin-top: 100px; }
+.reference {
+  overflow-wrap: anywhere;
+}
+.reference .pillbar {
+  min-width: 0;
+}
+.reference .pill-track {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.reference .nav-prev,
+.reference .pill-next {
+  flex: none;
+}
+.reference h4,
+.reference blockquote,
+.reference hr {
+  margin-top: var(--doc-flow-heading);
+}
+.reference hr {
+  border: 0;
+  border-top: 1px solid var(--doc-border-strong);
+}
+.reference blockquote {
+  border-left: 2px solid var(--doc-gold);
+  padding-left: 16px;
+}
+.wrap :is(h2, h3, h4)[id] {
+  scroll-margin-top: 100px;
+}
