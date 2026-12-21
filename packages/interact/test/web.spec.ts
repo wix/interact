@@ -2964,6 +2964,51 @@ describe('interact (web)', () => {
       interactElement.remove();
     });
 
+    it('sets a state on the item added to the list later, and on it alone', async () => {
+      (window as any).CSSStyleSheet = class CSSStyleSheet {
+        constructor() {
+          return { cssRules: [], replaceSync: vi.fn(), insertRule: vi.fn() };
+        }
+      };
+      Interact.create(
+        {
+          effects: {},
+          interactions: [
+            {
+              key: 'list-source',
+              trigger: 'click',
+              selector: 'li',
+              listContainer: '.list',
+              effects: [
+                {
+                  key: 'list-source',
+                  selector: 'li',
+                  listContainer: '.list',
+                  effectId: 'item-state',
+                  transitionProperties: [],
+                  stateAction: 'toggle',
+                },
+              ],
+            },
+          ],
+        },
+        { useCustomElement: true },
+      );
+      const interactElement = document.createElement('interact-element') as IInteractElement;
+      interactElement.innerHTML = '<div><ul class="list"><li></li></ul></div>';
+      interactElement.dataset.interactKey = 'list-source';
+      document.body.append(interactElement);
+      const first = interactElement.querySelector('li') as HTMLElement;
+      const added = document.createElement('li');
+      interactElement.querySelector('.list')!.append(added);
+      await new Promise((resolve) => setTimeout(resolve));
+
+      added.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+
+      expect([first.dataset.interactEffect, added.dataset.interactEffect]).toEqual([undefined, 'item-state']);
+      interactElement.remove();
+    });
+
     it('keeps every state a list item holds when another one is set on it', () => {
       Interact.create({ effects: {}, interactions: [] }, { useCustomElement: true });
       const interactElement = document.createElement('interact-element') as IInteractElement;

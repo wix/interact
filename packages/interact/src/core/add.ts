@@ -382,7 +382,11 @@ function _getElementsFromData(
 function _queryItemElement(data: Interaction | Effect, elements: HTMLElement[]): HTMLElement[] {
   return elements
     .map((element) => {
-      return data.selector ? element.querySelector(data.selector) : element;
+      if (!data.selector || element.matches(data.selector)) {
+        return element;
+      }
+
+      return element.querySelector(data.selector);
     })
     .filter(Boolean) as HTMLElement[];
 }
@@ -717,6 +721,7 @@ function _addInteraction(
   const interactionsToApply: InteractionsToApply = [];
 
   prepared.effects.forEach(({ interactionId, effectOptions, target, targetController }) => {
+    const isItemPass = Boolean(elements && instance.addedInteractions[interactionId]);
     const [sourceElements, targetElements] = _getInteractionElements(
       interaction,
       effectOptions,
@@ -728,6 +733,10 @@ function _addInteraction(
       // marking it added for the new items alone would make the full pass skip the others (e.g. the
       // one about to resume once an async plugin settled).
       instance.addedInteractions[interactionId] ? elements : undefined,
+      // An effect that reaches into the same list lands on the new items alone, as their triggers do
+      isItemPass && effectOptions.listContainer === interaction.listContainer && targetController === sourceController
+        ? elements
+        : undefined,
     );
 
     if (!sourceElements || !targetElements) {
