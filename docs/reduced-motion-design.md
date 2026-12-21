@@ -1,13 +1,15 @@
 # Reduced-motion policy in `@wix/interact` — design
 
+> **Status: implemented in `@wix/interact` 2.8.0.** This is the design record. The "Context" section describes the behavior before 2.8.0. For usage, see [Reduced Motion Policy](../packages/interact/docs/guides/conditions-and-media-queries.md#reduced-motion-policy) and the [`ReducedMotionPolicy` type](../packages/interact/docs/api/types.md#reducedmotionpolicy).
+
 ## Context
 
-Today, reduced motion is handled inconsistently:
+Before 2.8.0, reduced motion was handled inconsistently:
 
-- `Interact.forceReducedMotion` is a runtime-only static flag. Interact passes it to motion as `reducedMotion`. Motion then collapses 1-iteration animations to 1ms and drops looping ones (`packages/motion/src/api/webAnimations.ts`). `viewProgress` and `pointerMove` skip themselves entirely (`handlers/viewProgress.ts`, `handlers/pointerMove.ts`).
-- In CSS mode the flag is ignored for animations. `getAnimation` finds the generated CSS animation first (`packages/motion/src/motion.ts`) and never applies `reducedMotion`.
-- Runtime transitions always wrap `transition` in `@media (prefers-reduced-motion: no-preference)` (`createTransitionCSS` in `packages/interact/src/utils.ts`). Transitions from `generate()` don't (`effectToCSS` in `core/css.ts`).
-- The OS `prefers-reduced-motion` setting is never read for animations.
+- `Interact.forceReducedMotion` was a runtime-only static flag. Interact passed it to motion as `reducedMotion`. Motion then collapsed 1-iteration animations to 1ms and dropped looping ones (`packages/motion/src/api/webAnimations.ts`). `viewProgress` and `pointerMove` skipped themselves entirely (`handlers/viewProgress.ts`, `handlers/pointerMove.ts`).
+- In CSS mode the flag was ignored for animations. `getAnimation` found the generated CSS animation first (`packages/motion/src/motion.ts`) and never applied `reducedMotion`.
+- Runtime transitions always wrapped `transition` in `@media (prefers-reduced-motion: no-preference)` (`createTransitionCSS` in `packages/interact/src/utils.ts`). Transitions from `generate()` didn't (`effectToCSS` in `core/css.ts`).
+- The OS `prefers-reduced-motion` setting was never read for animations.
 
 **Goal:** a declarative, cascading `reducedMotionPolicy` field with these properties:
 
@@ -68,19 +70,23 @@ The state is reduced when `(prefers-reduced-motion: reduce)` matches or when it 
 {
   "effects": {
     "fade-in": { "namedEffect": { "type": "FadeIn" }, "duration": 300 },
-    "fly-in": { "namedEffect": { "type": "FlyIn", "direction": "left" }, "duration": 800 }
+    "slide-in": {
+      "namedEffect": { "type": "SlideIn", "from": "left" },
+      "duration": 800,
+      "fill": "backwards"
+    }
   },
   "interactions": [
     {
       "key": "hero",
       "trigger": "viewEnter",
-      "effects": [{ "effectId": "fly-in", "reducedMotionPolicy": "fade-in" }]
+      "effects": [{ "effectId": "slide-in", "reducedMotionPolicy": "fade-in" }]
     },
     {
       "key": "bg",
       "trigger": "viewProgress",
       "reducedMotionPolicy": "cancel",
-      "effects": [{ "namedEffect": { "type": "ParallaxScroll" } }]
+      "effects": [{ "namedEffect": { "type": "ParallaxScroll" }, "fill": "both" }]
     }
   ]
 }

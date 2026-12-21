@@ -9,16 +9,21 @@ import type { InteractConfig } from '@wix/interact';
 
 const config: InteractConfig = {
   effects: {
-    // Reusable effect definitions
+    // Reusable effect definitions (optional)
+  },
+  sequences: {
+    // Reusable sequence definitions (optional)
   },
   conditions: {
-    // Reusable condition definitions
+    // Reusable condition definitions (optional)
   },
   interactions: [
-    // Array of interaction definitions
+    // Array of interaction definitions (required)
   ],
 };
 ```
+
+There is no config-level `reducedMotionPolicy`; set it on interactions, sequences or effects, or per instance (see [Reduced motion](#reduced-motion)).
 
 ## Anatomy of an Interaction
 
@@ -34,7 +39,7 @@ Each interaction defines a complete cause-and-effect relationship:
         {
             key: 'animated-element',
             selector: '.animation-target', // Optional: Custom selector within target
-            namedEffect: 'FadeIn',
+            namedEffect: { type: 'FadeIn' }, // a registered @wix/motion-presets effect
             duration: 300
         }
     ]
@@ -51,13 +56,15 @@ The `selector` property allows you to specify exactly which element should be us
 
 ### How Element Selection Works
 
-Note that while `Interaction.key` defaults to `Effect.key` if it's missing, `selector` and `listContainer` are not inherited from the Interaction's config to the Effect's config.
+Note that while an effect's `key` defaults to its interaction's `key` when missing, `selector` and `listContainer` are not inherited from the interaction to its effects.
 
 The system follows this priority order for selecting elements:
 
 1. **List Container** (if specified): `listContainer: '.item-list'`. Matches child elements of the selected container using `selector`, or all its immediate children if not specified.
 2. **Custom Selector** (if specified): `selector: '.my-element'`.
-3. **First Child** (fallback): The first child element of the interact-element.
+3. **Fallback** (neither specified): The keyed element itself, or the first child of an `<interact-element>`.
+
+An explicit `selector` or `listContainer` that matches nothing does not fall back to the keyed element; the interaction or effect simply has no elements until matching ones appear.
 
 ### Basic Selector Usage
 
@@ -72,7 +79,7 @@ const config: InteractConfig = {
         {
           key: 'card-container',
           selector: '.card-overlay', // Select the overlay within the card
-          namedEffect: 'FadeIn',
+          namedEffect: { type: 'FadeIn' },
           duration: 300,
         },
       ],
@@ -123,8 +130,9 @@ const simpleConfig: InteractConfig = {
       effects: [
         {
           key: 'button-1',
-          namedEffect: {
-            type: 'Scale',
+          keyframeEffect: {
+            name: 'button-grow',
+            keyframes: [{ transform: 'scale(1)' }, { transform: 'scale(1.05)' }],
           },
           duration: 200,
           easing: 'ease-out',
@@ -240,10 +248,6 @@ const responsiveConfig: InteractConfig = {
       type: 'media',
       predicate: '(max-width: 767px)',
     },
-    'prefers-motion': {
-      type: 'media',
-      predicate: '(prefers-reduced-motion: no-preference)',
-    },
     'large-container': {
       type: 'container',
       predicate: '(min-width: 600px)',
@@ -255,12 +259,13 @@ const responsiveConfig: InteractConfig = {
     {
       key: 'hero-image',
       trigger: 'hover',
-      conditions: ['desktop-only', 'prefers-motion'],
+      conditions: ['desktop-only'],
       effects: [
         {
           key: 'hero-image',
-          namedEffect: {
-            type: 'Scale',
+          keyframeEffect: {
+            name: 'hero-zoom',
+            keyframes: [{ transform: 'scale(1)' }, { transform: 'scale(1.08)' }],
           },
           duration: 400,
         },
@@ -306,17 +311,68 @@ Apply conditions at the effect level:
         // Enhanced animation only on desktop
         {
             key: 'animated-section',
-            selector: ' .particles',
+            selector: '.particles',
             namedEffect: {
-                type: 'SlideUp'
+                type: 'SlideIn',
+                from: 'bottom'
             },
             duration: 800,
             delay: 200,
-            conditions: ['desktop-only', 'prefers-motion']
+            conditions: ['desktop-only']
         }
     ]
 }
 ```
+
+An interaction's conditions apply to all of its effects. Its media conditions gate the interaction at runtime and are also merged onto its effects (and sequences) in [`generate()`](../api/functions.md#generateconfig-options) CSS; its selector conditions are not merged.
+
+## Reduced Motion
+
+You don't need a `prefers-reduced-motion` condition to respect reduced motion. Since 2.8.0 every effect collapses by default for users who prefer reduced motion: it plays with duration 0 and lands on its end state. Use `reducedMotionPolicy` to choose a different outcome on an interaction, sequence or effect. The most specific level wins:
+
+```typescript
+const config: InteractConfig = {
+  effects: {
+    'gentle-fade': {
+      keyframeEffect: { name: 'gentle-fade', keyframes: [{ opacity: 0 }, { opacity: 1 }] },
+      duration: 300,
+    },
+  },
+  interactions: [
+    {
+      key: 'hero',
+      trigger: 'viewEnter',
+      effects: [
+        {
+          namedEffect: { type: 'SpinIn' },
+          duration: 900,
+          fill: 'backwards',
+          reducedMotionPolicy: 'gentle-fade', // swap in the fade under reduced motion
+        },
+      ],
+    },
+    {
+      key: 'background',
+      trigger: 'viewProgress',
+      reducedMotionPolicy: 'cancel', // drop these scroll effects entirely
+      effects: [{ namedEffect: { type: 'ParallaxScroll' }, fill: 'both' }],
+    },
+  ],
+};
+```
+
+Set the default for a whole instance with `Interact.create(config, { reducedMotionPolicy })` or for every instance with `Interact.setup({ reducedMotionPolicy })`. `Interact.setup({ reducedMotionPolicy: 'ignore' })` opts out. See [Reduced Motion Policy](./conditions-and-media-queries.md#reduced-motion-policy).
+
+## Several Configs on One Page
+
+Each `Interact.create()` call manages one config. When you also inject [`generate()`](../api/functions.md#generateconfig-options) CSS for more than one config, give each config its own `configIndex` (0, 1, …) and pass the same index to both calls, so their generated names don't collide:
+
+```typescript
+Interact.create(headerConfig, { configIndex: 0 });
+Interact.create(productConfig, { configIndex: 1 });
+```
+
+See [Several configs, matching runtime options](../api/functions.md#several-configs-matching-runtime-options).
 
 ## Modular Configuration Patterns
 
@@ -398,10 +454,6 @@ export const createNavbarConfig = (navbarId: string): InteractConfig => ({
 const navConfig = createNavbarConfig('main-nav');
 Interact.create(navConfig);
 ```
-
-## Advanced Configuration Patterns
-
-TBD
 
 ## Performance Considerations
 
@@ -702,16 +754,16 @@ const galleryConfig: InteractConfig = {
 
 ### Accessibility
 
-1. **Use `activate` instead of `click`** for keyboard accessibility (Enter/Space)
-2. **Use `interest` instead of `hover`** for keyboard accessibility (Focus)
-3. **Or enable `allowA11yTriggers` globally** to make existing triggers accessible
+1. **Keep `allowA11yTriggers` on** (the default) so `click` also responds to Enter/Space and `hover` to focus
+2. **Use `activate` and `interest`** when the interaction must stay keyboard-accessible even if `allowA11yTriggers` is turned off
+3. **Rely on `reducedMotionPolicy`** rather than duplicating interactions behind `prefers-reduced-motion` conditions
 
 ### Performance Tips
 
 1. **Reuse effects** instead of duplicating them
 2. **Use conditions** to avoid unnecessary animations
 3. **Lazy load** configurations for large applications
-4. **Validate in development** to catch errors early
+4. **Validate in development** to catch errors early with [`@wix/interact-validate`](https://github.com/wix/interact/blob/master/packages/interact-validate/README.md)
 
 ## Next Steps
 

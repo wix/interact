@@ -134,7 +134,35 @@ Control when the animation starts and stops:
 
 ### Advanced Pointer Properties
 
-TBD
+Scrub effects driven by a `pointerMove` trigger accept extra properties:
+
+```typescript
+{
+    key: 'card-section',
+    trigger: 'pointerMove',
+    params: { hitArea: 'self', axis: 'x' },   // track the pointer over the source only, scrub along x
+    effects: [
+        {
+            key: 'tilt-card',
+            keyframeEffect: {
+                name: 'tilt',
+                keyframes: [
+                    { transform: 'rotateY(-15deg)' },
+                    { transform: 'rotateY(15deg)' }
+                ]
+            },
+            centeredToTarget: true,        // progress 0.5 at the target's center
+            transitionDuration: 200,       // smooth progress changes over 200ms
+            transitionEasing: 'easeOut'    // 'linear' | 'hardBackOut' | 'easeOut' | 'elastic' | 'bounce'
+        }
+    ]
+}
+```
+
+- `centeredToTarget` - Center the pointer progress on the effect's target instead of the hit area.
+- `transitionDuration` / `transitionEasing` - Smooth the progress so the effect eases toward the pointer instead of jumping. They apply to `keyframeEffect` and `customEffect` scrubs; `namedEffect` mouse presets apply their own transition and ignore them.
+- `params.hitArea` - `'root'` (default) tracks the pointer across the viewport; `'self'` only while it is over the source element.
+- `params.axis` - Which pointer axis drives a `keyframeEffect` (`'y'` by default).
 
 ### Real-World Example: Parallax Hero
 
@@ -268,7 +296,7 @@ For complete control, use custom effects with JavaScript functions:
 ```typescript
 {
     key: 'particle-system',
-    customEffect: (element, progress, params) => {
+    customEffect: (element, progress) => {
         const particles = element.querySelectorAll('.particle');
 
         particles.forEach((particle, index) => {
@@ -310,8 +338,12 @@ You can apply multiple effects to different targets from a single trigger:
         // Card image
         {
             key: 'card-image',
-            namedEffect: {
-              type: 'Scale'
+            keyframeEffect: {
+                name: 'image-zoom',
+                keyframes: [
+                    { transform: 'scale(1)' },
+                    { transform: 'scale(1.1)' }
+                ]
             },
             duration: 300,
             easing: 'ease-out'
@@ -355,9 +387,13 @@ Most common pattern - effect applies to the trigger element:
     trigger: 'hover',
     effects: [
         {
-            // Ommitted key means same as source
-            namedEffect: {
-                type: 'Scale'
+            // Omitted key means same as source
+            keyframeEffect: {
+                name: 'button-grow',
+                keyframes: [
+                    { transform: 'scale(1)' },
+                    { transform: 'scale(1.05)' }
+                ]
             },
             duration: 200
         }
@@ -537,7 +573,8 @@ Avoid animating:
         {
             key: 'loading-text',
             namedEffect: {
-                type: 'SlideUp'
+                type: 'SlideIn',
+                from: 'bottom'
             },
             duration: 400,
             effectId: 'text-entrance'
@@ -586,8 +623,9 @@ Avoid animating:
 
 ### Accessibility
 
+Every effect respects `prefers-reduced-motion` out of the box: by default it collapses, jumping to its end state. Use `reducedMotionPolicy` to pick a better reduced-motion outcome for high-motion effects. Name a registry effect to swap in, or use `'cancel'` to drop the effect:
+
 ```typescript
-// Respect user preferences
 {
     effects: {
         'reduced-motion-entry': {
@@ -606,23 +644,18 @@ Avoid animating:
                     namedEffect: {
                         type: 'SlideIn'
                     },
-                    duration: 600
-                },
-                {
-                    effectId: 'reduced-motion-entry',
-                    conditions: ['reduced-motion']   // Only animate if user allows motion
+                    duration: 600,
+                    fill: 'backwards',
+                    // users who prefer reduced motion get the fade instead
+                    reducedMotionPolicy: 'reduced-motion-entry'
                 }
             ]
         }
-    ],
-    conditions: {
-        'reduced-motion': {
-            type: 'media',
-            predicate: '(prefers-reduced-motion: reduce)'
-        }
-    }
+    ]
 }
 ```
+
+The swapped-in effect must be the same kind (time-based here) and keeps the original's target, conditions and `triggerType`. To gate an effect with a manual `(prefers-reduced-motion: reduce)` condition instead, also set `reducedMotionPolicy: 'ignore'` on it, or it collapses too. See [Reduced Motion Policy](./conditions-and-media-queries.md#reduced-motion-policy).
 
 ## Next Steps
 

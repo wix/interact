@@ -7,32 +7,27 @@ Complete reference documentation for all public APIs in `@wix/interact`.
 ### Classes
 
 - [**Interact**](interact-class.md) - Main interaction manager class
-  - [Static methods](interact-class.md#static-methods): `create()`, `getInstance()`, `destroy()`, `setup()`, `registerEffects()`
+  - [Static methods](interact-class.md#static-methods): `create()`, `getInstance()`, `destroy()`, `setup()`, `registerEffects()`, `getRegisteredEffect()`, `use()`, `ready()`, `getController()`, and the sequence cache helpers
   - [Instance methods](interact-class.md#instance-methods): `init()`, `destroy()`, `has()`, `get()`
   - [Error handling](interact-class.md#error-handling)
+- [**InteractionController**](interaction-controller.md) - Per-element controller returned by `Interact.getController()`
 
 ### Functions
 
-- [**add(element, path)**](functions.md#add) - Add interactions to an element
-  - [Usage examples](functions.md#examples) and [behavior details](functions.md#behavior-details)
-  - [Error handling](functions.md#error-handling) and [performance considerations](functions.md#performance-considerations)
-- [**remove(path)**](functions.md#remove) - Remove interactions from an element
-  - [Cleanup behavior](functions.md#behavior-details) and [advanced usage](functions.md#advanced-usage)
-- [**generate(config, options?)**](functions.md#generate) - Generate complete CSS for all animations, transitions, scroll-driven effects, and FOUC prevention
+- [**add(element, key?)**](functions.md#addelement-key) - Add interactions to an element
+  - [Usage examples](functions.md#examples) and [advanced usage](functions.md#advanced-usage)
+- [**remove(key)**](functions.md#removekey) - Remove interactions from an element
+- [**generate(config, options?)**](functions.md#generateconfig-options) - Generate complete CSS for all animations, transitions, scroll-driven effects, and FOUC prevention
   - [What it generates](functions.md#what-it-generates), [benefits](functions.md#benefits), and [use cases](functions.md#use-cases)
   - [FOUC prevention](functions.md#fouc-prevention-viewenter), [scroll-driven CSS](functions.md#scroll-driven-css-viewprogress), and [SSR](functions.md#server-side-rendering-ssr)
-- [**addListItems(root, key, listContainer, elements)**](functions.md#addlistitems) - Add interactions to new list items
-  - [Manual list management](functions.md#manual-list-item-addition) and [batch operations](functions.md#batch-adding-items)
-- [**removeListItems(elements)**](functions.md#removelistitems) - Remove interactions from list items
-  - [Cleanup workflows](functions.md#complete-removal-workflow) and [performance tips](functions.md#performance-considerations)
 
 ### Custom Elements
 
 - [**interact-element**](interact-element.md) - Custom element for wrapping interactive content
-  - [Interface](interact-element.md#element-interface) and [lifecycle methods](interact-element.md#methods)
-  - [Framework integration](interact-element.md#framework-integration) (React)
-  - [State management](interact-element.md#state-management) and [browser support](interact-element.md#browser-support)
-  - [List management with watchChildList](interact-element.md#list-management-with-watchchildlist)
+  - [Properties](interact-element.md#properties) and [methods](interact-element.md#methods)
+  - [Framework integration](interact-element.md#framework-integration) (vanilla JS and React)
+  - [Lifecycle](interact-element.md#lifecycle) and [browser support](interact-element.md#browser-support)
+- List management with [`watchChildList()`](interaction-controller.md#watchchildlistlistcontainer-string) - Track items added to and removed from a list container
 
 ### Element Selection
 
@@ -73,10 +68,12 @@ Validate an `InteractConfig` statically — schema, referential, and semantic ch
 
 ### Advanced Types
 
-- [**IInteractElement**](types.md#iwixinteractelement) - Custom element interface
-- [**InteractCache**](types.md#interactcache) - Internal cache structure
+- [**IInteractionController**](types.md#iinteractioncontroller) - Controller interface
+- [**IInteractElement**](types.md#iinteractelement) - Custom element interface
 - [**EffectProperty**](types.md#effectproperty) - Animation content types
-- [**TypeScript patterns**](types.md#typescript-usage-patterns) - Type guards and generic constraints
+- [**Sequence types**](types.md#sequence-types) - `SequenceOptionsConfig`, `SequenceConfig`, `SequenceConfigRef`
+- [**ReducedMotionPolicy**](types.md#reducedmotionpolicy) - What effects do under reduced motion
+- [**Plugin types**](types.md#plugin-types) - `InteractPlugin`, `InteractPluginOptions`, and SSR style generators
 
 ## Quick Reference
 
@@ -112,7 +109,7 @@ const config: InteractConfig = {
 const interact = Interact.create(config);
 
 // 3. HTML usage
-// <interact-element data-interact-key="#element">
+// <interact-element data-interact-key="element">
 //   <div>Content</div>
 // </interact-element>
 ```
@@ -125,14 +122,18 @@ InteractConfig
 │   ├── key: string
 │   ├── selector?: string
 │   ├── listContainer?: string
+│   ├── listItemSelector?: string
 │   ├── trigger: TriggerType
 │   ├── params?: TriggerParams
 │   ├── conditions?: string[]
-│   └── effects: (Effect | EffectRef)[]
+│   ├── reducedMotionPolicy?: ReducedMotionPolicy
+│   ├── effects?: (Effect | EffectRef)[]
+│   └── sequences?: (SequenceConfig | SequenceConfigRef)[]
 ├── effects?: Record<string, Effect>
 │   ├── TimeEffect (duration-based)
 │   ├── ScrubEffect (progress-based)
 │   └── StateEffect (CSS transitions)
+├── sequences?: Record<string, SequenceConfig>
 └── conditions?: Record<string, Condition>
     ├── Media queries
     ├── Container queries
@@ -162,9 +163,9 @@ The `@wix/interact` package provides a declarative layer on top of `@wix/motion`
         ]
       }
     },
-    'bounce': {
+    'glide-in': {
       duration: 600,
-      namedEffect: { // Pre-built from @wix/motion-presets
+      namedEffect: { // Pre-built from @wix/motion-presets, registered with Interact.registerEffects()
         type: 'GlideIn'
       }
     }
@@ -172,4 +173,4 @@ The `@wix/interact` package provides a declarative layer on top of `@wix/motion`
 }
 ```
 
-See the [Effects Guide](../guides/effects.md) for detailed information on animation integration and [Examples](../examples/README.md) for practical usage patterns.
+See the [Effects and Animations guide](../guides/effects-and-animations.md) for detailed information on animation integration and [Examples](../examples/README.md) for practical usage patterns.

@@ -28,11 +28,13 @@ function makeFile(name, heading, descriptionLine, extraLines = 3) {
 const CURRENT_FILENAMES = [
   'full-lean.md',
   'integration.md',
+  'validate.md',
   'click.md',
   'hover.md',
   'pointermove.md',
   'viewenter.md',
   'viewprogress.md',
+  'plugins.md',
 ];
 
 function makeCurrentFiles() {
@@ -43,6 +45,12 @@ function makeCurrentFiles() {
       '@wix/interact Integration Rules',
       'Setup and framework patterns.',
       4,
+    ),
+    makeFile(
+      'validate.md',
+      'Validation Rules for @wix/interact-validate',
+      'Validate an InteractConfig before it reaches the runtime.',
+      3,
     ),
     makeFile(
       'click.md',
@@ -74,34 +82,29 @@ function makeCurrentFiles() {
       'Scroll-driven animations.',
       3,
     ),
+    makeFile('plugins.md', '@wix/interact Plugin Rules', 'Extending interactions with plugins.', 2),
   ];
 }
 
 // ─── orderFiles ──────────────────────────────────────────────
 
 describe('orderFiles', () => {
-  it('orders the current 7 files correctly', () => {
+  it('orders the current 9 files correctly', () => {
     const shuffled = [
       'viewprogress.md',
+      'plugins.md',
       'click.md',
       'integration.md',
+      'validate.md',
       'hover.md',
       'full-lean.md',
       'pointermove.md',
       'viewenter.md',
     ];
-    expect(orderFiles(shuffled)).toEqual([
-      'full-lean.md',
-      'integration.md',
-      'click.md',
-      'hover.md',
-      'pointermove.md',
-      'viewenter.md',
-      'viewprogress.md',
-    ]);
+    expect(orderFiles(shuffled)).toEqual(CURRENT_FILENAMES);
   });
 
-  it('appends unknown file after all known trigger files', () => {
+  it('appends unknown file after all known files', () => {
     const input = [...CURRENT_FILENAMES, 'zebra.md'];
     const result = orderFiles(input);
     expect(result.indexOf('zebra.md')).toBe(result.length - 1);
@@ -204,20 +207,31 @@ describe('generateLlmsTxt', () => {
 
     const between = outputLines.slice(blockquoteIdx + 1, docsIdx).join('\n');
     expect(between).toContain('npm install @wix/interact');
-    expect(between).toContain('Five trigger types');
+    expect(between).toContain('Eight trigger types');
+    expect(between).toContain('reducedMotionPolicy');
+    expect(between).toContain('Interact.use()');
+    expect(between).toContain('@wix/interact-validate');
+    expect(between).toContain('@wix/splittext/plugin');
   });
 
-  it('has ## Docs with 2 entries', () => {
+  it('has ## Docs with 3 entries', () => {
     const docsIdx = outputLines.indexOf('## Docs');
     const optIdx = outputLines.indexOf('## Optional');
     const docsLinks = outputLines.slice(docsIdx, optIdx).filter((l) => l.startsWith('- ['));
-    expect(docsLinks).toHaveLength(2);
+    expect(docsLinks).toHaveLength(3);
   });
 
-  it('has ## Optional with 6 entries (5 triggers + llms-full.txt)', () => {
+  it('has ## Optional with 7 entries (5 triggers + plugins + llms-full.txt)', () => {
     const optIdx = outputLines.indexOf('## Optional');
     const optLinks = outputLines.slice(optIdx).filter((l) => l.startsWith('- ['));
-    expect(optLinks).toHaveLength(6);
+    expect(optLinks).toHaveLength(7);
+  });
+
+  it('links every file exactly once', () => {
+    for (const file of files) {
+      const links = outputLines.filter((l) => l.includes(`/rules/${file.name})`));
+      expect(links).toHaveLength(1);
+    }
   });
 
   it('uses absolute HTTPS URLs for all links', () => {

@@ -137,10 +137,12 @@ State-effect example (CSS transition toggle):
 ```
 
 **Accessibility variants:** `interest` = hover **+** focus; `activate` = click **+**
-keyboard Enter/Space. They are gated by `Interact.allowA11yTriggers` (default
-**`true`**). With a11y on, `hover`→`interest` and `click`→`activate` behavior is
-also layered in automatically. Prefer `interest`/`activate` for anything keyboard
-users must reach.
+keyboard Enter/Space. `Interact.allowA11yTriggers` defaults to **`true`**, so
+`hover` already behaves like `interest` and `click` like `activate` — keyboard and
+focus users are covered without changing the trigger. Only
+`Interact.setup({ allowA11yTriggers: false })` turns that off; `interest` /
+`activate` keep their accessible behavior either way, so use them when keyboard
+access must not depend on that setting.
 
 ---
 
@@ -148,7 +150,7 @@ users must reach.
 
 ```ts
 params?: {
-  hitArea?: 'self' | 'root';   // 'self' = source element bounds (default); 'root' = whole viewport
+  hitArea?: 'self' | 'root';   // 'root' = whole viewport (default); 'self' = source element bounds
   axis?: 'x' | 'y';            // restrict to one axis (for keyframeEffect only); default 'y'
 }
 ```
@@ -175,6 +177,7 @@ see `presets.md`) or a `customEffect`. A `keyframeEffect` only maps a single axi
 - `centeredToTarget: true` remaps progress so `0.5` = the target's center — use with `hitArea: 'root'` or when source ≠ target.
 - For independent 2-axis keyframe control, use two interactions (`axis: 'x'` and `axis: 'y'`) with `composite: 'add'`/`'accumulate'` on the second.
 - `transitionDuration` / `transitionEasing` smooth the follow so it doesn't snap to the cursor.
+- Under the default reduced-motion policy (`'collapse'`), `pointerMove` effects are dropped for users who prefer reduced motion — make sure the element's resting state looks complete without them.
 
 ```ts
 // 3D tilt-to-cursor across a grid of cards. One interaction keyed to the wrapper;
@@ -280,10 +283,11 @@ spans (`.split-c`, `.split-w`, etc.) — use `$splitText` on the interaction, th
 - `delay` = ms before the whole sequence starts.
 - Reusable sequences go in `config.sequences` and are referenced by `sequenceId`.
 - Set `triggerType` on the **sequence**, not on its child effects.
+- Under reduced motion the stagger (`offset`) collapses to 0 unless the sequence's `reducedMotionPolicy` is `'ignore'` (see "Reduced motion" in `config-schema.md`).
 
 **`selector` vs `listContainer` for groups of items** — pick by _who triggers_:
 
-- **One trigger fans an effect/sequence across many targets** (a single `viewEnter` staggering a row of cards): put **`selector`** on the effect to select the items. This is the sequence case above. Here source ≠ target, so `generate()` emits **no** FOUC-hiding rules for the items — set **`fill: 'backwards'`** on the effect so each target holds its first-keyframe state before the trigger fires (see [viewEnter](#viewenter) and “CSS generation & FOUC” in `config-schema.md`).
+- **One trigger fans an effect/sequence across many targets** (a single `viewEnter` staggering a row of cards): put **`selector`** on the effect to select the items. This is the sequence case above. Here source ≠ target, so `generate()` emits **no** FOUC-hiding rules for the items — set **`fill: 'backwards'`** on the effect so each target holds its first-keyframe state before the trigger fires (see [viewEnter](#viewenter--entrance-when-scrolled-into-view) and “CSS generation & FOUC” in `config-schema.md`).
 - **Each item needs its own trigger** (per-card `hover`/`pointerMove`, one tracker each): put **`listContainer`** on the interaction so each child becomes its own source.
 
 **Two rules that silently break list binding either way:**
