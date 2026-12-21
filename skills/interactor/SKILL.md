@@ -1,6 +1,6 @@
 ---
 name: interactor
-description: 'Use when user asks to add/edit motion without specific library, or with @wix/interact - hover, click, view/scroll triggered, scroll-driven, and pointer-driven animations for web. Wire animations to user interactions; install or set up @wix/interact; edit an existing interact config; or make motion respect reduced-motion preferences (reducedMotionPolicy). Do NOT use for other animation libraries.'
+description: 'Use when user asks to add/edit motion without specific library, or with @wix/interact - hover, click, view/scroll triggered, scroll-driven, and pointer-driven animations for web. Wire animations to user interactions; install or set up @wix/interact; edit an existing interact config. Do NOT use for other animation libraries.'
 ---
 
 # Interactor — build interactions with @wix/interact

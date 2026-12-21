@@ -43,28 +43,6 @@ script, call `Interact.registerEffects(...)` with the presets the config uses be
 validating (see the example below). Unregistered `type` names are not reported and
 their params go unchecked.
 
-### Codes to know
-
-Full catalogue in [rules/validate.md](https://wix.github.io/interact/rules/validate.md). The ones agents hit most since 2.8:
-
-| Code                                           | Severity                                 | Means                                                                                                   |
-| :--------------------------------------------- | :--------------------------------------- | :------------------------------------------------------------------------------------------------------ |
-| `NAMED_EFFECT_INVALID_PARAM`                   | error                                    | A preset param doesn't match the registered preset's schema (type, enum, min/max, length/angle format). |
-| `NAMED_EFFECT_UNKNOWN_PARAM`                   | warning                                  | A param the registered preset doesn't declare (often a renamed one) — remove or rename it.              |
-| `REDUCED_MOTION_EFFECT_NOT_FOUND`              | error on an effect; warning if inherited | A `reducedMotionPolicy` names an effectId missing from `config.effects` — the effect collapses.         |
-| `REDUCED_MOTION_INCOMPATIBLE_EFFECT`           | error on an effect; warning if inherited | The named effect is another kind (time / scroll-or-pointer-driven / state) — the effect collapses.      |
-| `REDUCED_MOTION_SELF_REFERENCE`                | warning                                  | The policy names the effect itself — same as `'ignore'`.                                                |
-| `REDUCED_MOTION_SHADOWED_EFFECT_ID`            | warning                                  | A `config.effects` key is `ignore` / `cancel` / `collapse`, so no policy can name it.                   |
-| `REDUCED_MOTION_ANIMATION_END_SOURCE_MISMATCH` | warning                                  | An `animationEnd` source effect's policy differs from its registry entry's — set it on the entry.       |
-| `REDUCED_MOTION_COLLAPSE_CANCELS`              | info                                     | A collapsed effect has no end state (looping, `viewProgress`, `pointerMove`), so it's dropped.          |
-
-The `REDUCED_MOTION_*` checks assume the instance default `'collapse'` (the
-instance's `reducedMotionPolicy` isn't part of the config). The former
-`SCROLL_RANGE` codes were removed — the validator no longer checks a scroll preset's
-`range`; `NAMED_EFFECT_*` covers preset params once presets are registered.
-`SCHEMA_UNRECOGNIZED_KEYS` at the root often means a `reducedMotionPolicy` was put on
-the config root — move it to an interaction, sequence or effect.
-
 ---
 
 ## How to RUN the validator (by environment)
