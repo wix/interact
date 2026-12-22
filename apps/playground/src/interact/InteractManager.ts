@@ -1,26 +1,55 @@
 import { Interact } from '@wix/interact/web';
 import { generate } from '@wix/interact';
-import type { InteractConfig } from '@wix/interact';
+import type { InteractConfig, InteractPlugin, InteractPluginStyleGenerator } from '@wix/interact';
+import { splitTextPlugin, splitTextStyle } from '@wix/splittext/plugin';
 import { store } from '../store/PlaygroundStore';
-import { getAllPresets } from './preset-registry';
+import { toPlainConfig } from '../model/operations';
+import { ensurePresetsRegistered } from './preset-registry';
 
 interface IInteractElement extends HTMLElement {
   connect(): void;
 }
 
-let generatedSheet: CSSStyleSheet | null = null;
-
-let presetsRegistered = false;
-
-function ensurePresets(): void {
-  if (presetsRegistered) return;
-  Interact.registerEffects(getAllPresets() as any);
-  presetsRegistered = true;
+interface StageElement extends HTMLElement {
+  resetScene?(): void;
 }
 
+/**
+ * Plugins the preview can run, registered with `Interact.use()` and passed to `generate()` from
+ * this one table so the runtime and the generated CSS agree. Other `$` fields are kept but ignored.
+ */
+const PLUGINS: Record<string, { runtime: InteractPlugin; style: InteractPluginStyleGenerator }> = {
+  splitText: {
+    runtime: splitTextPlugin as InteractPlugin,
+    style: splitTextStyle as InteractPluginStyleGenerator,
+  },
+};
+
+const pluginStyles = Object.fromEntries(
+  Object.entries(PLUGINS).map(([name, { style }]) => [name, style]),
+);
+
+let setupDone = false;
+
+function ensureSetup(): void {
+  if (setupDone) return;
+  for (const [name, { runtime }] of Object.entries(PLUGINS)) Interact.use(name, runtime);
+  // Without ViewTimeline, scroll scenes fall back to a scroll listener; it must watch the stage.
+  Interact.setup({
+    scrollOptionsGetter: () => {
+      const root = stageElement?.shadowRoot?.querySelector('.viewport');
+      return root ? { root } : {};
+    },
+  });
+  setupDone = true;
+}
+
+let generatedSheet: CSSStyleSheet | null = null;
 let currentInstance: Interact | null = null;
+/** What the preview currently runs; a change with the same signature needs no rebuild. */
+let appliedSignature: string | null = null;
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-let stageElement: HTMLElement | null = null;
+let stageElement: StageElement | null = null;
 let paused = false;
 
 export function setStageElement(el: HTMLElement): void {
@@ -31,20 +60,20 @@ export function getStageElement(): HTMLElement | null {
   return stageElement;
 }
 
+/** Stops the live preview, e.g. while picking elements or scrubbing the timeline. */
 export function pauseInteract(): void {
   paused = true;
-  if (debounceTimer) clearTimeout(debounceTimer);
-  if (currentInstance) {
-    currentInstance.destroy();
-    currentInstance = null;
-    cancelStaleAnimations();
-  }
-  removeGeneratedCSS();
+  teardown();
 }
 
 export function resumeInteract(): void {
   paused = false;
-  debouncedApply(store.getState().config);
+  apply(true);
+}
+
+/** Rebuilds the preview now, even when the config has not changed. */
+export function refreshPreview(): void {
+  apply(true);
 }
 
 function reconnectShadowElements(): void {
@@ -70,67 +99,79 @@ function removeGeneratedCSS(): void {
 
 function injectGeneratedCSS(css: string): void {
   const root = stageElement?.shadowRoot;
-  if (!root) return;
-
-  if (!css) {
-    removeGeneratedCSS();
-    return;
-  }
-
-  if (generatedSheet) {
-    generatedSheet.replaceSync(css);
-  } else {
-    generatedSheet = new CSSStyleSheet();
-    generatedSheet.replaceSync(css);
-    root.adoptedStyleSheets = [generatedSheet, ...root.adoptedStyleSheets];
-  }
+  if (!root || !css) return;
+  generatedSheet = new CSSStyleSheet();
+  generatedSheet.replaceSync(css);
+  root.adoptedStyleSheets = [generatedSheet, ...root.adoptedStyleSheets];
 }
 
-function apply(config: InteractConfig): void {
+/**
+ * Removes everything the last preview put on the stage. Destroying the instance reverts plugins
+ * such as SplitText, but states, `data-interact-*` attributes and inline styles written by
+ * effects stay on the elements, so the scene is re-rendered from its template.
+ */
+function teardown(): void {
+  if (debounceTimer) clearTimeout(debounceTimer);
+  const applied = !!currentInstance || !!generatedSheet;
+  currentInstance?.destroy();
+  currentInstance = null;
+  cancelStaleAnimations();
+  removeGeneratedCSS();
+  if (applied) stageElement?.resetScene?.();
+  appliedSignature = null;
+}
+
+function previewInput() {
+  const { previewConfig, runtime, activeComponentId } = store.getState();
+  // Interact assigns runtime interaction IDs to refs. Keep them out of undo and export.
+  const plain = toPlainConfig(previewConfig);
+  const config: InteractConfig = {
+    ...plain,
+    interactions: plain.interactions.filter((i) => i.key),
+  };
+  const options = {
+    reducedMotionPolicy: runtime.reducedMotionPolicy,
+    forceReducedMotion: runtime.forceReducedMotion,
+  };
+  return { config, options, signature: JSON.stringify([activeComponentId, options, config]) };
+}
+
+function apply(force = false): void {
   if (paused) return;
+  const { config, options, signature } = previewInput();
+  if (!force && signature === appliedSignature) return;
 
-  if (currentInstance) {
-    currentInstance.destroy();
-    currentInstance = null;
-    cancelStaleAnimations();
-  }
-
+  teardown();
+  appliedSignature = signature;
   if (config.interactions.length === 0) return;
 
-  ensurePresets();
-
-  const validConfig: InteractConfig = {
-    ...config,
-    interactions: config.interactions.filter((i) => i.key),
-  };
-
-  if (validConfig.interactions.length === 0) return;
-
-  injectGeneratedCSS(generate(validConfig));
-
-  currentInstance = Interact.create(validConfig);
-
+  ensurePresetsRegistered();
+  ensureSetup();
+  injectGeneratedCSS(generate(config, { useFirstChild: true, plugins: pluginStyles, ...options }));
+  currentInstance = Interact.create(config, options);
   reconnectShadowElements();
 }
 
-function debouncedApply(config: InteractConfig): void {
+function debouncedApply(): void {
   if (debounceTimer) clearTimeout(debounceTimer);
-  debounceTimer = setTimeout(() => apply(config), 100);
+  debounceTimer = setTimeout(() => apply(), 100);
 }
 
 export function initInteractManager(): void {
+  let previous = store.getState();
   store.addEventListener('state-change', () => {
     const state = store.getState();
-    debouncedApply(state.config);
+    const relevant =
+      state.previewConfig !== previous.previewConfig ||
+      state.runtime !== previous.runtime ||
+      state.activeComponentId !== previous.activeComponentId;
+    previous = state;
+    if (relevant && !paused) debouncedApply();
   });
 
-  debouncedApply(store.getState().config);
+  debouncedApply();
 }
 
 export function destroyInteractManager(): void {
-  if (debounceTimer) clearTimeout(debounceTimer);
-  if (currentInstance) {
-    currentInstance.destroy();
-    currentInstance = null;
-  }
+  teardown();
 }

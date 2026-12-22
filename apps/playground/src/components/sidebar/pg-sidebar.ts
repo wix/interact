@@ -33,7 +33,7 @@ export class PgSidebar extends BaseComponent {
     if (this.shadowRoot!.querySelector('.sidebar')) return;
     this.shadowRoot!.innerHTML = `
       <div class="sidebar" style="display:contents">
-        <div class="header">Interactions</div>
+        <div class="header">Outline</div>
         <div class="body">
           <slot></slot>
         </div>

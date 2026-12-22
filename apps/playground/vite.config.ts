@@ -11,6 +11,16 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, 'src'),
+      '@wix/interact-validate/splittext': path.resolve(
+        __dirname,
+        '../../packages/interact-validate/src/splittext',
+      ),
+      '@wix/interact-validate': path.resolve(
+        __dirname,
+        '../../packages/interact-validate/src/index',
+      ),
+      '@wix/splittext/plugin': path.resolve(__dirname, '../../packages/splittext/src/plugin/index'),
+      '@wix/splittext': path.resolve(__dirname, '../../packages/splittext/src/index'),
       '@wix/interact/web': path.resolve(__dirname, '../../packages/interact/src/web'),
       '@wix/interact': path.resolve(__dirname, '../../packages/interact/src/index'),
       '@wix/motion': path.resolve(__dirname, '../../packages/motion/src/index'),

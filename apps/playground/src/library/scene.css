@@ -1,0 +1,70 @@
+.scene {
+  --scene-paper: #f3f0e8;
+  --scene-paper-deep: #e7e2d5;
+  --scene-card: #fbfaf6;
+  --scene-ink: #1c1b19;
+  --scene-ink-soft: #55524b;
+  --scene-ink-muted: #706b61;
+  --scene-line: #d9d3c4;
+  --scene-accent: #a9471f;
+  --scene-accent-ink: #fff8f2;
+  --scene-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  --scene-sans: Inter, 'Helvetica Neue', Arial, system-ui, sans-serif;
+  --scene-radius: 14px;
+
+  box-sizing: border-box;
+  color: var(--scene-ink);
+  font-family: var(--scene-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-align: start;
+}
+
+/* Resets carry no specificity, so every scene rule overrides them. */
+:where(.scene *, .scene *::before, .scene *::after) {
+  box-sizing: inherit;
+}
+
+:where(.scene) :where(h1, h2, h3, h4, p, figure, ul, ol) {
+  margin: 0;
+}
+
+:where(.scene) :where(a, button) {
+  color: inherit;
+}
+
+:where(.scene) :where(button) {
+  font: inherit;
+}
+
+:where(.scene) :focus-visible {
+  outline: 2px solid var(--scene-accent);
+  outline-offset: 3px;
+}
+
+:where(.scene) :where([data-motion-part~='MEDIA_CLIP']) {
+  position: relative;
+  overflow: clip;
+  background: var(--scene-paper-deep);
+}
+
+:where(.scene) :where(.media-wrapper) {
+  position: absolute;
+  inset: 0;
+}
+
+:where(.scene) :where(.media) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.scene-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--scene-ink-muted);
+}
