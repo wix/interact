@@ -1,7 +1,11 @@
 import { describe, expect, test } from 'vitest';
 
 import * as Cross from '../Cross';
-import { Cross as CrossType, TimeAnimationOptions } from '../../../types';
+import type {
+  Cross as CrossType,
+  EffectEightDirections,
+  TimeAnimationOptions,
+} from '../../../types';
 import { baseMockOptions } from './testUtils';
 
 describe('Cross', () => {
@@ -618,5 +622,63 @@ describe('Cross', () => {
 
       expect(result).toMatchObject(expectedResult);
     });
+  });
+
+  describe('target outside its parent in the direction it moves', () => {
+    const offsetsWhenOutside = (
+      direction: EffectEightDirections,
+      position: { left?: number; top?: number },
+    ) => {
+      const parent = document.createElement('div');
+      const target = document.createElement('div');
+      parent.appendChild(target);
+      Object.defineProperties(parent, {
+        offsetWidth: { value: 1000 },
+        offsetHeight: { value: 800 },
+      });
+      Object.defineProperties(target, {
+        offsetParent: { value: parent },
+        offsetLeft: { value: position.left ?? 0 },
+        offsetTop: { value: position.top ?? 0 },
+        offsetWidth: { value: 200 },
+        offsetHeight: { value: 50 },
+      });
+
+      const [effect] = Cross.web(
+        {
+          ...baseMockOptions,
+          duration: 1000,
+          namedEffect: { type: 'Cross', direction, iterationDelay: 1000 } as CrossType,
+        },
+        { measure: (fn) => fn(target), mutate: (fn) => fn(target) },
+      );
+
+      return (effect.keyframes as Keyframe[]).map((keyframe) => keyframe.offset);
+    };
+
+    test.each<[EffectEightDirections, { left?: number; top?: number }]>([
+      ['left', { left: -500 }],
+      ['right', { left: 1100 }],
+      ['top', { top: -300 }],
+      ['bottom', { top: 900 }],
+      ['bottom-right', { left: -500, top: 100 }],
+      ['bottom-left', { left: 1100, top: 100 }],
+      ['top-right', { left: 1100, top: 100 }],
+      ['top-left', { left: 1100, top: 100 }],
+    ])('%s exits at offset 0 when it is already past its exit edge', (direction, position) => {
+      expect(offsetsWhenOutside(direction, position)).toEqual([0, 0, 0, 0.5, 1]);
+    });
+
+    test.each<[EffectEightDirections, { left?: number; top?: number }]>([
+      ['right', { left: -500 }],
+      ['left', { left: 1100 }],
+      ['bottom', { top: -300 }],
+      ['top', { top: 900 }],
+    ])(
+      '%s exits at the end of the active duration when it is behind its entry edge',
+      (direction, position) => {
+        expect(offsetsWhenOutside(direction, position)).toEqual([0, 0.5, 0.5, 0.5, 1]);
+      },
+    );
   });
 });

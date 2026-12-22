@@ -236,15 +236,15 @@ export function web(options: TimeAnimationOptions & AnimationExtraOptions, dom?:
       custom,
       get keyframes() {
         // Calculate the timing offset for keyframes
-        const toDurationOffset =
-          GET_OFFSET_BY_DIRECTION_MAP[direction]({
-            left,
-            top,
-            width,
-            height,
-            parentWidth,
-            parentHeight,
-          }) * timingFactor;
+        const exitFraction = GET_OFFSET_BY_DIRECTION_MAP[direction]({
+          left,
+          top,
+          width,
+          height,
+          parentWidth,
+          parentHeight,
+        });
+        const toDurationOffset = Math.min(Math.max(exitFraction, 0), 1) * timingFactor;
 
         let from, to;
         if (direction in TRANSLATE_BY_DIRECTION_MAP) {
