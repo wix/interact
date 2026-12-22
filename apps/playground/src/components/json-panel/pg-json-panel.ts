@@ -193,7 +193,7 @@ export class PgJsonPanel extends BaseComponent {
         .join('')}</ul>`;
     if (draft) {
       status.innerHTML = `<span class="error">This JSON can't be used yet.</span>
-        <span>The inspector and preview keep the last config until it parses.</span>${list(draft.issues)}`;
+        <span>The inspector and preview keep the last config until the JSON is valid.</span>${list(draft.issues)}`;
       return;
     }
     const errors = state.issues.filter((i) => i.severity === 'error');
@@ -230,12 +230,8 @@ export class PgJsonPanel extends BaseComponent {
       return;
     }
 
-    const { issues } = parseConfigText(text);
-    if (issues.some((issue) => issue.code === 'JSON_PARSE' || issue.code === 'ROOT')) {
-      this.store.dispatch(setJsonDraft({ text, issues }));
-      return;
-    }
-    this.store.dispatch(setConfig(JSON.parse(text)));
+    const { config, issues } = parseConfigText(text);
+    this.store.dispatch(config ? setConfig(config) : setJsonDraft({ text, issues }));
   }
 
   private _refreshHighlights(): void {

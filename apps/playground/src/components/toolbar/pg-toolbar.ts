@@ -151,14 +151,9 @@ export class PgToolbar extends BaseComponent {
       const file = input.files?.[0];
       if (!file) return;
       file.text().then((text) => {
-        const { issues } = parseConfigText(text);
-        if (issues.some((issue) => issue.code === 'JSON_PARSE' || issue.code === 'ROOT')) {
-          this.store.dispatch(setJsonDraft({ text, issues }));
-          this.store.dispatch(setBottomPanel('json'));
-          return;
-        }
-        this.store.dispatch(setConfig(JSON.parse(text)));
-        if (hasErrors(this.store.getState().issues)) this.store.dispatch(setBottomPanel('json'));
+        const { config, issues } = parseConfigText(text);
+        this.store.dispatch(config ? setConfig(config) : setJsonDraft({ text, issues }));
+        if (!config) this.store.dispatch(setBottomPanel('json'));
       });
     });
     input.click();

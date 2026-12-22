@@ -1306,8 +1306,10 @@ __metadata:
     "@wix/interact-validate": "npm:^0.3.0"
     "@wix/motion-presets": "npm:^1.1.0"
     "@wix/splittext": "npm:^0.2.1"
+    jsdom: "npm:^24.0.0"
     typescript: "npm:^5.9.3"
     vite: "npm:^7.2.2"
+    vitest: "npm:^4.0.14"
   languageName: unknown
   linkType: soft
 

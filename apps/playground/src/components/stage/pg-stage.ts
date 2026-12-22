@@ -113,14 +113,15 @@ export class PgStage extends BaseComponent {
       }
       :host(.scroll-mode) .scroll-hint { display: flex; }
       .scroll-hint span {
-        margin-top: 10px;
+        margin: 10px 12px 0;
         padding: 4px 10px;
         border-radius: 999px;
         background: var(--pg-color-bg-tertiary);
         border: 1px solid var(--pg-color-border);
         color: var(--pg-color-text-secondary);
         font-size: var(--pg-font-size-xs);
-        white-space: nowrap;
+        text-align: center;
+        overflow-wrap: anywhere;
         height: max-content;
       }
 
@@ -379,7 +380,7 @@ export class PgStage extends BaseComponent {
     this.shadowRoot!.getElementById('hover')!.hidden = !offerHover;
     this.shadowRoot!.getElementById('target')!.hidden = !hasTarget;
     const selector = key.selector ?? key.listItemSelector ?? ':first-child';
-    this.shadowRoot!.querySelector('output')!.textContent =
+    this.shadowRoot!.querySelector('.selection output')!.textContent =
       `${address(key).key} · ${selector} · ${matches.length} ${matches.length === 1 ? 'match' : 'matches'}`;
   }
 

@@ -14,7 +14,6 @@ import {
   type Obj,
 } from './entities';
 import { getAt, pathKey, startsWith, type ConfigPath } from './paths';
-import { toPlainConfig } from './operations';
 
 export type IssueSeverity = 'error' | 'warning' | 'info';
 
@@ -195,7 +194,9 @@ export function validateConfig(input: unknown): Issue[] {
   ensurePresetsRegistered();
   const config = input as InteractConfig;
   const issues: Issue[] = [];
-  for (const error of validateInteractConfig(toPlainConfig(config)).errors) {
+  // Imported JSON is untrusted: don't walk effect or sequence lists before validation.
+  const result = validateInteractConfig(input);
+  for (const error of result.errors) {
     const issue: Issue = {
       path: error.path,
       message: error.message,
@@ -207,7 +208,7 @@ export function validateConfig(input: unknown): Issue[] {
       issues.push(...diagnoseEffect(config, error.path, issue));
     else issues.push(issue);
   }
-  issues.push(...pluginIssues(config), ...presetIssues(config));
+  if (result.valid) issues.push(...pluginIssues(config), ...presetIssues(config));
 
   const seen = new Set<string>();
   return issues
