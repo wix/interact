@@ -25,7 +25,7 @@ export class PgComponentSelector extends BaseComponent {
 
       select {
         height: 30px;
-        min-width: 200px;
+        width: clamp(110px, 18vw, 180px);
         padding: 0 var(--pg-space-6) 0 var(--pg-space-2);
         background: var(--pg-color-bg-tertiary);
         border: var(--pg-border-width) solid var(--pg-color-border);
@@ -56,10 +56,9 @@ export class PgComponentSelector extends BaseComponent {
     }
 
     this.shadowRoot!.innerHTML = `
-      <label for="comp-select">Component</label>
-      <select id="comp-select">
+      <select id="comp-select" aria-label="Component">
         ${components
-          .map((c) => `<option value="${c.id}">${c.name} \u2014 ${c.description}</option>`)
+          .map((c) => `<option value="${c.id}" title="${c.description}">${c.name}</option>`)
           .join('')}
       </select>
     `;

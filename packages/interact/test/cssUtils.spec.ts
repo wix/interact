@@ -208,6 +208,15 @@ describe('keyframesToCSS', () => {
     expect(keyframesToCSS('empty', [])).toBe('');
   });
 
+  it('should escape a name that is not a valid CSS identifier', () => {
+    const keyframes = [
+      { offset: 0, opacity: '0' },
+      { offset: 1, opacity: '1' },
+    ];
+    expect(keyframesToCSS('fade@mobile', keyframes)).toMatch(/^@keyframes fade\\@mobile \{/);
+    expect(keyframesToCSS('3d-spin', keyframes)).toMatch(/^@keyframes \\33 d-spin \{/);
+  });
+
   it('should return empty string when interpolation fails', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const result = keyframesToCSS('bad', [

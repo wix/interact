@@ -1,5 +1,5 @@
 import type { Condition, ListPropertyName, CSSRuleData } from '../types';
-import { toCSSPropertyName } from '@wix/motion';
+import { escapeCSSIdentifier, toCSSPropertyName } from '@wix/motion';
 import {
   roundNumber,
   getFullPredicateByType,
@@ -99,7 +99,7 @@ export function keyframesToCSS(name: string, keyframes: Keyframe[]): string {
     })
     .join('\n  ');
 
-  return `@keyframes ${name} {\n  ${keyframeBlocks}\n}`;
+  return `@keyframes ${escapeCSSIdentifier(name)} {\n  ${keyframeBlocks}\n}`;
 }
 
 export function CSSRuleToString(rule: CSSRuleData): string {

@@ -174,7 +174,6 @@ body {
 a.vx-tag {
   text-decoration: none;
   cursor: pointer;
-  transition: color 160ms ease-out;
 }
 a.vx-tag:hover { color: var(--vx-hover); }
 a.vx-tag:focus-visible {
@@ -330,10 +329,6 @@ html.vx-mobile .vx-hint--mobile { display: flex; }
     height: calc(100% + var(--vx-u0) * 2.0284);   /* the 10 gap between plates */
     translate: 0 -50%;
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  a.vx-tag { transition: none; }
 }
 
 /* ── THE CENTRE MESSAGE ON TOUCH ─────────────────────────────────────────────

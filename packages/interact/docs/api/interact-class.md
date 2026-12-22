@@ -7,10 +7,14 @@ The `Interact` class is the main entry point for managing interactions in your a
 ```typescript
 // Web entry point with automatic custom-element registration
 import { Interact } from '@wix/interact/web';
+```
 
+```typescript
 // React entry point
 import { Interact } from '@wix/interact/react';
+```
 
+```typescript
 // Base entry point (no framework/native-specific features)
 import { Interact } from '@wix/interact';
 ```
@@ -96,9 +100,9 @@ Creates a new `Interact` instance with the provided configuration and initialize
 **Example:**
 
 ```typescript
-import { Interact } from '@wix/interact/web';
+import { Interact, type InteractConfig } from '@wix/interact/web';
 
-const config = {
+const config: InteractConfig = {
   interactions: [
     {
       trigger: 'viewEnter',
@@ -120,6 +124,7 @@ const config = {
 const interact = Interact.create(config);
 
 // A second config on the same page, with CSS from generate(config2, { configIndex: 1 })
+const config2: InteractConfig = { interactions: [] };
 const second = Interact.create(config2, { configIndex: 1 });
 ```
 
@@ -169,7 +174,7 @@ console.log('Cache cleared:', Interact.controllerCache.size === 0);
 
 ### `Interact.setup(options)`
 
-Configures global settings for the Interact system.
+Call `Interact.setup()` before creating instances. Each supplied key replaces its previous value, including the whole `viewEnter` object. Omitted keys keep their current values.
 
 **Parameters:**
 
@@ -222,14 +227,13 @@ Registers named-effect (or presets) modules so you can reference them via `named
 **Example:**
 
 ```typescript
-import { Interact } from '@wix/interact/web';
-import * as presets from '@wix/motion-presets';
+import { type InteractConfig, Interact } from '@wix/interact/web';
+import { FadeIn } from '@wix/motion-presets';
 
-// Register all presets at once
-Interact.registerEffects(presets);
+Interact.registerEffects({ FadeIn });
 
 // Now you can use namedEffect in your configuration
-const config = {
+const config: InteractConfig = {
   interactions: [
     {
       key: 'hero',
@@ -264,13 +268,9 @@ import { Interact } from '@wix/interact/web';
 
 Interact.registerEffects({
   CustomFadeIn: {
-    web: (options) => [
-      { ...options, name: 'CustomFadeIn', keyframes: [{ opacity: 0 }, { opacity: 1 }] },
-    ],
+    web: () => [{ name: 'CustomFadeIn', keyframes: [{ opacity: 0 }, { opacity: 1 }] }],
     getNames: () => ['CustomFadeIn'],
-    style: (options) => [
-      { ...options, name: 'CustomFadeIn', keyframes: [{ opacity: 0 }, { opacity: 1 }] },
-    ],
+    style: () => [{ name: 'CustomFadeIn', keyframes: [{ opacity: 0 }, { opacity: 1 }] }],
   },
 });
 ```
@@ -316,7 +316,7 @@ Registers a plugin under a name. When an interaction or effect carries a `$<name
 
 **Example:**
 
-```typescript
+```typescript {partial}
 import { Interact } from '@wix/interact';
 import { splitTextPlugin } from '@wix/splittext/plugin';
 
@@ -352,6 +352,10 @@ useEffect(() => Interact.ready('hydrated'), []);
 
 - A plugin with several defer names stays deferred until all of them are released.
 - Releasing is permanent until `Interact.destroy()`. Elements that connect after a name is released are not deferred on it.
+
+### `Interact.getRegisteredEffect(name, warn?)`
+
+Returns the registered effect module or `null`. Set `warn` to `false` to look up a missing name without logging a warning.
 
 ### `Interact.getPlugin(name)`
 

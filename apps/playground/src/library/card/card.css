@@ -1,52 +1,116 @@
 .card {
-  background: #1e1e24;
-  border-radius: 12px;
-  overflow: hidden;
-  max-width: 360px;
+  position: relative;
+  display: grid;
   width: 100%;
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
+  max-width: 380px;
+  margin-inline: auto;
+  background: var(--scene-card);
+  border-radius: var(--scene-radius);
+  overflow: hidden;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.6) inset,
+    0 18px 40px -18px rgb(0 0 0 / 0.55);
 }
 
 .card-image {
-  width: 100%;
-  height: 200px;
-  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a78bfa 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: rgba(255, 255, 255, 0.3);
-  font-size: 14px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  aspect-ratio: 6 / 5;
+  background: #fff;
+}
+
+.card-badge {
+  position: absolute;
+  inset-block-start: 14px;
+  inset-inline-start: 14px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--scene-ink);
+  color: var(--scene-paper);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
 }
 
 .card-body {
-  padding: 24px;
+  display: grid;
+  gap: 10px;
+  padding: 22px 24px 24px;
 }
 
 .card-title {
-  font-size: 20px;
-  font-weight: 600;
-  color: #e8e8ec;
-  margin: 0 0 8px;
+  font-family: var(--scene-serif);
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
 }
 
 .card-text {
+  color: var(--scene-ink-soft);
   font-size: 14px;
-  color: #a0a0aa;
-  line-height: 1.6;
-  margin: 0 0 20px;
+}
+
+.card-specs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--scene-ink-soft);
+}
+
+.card-specs li {
+  padding: 3px 9px;
+  border: 1px solid var(--scene-line);
+  border-radius: 999px;
+}
+
+.card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block-start: 6px;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--scene-line);
+}
+
+.card-price {
+  font-family: var(--scene-serif);
+  font-size: 22px;
+}
+
+.card-price span {
+  font-family: var(--scene-sans);
+  font-size: 11px;
+  color: var(--scene-ink-muted);
 }
 
 .card-cta {
   display: inline-block;
-  padding: 10px 24px;
-  background: #6366f1;
-  color: #fff;
-  border: none;
-  border-radius: 6px;
+  padding: 11px 20px;
+  border-radius: 999px;
+  background: var(--scene-accent);
+  color: var(--scene-accent-ink);
   font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
+  font-weight: 600;
   text-decoration: none;
+  white-space: nowrap;
+}
+
+@container stage (min-width: 600px) {
+  .card {
+    grid-template-columns: 1fr 1.1fr;
+    max-width: 680px;
+  }
+
+  .card-image {
+    aspect-ratio: auto;
+    min-height: 100%;
+  }
+
+  .card-body {
+    align-content: center;
+    padding: 32px;
+  }
 }

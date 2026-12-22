@@ -1,9 +1,61 @@
-import type { InteractConfig, Condition, SequenceConfig, Effect } from '@wix/interact';
-import type { Action, BottomPanel, EffectContext, ScrollPreviewState } from '../types';
+import type { InteractConfig, TriggerType } from '@wix/interact';
+import type { Action, BottomPanel, JsonDraft, RuntimeOptions, ScrollPreviewState } from '../types';
+import type { EditScope, Registry, Selection } from '../model/entities';
+import type { ConfigPath } from '../model/paths';
 
-export const selectComponent = (id: string): Action => ({
-  type: 'SELECT_COMPONENT',
-  payload: id,
+export const selectComponent = (id: string): Action => ({ type: 'SELECT_COMPONENT', payload: id });
+
+export const select = (selection: Selection | null): Action => ({
+  type: 'SELECT',
+  payload: selection,
+});
+
+export const selectPath = (path: ConfigPath, via?: ConfigPath): Action => select({ path, via });
+
+export const setScope = (scope: EditScope): Action => ({ type: 'SET_SCOPE', payload: scope });
+
+/** Sets one value; `undefined` deletes an object key. */
+export const setField = (path: ConfigPath, value: unknown): Action => ({
+  type: 'SET_FIELD',
+  payload: { path, value },
+});
+
+/** Shallow-merges into the object at `path`; `undefined` values delete keys. */
+export const patch = (path: ConfigPath, values: Record<string, unknown>): Action => ({
+  type: 'PATCH',
+  payload: { path, patch: values },
+});
+
+export const insert = (
+  listPath: ConfigPath,
+  value: unknown,
+  options: { index?: number; select?: boolean } = {},
+): Action => ({ type: 'INSERT', payload: { listPath, value, ...options } });
+
+export const remove = (path: ConfigPath): Action => ({ type: 'REMOVE', payload: path });
+
+export const move = (path: ConfigPath, to: number): Action => ({
+  type: 'MOVE',
+  payload: { path, to },
+});
+
+export const duplicate = (path: ConfigPath): Action => ({ type: 'DUPLICATE', payload: path });
+
+export const detach = (path: ConfigPath): Action => ({ type: 'DETACH', payload: path });
+
+export const makeShared = (path: ConfigPath, id?: string): Action => ({
+  type: 'MAKE_SHARED',
+  payload: { path, id },
+});
+
+export const rename = (registry: Registry, from: string, to: string): Action => ({
+  type: 'RENAME',
+  payload: { registry, from, to },
+});
+
+export const changeTrigger = (index: number, trigger: TriggerType): Action => ({
+  type: 'CHANGE_TRIGGER',
+  payload: { index, trigger },
 });
 
 export const setConfig = (config: InteractConfig): Action => ({
@@ -11,46 +63,20 @@ export const setConfig = (config: InteractConfig): Action => ({
   payload: config,
 });
 
-export const addInteraction = (): Action => ({
-  type: 'ADD_INTERACTION',
+export const setJsonDraft = (draft: JsonDraft | null): Action => ({
+  type: 'SET_JSON_DRAFT',
+  payload: draft,
 });
 
-export const removeInteraction = (index: number): Action => ({
-  type: 'REMOVE_INTERACTION',
-  payload: index,
-});
+export const resetConfig = (): Action => ({ type: 'RESET_CONFIG' });
 
-export const updateInteraction = (
-  index: number,
-  data: Partial<InteractConfig['interactions'][number]>,
-): Action => ({
-  type: 'UPDATE_INTERACTION',
-  payload: { index, data },
-});
+export const undo = (): Action => ({ type: 'UNDO' });
 
-export const selectInteraction = (index: number | null): Action => ({
-  type: 'SELECT_INTERACTION',
-  payload: index,
-});
+export const redo = (): Action => ({ type: 'REDO' });
 
-export const addEffect = (id: string, effect: Effect): Action => ({
-  type: 'ADD_EFFECT',
-  payload: { id, effect },
-});
-
-export const updateEffect = (id: string, effect: Effect): Action => ({
-  type: 'UPDATE_EFFECT',
-  payload: { id, effect },
-});
-
-export const removeEffect = (id: string): Action => ({
-  type: 'REMOVE_EFFECT',
-  payload: id,
-});
-
-export const selectEffect = (id: string | null, context?: EffectContext): Action => ({
-  type: 'SELECT_EFFECT',
-  payload: { id, context },
+export const setRuntime = (options: Partial<RuntimeOptions>): Action => ({
+  type: 'SET_RUNTIME',
+  payload: options,
 });
 
 export const setBottomPanel = (panel: BottomPanel): Action => ({
@@ -61,42 +87,4 @@ export const setBottomPanel = (panel: BottomPanel): Action => ({
 export const setScrollPreview = (preview: Partial<ScrollPreviewState>): Action => ({
   type: 'SET_SCROLL_PREVIEW',
   payload: preview,
-});
-
-export const resetConfig = (): Action => ({
-  type: 'RESET_CONFIG',
-});
-
-export const addCondition = (id: string, condition: Condition): Action => ({
-  type: 'ADD_CONDITION',
-  payload: { id, condition },
-});
-
-export const updateCondition = (id: string, condition: Condition): Action => ({
-  type: 'UPDATE_CONDITION',
-  payload: { id, condition },
-});
-
-export const removeCondition = (id: string): Action => ({
-  type: 'REMOVE_CONDITION',
-  payload: id,
-});
-
-export const addSequence = (id: string, sequence: SequenceConfig): Action => ({
-  type: 'ADD_SEQUENCE',
-  payload: { id, sequence },
-});
-
-export const updateSequence = (id: string, sequence: SequenceConfig): Action => ({
-  type: 'UPDATE_SEQUENCE',
-  payload: { id, sequence },
-});
-
-export const removeSequence = (id: string): Action => ({
-  type: 'REMOVE_SEQUENCE',
-  payload: id,
-});
-
-export const undo = (): Action => ({
-  type: 'UNDO',
 });

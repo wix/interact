@@ -1,0 +1,14 @@
+<div class="<%= tabs ? 'codeblock' : 'code-solo' %>">
+  <% if (tabs) { %>
+    <div class="codetabs"><div class="codetabs-track">
+      <% snippets.forEach(({ label }, i) => { %>
+        <button type="button" class="codetab<%= i === 0 ? ' active' : '' %>" data-lang="<%= i %>"><%= label %></button>
+      <% }) %>
+    </div></div>
+    <div class="codebody">
+  <% } %>
+  <% snippets.forEach(({ language, source, ranges }, i) => { %>
+    <pre<% if (tabs) { %> data-lang="<%= i %>"<% } %><% if (i) { %> hidden<% } %>><code class="language-<%= language %>" data-highlights="<%= JSON.stringify(ranges) %>"><%= source %></code></pre>
+  <% }) %>
+  <% if (tabs) { %></div><% } %>
+</div>

@@ -1289,7 +1289,7 @@ __metadata:
     "@types/react": "npm:^18.3.2"
     "@types/react-dom": "npm:^18.3.0"
     "@vitejs/plugin-react": "npm:^4.3.4"
-    "@wix/interact": "npm:^2.8.8"
+    "@wix/interact": "npm:^2.8.9"
     "@wix/splittext": "npm:^0.2.1"
     react: "npm:^18.3.1"
     react-dom: "npm:^18.3.1"
@@ -1298,23 +1298,44 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@wix/interact-docs@workspace:apps/docs":
+  version: 0.0.0-use.local
+  resolution: "@wix/interact-docs@workspace:apps/docs"
+  dependencies:
+    "@types/react": "npm:^18.3.2"
+    "@wix/interact": "npm:^2.8.9"
+    ejs: "npm:^3.1.10"
+    github-slugger: "npm:2.0.0"
+    jsdom: "npm:^24.0.0"
+    marked: "npm:^17.0.0"
+    prismjs: "npm:^1.30.0"
+    typescript: "npm:^5.9.3"
+    vite: "npm:^7.2.2"
+    yaml: "npm:^2.8.2"
+  languageName: unknown
+  linkType: soft
+
 "@wix/interact-playground@workspace:apps/playground":
   version: 0.0.0-use.local
   resolution: "@wix/interact-playground@workspace:apps/playground"
   dependencies:
-    "@wix/interact": "npm:^2.8.8"
+    "@wix/interact": "npm:^2.8.9"
+    "@wix/interact-validate": "npm:^0.3.0"
     "@wix/motion-presets": "npm:^1.1.0"
+    "@wix/splittext": "npm:^0.2.1"
+    jsdom: "npm:^24.0.0"
     typescript: "npm:^5.9.3"
     vite: "npm:^7.2.2"
+    vitest: "npm:^4.0.14"
   languageName: unknown
   linkType: soft
 
-"@wix/interact-validate@workspace:packages/interact-validate":
+"@wix/interact-validate@npm:^0.3.0, @wix/interact-validate@workspace:packages/interact-validate":
   version: 0.0.0-use.local
   resolution: "@wix/interact-validate@workspace:packages/interact-validate"
   dependencies:
     "@vitest/coverage-v8": "npm:^4.0.14"
-    "@wix/interact": "npm:^2.8.8"
+    "@wix/interact": "npm:^2.8.9"
     "@wix/splittext": "workspace:*"
     rimraf: "npm:^6.0.1"
     typescript: "npm:^5.9.3"
@@ -1322,7 +1343,7 @@ __metadata:
     vitest: "npm:^4.0.14"
     zod: "npm:^4.0.0"
   peerDependencies:
-    "@wix/interact": ^2.8.8
+    "@wix/interact": ^2.8.9
     "@wix/splittext": ^0.2.1
   peerDependenciesMeta:
     "@wix/splittext":
@@ -1336,7 +1357,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@wix/interact@npm:^2.8.8, @wix/interact@workspace:packages/interact":
+"@wix/interact@npm:^2.8.9, @wix/interact@workspace:packages/interact":
   version: 0.0.0-use.local
   resolution: "@wix/interact@workspace:packages/interact"
   dependencies:
@@ -1346,7 +1367,7 @@ __metadata:
     "@types/react-dom": "npm:^18.3.0"
     "@vitejs/plugin-react": "npm:^4.3.4"
     "@vitest/coverage-v8": "npm:^4.0.14"
-    "@wix/motion": "npm:^2.2.4"
+    "@wix/motion": "npm:^2.2.5"
     fastdom: "npm:^1.0.12"
     fizban: "npm:^0.8.0"
     jsdom: "npm:^24.0.0"
@@ -1373,7 +1394,7 @@ __metadata:
   resolution: "@wix/motion-presets@workspace:packages/motion-presets"
   dependencies:
     "@vitest/coverage-v8": "npm:^4.0.14"
-    "@wix/motion": "npm:^2.2.4"
+    "@wix/motion": "npm:^2.2.5"
     rimraf: "npm:^6.0.1"
     typescript: "npm:^5.9.3"
     vite: "npm:^7.2.2"
@@ -1381,7 +1402,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@wix/motion@npm:^2.2.4, @wix/motion@workspace:packages/motion":
+"@wix/motion@npm:^2.2.5, @wix/motion@workspace:packages/motion":
   version: 0.0.0-use.local
   resolution: "@wix/motion@workspace:packages/motion"
   dependencies:
@@ -1409,7 +1430,7 @@ __metadata:
     "@types/react-dom": "npm:^18.3.0"
     "@vitejs/plugin-react": "npm:^4.3.4"
     "@vitest/coverage-v8": "npm:^4.0.14"
-    "@wix/interact": "npm:^2.8.8"
+    "@wix/interact": "npm:^2.8.9"
     jsdom: "npm:^24.0.0"
     react: "npm:^18.3.1"
     react-dom: "npm:^18.3.1"
@@ -1633,6 +1654,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"async@npm:^3.2.6":
+  version: 3.2.6
+  resolution: "async@npm:3.2.6"
+  checksum: 10/cb6e0561a3c01c4b56a799cc8bab6ea5fef45f069ab32500b6e19508db270ef2dffa55e5aed5865c5526e9907b1f8be61b27530823b411ffafb5e1538c86c368
+  languageName: node
+  linkType: hard
+
 "asynckit@npm:^0.4.0":
   version: 0.4.0
   resolution: "asynckit@npm:0.4.0"
@@ -1693,6 +1721,15 @@ __metadata:
     balanced-match: "npm:^1.0.0"
     concat-map: "npm:0.0.1"
   checksum: 10/12cb6d6310629e3048cadb003e1aca4d8c9bb5c67c3c321bafdd7e7a50155de081f78ea3e0ed92ecc75a9015e784f301efc8132383132f4f7904ad1ac529c562
+  languageName: node
+  linkType: hard
+
+"brace-expansion@npm:^2.0.1":
+  version: 2.1.8
+  resolution: "brace-expansion@npm:2.1.8"
+  dependencies:
+    balanced-match: "npm:^1.0.0"
+  checksum: 10/fdc4d9c7597395ecd670246098823cb3cb72736fbb3252a3103a7ec5928ab31e7de0623e334af0665018a9c57ad48c28e99897627547ba38f254e52c384a74ed
   languageName: node
   linkType: hard
 
@@ -1988,6 +2025,17 @@ __metadata:
     es-errors: "npm:^1.3.0"
     gopd: "npm:^1.2.0"
   checksum: 10/5add88a3d68d42d6e6130a0cac450b7c2edbe73364bbd2fc334564418569bea97c6943a8fcd70e27130bf32afc236f30982fc4905039b703f23e9e0433c29934
+  languageName: node
+  linkType: hard
+
+"ejs@npm:^3.1.10":
+  version: 3.1.10
+  resolution: "ejs@npm:3.1.10"
+  dependencies:
+    jake: "npm:^10.8.5"
+  bin:
+    ejs: bin/cli.js
+  checksum: 10/a9cb7d7cd13b7b1cd0be5c4788e44dd10d92f7285d2f65b942f33e127230c054f99a42db4d99f766d8dbc6c57e94799593ee66a14efd7c8dd70c4812bf6aa384
   languageName: node
   linkType: hard
 
@@ -2538,6 +2586,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"filelist@npm:^1.0.4":
+  version: 1.0.6
+  resolution: "filelist@npm:1.0.6"
+  dependencies:
+    minimatch: "npm:^5.0.1"
+  checksum: 10/84a0be69efe6724c105f18c34e8a772370d9c45e53a1ba8ced7eecf4addd2c5a357347d94bfd8bfa9cbc36b09392cad70d82206305263e26bba184eea4ca8042
+  languageName: node
+  linkType: hard
+
 "find-up@npm:^5.0.0":
   version: 5.0.0
   resolution: "find-up@npm:5.0.0"
@@ -2722,6 +2779,13 @@ __metadata:
     es-errors: "npm:^1.3.0"
     get-intrinsic: "npm:^1.2.6"
   checksum: 10/a353e3a9595a74720b40fb5bae3ba4a4f826e186e83814d93375182384265676f59e49998b9cdfac4a2225ce95a3d32a68f502a2c5619303987f1c183ab80494
+  languageName: node
+  linkType: hard
+
+"github-slugger@npm:2.0.0":
+  version: 2.0.0
+  resolution: "github-slugger@npm:2.0.0"
+  checksum: 10/2fb15d78262eeba1e68671f048c62d05ed21e51281cccc7b1c9e8e089e8510b3037fb648b8ba27290e60534df2cb251312a1e7e813204495df621220192fd600
   languageName: node
   linkType: hard
 
@@ -3237,6 +3301,19 @@ __metadata:
   languageName: node
   linkType: hard
 
+"jake@npm:^10.8.5":
+  version: 10.9.4
+  resolution: "jake@npm:10.9.4"
+  dependencies:
+    async: "npm:^3.2.6"
+    filelist: "npm:^1.0.4"
+    picocolors: "npm:^1.1.1"
+  bin:
+    jake: bin/cli.js
+  checksum: 10/97e48f73f5e315a3b6e1a48b4bcc0cdf2c2cf82100ec9e76a032fd5d614dcd32c4315572cfcb66e9f9bdecca3900aaa61fe72b781a74b06aefd3ec4c1c917f0b
+  languageName: node
+  linkType: hard
+
 "js-tokens@npm:^10.0.0":
   version: 10.0.0
   resolution: "js-tokens@npm:10.0.0"
@@ -3478,6 +3555,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"marked@npm:^17.0.0":
+  version: 17.0.6
+  resolution: "marked@npm:17.0.6"
+  bin:
+    marked: bin/marked.js
+  checksum: 10/46dac9481c028b6ab36f093084842f5c020329eb5529fa96ed22112f1f3a79b51b2f2c169a8b104b28c3ed09842ef372260dee08946fb1f7b1c70a7fb6f5cdc0
+  languageName: node
+  linkType: hard
+
 "math-intrinsics@npm:^1.1.0":
   version: 1.1.0
   resolution: "math-intrinsics@npm:1.1.0"
@@ -3525,6 +3611,15 @@ __metadata:
   dependencies:
     brace-expansion: "npm:^1.1.7"
   checksum: 10/d430c40785fdb42c9fc1a36b9c9e3b08146044bd0f2fd043b05afb436aa4eaf6cdcb7756939ab8fc01664cd75d6335fd5043b2fe2aa084756927ffc77c1e3597
+  languageName: node
+  linkType: hard
+
+"minimatch@npm:^5.0.1":
+  version: 5.1.9
+  resolution: "minimatch@npm:5.1.9"
+  dependencies:
+    brace-expansion: "npm:^2.0.1"
+  checksum: 10/23b4feb64dcb77ba93b70a72be551eb2e2677ac02178cf1ed3d38836cc4cd84802d90b77f60ef87f2bac64d270d2d8eba242e428f0554ea4e36bfdb7e9d25d0c
   languageName: node
   linkType: hard
 
@@ -3953,6 +4048,13 @@ __metadata:
     ansi-styles: "npm:^5.0.0"
     react-is: "npm:^17.0.1"
   checksum: 10/248990cbef9e96fb36a3e1ae6b903c551ca4ddd733f8d0912b9cc5141d3d0b3f9f8dfb4d799fb1c6723382c9c2083ffbfa4ad43ff9a0e7535d32d41fd5f01da6
+  languageName: node
+  linkType: hard
+
+"prismjs@npm:^1.30.0":
+  version: 1.30.0
+  resolution: "prismjs@npm:1.30.0"
+  checksum: 10/6b48a2439a82e5c6882f48ebc1564c3890e16463ba17ac10c3ad4f62d98dea5b5c915b172b63b83023a70ad4f5d7be3e8a60304420db34a161fae69dd4e3e2da
   languageName: node
   linkType: hard
 
@@ -5126,6 +5228,15 @@ __metadata:
   version: 5.0.0
   resolution: "yallist@npm:5.0.0"
   checksum: 10/1884d272d485845ad04759a255c71775db0fac56308764b4c77ea56a20d56679fad340213054c8c9c9c26fcfd4c4b2a90df993b7e0aaf3cdb73c618d1d1a802a
+  languageName: node
+  linkType: hard
+
+"yaml@npm:^2.8.2":
+  version: 2.9.1
+  resolution: "yaml@npm:2.9.1"
+  bin:
+    yaml: bin.mjs
+  checksum: 10/123c5e56a26f4962d3d5954971b2071a533d17041e00ae9ff6a5e634aed2503639bbdeea143b1610eac29613aad95a3a1d10f5fbda87b92203c039ce63934295
   languageName: node
   linkType: hard
 

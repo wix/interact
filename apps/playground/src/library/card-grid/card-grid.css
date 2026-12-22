@@ -1,61 +1,81 @@
+.portfolio {
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
+  padding: 26px;
+  background: var(--scene-paper);
+  border-radius: var(--scene-radius);
+}
+
+.portfolio-header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block-end: 20px;
+}
+
+.portfolio-heading {
+  font-family: var(--scene-serif);
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.1;
+}
+
+.portfolio-count {
+  font-size: 12px;
+  color: var(--scene-ink-muted);
+  white-space: nowrap;
+}
+
 .card-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
-  width: 100%;
-  max-width: 720px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
 }
 
 .card-grid-item {
-  background: #1e1e24;
-  border-radius: 10px;
-  overflow: hidden;
-  box-shadow: 0 2px 16px rgba(0, 0, 0, 0.25);
+  display: grid;
+  gap: 10px;
+  text-decoration: none;
+  border-radius: 12px;
 }
 
-.card-grid-item-image {
-  width: 100%;
-  height: 120px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.3);
-}
-
-.card-grid-item:nth-child(1) .card-grid-item-image {
-  background: linear-gradient(135deg, #6366f1, #818cf8);
-}
-.card-grid-item:nth-child(2) .card-grid-item-image {
-  background: linear-gradient(135deg, #ec4899, #f472b6);
-}
-.card-grid-item:nth-child(3) .card-grid-item-image {
-  background: linear-gradient(135deg, #10b981, #34d399);
-}
-.card-grid-item:nth-child(4) .card-grid-item-image {
-  background: linear-gradient(135deg, #f59e0b, #fbbf24);
-}
-.card-grid-item:nth-child(5) .card-grid-item-image {
-  background: linear-gradient(135deg, #ef4444, #f87171);
-}
-.card-grid-item:nth-child(6) .card-grid-item-image {
-  background: linear-gradient(135deg, #06b6d4, #22d3ee);
+.frame {
+  aspect-ratio: 4 / 5;
+  border-radius: 12px;
+  background: #ece8de;
 }
 
 .card-grid-item-body {
-  padding: 16px;
+  display: grid;
+  gap: 1px;
+  padding-inline: 2px;
 }
 
 .card-grid-item-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: #e8e8ec;
-  margin: 0 0 6px;
+  font-family: var(--scene-serif);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.2;
 }
 
 .card-grid-item-text {
   font-size: 12px;
-  color: #a0a0aa;
-  line-height: 1.5;
-  margin: 0;
+  color: var(--scene-ink-muted);
+}
+
+@container stage (max-width: 560px) {
+  .portfolio {
+    padding: 18px;
+  }
+
+  .card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .portfolio-count {
+    display: none;
+  }
 }

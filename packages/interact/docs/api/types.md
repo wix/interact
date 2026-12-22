@@ -16,7 +16,9 @@ import type {
   InteractOptions,
   // ... other types
 } from '@wix/interact/web';
+```
 
+```typescript
 // From React entry point
 import type {
   InteractConfig,
@@ -28,7 +30,9 @@ import type {
   InteractOptions,
   // ... other types
 } from '@wix/interact/react';
+```
 
+```typescript
 // From base entry point (no framework-specific types)
 import type {
   InteractConfig,
@@ -324,6 +328,7 @@ type InteractRef = (node: Element | null) => () => void;
 **Usage:**
 
 ```tsx
+import { useRef } from 'react';
 import { createInteractRef, InteractRef } from '@wix/interact/react';
 
 function MyComponent() {

@@ -8,55 +8,19 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&display=swap" rel="stylesheet" />
-  <!-- shared design system for visual-examples/ — units, dot field, type plate, colour -->
   <link rel="stylesheet" href="visual-example.css?v=56" />
   <style>
-    /* ── The shape + colour field, declared ───────────────────────────────────────────────────────
-       Two axes, two properties, and NO customEffect: pointer x rounds the marker's SHAPE (SQUARE ⟷
-       CIRCLE) and pointer y fades its COLOUR (YELLOW ⟷ BLACK). Each is a keyframeEffect driven by a
-       single axis (params.axis). Shape and colour touch different properties (borderRadius, fill), so
-       they never collide — but the POSITION is two translates that must combine, and that is done
-       with `composite: 'add'`: both travel effects animate ONE marker's transform and SUM, which is
-       the compositing this example is here to show. The nine cells travel the field as one ×; it is a
-       free 2D reading, so at any pointer the × sits where the pointer is.
-
-       Design: Interact-LP node 2096:2 (POINTER MOVE 6) — the legible redesign of the earlier field.
-       Its move: the cells are a CONSTANT 12.4px in every pose, so the × reads as nine separate cells
-       rather than a merged blob; only the corner rounds across x (square → circle). The frame draws
-       five ×s (the four corners + centre) to show the extremes at once — this is ONE × that roams.
-       Every length below is a Figma pixel ÷ 4.93.
-
-       The field is a bordered rectangle split by a crosshair into four quadrants: SQUARE⟷CIRCLE runs
-       left to right, YELLOW⟷BLACK top to bottom, and each corner is one extreme pair. Measured off
-       the frame's corner ×s, the marker centre travels x 72 → 425.5 and y 115.8 → 357.4.
-
-       The + → × enter morph SURVIVES as a hover transition effect: the nine cells sit on a PLUS, and
-       hovering flips --pm-a to 45deg so the arrangement springs to the ×, each cell on its own delay.
-       Interact flips the state; CSS does the 0.42s spring. Colour, the dot lattice, the two units and
-       the POINTER MOVE plate all come from visual-example.css. K = 1: the rig fills the square. */
     :root {
       --pm-arm: 3.8641;                      /* 19.05 / 4.93 — the step out along a plus arm */
-      --pm-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
     }
 
-    /* The board: the design's 493 square, dead-centre (.vx-stage), and the SOURCE. hitArea 'self'
-       reports progress 0..1 across THIS square; the effects target descendants, never the source. */
+    /* Keep the hit area fixed; only its descendants move. */
     .pm-board {
       width:  calc(var(--vx-u) * 100);
       height: calc(var(--vx-u) * 100);
-        /* pan-y, NOT none. This board is 100u wide, which on a phone is the full width of the
-           frame and most of its height, so `touch-action: none` here meant a finger dragged
-           anywhere over the example scrolled NOTHING — the reader was trapped and had to find the
-           thin strip of field around it to get past. pan-y hands vertical drags back to the page
-           and keeps horizontal ones driving the effect. The trade is deliberate: on touch a
-           vertical drag no longer moves the pointer, because being able to leave the page beats
-           driving an effect on the axis the page needs. */
       touch-action: pan-y;
     }
 
-    /* ── The field: a bordered rectangle, split by a crosshair into four quadrants ─────────────────
-       Transparent interior (the lattice shows through), a full --vx-gold border with a small radius,
-       and a dimmer --vx-hairline crosshair — the frame is the object, the crosshair a guide. */
     .pm-fieldbox {
       position: absolute;
       left: calc(var(--vx-u) * 4.860); top: calc(var(--vx-u) * 14.357);
@@ -76,15 +40,6 @@
       transform: translateY(-50%);
     }
 
-    /* ── The legend ────────────────────────────────────────────────────────────────────────────
-       SHAPE ends left/right: a solid square / circle icon (the rest tone #584d33, NO stroke) beside
-       its word. COLOUR ends top/bottom: YELLOW is a gold box with inverted canvas text, BLACK a dark
-       box with a gold border and gold text — each a swatch of the colour it names. Boxes have square
-       corners, like the field. */
-    /* SQUARE (left) and CIRCLE (right): a flex row of icon + word, so the icon-to-word gap is one
-       value, identical on both. Padded the same 1.42u from the chart's left/right edge — CIRCLE is
-       mirrored (row-reverse) so its icon hugs the right edge as SQUARE's hugs the left — and both
-       centred on the horizontal crosshair. Icons are the rest tone, no stroke. */
     .pm-axis {
       position: absolute;
       display: flex; align-items: center; gap: calc(var(--vx-u) * 1.0);
@@ -99,8 +54,6 @@
       background: color-mix(in srgb, var(--vx-gold) 29.8%, var(--vx-bg));   /* #584d33, no stroke */
     }
     .pm-ico-round { border-radius: 50%; }
-    /* offset symmetrically off the crosshair — SQUARE just below, CIRCLE just above — so the line
-       does not run through the words (the design's own arrangement). */
     .pm-axis-square { left:  calc(var(--vx-u) * 6.86); top: calc(var(--vx-u) * 50.39); }
     .pm-axis-circle { right: calc(var(--vx-u) * 6.68); top: calc(var(--vx-u) * 46.19); flex-direction: row-reverse; }
 
@@ -117,65 +70,32 @@
       left: calc(var(--vx-u) * 50.091); top: calc(var(--vx-u) * 14.357);
       background: var(--vx-gold); color: var(--vx-bg);
     }
-    .pm-box-black {                          /* bottom aligned flush to the chart's bottom edge (82.226 − 3.4 box height) */
+    .pm-box-black {
       left: calc(var(--vx-u) * 50.091); top: calc(var(--vx-u) * 78.826);
       background: var(--vx-bg); color: var(--vx-gold); border: 1px solid var(--vx-gold);
     }
 
-    /* POINTER MOVE plate is the shared .vx-tag (chrome, on --vx-u0). */
-
-    /* ── The X: one marker, its position composited from both axes ─────────────────────────────
-       Zero-size, so it has no box to keep in agreement with the cells. Both travel effects animate
-       THIS element's `transform: translate(...)` with composite: 'add', so the horizontal and the
-       vertical offsets SUM here rather than on two nested anchors. Its base transform is the field
-       centre and the two effects are symmetric offsets from it, so `fill: 'none'` rests dead-centre.
-       --pm-a (the enter-morph angle) lives here too and inherits to the cells. */
+    /* Both pointer axes add their offsets to this resting transform. */
     .pm-marker {
       position: absolute; left: 0; top: 0; width: 0; height: 0;
       transform: translate(calc(var(--vx-u) * 50.457), calc(var(--vx-u) * 47.992));   /* field centre */
-      --pm-a: 0deg;
     }
     .pm-cells { position: absolute; left: 0; top: 0; width: 0; height: 0; }
 
-    /* One cell. Nine, on a PLUS at every (--ox, --oy) in -2..2 with one zero; rotate(--pm-a) turns the
-       whole arrangement to the ×. CONSTANT 12.4px — only the corner rounds across x — so the cells
-       stay separate and legible. THE FILL IS NEVER TRANSPARENT (an opaque colour between gold and
-       canvas). Base is the rest pose: 12.4px, radius 32% (4 of 12.4), #584d33 — also the ~centre of
-       the two curves, so nothing jumps when the pointer arrives. `background-color`, not the
-       shorthand, so the fill keyframeEffect animates exactly this. */
     .pm-cell {
       position: absolute; left: 0; top: 0;
       width: calc(var(--vx-u) * 2.5152);     /* 12.4 */
       aspect-ratio: 1;
       translate: -50% -50%;
-      transform: rotate(var(--pm-a))
-                 translate(calc(var(--ox) * var(--pm-arm) * var(--vx-u)),
-                           calc(var(--oy) * var(--pm-arm) * var(--vx-u)));
-      transition: transform 0.42s var(--pm-spring);
+      --pm-offset: translate(calc(var(--ox) * var(--pm-arm) * var(--vx-u)),
+                             calc(var(--oy) * var(--pm-arm) * var(--vx-u)));
+      transform: rotate(0deg) var(--pm-offset);
       border-radius: 32%;                    /* radius 4 of side 12.4 */
       background-color: #584d33;             /* gold at 29.8% over the canvas */
       border: 1px solid var(--vx-gold);
     }
-
-    /* The + → x enter morph. --pm-a is 0deg (the plus); the hover transition effect flips it to 45deg
-       while the pointer is on the board, and each cell's own 0.42s spring — staggered 0 / .05 / .1s
-       from the middle — does the turn. <noscript> parks on the × for a browser that never runs JS. */
-    @property --pm-a { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
-
-    /* Reduced motion: pointerMove effects are skipped by the library, so the board rests at the
-       centre pose and only the enter morph answers the pointer — collapse it to an instant switch. */
-    @media (prefers-reduced-motion: reduce) {
-      .pm-cell { transition: none !important; transition-delay: 0s !important; }
-    }
   </style>
-  <noscript><style>.pm-marker { --pm-a: 45deg; }</style></noscript>
-  <!-- IN <head>, AND THAT POSITION IS THE WHOLE POINT. This sets `vx-mobile` on <html>, which the
-       mobile CSS below hangs off. Loaded from <body>, as it was, the browser had already parsed and
-       painted markup under the DESKTOP rules before the class arrived, so the example visibly
-       switched layout a beat after appearing. The designer, 23 Aug 2026: "when opening what is trigger page,
-       the header is loading and i can see th desktop version of this example for a second."
-       Here it runs before the first element of <body> is parsed, so the first paint is already the
-       right layout. It touches only document.documentElement, which exists this early. -->
+  <noscript><style>.pm-cell { transform: rotate(45deg) var(--pm-offset); }</style></noscript>
   <script src="vx-host.js?v=56"></script>
 </head>
 <body>
@@ -197,20 +117,17 @@
           <div class="pm-box pm-box-yellow">YELLOW</div>
           <div class="pm-box pm-box-black">BLACK</div>
 
-          <!-- The X: nested anchors (x, then y), then the nine cells as direct children of .pm-cells,
-               so the cell effects reach all nine with one listContainer. Ordered outermost-first so
-               the CENTRE paints last; transition-delay staggers the enter morph outward from it. -->
           <div class="pm-marker" aria-hidden="true">
             <div class="pm-cells">
-              <i class="pm-cell" style="--ox:-2; --oy: 0; transition-delay:.1s"></i>
-              <i class="pm-cell" style="--ox: 2; --oy: 0; transition-delay:.1s"></i>
-              <i class="pm-cell" style="--ox: 0; --oy:-2; transition-delay:.1s"></i>
-              <i class="pm-cell" style="--ox: 0; --oy: 2; transition-delay:.1s"></i>
-              <i class="pm-cell" style="--ox:-1; --oy: 0; transition-delay:.05s"></i>
-              <i class="pm-cell" style="--ox: 1; --oy: 0; transition-delay:.05s"></i>
-              <i class="pm-cell" style="--ox: 0; --oy:-1; transition-delay:.05s"></i>
-              <i class="pm-cell" style="--ox: 0; --oy: 1; transition-delay:.05s"></i>
-              <i class="pm-cell" style="--ox: 0; --oy: 0"></i>
+              <i class="pm-cell pm-outer" style="--ox:-2; --oy: 0"></i>
+              <i class="pm-cell pm-outer" style="--ox: 2; --oy: 0"></i>
+              <i class="pm-cell pm-outer" style="--ox: 0; --oy:-2"></i>
+              <i class="pm-cell pm-outer" style="--ox: 0; --oy: 2"></i>
+              <i class="pm-cell pm-inner" style="--ox:-1; --oy: 0"></i>
+              <i class="pm-cell pm-inner" style="--ox: 1; --oy: 0"></i>
+              <i class="pm-cell pm-inner" style="--ox: 0; --oy:-1"></i>
+              <i class="pm-cell pm-inner" style="--ox: 0; --oy: 1"></i>
+              <i class="pm-cell pm-center" style="--ox: 0; --oy: 0"></i>
             </div>
           </div>
 
@@ -222,51 +139,18 @@
     </div>
   </div>
 
-
-  <!-- Shown ONLY when the SITE is in its phone layout. vx-host.js reads the HOST page's width
-       and sets `vx-mobile` on <html>, because this iframe's own width is the DEMO's and cannot
-       tell a desktop chapter header from a phone frame — the two ranges overlap. The shared
-       message plate is .vx-hint in visual-example.css, the same one the viewEnter header uses
-       for "Scroll to see behaviour".
-
-       IT IS THE SAME PLATE AND THE SAME WORDS AS THE TWO HOVER EXAMPLES, on purpose. The designer, 23 Aug
-       2026: "i dont want the pointermove examples to work on mobile. lets give them the same
-       treatment as hover, with the same message." It read "Drag across the board to see behaviour"
-       for three days, while the interaction was ungated and a drag genuinely drove it — that was
-       measured, not guessed, and it is recorded in the config below so nobody removes the gate
-       thinking they have found a bug. The gate is a decision about what the example should teach,
-       and the message has to match the decision rather than the capability.
-
-       The composition stays fully visible behind it, resting on a complete drawing. -->
   <p class="vx-hint vx-hint--mobile">This trigger type is not supported on mobile</p>
 
-  <!-- @wix/interact — four keyframe effects (two per axis) + one hover transition, no JS animation -->
   <script type="module">
     import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
 
+    const turn = [{ name: 'transform', value: 'rotate(45deg) var(--pm-offset)' }];
+
     const config = {
-      // GATED OFF ON TOUCH, AND THAT IS A DESIGN DECISION RATHER THAN A CAPABILITY LIMIT — do not
-      // "fix" it by removing this. The library binds plain `pointermove`, which a touch drag DOES
-      // emit: driven over CDP on an emulated phone, a drag walked the marker across both axes to the
-      // same coordinates a mouse reaches. So it could work, and the designer's call is that it should not —
-      // pointerMove reads a pointer roaming a field, and a finger that must be pressed down to be
-      // anywhere is a different gesture teaching a different thing.
-      //
-      // The designer, 23 Aug 2026: "i dont want the pointermove examples to work on mobile. lets give them
-      // the same treatment as hover, with the same message." Same predicate as the two hover
-      // examples, same .vx-hint--mobile plate, so a phone reader gets one consistent answer.
-      //
-      // ALL THREE interactions carry it, which is what makes the plate honest: .vx-hint--mobile is
-      // only for an example that is ENTIRELY gated (see visual-example.css). The `hover` one below
-      // would never fire on touch anyway; gating it says so rather than leaving it to be inferred.
       conditions: {
         'has-pointer': { type: 'media', predicate: '(hover: hover)' },
       },
       interactions: [
-        /* ── The horizontal axis: travel + corner ────────────────────────────────────────────
-           axis 'x'. pm-travel-x adds the horizontal half of the marker's transform; pm-corner
-           rounds the cells. The travel targets the SAME .pm-marker as pm-travel-y (below), which is
-           why it composites. */
         {
           key: 'pm-field',
           trigger: 'pointerMove',
@@ -278,7 +162,6 @@
           ],
         },
 
-        /* ── The vertical axis: travel + fill ──────────────────────────────────────────────── */
         {
           key: 'pm-field',
           trigger: 'pointerMove',
@@ -290,34 +173,28 @@
           ],
         },
 
-        /* ── The + → × enter morph ─────────────────────────────────────────────────────────
-           hover, not pointerMove: a state CHANGE, which is what lets nine different delays hang off
-           one property flip. duration 0 — it only flips --pm-a; the 0.42s spring is on .pm-cell. */
         {
           key: 'pm-field',
           trigger: 'hover',
           conditions: ['has-pointer'],
-          effects: [
-            {
-              selector: '.pm-marker',
-              stateAction: 'toggle',
-              transition: {
-                duration: 0,
-                easing: 'linear',
-                styleProperties: [{ name: '--pm-a', value: '45deg' }],
-              },
+          reducedMotionPolicy: 'pm-snap',
+          // State transitions keep the same outward stagger on enter and leave.
+          effects: ['.pm-center', '.pm-inner', '.pm-outer'].map((selector, ring) => ({
+            selector,
+            stateAction: 'toggle',
+            transition: {
+              duration: 420,
+              delay: ring * 50,
+              easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+              styleProperties: turn,
             },
-          ],
+          })),
         },
       ],
 
       effects: {
-        /* TRAVEL — the composite. Both effects animate .pm-marker's `transform: translate(...)` with
-           composite: 'add', so they SUM onto the element's base (the field centre): pm-travel-x
-           supplies the horizontal offset (±176.75 design px), pm-travel-y the vertical (±120.8), and
-           the marker lands at (centre + x-offset + y-offset). Symmetric about centre, so at the mid
-           of each axis the offset is 0 and `fill: 'none'` rests dead-centre. elastic smoothing,
-           identical on all four effects, so the pose cannot arrive before the × does. */
+        'pm-snap': { transition: { duration: 0, styleProperties: turn } },
+
         'pm-travel-x': {
           keyframeEffect: { name: 'pm-travel-x', keyframes: [
             { transform: 'translate(calc(var(--vx-u) * -35.852), 0)' },   /* −176.75 → x 72 */
@@ -335,8 +212,6 @@
           transitionDuration: 220, transitionEasing: 'elastic',
         },
 
-        /* CORNER, on axis x: 0% (SQUARE) → 50% (CIRCLE, a circle on a 12.4px square). The centre
-           reads 32% (radius 4 of 12.4), so the ramp rounds faster over the first half, then holds. */
         'pm-corner': {
           keyframeEffect: { name: 'pm-corner', keyframes: [
             { offset: 0,    borderRadius: '0%' },
@@ -348,9 +223,6 @@
           transitionDuration: 220, transitionEasing: 'elastic',
         },
 
-        /* FILL, on axis y: gold → #584d33 (the measured centre tone) → canvas, each stop written as
-           the OPAQUE colour it produces (gold over #111 at a squared amount) — an alpha fade would
-           let the lattice run through the cells. */
         'pm-fill': {
           keyframeEffect: { name: 'pm-fill', keyframes: [
             { offset: 0,    backgroundColor: '#ffd882' },
@@ -365,33 +237,15 @@
       },
     };
 
-    /* generate() writes the @keyframes, the state rule behind the hover transition and the custom
-       property declarations into a stylesheet, so the composition is complete before the first
-       pointer event. `true` is the web / interact-element entry (resolves each key to its first
-       child). */
     const style = document.createElement('style');
-    /* A SECOND, INDEPENDENT GUARD ON THE SAME SIGNAL THE MESSAGE USES — belt and braces, and the
-       braces exist because the belt can lie. The `conditions` block above rests this example via
-       `(hover: hover)`, which is a claim about the DEVICE, while the "not supported on mobile" plate
-       appears via `vx-mobile`, which is the HOST PAGE's width. visual-example.css used to describe
-       that divergence as deliberate; in practice it is the one way this can go wrong on a real
-       phone, because a device that reports `hover: hover` — some Android browsers, a tablet with a
-       stylus, iPadOS in places — would show the plate and still animate. The designer has now asked twice
-       for these to rest, so the two are welded together: whichever signal says "phone", nothing is
-       created.
-
-       `Interact.create` is what is skipped, not the config or any generate() call, so the at-rest
-       paint and the pre-rendered rules are untouched — the composition still renders exactly as it
-       does with a mouse, it simply has no listeners bound. */
+    // Respect the host's mobile layout even on devices with a hovering pointer.
     const REST_ON_MOBILE = document.documentElement.classList.contains('vx-mobile')
                         || !matchMedia('(hover: hover)').matches;
-    style.textContent = generate(config, /* useFirstChild: web / interact-element */ true);
+    style.textContent = generate(config, true);
     document.head.appendChild(style);
     if (!REST_ON_MOBILE) Interact.create(config);
 
-    /* The web component stamps tabindex="0" on itself, which would leave the board focusable and
-       sitting as document.activeElement after a click. Nothing here answers a key, so take it back
-       off — and again after a restore from the back/forward cache. */
+    // This pointer-only preview has no keyboard controls.
     const untab = () => {
       for (const el of document.querySelectorAll('interact-element[tabindex]')) el.removeAttribute('tabindex');
     };

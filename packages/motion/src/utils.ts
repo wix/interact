@@ -4,6 +4,22 @@ export function getCssUnits(unit: 'percentage' | string) {
   return unit === 'percentage' ? '%' : unit || 'px';
 }
 
+/**
+ * Escapes a string for use in a CSS identifier: an animation or `@keyframes` name, or an id
+ * inside a custom property name such as `--motion-<id>-index`. A minimal `CSS.escape()`, which
+ * isn't available during SSR. Ids made of letters, digits, `-` and `_` that start with a letter
+ * are returned unchanged.
+ */
+export function escapeCSSIdentifier(value: string): string {
+  return (
+    value
+      // a character that can't appear in an identifier, such as `@`, `.`, `:` or a space
+      .replace(/[^\w\u0080-\uFFFF-]/g, '\\$&')
+      // an identifier can't start with a digit, or with `-` and a digit: hex-escape the digit
+      .replace(/^(-?)(\d)/, '$1\\3$2 ')
+  );
+}
+
 // A vendor-prefixed property is `webkitTransform` as an IDL attribute and
 // `-webkit-transform` as a CSS property - the leading dash has to be restored.
 const VENDOR_PREFIX = /^(webkit|moz|ms|o)(?=[A-Z])/;

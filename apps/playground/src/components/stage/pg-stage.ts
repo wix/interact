@@ -1,22 +1,92 @@
 import { BaseComponent } from '../base/BaseComponent';
 import type { PlaygroundState, Action } from '../../types';
-import { getComponent } from '../../library';
+import {
+  address,
+  getComponent,
+  matchesKey,
+  resolveElements,
+  type ComponentKey,
+} from '../../library';
+import { pauseInteract, refreshPreview, resumeInteract } from '../../interact/InteractManager';
+import { patch, select, setBottomPanel, setRuntime } from '../../store/actions';
+import { nodeKind, ownerInteraction, resolveNode, type Obj } from '../../model/entities';
+
+const SCROLL_TRIGGERS = ['viewEnter', 'viewProgress'];
+
+/** Scroll triggers need a tall stage: the selected interaction's trigger decides, or any when none is selected. */
+function scrollMode(state: PlaygroundState): boolean {
+  const owner = ownerInteraction(state.selection);
+  if (owner != null) return SCROLL_TRIGGERS.includes(state.config.interactions[owner]?.trigger);
+  return state.config.interactions.some((i) => SCROLL_TRIGGERS.includes(i.trigger));
+}
+
+function selectedEffectPath(state: PlaygroundState) {
+  const path = state.selection?.path;
+  return path && nodeKind(path) === 'effect' && path[0] !== 'effects' ? path : null;
+}
 
 export class PgStage extends BaseComponent {
   private _activeComponentId: string | null = null;
   private _librarySheet: CSSStyleSheet | null = null;
+  private _sceneCleanup?: () => void;
+  private _sizeObserver?: ResizeObserver;
+  private picking = false;
+  private picked?: ComponentKey;
+  private pickedIndex = 0;
+  private replayTimer?: ReturnType<typeof setTimeout>;
+
+  /** The list item the preview acts on: picked on the stage, or the first one. */
+  get activeItem(): number {
+    return this.pickedIndex;
+  }
 
   protected get componentStyles(): string {
     return /* css */ `
       :host {
-        display: block;
-        overflow: hidden;
+        display: flex;
+        flex-direction: column;
         background: var(--pg-color-bg-primary);
         position: relative;
       }
 
-      :host(.scroll-mode) {
-        overflow-y: auto;
+      .controls, .selection {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 8px;
+        background: var(--pg-color-bg-secondary);
+        border-block-end: 1px solid var(--pg-color-border);
+        font-size: var(--pg-font-size-sm);
+      }
+      .controls button, .selection button { padding-inline: 8px; }
+      .controls label { display: flex; align-items: center; gap: 4px; }
+      input { accent-color: var(--pg-color-accent); }
+      .pg-select { width: auto; }
+      .selection[hidden] { display: none; }
+      output { color: var(--pg-color-accent); overflow-wrap: anywhere; }
+      #size {
+        color: var(--pg-color-text-muted);
+        font-family: var(--pg-font-mono);
+        font-size: var(--pg-font-size-xs);
+        cursor: help;
+      }
+      .viewport {
+        container-type: size;
+        overflow: auto;
+        flex: 1;
+        overscroll-behavior: contain;
+        background: radial-gradient(#ffffff14 1px, transparent 1px) center / 20px 20px;
+      }
+      .picking { cursor: crosshair; }
+      .picking [data-picked] {
+        outline: 2px solid var(--pg-color-accent);
+        outline-offset: -3px;
+      }
+      .picking [data-picked="match"] {
+        outline-style: dashed;
+        outline-width: 1px;
       }
 
       .stage-canvas {
@@ -24,16 +94,41 @@ export class PgStage extends BaseComponent {
         display: flex;
         align-items: center;
         justify-content: center;
-        padding: var(--pg-space-8);
+        padding: clamp(12px, 2vw, 32px);
       }
 
+      /* A viewport-height run-up before and after the scene, so it really enters and leaves view. */
       :host(.scroll-mode) .stage-canvas {
-        min-height: calc(var(--stage-height-multiplier, 3) * 100%);
+        padding-block: calc((var(--stage-height-multiplier, 3) - 1) * 50cqh);
+      }
+
+      .scroll-hint {
+        position: sticky;
+        top: 0;
+        height: 0;
+        z-index: 1;
+        display: none;
+        justify-content: center;
+        pointer-events: none;
+      }
+      :host(.scroll-mode) .scroll-hint { display: flex; }
+      .scroll-hint span {
+        margin: 10px 12px 0;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: var(--pg-color-bg-tertiary);
+        border: 1px solid var(--pg-color-border);
+        color: var(--pg-color-text-secondary);
+        font-size: var(--pg-font-size-xs);
+        text-align: center;
+        overflow-wrap: anywhere;
+        height: max-content;
       }
 
       .stage-content {
+        container: stage / inline-size;
         width: 100%;
-        max-width: 800px;
+        max-width: var(--preview-width, 800px);
       }
 
       interact-element {
@@ -60,21 +155,306 @@ export class PgStage extends BaseComponent {
   protected render(state: PlaygroundState): void {
     if (!this.shadowRoot!.querySelector('.stage-canvas')) {
       this.shadowRoot!.innerHTML = `
-        <div class="stage-canvas">
-          <div class="stage-content"></div>
+        <div class="controls">
+          <button class="pg-button pg-button--secondary" id="pick" aria-pressed="false">Pick</button>
+          <button class="pg-button pg-button--secondary" id="play" aria-pressed="true">Play</button>
+          <button class="pg-button pg-button--secondary" id="replay">Replay</button>
+          <button class="pg-button pg-button--secondary" id="reset" title="Reset preview">Reset</button>
+          <label>Stage width <select class="pg-select" id="width" aria-label="Stage width">
+            <option value="800px">Auto</option><option value="100%">Fill</option><option>1024px</option><option>768px</option><option>600px</option><option>375px</option>
+          </select></label>
+          <output id="size" title="Scenes respond to the stage width through container queries. Media queries and media conditions in the config use the browser window."></output>
+          <label><input type="checkbox" id="reduce">Reduced motion</label>
+          <label title="Instance default for reducedMotionPolicy, passed to Interact.create() and generate()">Default policy
+            <select class="pg-select" id="policy" aria-label="Default reduced-motion policy">
+              <option value="collapse">collapse</option><option value="ignore">ignore</option><option value="cancel">cancel</option>
+            </select></label>
+        </div>
+        <div class="selection" hidden>
+          <select class="pg-select" id="element" aria-label="Pick element"></select>
+          <output></output>
+          <button class="pg-button pg-button--secondary" id="source">Set source</button>
+          <button class="pg-button" id="target">Set target</button>
+          <button class="pg-button" id="hover">Apply hover</button>
+        </div>
+        <div class="viewport">
+          <div class="scroll-hint"><span>Scroll the stage to move the scene through view · Replay runs the entry</span></div>
+          <div class="stage-canvas">
+            <div class="stage-content"></div>
+          </div>
         </div>
       `;
+      this._bindControls();
+      this._observeSize();
     }
 
     this._renderComponent(state.activeComponentId);
+    this._syncRuntime(state);
     this._syncScrollPreview(state);
   }
 
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._sizeObserver?.disconnect();
+    this._sceneCleanup?.();
+  }
+
+  private _syncRuntime(state: PlaygroundState): void {
+    const root = this.shadowRoot!;
+    root.querySelector<HTMLInputElement>('#reduce')!.checked = state.runtime.forceReducedMotion;
+    root.querySelector<HTMLSelectElement>('#policy')!.value = state.runtime.reducedMotionPolicy;
+  }
+
   protected onStateChange(state: PlaygroundState, action: Action): void {
-    if (action.type === 'SELECT_COMPONENT') {
+    if (this._activeComponentId !== state.activeComponentId) {
       this._renderComponent(state.activeComponentId);
     }
+    if (state.bottomPanel === 'timeline') {
+      this._setPicking(false);
+    } else if (action.type === 'SELECT') {
+      this._setPicking(true);
+    } else if (!this.picking && action.type === 'SET_BOTTOM_PANEL') {
+      this._setPicking(false);
+    } else if (
+      this.picking &&
+      action.type !== 'SET_FIELD' &&
+      action.type !== 'PATCH' &&
+      action.type !== 'SET_BOTTOM_PANEL'
+    ) {
+      this._showSelection(state);
+    }
+    this._syncRuntime(state);
     this._syncScrollPreview(state);
+  }
+
+  private _observeSize(): void {
+    const content = this.shadowRoot!.querySelector<HTMLElement>('.stage-content')!;
+    const output = this.shadowRoot!.getElementById('size')!;
+    const update = () => {
+      output.textContent = `stage ${Math.round(content.clientWidth)} · window ${window.innerWidth} px`;
+    };
+    this._sizeObserver = new ResizeObserver(update);
+    this._sizeObserver.observe(content);
+    update();
+  }
+
+  private _bindControls(): void {
+    const root = this.shadowRoot!;
+    const width = root.querySelector<HTMLSelectElement>('#width')!;
+    const reduced = root.querySelector<HTMLInputElement>('#reduce')!;
+    const policy = root.querySelector<HTMLSelectElement>('#policy')!;
+    const element = root.querySelector<HTMLSelectElement>('#element')!;
+    const content = root.querySelector<HTMLElement>('.stage-content')!;
+    const exitTimeline = () => {
+      if (this.store.getState().bottomPanel === 'timeline')
+        this.store.dispatch(setBottomPanel('none'));
+    };
+    root.getElementById('pick')!.onclick = () => {
+      exitTimeline();
+      this._setPicking(true);
+    };
+    root.getElementById('play')!.onclick = () => {
+      exitTimeline();
+      this._setPicking(false);
+    };
+    root.getElementById('replay')!.onclick = () => {
+      exitTimeline();
+      if (this.picking) this._setPicking(false);
+      else refreshPreview();
+      this._replay();
+    };
+    root.getElementById('reset')!.onclick = () => {
+      clearTimeout(this.replayTimer);
+      this.pickedIndex = 0;
+      exitTimeline();
+      this._setPicking(false);
+      width.selectedIndex = 0;
+      this.style.removeProperty('--preview-width');
+      root.querySelector('.viewport')!.scrollTo(0, 0);
+      this.store.dispatch(
+        setRuntime({ forceReducedMotion: false, reducedMotionPolicy: 'collapse' }),
+      );
+      refreshPreview();
+    };
+    reduced.onchange = () => {
+      exitTimeline();
+      this._setPicking(false);
+      this.store.dispatch(setRuntime({ forceReducedMotion: reduced.checked }));
+    };
+    policy.onchange = () => this.store.dispatch(setRuntime({ reducedMotionPolicy: policy.value }));
+    width.onchange = () => this.style.setProperty('--preview-width', width.value);
+    element.onchange = () => this._highlight(this.keys[element.selectedIndex]);
+    root.getElementById('source')!.onclick = () => this._assign(false);
+    root.getElementById('target')!.onclick = () => this._assign(true);
+    root.getElementById('hover')!.onclick = () => {
+      this.store.dispatch({ type: 'ADD_CARD_HOVER' });
+      this._setPicking(false);
+      root.getElementById('play')!.focus({ preventScroll: true });
+      this._replay();
+    };
+    content.addEventListener(
+      'click',
+      (event) => {
+        if (!this.picking) {
+          // Scene links are placeholders; following them would change the playground URL.
+          const link = (event.target as Element).closest?.('a[href^="#"]');
+          if (link) event.preventDefault();
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        for (const node of event.composedPath()) {
+          if (node === content) break;
+          if (!(node instanceof Element)) continue;
+          for (const key of this.keys) {
+            const index = this._matches(key).indexOf(node);
+            if (index !== -1) {
+              this._highlight(key, index);
+              return;
+            }
+          }
+        }
+      },
+      true,
+    );
+  }
+
+  private get keys() {
+    return getComponent(this._activeComponentId ?? '')?.keys ?? [];
+  }
+
+  private _matches(key: ComponentKey): Element[] {
+    return resolveElements(this.shadowRoot!, address(key));
+  }
+
+  private _setPicking(picking: boolean): void {
+    const root = this.shadowRoot!;
+    if (this.picking !== picking) {
+      this.picking = picking;
+      if (picking) pauseInteract();
+      else if (this.store.getState().bottomPanel !== 'timeline') resumeInteract();
+    }
+    root.getElementById('pick')!.setAttribute('aria-pressed', String(picking));
+    root
+      .getElementById('play')!
+      .setAttribute(
+        'aria-pressed',
+        String(!picking && this.store.getState().bottomPanel !== 'timeline'),
+      );
+    root.querySelector<HTMLElement>('.selection')!.hidden = !picking;
+    root.querySelector('.stage-content')!.classList.toggle('picking', picking);
+    if (picking) this._showSelection(this.store.getState());
+    else this._clearHighlights();
+  }
+
+  private _showSelection(state: PlaygroundState): void {
+    const owner = ownerInteraction(state.selection);
+    const interaction = owner != null ? state.config.interactions[owner] : undefined;
+    const effectPath = selectedEffectPath(state);
+    const effect = effectPath ? resolveNode(state.config, effectPath)?.local : undefined;
+    const key = this.keys.find((k) =>
+      matchesKey(k, (effect?.key || effect?.selector ? effect : interaction) ?? {}),
+    );
+    this._highlight(key ?? this.keys[0], this.pickedIndex);
+    this.shadowRoot!.getElementById('source')!.hidden = !interaction;
+  }
+
+  private _clearHighlights(): void {
+    this.shadowRoot!.querySelectorAll('[data-picked]').forEach((node) =>
+      node.removeAttribute('data-picked'),
+    );
+  }
+
+  private _highlight(key: ComponentKey, index = 0): void {
+    if (!key) return;
+    this._clearHighlights();
+    this.picked = key;
+    const matches = this._matches(key);
+    this.pickedIndex = matches[index] ? index : 0;
+    matches.forEach((node, i) =>
+      node.setAttribute('data-picked', i === this.pickedIndex ? 'selected' : 'match'),
+    );
+    this.shadowRoot!.querySelector<HTMLSelectElement>('#element')!.value = key.key;
+    const hasTarget = !!selectedEffectPath(this.store.getState());
+    const offerHover = key.key === 'card-grid-image';
+    this.shadowRoot!.getElementById('hover')!.hidden = !offerHover;
+    this.shadowRoot!.getElementById('target')!.hidden = !hasTarget;
+    const selector = key.selector ?? key.listItemSelector ?? ':first-child';
+    this.shadowRoot!.querySelector('.selection output')!.textContent =
+      `${address(key).key} · ${selector} · ${matches.length} ${matches.length === 1 ? 'match' : 'matches'}`;
+  }
+
+  private _assign(target: boolean): void {
+    const state = this.store.getState();
+    const owner = ownerInteraction(state.selection);
+    if (owner == null || !this.picked) return;
+    const data = address(this.picked);
+    const effectPath = selectedEffectPath(state);
+    if (target && effectPath) {
+      this.store.dispatch(patch(effectPath, data));
+    } else {
+      this.store.dispatch(patch(['interactions', owner], data));
+      this.store.dispatch(select({ path: ['interactions', owner] }));
+    }
+  }
+
+  private _replay(): void {
+    clearTimeout(this.replayTimer);
+    const state = this.store.getState();
+    const config = state.previewConfig;
+    const interaction = config.interactions[ownerInteraction(state.selection) ?? 0];
+    if (!interaction) return;
+    if (SCROLL_TRIGGERS.includes(interaction.trigger)) {
+      this._replayScroll();
+      return;
+    }
+    if (!['hover', 'interest', 'click', 'activate'].includes(interaction.trigger)) return;
+    const key = this.keys.find((k) => matchesKey(k, interaction));
+    if (!key) return;
+    const sources = this._matches(key);
+    const source = sources[this.pickedIndex] ?? sources[0];
+    if (!source) return;
+    if (interaction.trigger === 'click' || interaction.trigger === 'activate') {
+      source.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      return;
+    }
+    source.dispatchEvent(new MouseEvent('mouseenter'));
+    const index = config.interactions.indexOf(interaction);
+    const durations =
+      interaction.effects?.map((_, j) => {
+        const effect = resolveNode(config, ['interactions', index, 'effects', j])?.merged as
+          | Obj
+          | undefined;
+        return effect && 'duration' in effect
+          ? Number(effect.duration) + Number(effect.delay ?? 0)
+          : 0;
+      }) ?? [];
+    this.replayTimer = setTimeout(
+      () => {
+        if (!source.matches(':hover')) source.dispatchEvent(new MouseEvent('mouseleave'));
+      },
+      Math.max(0, ...durations) + 250,
+    );
+  }
+
+  /** Scrolls the scene out of view and back to the middle, so scroll triggers run from the start. */
+  private _replayScroll(): void {
+    this.shadowRoot!.querySelector('.viewport')!.scrollTo({ top: 0 });
+    this.replayTimer = setTimeout(() => {
+      const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      this.revealScene(smooth ? 'smooth' : 'instant');
+    }, 300);
+  }
+
+  /** Scrolls the stage so the scene sits in the middle of it, or starts at its top if taller. */
+  revealScene(behavior: ScrollBehavior = 'instant'): void {
+    const viewport = this.shadowRoot!.querySelector<HTMLElement>('.viewport')!;
+    const content = this.shadowRoot!.querySelector<HTMLElement>('.stage-content')!;
+    const box = content.getBoundingClientRect();
+    const view = viewport.getBoundingClientRect();
+    const slack = Math.max(0, viewport.clientHeight - box.height) / 2;
+    const top = viewport.scrollTop + box.top - view.top - slack;
+    viewport.scrollTo({ top: Math.max(0, top), behavior });
   }
 
   private _renderComponent(componentId: string): void {
@@ -86,6 +466,8 @@ export class PgStage extends BaseComponent {
 
     const definition = getComponent(componentId);
     if (!definition) {
+      this._sceneCleanup?.();
+      this._sceneCleanup = undefined;
       content.innerHTML = `
         <div class="empty-state">
           Select a component to start
@@ -96,8 +478,42 @@ export class PgStage extends BaseComponent {
       return;
     }
 
-    content.innerHTML = definition.html;
+    this._mountScene();
+    this.pickedIndex = 0;
+    this.shadowRoot!.querySelector('#element')!.replaceChildren(
+      ...definition.keys.map((k) => new Option(k.label, k.key)),
+    );
     this._applyComponentStyles(definition.css);
+  }
+
+  private _mountScene(): void {
+    const content = this.shadowRoot!.querySelector<HTMLElement>('.stage-content')!;
+    const definition = getComponent(this._activeComponentId ?? '');
+    this._sceneCleanup?.();
+    this._sceneCleanup = undefined;
+    if (!definition) return;
+    content.innerHTML = definition.html;
+    this._sceneCleanup = definition.setup?.(content);
+  }
+
+  /**
+   * Replaces the scene with fresh markup, dropping whatever a previous Interact instance left on
+   * it: states, inline styles, split text and fill-forwards animations. Keeps focus and the
+   * scroll offsets inside the scene.
+   */
+  resetScene(): void {
+    const content = this.shadowRoot!.querySelector<HTMLElement>('.stage-content');
+    if (!content || !getComponent(this._activeComponentId ?? '')) return;
+    const before = Array.from(content.querySelectorAll('*'));
+    const focused = before.indexOf(this.shadowRoot!.activeElement as Element);
+    const scrolled = before.flatMap((el, i) =>
+      el.scrollLeft || el.scrollTop ? [[i, el.scrollLeft, el.scrollTop] as const] : [],
+    );
+    this._mountScene();
+    const after = content.querySelectorAll('*');
+    for (const [i, left, top] of scrolled) after[i]?.scrollTo({ left, top, behavior: 'instant' });
+    if (focused !== -1) (after[focused] as HTMLElement | undefined)?.focus({ preventScroll: true });
+    if (this.picking) this._showSelection(this.store.getState());
   }
 
   private _applyComponentStyles(css: string): void {
@@ -122,7 +538,7 @@ export class PgStage extends BaseComponent {
   }
 
   private _syncScrollPreview(state: PlaygroundState): void {
-    this.setScrollMode(state.scrollPreview.enabled, state.scrollPreview.stageHeight);
+    this.setScrollMode(scrollMode(state), state.scrollPreview.stageHeight);
 
     const { stickyTop, stickyBottom } = state.scrollPreview;
     if (stickyTop != null) {
