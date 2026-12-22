@@ -794,6 +794,56 @@ describe('motion.ts', () => {
         (AnimationGroup as Mock).mockRestore();
       });
 
+      test('should play a view-progress animation when the browser rejects viewport units in its ranges', async () => {
+        vi.stubGlobal(
+          'ResizeObserver',
+          vi.fn(function () {
+            return { observe: vi.fn(), disconnect: vi.fn() };
+          }),
+        );
+        const play = vi.fn();
+        // Like WebKit: a viewport unit in a range throws
+        (globalThis as any).Animation = vi.fn(function (keyframeEffect: any, timeline: any) {
+          const animation = Object.assign(new EventTarget(), {
+            play,
+            effect: keyframeEffect,
+            timeline,
+          });
+          for (const range of ['rangeStart', 'rangeEnd']) {
+            Object.defineProperty(animation, range, {
+              set(value: string) {
+                if (/\dvh/.test(value)) {
+                  throw new TypeError('Type error');
+                }
+              },
+            });
+          }
+          return animation;
+        }) as any;
+
+        const { AnimationGroup } = await import('../src/AnimationGroup');
+        (AnimationGroup as Mock).mockImplementation(function () {
+          return mockAnimationGroup;
+        });
+
+        getWebAnimation(
+          mockElement,
+          {
+            namedEffect: { type: 'FadeScroll', id: 'fade', range: 'in', opacity: 0 },
+            startOffset: { offset: { value: 0, unit: 'percentage' } },
+            endOffset: { offset: { value: 0, unit: 'percentage' } },
+            endOffsetAdd: '100vh',
+          } as AnimationOptions,
+          { element: mockElement, trigger: 'view-progress' },
+        );
+
+        expect(play).toHaveBeenCalled();
+
+        (Animation as unknown as Mock).mock.results[0].value.dispatchEvent(new Event('cancel'));
+        (AnimationGroup as Mock).mockRestore();
+        vi.unstubAllGlobals();
+      });
+
       test('should not set animation ranges for view-progress when the part element is missing', async () => {
         mockElement.matches = vi.fn(() => false);
         mockElement.querySelector = vi.fn(() => null);
