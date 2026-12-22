@@ -149,9 +149,9 @@ export function CSSRuleToString(rule: CSSRuleData): string {
     .join('\n  ');
   const cssRule = `${selector} {\n  ${declarationsStr}\n}`;
 
-  // the first container is the outermost, since each prelude can query a single container name
-  const contained = (containers || []).reduceRight(
-    (inner, container) => `@container ${container} {\n${inner}\n}`,
+  // a prelude can't AND the queries of different container names, so each name's query is nested in its own rule
+  const contained = Object.entries(containers || {}).reduceRight(
+    (inner, [name, query]) => `@container ${name ? `${name} ` : ''}${query} {\n${inner}\n}`,
     cssRule,
   );
   const mediaRule = media ? `@media ${media} {\n${contained}\n}` : contained;
@@ -302,7 +302,7 @@ export function buildSequenceListsRule(
     rule.media = getFullPredicateByType(conditions, configConditions || {}, 'media');
     rule.selectorCondition = getSelectorCondition(conditions, configConditions || {});
     const containers = getContainerQueries(conditions, configConditions || {});
-    if (containers.length) {
+    if (Object.keys(containers).length) {
       rule.containers = containers;
     }
   }

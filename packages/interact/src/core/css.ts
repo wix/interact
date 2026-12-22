@@ -20,6 +20,7 @@ import {
   transitionEffectToTransitionsList,
   getFullPredicateByType,
   getContainerQueries,
+  withContainerQuery,
   getSelectorCondition,
 } from '../utils';
 import { Interact, getSelector } from './Interact';
@@ -293,8 +294,8 @@ const TRIGGER_TYPE_TO_ACTIONS: Record<TimeAnimationTriggerType, string> = {
   state: 'play pause',
 };
 
-function withContainers(containers: string[]): Pick<CSSRuleData, 'containers'> {
-  return containers.length ? { containers } : {};
+function withContainers(containers: Record<string, string>): Pick<CSSRuleData, 'containers'> {
+  return Object.keys(containers).length ? { containers } : {};
 }
 
 // CSS can't select an element's own or nearest scroll container, so their interactions are wired at runtime.
@@ -460,8 +461,8 @@ function getTimelineTriggerName(ctx: GenerateContext, scrollState: ScrollStateCS
   return name;
 }
 
-// the scroller's scroll-state a toggled state effect is applied in
-function getScrollStateContainer(ctx: GenerateContext, scrollState: ScrollStateCSS): string {
+// the query of the scroller's container, for the scroll-state a toggled state effect is applied in
+function getScrollStateQuery(ctx: GenerateContext, scrollState: ScrollStateCSS): string {
   const { host, axisCss, isZeroOffset, scrolled } = scrollState;
   ctx.hasScrollStateCSS = true;
   scrollState.queriesContainer = true;
@@ -470,11 +471,11 @@ function getScrollStateContainer(ctx: GenerateContext, scrollState: ScrollStateC
   // a scroller past its start is scrollable towards it, which a named container without a threshold relies on
   if (isZeroOffset && (scrolledQuery || !host.selector)) {
     const scrollableQuery = `scroll-state(scrollable: ${axisCss}-start)`;
-    return `${host.containerName} ${scrolledQuery ? `${scrollableQuery} and ${scrolledQuery}` : scrollableQuery}`;
+    return scrolledQuery ? `${scrollableQuery} and ${scrolledQuery}` : scrollableQuery;
   }
 
   const thresholdQuery = `style(${getScrollThreshold(ctx, scrollState).propName}: 1)`;
-  return `${host.containerName} ${scrolledQuery ? `${thresholdQuery} and ${scrolledQuery}` : thresholdQuery}`;
+  return scrolledQuery ? `${thresholdQuery} and ${scrolledQuery}` : thresholdQuery;
 }
 
 /**
@@ -818,8 +819,14 @@ function effectToCSS(
       properties.length &&
       (!gate || gate.onWrapper)
     ) {
-      const queries = [...containers, getScrollStateContainer(ctx, stateScrollState)];
-      if (gate) queries.push(`style(${gate.name}: ${gate.value})`);
+      let queries = withContainerQuery(
+        containers,
+        stateScrollState.host.containerName,
+        getScrollStateQuery(ctx, stateScrollState),
+      );
+      // an unnamed style query alone selects the wrapper, but ANDed with a size query it selects the nearest size
+      // container, which is why the gate is only on the wrapper without container conditions
+      if (gate) queries = withContainerQuery(queries, '', `style(${gate.name}: ${gate.value})`);
       rules.push({
         ...scope,
         containers: queries,
@@ -973,7 +980,7 @@ function parseEffect(
       rules.push({
         ...scope,
         supports: SCROLL_TIMELINE_SUPPORTS,
-        containers: [`style(${gate.name})`],
+        containers: { '': `style(${gate.name})` },
         declarations: [{ name, value: 1 }],
       });
     }

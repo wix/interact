@@ -54,7 +54,8 @@ export type CSSRuleData = {
   childSelector?: string;
   declarations: { name: string; value: string | number; important?: boolean }[];
   media?: string;
-  containers?: string[];
+  // a query by container name, with '' for the nearest container
+  containers?: Record<string, string>;
   supports?: string;
   states?: string[];
   selectorCondition?: string;

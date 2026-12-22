@@ -23,8 +23,13 @@ describe('css.generate scrollState', () => {
     effects: Interaction['effects'],
     rest: Partial<Interaction> = {},
   ): Interaction => ({ key: 'header', trigger: 'scrollState', params, effects, ...rest });
+  // the preludes of each rule's nested @container rules
   const containersOf = (cssRules: CSSRuleData[]) =>
-    cssRules.filter(({ containers }) => containers).map(({ containers }) => containers);
+    cssRules
+      .filter(({ containers }) => containers)
+      .map(({ containers }) =>
+        Object.entries(containers!).map(([name, query]) => (name ? `${name} ${query}` : query)),
+      );
   const rulesOf = (cssRules: CSSRuleData[], childSelector: string) =>
     cssRules.filter((rule) => rule.key === undefined && rule.childSelector === childSelector);
   const declarationsNamed = (cssRules: CSSRuleData[], name: string) =>
@@ -46,7 +51,7 @@ describe('css.generate scrollState', () => {
         media: '',
         selectorCondition: '',
         childSelector: '> :first-child',
-        containers: ['--intrct-root style(--intrct-scrl-0: 1)'],
+        containers: { '--intrct-root': 'style(--intrct-scrl-0: 1)' },
         declarations: [{ name: 'color', value: 'red' }],
       });
       // the runtime fallback still toggles the state
@@ -265,7 +270,9 @@ describe('css.generate scrollState', () => {
       );
       const containerRules = cssRules.filter(({ containers }) => containers);
 
-      expect(containerRules.every(({ containers }) => containers?.length === 1)).toBe(true);
+      expect(containerRules.every(({ containers }) => Object.keys(containers!).length === 1)).toBe(
+        true,
+      );
       expect(containerRules.map(({ declarations }) => declarations[0].value)).toEqual([
         'red',
         'red',
@@ -351,7 +358,9 @@ describe('css.generate scrollState', () => {
         );
 
         expect(
-          cssRules.filter(({ containers }) => containers?.some((c) => c.includes('scrl'))),
+          cssRules.filter(({ containers }) =>
+            Object.values(containers || {}).some((query) => query.includes('scrl')),
+          ),
         ).toHaveLength(0);
         expect(cssRules.some(({ states }) => states?.includes('colored'))).toBe(true);
       },
@@ -972,6 +981,36 @@ describe('css.generate container conditions', () => {
     );
   });
 
+  it('queries the same named container in a single rule', () => {
+    const css = generate(
+      {
+        conditions: {
+          narrow: { type: 'container', predicate: 'sidebar (max-width: 200px)' },
+          themed: { type: 'container', predicate: 'sidebar not style(--theme: dark)' },
+        },
+        interactions: [
+          {
+            key: 'card',
+            trigger: 'hover',
+            effects: [
+              {
+                effectId: 'colored',
+                conditions: ['narrow', 'themed'],
+                transition: { duration: 200, styleProperties: [{ name: 'color', value: 'red' }] },
+              },
+            ],
+          },
+        ],
+      },
+      { reducedMotionPolicy: 'ignore' },
+    );
+
+    expect(css).toContain(
+      '@container sidebar ((max-width: 200px)) and (not style(--theme: dark)) {\n[data-interact-key="card"] > :first-child {\n  --trns-0: color 200ms ease;\n}\n}',
+    );
+    expect(css.match(/@container/g)).toHaveLength(2);
+  });
+
   it('wraps the view timeline of a viewProgress source in the interaction container query', () => {
     const { cssRules } = _generate({
       conditions: { wide: { type: 'container', predicate: '(min-width: 300px)' } },
@@ -992,7 +1031,7 @@ describe('css.generate container conditions', () => {
 
     expect(cssRules[0]).toMatchObject({
       key: 'section',
-      containers: ['((min-width: 300px))'],
+      containers: { '': '((min-width: 300px))' },
       declarations: [{ name: '--vw-tmln-0', value: '--trigger-0' }],
     });
     expect(cssRules.slice(1).every(({ containers }) => !containers)).toBe(true);

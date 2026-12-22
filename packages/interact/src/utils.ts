@@ -171,16 +171,29 @@ export function getFullPredicateByType(
 
 // a query of a named container, e.g. `sidebar (min-width: 300px)`
 const NAMED_CONTAINER_QUERY =
-  /^\s*(?!(?:none|and|not|or)\s)-?[_a-zA-Z][\w-]*\s+(?:\(|not\s|[\w-]+\()/;
+  /^\s*(?!(?:none|and|not|or)\s)(-?[_a-zA-Z][\w-]*)\s+((?:\(|not\s|[\w-]+\()[\s\S]*?)\s*$/;
 
 /**
- * The container queries of the conditions, each for its own nested `@container` rule: the unnamed ones query the
- * nearest container together, and each named one queries its container, since a rule's prelude has a single name.
+ * ANDs the query with the container's other queries. A prelude can only AND the queries of a single container name,
+ * so CSSRuleToString nests the queries of different names.
+ */
+export function withContainerQuery(
+  containers: Record<string, string>,
+  name: string,
+  query: string,
+): Record<string, string> {
+  const existing = containers[name];
+  return { ...containers, [name]: existing ? `(${existing}) and (${query})` : query };
+}
+
+/**
+ * The container queries of the conditions by container name: the unnamed ones query the nearest container together,
+ * and the named ones query their container together.
  */
 export function getContainerQueries(
   conditionNames: string[] | undefined,
   conditions: Record<string, Condition>,
-): string[] {
+): Record<string, string> {
   const containerConditions = (conditionNames || []).filter(
     (conditionName) =>
       conditions[conditionName]?.type === 'container' && conditions[conditionName].predicate,
@@ -194,10 +207,13 @@ export function getContainerQueries(
     'container',
   );
 
-  return [
-    ...(unnamed ? [unnamed] : []),
-    ...named.map((conditionName) => conditions[conditionName].predicate.trim()),
-  ];
+  return named.reduce(
+    (containers, conditionName) => {
+      const [, name, query] = conditions[conditionName].predicate.match(NAMED_CONTAINER_QUERY)!;
+      return withContainerQuery(containers, name, query);
+    },
+    (unnamed ? { '': unnamed } : {}) as Record<string, string>,
+  );
 }
 
 export function getMediaQuery(
