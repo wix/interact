@@ -192,7 +192,7 @@
          of type, so 136.08 of word plus 9 of inset is a 145.08 chip ending at 409.08), and they are
          what a browser that never runs the module gets. See fitKnob().
 
-         --pm-t and --pm-look are the REST POSE, and they are the frame's — MEASURED OFF THE RENDER,
+         --pm-origin and --pm-look are the REST POSE, and they are the frame's — MEASURED OFF THE RENDER,
          because the node box for this one lies. Figma reports Group 628 at 1053.766 / 112, 112.156
          square, which would put the disc's centre at 1109.84; the group is rotated, so that x is a
          mapped local corner rather than the left edge of the bounding box. The render settles it:
@@ -216,7 +216,7 @@
          never runs the module still shows the composition. */
       --pm-knob-x: 546.230;
       --pm-travel: 871.620;
-      --pm-t: 0.56364;
+      --pm-origin: 0.56364;
       --pm-look: 38deg;
 
       /* the four files' own unit tokens, aliased so each block below is unedited */
@@ -245,6 +245,9 @@
     }
 
     @property --pm-track-y { syntax: '<number>'; inherits: true; initial-value: 168; }
+    @property --pm-slide { syntax: '<number>'; inherits: false; initial-value: 0; }
+    @property --pm-fast  { syntax: '<number>'; inherits: false; initial-value: 0; }
+    @property --pm-slow  { syntax: '<number>'; inherits: false; initial-value: 0; }
     @property --pm-t    { syntax: '<number>'; inherits: true; initial-value: 0; }
     @property --pm-lit  { syntax: '<number>'; inherits: true; initial-value: 0; }
     @property --pm-look { syntax: '<angle>';  inherits: true; initial-value: 0deg; }
@@ -452,14 +455,16 @@
       pointer-events: none;
     }
 
-    /* The knob: 79 across, centred on the rail's own row. Its centre travels the TRACK's span
-       inset by the disc's own radius at both ends, so the bead never rolls over the label chip or
-       off the end of the track — 448.58 -> 1515.5 at the designed size, and fitted to the chip's real
-       width at every other size, since the chip hugs its text. It LOADS at 1059.5 (--pm-t) rather than
-       at the start of that travel, because that is where the frame draws it. No `transition` on the travel — the
-       lag is integrated in the script, which needs the knob's velocity anyway, because that
-       velocity IS the fill. */
     .pm-knob {
+      --pm-t: calc(var(--pm-origin) + var(--pm-slide));
+      --pm-dx: calc((var(--pm-x, 0) - var(--pm-knob-x) - var(--pm-t) * var(--pm-travel)) * var(--ux));
+      --pm-dy: calc((var(--pm-y, 0) - var(--pm-track-y)) * var(--pm-u));
+      --pm-aim: calc(var(--pm-lean, 0deg) * sin(atan2(var(--pm-dx), var(--pm-dy))));
+      /* Lag differences give speed in rail lengths per second. */
+      --pm-lit: min(1, max(
+        abs((var(--pm-fast) - var(--pm-slide)) / 0.10),
+        abs((var(--pm-slide) - var(--pm-slow)) / 0.29)
+      ));
       position: absolute;
       left: calc((var(--pm-knob-x) - var(--cb-x0)) * var(--ux));
       top:  calc(var(--pm-track-y) * var(--pm-u) - var(--cb-y0) * var(--u));
@@ -1166,11 +1171,7 @@
     <div class="vx-panel">
       <div class="vx-field"></div>
 
-      <!-- The pointerMove hit area is the BOARD — `hitArea: 'self'` resolves to the interaction
-           element's first child — so progress.x / y are the pointer's position on the 1837 x 995
-           design, which is exactly what the knob is asked to answer. The other three examples'
-           interact-elements nest inside it; their events still bubble here, so nesting costs the rail
-           nothing. -->
+      <!-- The board is the stable pointer hit area for all four interactions. -->
       <interact-element data-interact-key="pm-slider">
         <div class="cb-board vx-stage" data-vx-object>
 
@@ -1194,28 +1195,24 @@
              sx = 1 case, which is exactly right at the design's own frame and is what a browser that
              never runs the script gets. Because the box and the viewBox then share one aspect, the
              mapping stays uniform and the drawing never shears. -->
-        <svg class="cr-stage" viewBox="209 114 1419.21 766.29"
-             aria-label="Six triangles crawling across the board, towing a VIEW ENTER flag">
-          <path class="cr-trail" />
-          <defs>
-            <!-- Width rewritten by the script alongside the viewBox. -->
-            <clipPath id="cr-frame">
-              <rect x="209" y="114" width="1419.21" height="766.29" />
-            </clipPath>
-          </defs>
-          <!-- FLAG first in document order and therefore painted UNDER the body: the banner is
-               towed BEHIND the creature, so where the string meets the rear-most triangle it has
-               to pass beneath it. -->
-          <g class="cr-flag" clip-path="url(#cr-frame)">
-            <path class="cr-string" />
-            <path class="cr-cloth" />
-            <g class="cr-glyphs"></g>
-          </g>
-          <!-- Measured, never seen. Outside the clip group so nothing can cut it, and hidden with
-               visibility rather than display so the browser still lays the text out. -->
-          <text class="cr-label cr-measure" x="0" y="0">VIEW ENTER</text>
-          <g class="cr-creature" clip-path="url(#cr-frame)"></g>
-        </svg>
+        <interact-element data-interact-key="cr-run">
+          <svg class="cr-stage" viewBox="209 114 1419.21 766.29"
+               aria-label="Six triangles crawling across the board, towing a VIEW ENTER flag">
+            <path class="cr-trail" />
+            <defs>
+              <clipPath id="cr-frame">
+                <rect x="209" y="114" width="1419.21" height="766.29" />
+              </clipPath>
+            </defs>
+            <g class="cr-flag" clip-path="url(#cr-frame)">
+              <path class="cr-string" />
+              <path class="cr-cloth" />
+              <g class="cr-glyphs"></g>
+            </g>
+            <text class="cr-label cr-measure" x="0" y="0">VIEW ENTER</text>
+            <g class="cr-creature" clip-path="url(#cr-frame)"></g>
+          </svg>
+        </interact-element>
 
         <interact-element data-interact-key="ch-open">
           <div class="ch-stage" tabindex="0" role="button"
@@ -1325,33 +1322,20 @@
        Position is the set's own --vx-edge / row 1, which the design's (25, 29) already matches. -->
   <span class="vx-tag vx-tag--left vx-row-1 cb-mobile-only">TRIGGERS</span>
 
-  <!-- ══ @wix/interact — the three interactions, one config ═══════════════════════════════════
-       The three source files each called Interact.create with a config of their own. Merged into
-       ONE here rather than run three times: `generate` emits the stylesheet for a whole config, and
-       a single create is the documented way to register more than one interaction. Nothing about
-       any of the three changed in the merge — same keys, same triggers, same selectors, same
-       effect ids, same durations and curves. -->
+  <!-- Board interactions -->
   <script type="module">
     import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
     import { CustomMouse } from 'https://esm.sh/@wix/motion-presets@1.1.0';
 
-    Interact.registerEffects({ CustomMouse: { web: CustomMouse } });   // required before a pointerMove customEffect can run
-    Interact.allowA11yTriggers = true;   // required for `interest` (pointer + keyboard focus)
+    Interact.registerEffects({ CustomMouse: { web: CustomMouse } });
+    Interact.allowA11yTriggers = true;
 
-    const root  = document.documentElement;
-    /* Still called `shell` throughout, but it is neither the frame nor the artboard any more: it is
-       the CONTENT BOX — 1419.21 x 766.29 design units, stretched in x — centred in a full-frame panel.
-       Two things read its box and both know that: metrics() below, and fitKnob(). See THE SCALE. */
+    const root = document.documentElement;
     const shell = document.querySelector('.cb-board');
+    const knob = shell.querySelector('.pm-knob');
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
 
-    /* ── POINTER MOVE ────────────────────────────────────────────────────────────────────────
-       All of this geometry is in DESIGN units, and it stays that way — the stretch lives in the
-       stylesheet's --ux, so nothing below has to know about it except the three places that mix a
-       design x with an isotropic LENGTH. Those are marked.
-
-       W / H are the DESIGN FRAME, kept only for replay(), whose sweep is written as fractions of it.
-       CX0..CH are the CONTENT BOX, which is what .cb-board now measures and therefore what
-       pointerMove's progress is a fraction of. */
+    // Replay uses the design frame; pointerMove measures the smaller content box.
     const W = 1837, H = 995;
     const CX0 = 209, CY0 = 114, CW = 1419.21, CH = 766.29;
 
@@ -1376,199 +1360,40 @@
     // The values here are what they come to at sx = 1, and they hold until it runs.
     let KNOB_X = 546.230, KNOB_TRAVEL = 871.620;
 
-    /* THE POSE THE BOARD LOADS IN, and it is the frame's, not a rest state invented here. Both
-       numbers are measured off the frame's RENDER, not off its node boxes — Group 628 is rotated, so
-       its reported x is a mapped local corner and would put the disc 50 units too far right. See the
-       --pm-t note in the stylesheet for the two measurements. So:
-
-           REST_X     where the bead sits at rest, in design x — see below
-           REST_LOOK  +38, which is the lean LEAN was already chosen to make an ordinary value of
-
-       Both are seeded into `have` AND `want` below rather than animated to, so the first paint is
-       the composition. Nothing else changes: `want.on` stays false, so the moment a pointer touches
-       the board the loop starts and the face straightens to upright the way it always did, and the
-       knob simply holds its position until pointerMove reports one — which is what it does after
-       every other interaction too.
-
-       REST_X USED TO BE THE ABSOLUTE 1059.5 the render was measured at, and it cannot stay absolute:
-       the rail is now 15% narrower (the designer, 13 Aug), so the number the frame drew no longer means the
-       same thing about the rail it sits on. What the measurement really fixed is the bead's place
-       ALONG the rail — 1059.5 is 61.2519% of the design's 262..1564 — so that fraction is what is
-       preserved, and against the new 359.65..1466.35 it comes to 1037.52. The bead therefore sits
-       exactly where the frame draws it relative to the rail, which is the thing the render could
-       tell us; had the absolute been kept it would now sit further along a shorter rail. */
-    const REST_LOOK = 38;
-    const REST_X = 359.65 + 0.612519 * 1106.7;      // 1037.52 — the design's 61.2519% of the rail
+    const REST_X = 359.65 + 0.612519 * 1106.7;
     const REST_T = (REST_X - KNOB_X) / KNOB_TRAVEL;
-
-    // The hairline's height is the one number the stylesheet and the script BOTH need. Read it out
-    // of the resolved custom property rather than repeating it, so the two cannot drift.
-    const TRACK_Y = parseFloat(getComputedStyle(root).getPropertyValue('--pm-track-y')) || 168;
-
-    // TRAVEL / LOOK are time constants, not durations: the knob covers 1 - 1/e of the remaining gap
-    // every TRAVEL ms, so the response is the same shape whatever the frame rate. FULL is the knob
-    // speed, in travels per second, at which the face is fully gold — the fill is PROPORTIONAL to
-    // speed, not a threshold.
-    //
-    // FULL 1.0 is deliberately generous, and it is measured against peak KNOB speed rather than the
-    // pointer's, because the lag bounds how fast the knob is ever going: an ORDINARY sweep of the
-    // rail peaks at 1.16 travels/s and now saturates, where at the 2.0 this file used to carry it
-    // crested at 0.58 — a muddy half-gold, so most readers never got to the solid face the example
-    // is about. What it costs is that brisk and fast now both peg at 1.00; the bottom half carries
-    // the proportional reading instead (slow 0.42, very slow 0.12, both plainly dimmer than solid).
-    //
-    // RISE 30 matters only at the fast end: at 70 the fill crested around 0.88 however hard the
-    // pointer was flicked, because a flick holds its peak for two or three frames and the smoothing
-    // could not climb that far inside them. That is a rise-time ceiling, not a scale problem.
-    //
-    // Light rises fourteen times faster than it falls. FALL 420 rather than 300 for the same reason
-    // FULL came down: the solid face is worth reaching, so it is worth holding for a moment once
-    // reached. It still clears to line art inside about a second and a quarter.
-    const PACE = { travel: 130, look: 90, rise: 30, fall: 420, full: 1.0 };
-
-    // How far the head can lean, in degrees, when the pointer is dead level with the knob — the most
-    // it ever turns. Everything about the face reading right-side up comes from this being well
-    // under 90: the eyes stay above the mouth at every angle in the range, and the extremes read as
-    // a head cocked hard toward the pointer rather than as a face lying on its side.
-    //
-    // 55 is set against the frame, which draws the knob at +38: the drawn tilt has to be a normal
-    // position inside the range rather than its limit, or the composition would look like the demo
-    // pinned at one end.
-    const LEAN = 55;
-
-    // Reduced motion drops the lag to nothing: the knob and the face then sit exactly where the
-    // pointer asks on the same frame, so nothing continues to move once the pointer stops.
-    const still = matchMedia('(prefers-reduced-motion: reduce)');
-
-    // `want` is what the pointer is asking for; `have` is where the drawing currently is. Splitting
-    // them is what lets the pointer and the frame rate be unrelated.
-    const want = { t: REST_T, px: KNOB_X + REST_T * KNOB_TRAVEL, py: TRACK_Y, on: false };
-    const have = { t: REST_T, lit: 0, look: REST_LOOK };
-
-    /* Has anyone driven this yet. It exists because the loaded pose has to SURVIVE being registered:
-       the pointerMove effect fires once at create() with `active: false`, which is a legitimate
-       "no pointer" report and starts the loop, and the loop would have unwound the frame's +38 lean
-       to upright before a reader ever saw it. So the angle the face returns to when nothing is
-       pointing at it is REST_LOOK until the first real engagement and 0 forever after — the drawn
-       lean is the composition, not a resting state the example keeps going back to.
-
-       Set from `want.on` inside the loop rather than in ask(), so the Replay sweep — which drives
-       `want` directly — counts as engagement too, without either path having to remember to say so. */
+    const want = { t: REST_T };
+    const have = { t: REST_T };
+    const paint = () => root.style.setProperty('--pm-origin', have.t);
     let engaged = false;
-    const aim = () => want.on ? lookAt(have.t) : (engaged ? 0 : REST_LOOK);
 
-    // The look angle is ACCUMULATED rather than wrapped: only ever the SHORTEST delta is added, so
-    // the face turns the short way round however the target moves. With a lean bounded to +/-LEAN
-    // there is no wrap left for this to catch — that was the earlier AIM model's problem, where a
-    // pointer crossing the line past the knob flipped the target 179 -> -179 and the face unwound
-    // almost a full turn to follow it. Kept as the guard on LEAN: it is what makes the bound a
-    // tuning number rather than a number the rotation depends on being small.
-    const toward = (target) => {
-      let d = (target - have.look) % 360;
-      if (d > 180) d -= 360;
-      if (d < -180) d += 360;
-      return have.look + d;
+    const release = () => knob.style.setProperty('--pm-lean', '0deg');
+    const point = (t, px, py) => {
+      engaged = true;
+      want.t = t;
+      knob.style.setProperty('--pm-goal', want.t - have.t);
+      knob.style.setProperty('--pm-x', px);
+      knob.style.setProperty('--pm-y', py);
+      knob.style.setProperty('--pm-lean', '55deg');
     };
 
-    /* The lean. In CSS's convention — x right, y down, clockwise positive — a face rotated by `a`
-       has its up vector at (sin a, -cos a), so the angle that would AIM its head at a pointer offset
-       (dx, dy) is atan2(dx, -dy), and the horizontal part of that aim is exactly
-       sin(atan2(dx, -dy)) = dx / hypot(dx, dy). Leaning by LEAN times that fraction is the whole
-       model:
-
-           pointer level with the knob, off to one side    fraction +/-1   lean +/-LEAN, hard cock
-           pointer directly above or directly below        fraction 0      upright
-           pointer diagonal                                in between      partway
-
-       So the head turns toward the pointer's SIDE and the face is never past horizontal. Both of
-       pointerMove's numbers still drive it — y is what decides how much of the aim is horizontal,
-       which is why walking the pointer straight down the board away from the rail visibly
-       straightens the face up.
-
-       No offset to subtract and nothing to convert, because the face is drawn upright in its
-       viewBox: whatever comes out of here IS the angle the drawing needs.
-
-       * SX IS LOAD-BEARING HERE and it is the one place in this script where forgetting it is
-       invisible in the geometry and wrong on the screen. dx and dy are combined into a RATIO — an
-       angle — so they have to be in the same units, and design x is stretched by sx while design y is
-       not. Left in raw design units the face under-leans by up to 37% at the header, most at the
-       shallow diagonals where the lean is doing the most work. Multiplying dx by SX converts it to
-       the screen's proportions, and at sx = 1 the line is a no-op. */
-    const lookAt = (t) => {
-      const dx = (want.px - (KNOB_X + t * KNOB_TRAVEL)) * SX;   /* -> screen proportions; see above */
-      const dy = want.py - TRACK_Y;
-      const d = Math.hypot(dx, dy);
-      if (!d) return 0;                               // pointer exactly on the knob's centre
-      return LEAN * dx / d;
+    const ask = (_el, progress) => {
+      if (!progress || progress.active === false) return release();
+      if (!engaged) shell.parentElement.toggleEffect('pm-follow', 'add');
+      const { x, y } = progress;
+      point(Math.min(1, Math.max(0, x)), CX0 + x * CW, CY0 + y * CH);
     };
 
-    const paint = () => {
-      root.style.setProperty('--pm-t', have.t.toFixed(5));
-      root.style.setProperty('--pm-lit', have.lit.toFixed(4));
-      root.style.setProperty('--pm-look', have.look.toFixed(2) + 'deg');
+    const sweep = (_el, progress) => {
+      if (progress === null || still.matches) return release();
+      const t = 0.08 + 0.84 * progress;
+      point(t, t * W, (0.32 + 0.12 * Math.sin(progress * Math.PI)) * H);
+      if (progress === 1) release();
     };
 
-    // Runs only while something is still settling, and stops itself when everything has arrived: an
-    // always-on rAF would be ambient motion nobody asked for.
-    let raf = 0, last = 0;
-    const frame = (now) => {
-      raf = 0;
-      const dt = last ? Math.min(64, now - last) : 16.7;   // a hidden tab can hand back a huge dt
-      last = now;
-
-      const instant = still.matches;
-      const ease = (ms) => (instant ? 1 : 1 - Math.exp(-dt / ms));
-      if (want.on) engaged = true;                         // see `engaged`, above
-
-      // The velocity out of this is the KNOB's, not the pointer's — the honest reading of "when
-      // it's moving": the knob is still travelling, and still lit, for a moment after the pointer
-      // has stopped.
-      const before = have.t;
-      have.t += (want.t - have.t) * ease(PACE.travel);
-      const speed = Math.abs(have.t - before) / (dt / 1000);
-
-      // With no lag there is no catch-up velocity to read, so under reduced motion the fill answers
-      // the pointer's own speed instead. Same meaning, measured one step earlier.
-      const pace = instant ? Math.abs(want.t - before) / (dt / 1000) : speed;
-      const lit = Math.min(1, pace / PACE.full);
-      have.lit += (lit - have.lit) * ease(lit > have.lit ? PACE.rise : PACE.fall);
-
-      // Aimed from where the knob IS, not where it is going. With the pointer gone there is nothing
-      // to look at, so the face returns upright — or, before anyone has pointed at it at all, holds
-      // the lean the frame draws. That whole choice lives in aim(); see `engaged`.
-      have.look += (toward(aim()) - have.look) * ease(PACE.look);
-
-      paint();
-
-      const done = Math.abs(want.t - have.t) < 0.00004
-                && Math.abs(lit - have.lit) < 0.002
-                && Math.abs(have.look - aim()) < 0.2;
-      if (done) { last = 0; return; }
-      raf = requestAnimationFrame(frame);
-    };
-    const run = () => { if (!raf) raf = requestAnimationFrame(frame); };
-
-    /* The callback does no arithmetic and touches no style: it records the ask and starts the loop;
-       the loop owns the pace. That split is what keeps the motion frame-rate independent.
-
-       progress.x / y are fractions of the HIT AREA, and the hit area is .cb-board — which is now the
-       CONTENT box, not the whole artboard. So the two lines that turn them into design coordinates
-       invert that box: CX0 + x * CW rather than x * 1837. Only lookAt() reads them, and it needs a
-       design point to aim at.
-
-       want.t is unchanged in RULE — "the pointer's fraction across the hit area" — but its denominator
-       moved from the artboard to the drawn area, and that is a small deliberate improvement rather
-       than a side effect: the rail spans 3.9%..94.8% of the content box against 14%..85% of the
-       artboard, so the bead now tracks the pointer closely instead of leading it at the left end and
-       lagging at the right. */
-    const ask = (progress) => {
-      if (!progress || progress.active === false) { want.on = false; run(); return; }
-      want.on = true;
-      want.t = Math.min(1, Math.max(0, progress.x));
-      want.px = CX0 + progress.x * CW;
-      want.py = CY0 + progress.y * CH;
-      run();
-    };
+    const follow = (name, ms, value = 'var(--pm-goal, 0)') => ({
+      name, value, duration: 5 * ms, easing: 'expoOut'
+    });
 
     /* ── CLICK ───────────────────────────────────────────────────────────────────────────────
        The core's growth, measured end to end rather than taken from Figma's node sizes: Figma
@@ -1705,19 +1530,17 @@
     }
     const POLAR = FULL_POLAR.slice(RUN.length - LAYOUTS.length);
 
-    /* Smoothstep across each segment, so every designed frame is a moment of rest the eye can read
-       while the motion between them stays continuous and fully reversible. Reversible is exact, not
-       approximate: smoothstep is symmetric about its midpoint and draw() is a pure function of
-       progress that keeps no state, so any scroll position yields one pose whichever direction the
-       reader arrived from. */
-    const smooth = (f) => f * f * (3 - 2 * f);
+    // Ease into each designed pose on the Interact timeline, including the central row.
+    const spiralStops = Array.from({ length: 32 * SEGMENTS + 1 }, (_, step) => {
+      const segment = Math.floor(step / 32);
+      const f = step / 32 - segment;
+      return ((segment + f * f * (3 - 2 * f)) / SEGMENTS).toFixed(6);
+    });
 
-    // The whole scene is a pure function of progress — nothing here reads scrollTop. That is what
-    // makes resize, replay and any future deep-link fall out for free.
     function drawSpiral(progress) {
       const t = Math.min(1, Math.max(0, progress)) * (LAYOUTS.length - 1);
       const i = Math.min(LAYOUTS.length - 2, Math.floor(t));
-      const f = smooth(t - i);
+      const f = t - i;
       for (let c = 0; c < discs.length; c++) {
         const A = POLAR[i][c], B = POLAR[i + 1][c];
         const r = A.r + (B.r - A.r) * f;
@@ -1732,14 +1555,22 @@
 
     const config = {
       interactions: [
-        // POINTER MOVE — one interaction, one customEffect. pointerMove reports progress.x / y as
-        // 0..1 of the hit area, which `hitArea: 'self'` makes the panel.
         {
           key: 'pm-slider',
           trigger: 'pointerMove',
           params: { hitArea: 'self' },
+          effects: [{ selector: '.pm-knob', fill: 'both', customEffect: ask, reducedMotionPolicy: 'ignore' }]
+        },
+        {
+          key: 'pm-slider',
+          selector: '.pm-knob',
+          trigger: 'activate',
           effects: [
-            { selector: '.pm-knob', fill: 'both', customEffect: (_el, progress) => ask(progress) }
+            { effectId: 'pm-follow', selector: '.pm-knob', stateAction: 'add' },
+            {
+              triggerType: 'repeat', duration: 1500, easing: 'quadInOut',
+              fill: 'both', customEffect: sweep, reducedMotionPolicy: 'cancel'
+            }
           ]
         },
 
@@ -1793,6 +1624,15 @@
       ],
 
       effects: {
+        'pm-follow': {
+          transitionProperties: [
+            follow('--pm-slide', 130),
+            follow('--pm-look', 90, 'var(--pm-aim)'),
+            follow('--pm-fast', 30),
+            follow('--pm-slow', 420)
+          ]
+        },
+
         // CLICK — beat 1: the core turns alone. beat 2: the shell takes the same quarter turn while
         // the core grows into it.
         'ch-core-turn':  STAGGERED('ch-core-turn',  'rotate(0deg)', 'rotate(90deg)', false),
@@ -1863,8 +1703,8 @@
 
         // VIEW PROGRESS — the whole scene from one scrubbed progress value.
         'disc-spiral': {
-          fill: 'both',
-          customEffect: (element, progress) => { drawSpiral(progress); }
+          fill: 'both', easing: `linear(${spiralStops.join(',')})`,
+          customEffect: (_el, progress) => { if (progress !== null) drawSpiral(progress); }
         }
       },
 
@@ -1875,135 +1715,37 @@
     };
 
     const style = document.createElement('style');
-    /* ⚠ THE CONFIG IS THE SAME AT BOTH BREAKPOINTS, DELIBERATELY, and this replaced two earlier
-       attempts that were both worse.
-
-       The first filtered the two dropped interactions out of `config.interactions` and mutated the
-       DOM to match. That is not reversible: pm-slider's <interact-element> WRAPS THE WHOLE
-       COMPOSITION, so it cannot be removed (it empties the frame), and unwrapping it destroys the
-       wrapper for good — there is nothing left to restore when the reader resizes back to desktop.
-       The designer, 18 Aug 2026: "i rather the window resize will switch the path to the right one."
-
-       The second was a page reload on the flip. It worked and it is a blunt instrument.
-
-       What the config-level drop was actually protecting against is one thing: pointerMove declares
-       hitArea: 'self', which resolves to .cb-board, so a drag anywhere on a phone would drive the
-       hidden knob. `pointer-events: none` on the board says exactly that and nothing more — the
-       board stops being a pointer target, so pointerMove receives no events and the fan's card is
-       already display:none. CLICK still works because .ch-hex sets pointer-events: auto on itself.
-       Pure CSS, so it switches with the breakpoint for free and there is no DOM to put back.
-
-       See THE BOARD IS BLOCKED ON MOBILE in the stylesheet. */
-    style.textContent = generate(config, /* useFirstChild: web / interact-element */ true);
+    style.textContent = generate(config, true);
     document.head.appendChild(style);
-    Interact.create(config);
-
-    // The web component stamps tabindex="0" on itself, which would leave the panel focusable and
-    // sitting as document.activeElement after a click. The two stages that DO answer a key carry
-    // their own tabindex on the inner div, so this only takes back the ones nothing listens to.
+    const board = Interact.create(config);
     const untab = () => {
-      for (const el of document.querySelectorAll('interact-element[tabindex]')) el.removeAttribute('tabindex');
+      for (const { key } of config.interactions) {
+        Interact.getController(key)?.element.removeAttribute('tabindex');
+      }
     };
     untab();
-    paint();
+    window.addEventListener('pageshow', untab);
+    shell.addEventListener('pointerleave', release);
+    window.addEventListener('blur', release);
+    still.addEventListener('change', release);
 
-    // pointerMove reports active: false when the pointer leaves the hit area, but a pointer that
-    // leaves the WINDOW outright can exit without ever crossing the panel's edge. Both are the same
-    // intent. The knob KEEPS its position either way, the way a slider keeps its value; only the
-    // light and the look go back to rest.
-    document.addEventListener('mouseleave', () => { want.on = false; run(); });
-    window.addEventListener('blur', () => { want.on = false; run(); });
-
-    /* ── Replay ──────────────────────────────────────────────────────────────────────────────
-       For a demo that otherwise only exists under a live pointer. It drives the same `want` the
-       pointer writes rather than a separate animation, so the sweep goes through the identical lag,
-       fill and look path and cannot drift out of agreement with the real thing.
-
-       The arc stays in the body of the board, BELOW the rail throughout, which is where a reader's
-       pointer actually is. Under the aim model it had to cross the rail's own height to get the face
-       through a wide angle; the lean model gets that from dx alone, so the sweep no longer has to
-       leave the room to be legible: the pointer starts left of the lagging knob and the face leans
-       back to -44, straightens through 0 as the knob catches up and passes under it, and finishes
-       leaning forward at +47 — 91 degrees of head turn without ever going past horizontal. The
-       gentle dip is there so y is visibly doing something too: it is what shallows the lean through
-       the middle.
-
-       DUR is 1500, not the 2600 this used to be. The replay is where most readers meet this example,
-       so it has to reach the solid gold face: the ease covers 1.68 travels per DUR at its steepest,
-       so the peak knob speed is 1.68/DUR, and it is the PEAK that matters — held for only a few
-       frames, which is why the crest lands just short of it. At 2600 it crested at 0.60, a
-       permanently half-warm face that never became the thing being demonstrated; at 1500 it
-       saturates through the middle and drains again by the end. 1400 would peg it at exactly 1.00
-       and is not used on purpose: pinning the crest to the clamp would hide the fact that the fill
-       is proportional at all.
-
-       Under reduced motion there is nothing to replay: with the lag at zero a scripted sweep is
-       just the knob teleporting along the rail, so it resets to rest instead. */
-    let sweep = 0;
-    const replay = () => {
-      cancelAnimationFrame(sweep);
-      if (still.matches) { want.on = false; run(); return; }
-
-      const DUR = 1500, start = performance.now();
-      const step = (now) => {
-        const p = Math.min(1, (now - start) / DUR);
-        // ease-in-out across, so the sweep starts and ends at rest and the fill ramps rather than
-        // snapping on
-        const e = p < 0.5 ? 2 * p * p : 1 - 2 * (1 - p) * (1 - p);
-        want.on = true;
-        want.t = 0.08 + e * 0.84;
-        want.px = want.t * W;
-        want.py = (0.32 + 0.12 * Math.sin(p * Math.PI)) * H;   // below the rail, dipping and back
-        run();
-        if (p < 1) sweep = requestAnimationFrame(step);
-        else { want.on = false; run(); }                        // release, and let it settle
-      };
-      sweep = requestAnimationFrame(step);
-    };
-    /* ── VIEW PROGRESS: reading position ─────────────────────────────────────────────────────
-       Where the reader is, as a fraction. Kept ONLY so a resize can put them back — the effect
-       itself never reads it. */
-    let anchor = 0;
+    // Ignore scroll events caused by a resize clamping the old pixel offset.
     const range = () => Math.max(0, rail.offsetHeight - viewport.clientHeight);
+    let extent = range();
+    let anchor = extent ? viewport.scrollTop / extent : 0;
+    drawSpiral(anchor);
     viewport.addEventListener('scroll', () => {
-      const max = range();
-      anchor = max > 0 ? viewport.scrollTop / max : 0;
+      if (extent && range() === extent) anchor = viewport.scrollTop / extent;
     }, { passive: true });
+    const fitScroll = new ResizeObserver(() => {
+      const max = range();
+      if (extent === max) return;
+      extent = max;
+      viewport.scrollTop = anchor * max;
+    });
+    fitScroll.observe(rail);
 
-    // First paint — the scrub only fires once the reader moves.
-    requestAnimationFrame(() => drawSpiral(anchor));
-
-    /* ── THE WHEEL ───────────────────────────────────────────────────────────────────────────
-       The spiral answers a wheel ANYWHERE on the board, not only over its own tile.
-
-       The obvious way to get that is to make the scroll container the whole board, and it is the
-       one thing that cannot be done here: `.sc-viewport` has to sit ON TOP of what it scrolls to
-       receive the wheel, and a full-bleed one would swallow every click on the hexagon and every
-       hover on the deck. So the container stays the size of its drawing and the wheel is FORWARDED
-       to it from the shell — the pointer keeps hitting whatever is under it, and the wheel goes to
-       the spiral regardless of where that is.
-
-       Three things this has to get right:
-
-         · Not double-counting. A wheel over the tile itself is already scrolling the container
-           natively; adding the same delta again on the way up would move it twice as fast there as
-           everywhere else. So an event that started inside the viewport is left alone.
-         · Delta units. deltaMode is 0 (px) for a trackpad but 1 (lines) or 2 (pages) for some
-           mice and settings, and adding a raw `3` to scrollTop would be an imperceptible nudge.
-         · Chaining out at the ends. The source is explicit that the wheel must NOT be trapped —
-           no overscroll-behavior: contain — because the example lives inside a chapter that the
-           reader has to be able to scroll past. So preventDefault is called only while the
-           container can actually consume the delta; at either end the event is left to the host
-           page. That also means the board never eats a wheel it is not using.
-
-       Touch is not forwarded, and this comment used to say `.sc-viewport` keeps its own
-       `touch-action: pan-y` so a finger drag scrolls it directly. THAT WAS NOT TRUE: that element
-       carries `pointer-events: none` — see the note above its rule explaining why, it would
-       otherwise eat every `interest` event in a strip down the deck's right side — so it never
-       receives a touch to act on. On a phone this sub-example is therefore not finger-scrubbable
-       at all, and the board's `touch-action: pan-y` sends a vertical drag to the host page, which
-       is what a reader needs from a header. Forwarding a drag from elsewhere on the board is still
-       not the fix — it would fight the pointerMove example for the same gesture. */
+    // Forward the wheel only while the spiral can consume it.
     shell.addEventListener('wheel', (e) => {
       if (viewport.contains(e.target)) return;         // native scrolling already owns this one
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? viewport.clientHeight : 1;
@@ -2016,44 +1758,19 @@
       viewport.scrollTop += d;
     }, { passive: false });
 
-    /* The rail is sized against the tile, and the tile is sized against the board, so a resize
-       changes the scroll range while the browser holds the pixel offset — which silently moves the
-       reading position. Restore the POSITION, not the pixels. `anchor` has to come from the scroll
-       listener: by the time `resize` fires the timeline has already re-reported progress against
-       the NEW geometry, so that value is the number we are trying to correct. */
-    let pending = 0;
-    window.addEventListener('resize', () => {
-      if (pending) return;
-      const held = anchor;
-      pending = requestAnimationFrame(() => {
-        pending = 0;
-        const max = range();
-        if (max > 0) viewport.scrollTop = held * max;
-        drawSpiral(held);
-      });
-    });
-
     window.addEventListener('message', (e) => {
-      if ((e.data || {}).type !== 'replay') return;
-      replay();                                              // the rail's sweep
-      viewport.scrollTo({ top: 0, behavior: 'smooth' });     // and the spiral's reading position
+      if (e.data?.type !== 'replay') return;
+      anchor = 0;
+      viewport.scrollTop = 0;
+      if (still.matches) return release();
+      knob.dispatchEvent(new MouseEvent('click', { detail: 1 }));
     });
 
-    /* Keeping the drawing alive across the ways a page can be interrupted. rAF only runs while the
-       page is producing frames; switch tabs mid-travel and the loop stops with the knob part way to
-       its target. Each of these re-arms it. Resize is handled in one place only — fitKnob() below,
-       through its ResizeObserver — because the stretch is the only thing a resize changes here and
-       both ends of the bead's travel are functions of it. */
-    addEventListener('pageshow', (e) => {
-      if (e.persisted) last = 0;    // restored, not re-run: the old timestamp is meaningless now
-      untab();
-      run();
+    window.addEventListener('pagehide', (event) => {
+      if (event.persisted) return;
+      fitScroll.disconnect();
+      board.destroy();
     });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = 0; run(); } });
-    // Last line of defence, and the one that cannot miss: the drawing only has to be right by the
-    // time anyone is looking at it. Capture phase, so this lands before the library's own handler.
-    shell.addEventListener('pointerover', run, { capture: true, passive: true });
-    still.addEventListener('change', () => { last = 0; run(); });
 
     /* ── Fitting the knob to the label ───────────────────────────────────────────────────────
        The one geometry number on this board that cannot be a constant, and it is back because the
@@ -2110,38 +1827,12 @@
     new ResizeObserver(fitKnob).observe(shell);
   </script>
 
-  <!-- ══ VIEW ENTER — the creature ════════════════════════════════════════════════════════════
-       A classic script, not a module, exactly as in timeline-creature-trail-flag.html: this example
-       uses no @wix/interact at all — it is a WAAPI timeline plus a cloth simulation. -->
-  <script>
-  (function () {
-    'use strict';
+  <script type="module">
+  import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
 
-    /* ══ REBUILT IN PLACE ON A BREAKPOINT FLIP ════════════════════════════════════════════════
-       The designer, 18 Aug 2026: "i rather the window resize will switch the path to the right one."
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-       Three things here are decided at boot and none of them is a style: which route is parsed
-       (PATH vs PATH_MOBILE), the band the viewBox and clip state, and the whole solved chain that
-       hangs off the route's arc length — LEN, DUR, T, v0, CLEAR, TOTAL and the baked WAAPI
-       keyframes. A resize used to leave every one of them on the other layout's geometry.
-
-       So the entire body below is a FUNCTION, called once at load and again on each flip. All of its
-       state is local, so a second call simply builds a second creature — the only thing needed is to
-       stop the first one, which is what `cleanup` and the GEN token do:
-
-         GEN      the rAF loop checks its own generation every frame and returns for good once a
-                  newer build owns the stage. Without it the old loop keeps writing to the same
-                  paths as the new one and the flag tears between two solutions.
-         cleanup  cancels that build's animations and empties the groups it filled, so the new
-                  build starts from the markup's own state rather than on top of six stale segments.
-
-       Nothing is mutated that cannot be rebuilt: the config is identical at both breakpoints (see
-       Interact.create) and the DOM the creature touches is all its own. */
-    var GEN = 0, cleanup = null;
-
-    function build() {
-      var MY = ++GEN;
-
+  function build() {
     /* ══ THE CREATURE'S BAND ══════════════════════════════════════════════════════════════════
        Every number that places or sizes this creature now comes from Figma. Its route is "THIS PATH"
        (2110:105491) and its triangle is measured off the combo frame's own render; nothing here is
@@ -2214,8 +1905,6 @@
        Palette and the rest of the drawing are untouched:
          panel + triangle fill  #111111      stroke + banner  #FFD882      label on the banner #111 */
 
-    /* The same switch the rest of the file uses — vx-host.js, the HOST page's width. Read once:
-       this is a header, it is not rebuilt on resize. */
     var MOBILE = document.documentElement.classList.contains('vx-mobile');
 
     /* ⚠ THE MOBILE CREATURE IS BIGGER RELATIVE TO ITS FRAME, and that is the design's call, not a
@@ -2706,23 +2395,7 @@
     }
     solveTiming();
 
-    /* ── Keyframes ───────────────────────────────────────────────────────────────────────────
-       Baked keyframes rather than a rAF loop: this is a timeline animation, so it belongs on the
-       compositor where it can be scrubbed, paused and reversed by the platform.
-
-       A uniform grid alone is NOT enough. Every switch — the cam's, and each link's contract /
-       relax turnaround — is a corner in the position curve, and a corner that falls between two
-       samples gets smeared across the whole interval, rounding off precisely the hard edge the read
-       depends on. So every corner goes into the sample list explicitly, in one shared de-duplicated
-       list, because a segment's transform bends when ANY link in front of it does.
-
-       Heading: the triangle is drawn apex-first along +x, so the angle CSS wants is straight atan2
-       with no offset. What each segment aims AT differs by role:
-         lead      -> the trail's own tangent. It is the one deciding where the creature goes.
-         followers -> the segment directly ahead of it, which is self-correcting: the apex lands
-                      inside the body in front of it, so the overlap survives whatever the curve
-                      does, and the guarantee is per-PAIR so it does not weaken as segments are
-                      added. */
+    // The lead follows the trail; the others face the segment ahead.
     function poseData(t) {
       var s = [], now = [], out = [];
       for (var i = 0; i < SEG_COUNT; i++) { s.push(sOf(i, t)); now.push(at(s[i])); }
@@ -2760,10 +2433,6 @@
                    .sort(function (a, b) { return a - b; })
                    .filter(function (t, k, a) { return k === 0 || t - a[k - 1] > 1e-6; });
 
-      /* The last sample MUST land on TOTAL, i.e. offset exactly 1. A keyframe effect whose offsets do
-         not reach 1 is simply NOT IN EFFECT over the remainder, so the whole creature would fall back
-         to its inline transform for the last few ms of every iteration and flash to mid-frame.
-         Asserted rather than trusted, since the symptom is a single dropped frame. */
       if (Math.abs(times[times.length - 1] - TOTAL) > 1e-9 || times[0] !== 0) {
         throw new Error('keyframe offsets must span exactly [0, 1]');
       }
@@ -2775,7 +2444,6 @@
         for (var i = 0; i < SEG_COUNT; i++) frames[i].push({ offset: tt / TOTAL, transform: pose[i] });
       }
     }
-    bakeFrames();
 
     /* Build the body. Appended tail-first so document order paints the lead last (on top), then
        indexed back to lead-first so segs[i] lines up with frames[i].
@@ -2796,11 +2464,9 @@
     var segs = Array.prototype.slice.call(body.querySelectorAll('.cr-seg'))
       .sort(function (a, b) { return a.dataset.seg - b.dataset.seg; });   // 0 = lead
 
-    /* Resting pose, which is what shows for prefers-reduced-motion. NOT the t=0 pose: t=0 is
-       outside the clip by design, so parking there would leave a reduced-motion visitor looking at
-       an empty band. Mid-run instead — fully emerged, mid-stride. */
-    var rest = poseAt(DUR / 2);
-    segs.forEach(function (g, i) { g.style.transform = rest[i]; });
+    const initialTime = reducedMotion.matches ? DUR / 2 : 0;
+    const initial = poseAt(initialTime);
+    segs.forEach((g, i) => { g.style.transform = initial[i]; });
 
     // Draw the guide (?trail) from the same data that drives the motion.
     var guide = document.querySelector('.cr-trail');
@@ -2810,22 +2476,7 @@
     drawGuide();
     if (/(^|[?&])trail\b/.test(location.search)) document.querySelector('.cr-stage').dataset.trail = '';
 
-
-    /* ═══ FLAG ════════════════════════════════════════════════════════════════════════════════
-       The banner is NOT keyframed, and that is a deliberate split rather than an inconsistency: the
-       creature's motion is a designed timeline and belongs on the compositor, but a flag has no
-       timeline — it has a STATE, and what it does next is a function of where the thing towing it
-       just went. So the cloth is simulated, and it is driven off the creature's own
-       Animation.currentTime rather than off rAF's wall clock, which is what keeps the two exactly
-       in step: if the main thread stutters, the banner's physics stretch with it.
-
-       The string is drawn WAVY in the frame, and that detail decides the whole model. A rope
-       hanging off a moving anchor settles into a smooth catenary — correct, and nothing like the
-       drawing. The wave is there because the frame is showing a string being SHAKEN, so the flutter
-       has to be a force the rope also feels. Hence one particle system for both: the rope and the
-       cloth are the same array, joined at the tag's leading edge.
-
-       Every LENGTH below is the source's, times SCALE. */
+    // The rope and banner share a Verlet mesh pinned to the last triangle.
     var FLAG_L = 153.752 * FLAG;   // banner length, hoist -> fly
     var FLAG_H = 34.397 * FLAG;    // and its width across
     var SLANT  = 0;                // the banner is a plain rectangle
@@ -3158,43 +2809,23 @@
       drawLabel(travelX, travelY);
     }
 
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      // Same rule as the creature's rest pose: park mid-run, with the cloth settled rather than
-      // laid out straight — a flag pinned to its geometric rest state reads as cardboard.
-      var park = function () {
-        reset(DUR / 2);
-        var A0 = anchorAt(DUR / 2);
-        for (var w = 0; w < 900; w++) step(SUB, DUR / 2, A0, 130);
-        draw(A0.ca, A0.sa);
-      };
-      park();
-      return;
+    function clearArtwork() {
+      elGlyphs.replaceChildren();
+      body.replaceChildren();
+      guide.removeAttribute('d');
+      elString.removeAttribute('d');
+      elCloth.removeAttribute('d');
     }
 
-    /* One animation per segment, and nothing else — no opacity track anywhere. The loop is seamless
-       because both ends of the timeline put the whole body outside the clip: the frame does the
-       hiding, so there is no cut to disguise. */
-    var anims = [];
-    function animate(startAt) {
-      anims.forEach(function (a) { a.cancel(); });
-      anims = segs.map(function (g, i) {
-        return g.animate(frames[i], { duration: TOTAL * 1000, iterations: Infinity, easing: 'linear' });
-      });
-      if (startAt) anims.forEach(function (a) { a.currentTime = startAt * 1000; });
-      master = anims[0];
+    reset(initialTime);
+    const anchor = anchorAt(initialTime);
+    if (reducedMotion.matches) {
+      for (let w = 0; w < 900; w++) step(SUB, initialTime, anchor, 130);
     }
+    draw(anchor.ca, anchor.sa);
+    if (reducedMotion.matches) return clearArtwork;
 
-    /* ── Re-seeding after a gap ──────────────────────────────────────────────────────────────
-       The clock does not stop when the page is hidden, but requestAnimationFrame does. Come back to
-       the tab after ten seconds and the first frame is handed a ten-second jump: the creature is
-       somewhere else entirely, the tie is teleported to it while the cloth is still where it was,
-       and the solver spends the next second dragging a stretched string and a mangled tag back into
-       shape. Clamping the step is NOT a fix — integrating 50ms of a ten-second gap teleports the
-       anchor and leaves the cloth behind exactly the same way. What it needs is a STATE consistent
-       with where the creature now is, and the cheapest correct one is to replay a little of the
-       motion that led there: lay the tow out at t - WARM and integrate forward to t. */
-    var STALL = 0.12;     // clock advance beyond which the gap is re-seeded rather than integrated
-    var WARM  = 0.6;      // seconds of motion replayed to bring the tow up to speed
+    const STALL = 0.12, WARM = 0.6;
 
     function speedAt(t) {
       var a = anchorAt(t), b = anchorAt(t + SUB);
@@ -3205,72 +2836,68 @@
       for (var s = t - WARM; s < t; s += SUB) step(SUB, s, anchorAt(s), speedAt(s));
     }
 
-    var master, prev = null, carry = 0;
-    animate(0);
-    warmTo(0);
-    draw(1, 0);
+    let prev = null, carry = 0;
+    function drawFlag(_, progress) {
+      if (progress == null) return;
+      const t = progress * TOTAL;
+      const A = anchorAt(t);
 
-    /* ── Nothing to rebuild on a resize ──────────────────────────────────────────────────────
-       There WAS a rebuild here, and it is gone with the thing that needed it. While the spread was a
-       function of the frame's aspect, LEN moved with the viewport — and LEN is what DUR, CLEAR,
-       TOTAL and every baked keyframe are solved from — so a resize had to re-solve the whole chain
-       and re-seed the tow, holding the loop's phase across it.
-
-       --cb-sx is a constant now (see THE SCALE), so the trail is the same curve at every frame size
-       and every one of those numbers is fixed at load. A resize changes only --u, which is CSS, and
-       the viewBox does the rest: one design unit is simply worth more pixels. Nothing here reads the
-       viewport at all. */
-
-    (function frame() {
-      if (MY !== GEN) return;          // a newer build owns the stage — this loop ends here
-      requestAnimationFrame(frame);
-      var ms = master.currentTime;
-      if (ms == null) return;
-      var t = (ms / 1000) % TOTAL;
-      var A = anchorAt(t);
-
+      // Re-seed the cloth on loop boundaries or after a long gap.
       if (prev === null || t < prev || t - prev > STALL) {
-        warmTo(t); prev = t; carry = 0; draw(A.ca, A.sa); return;
+        warmTo(t);
+        carry = 0;
+      } else {
+        carry += t - prev;
+        const speed = Math.hypot(A.x - px[0], A.y - py[0]) / Math.max(carry, 1e-4);
+        while (carry >= SUB) { step(SUB, t, A, speed); carry -= SUB; }
       }
-      carry += t - prev;
       prev = t;
-
-      var speed = Math.hypot(A.x - px[0], A.y - py[0]) / Math.max(carry, 1e-4);
-      while (carry >= SUB) { step(SUB, t, A, speed); carry -= SUB; }
       draw(A.ca, A.sa);
-    })();
+    }
 
-    /* The board's Replay button. The source file had no such control — on its own tile it looped
-       forever and there was nothing to rewind it to — but this frame draws the bar, so the timeline
-       answers it: every segment back to zero, and the tow re-seeded from there rather than left
-       streaming from wherever it was, which is the same path a stall takes. */
-    window.addEventListener('message', function (e) {
-      if ((e.data || {}).type !== 'replay') return;
-      if (MY !== GEN) return;                    // a superseded build must not answer Replay
-      anims.forEach(function (a) { a.currentTime = 0; });
-      prev = null; carry = 0;
-    });
-
-    /* This build's teardown, closed over its own anims and elements. */
-    cleanup = function () {
-      anims.forEach(function (a) { a.cancel(); });
-      elGlyphs.textContent = '';
-      body.textContent     = '';          /* .cr-creature — the six segment groups */
-      guide.removeAttribute('d');         /* .cr-trail — the debug guide */
-      elString.removeAttribute('d');
-      elCloth.removeAttribute('d');
+    bakeFrames();
+    const timing = { duration: TOTAL * 1000, iterations: Infinity, easing: 'linear', fill: 'both' };
+    const config = {
+      interactions: [{
+        key: 'cr-run',
+        trigger: 'viewEnter',
+        params: { threshold: 0 },
+        sequences: [{
+          triggerType: 'state',
+          effects: [
+            ...frames.map((keyframes, i) => ({
+              ...timing,
+              selector: `.cr-seg[data-seg="${i}"]`,
+              keyframeEffect: { name: `cr-stride-${i}`, keyframes }
+            })),
+            { ...timing, selector: '.cr-flag', customEffect: drawFlag }
+          ]
+        }]
+      }]
     };
+    const style = document.createElement('style');
+    style.textContent = generate(config, true);
+    document.head.appendChild(style);
+    const instance = Interact.create(config);
 
-    }   /* end build() */
+    return () => {
+      instance.destroy();
+      style.remove();
+      clearArtwork();
+    };
+  }
 
-    build();
+  let cleanup = build();
+  function rebuild() {
+    cleanup();
+    cleanup = build();
+  }
 
-    /* vx-host.js fires this when the HOST page crosses the phone breakpoint. */
-    window.addEventListener('vx-breakpoint', function () {
-      if (cleanup) { cleanup(); cleanup = null; }
-      build();
-    });
-  })();
+  window.addEventListener('message', ({ data }) => {
+    if (data?.type === 'replay' && !reducedMotion.matches) rebuild();
+  });
+  window.addEventListener('vx-breakpoint', rebuild);
+  reducedMotion.addEventListener('change', rebuild);
   </script>
 
 </body>

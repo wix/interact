@@ -75,7 +75,7 @@ yarn format
 # Start the demo app (hot-reload)
 yarn dev:demo
 
-# Serve the documentation site (static, reload to see edits) on http://localhost:4173
+# Build and serve the documentation (reload to see edits)
 yarn dev:docs
 
 # Serve the landing site and examples gallery on http://localhost:3000
@@ -115,7 +115,7 @@ yarn workspace @wix/interact-demo dev
 | `packages/*/test/`            | Test suites (Vitest)                                         |
 | `packages/*/docs/`            | Package Markdown documentation (Interact and Motion)         |
 | `packages/*/rules/`           | Agent rules files                                            |
-| `apps/docs/`                  | Documentation site (static HTML, no build)                   |
+| `apps/docs/`                  | Documentation site (Markdown and EJS)                        |
 | `apps/website/`               | Landing site and examples gallery (`@wix/interact-website`)  |
 | `apps/playground/`            | Interactive playground (`@wix/interact-playground`)          |
 | `apps/demo/`                  | Demo app (`@wix/interact-demo`)                              |
@@ -232,10 +232,9 @@ chore: upgrade Vite to v7.2
 
 ### Where Docs Live
 
-- **Package docs:** `packages/interact/docs/` and `packages/motion/docs/` — Markdown, including the API references, read on GitHub.
-- **Docs site:** `apps/docs/` — hand-written HTML chapters in `chapters-v2/` and live examples in `visual-examples/`, deployed to [wix.github.io/interact/docs](https://wix.github.io/interact/docs/). See [`apps/docs/README.md`](apps/docs/README.md) for authoring rules and checks.
-
-The two are written separately; neither is generated from the other. When a change affects both, update both.
+- **Interact API reference** lives in [packages/interact/docs/api/](packages/interact/docs/api/). Edit signatures, options and defaults there once. The site builds the reference from those same files.
+- **Package docs** include additional offline patterns in `packages/interact/docs/` and Motion documentation in `packages/motion/docs/`.
+- **Tutorials and guides** live in `apps/docs/content/getting-started/` and `apps/docs/content/guides/`. Link to the package reference for method details. Register chapters in `apps/docs/navigation.yaml` and put live examples in `apps/docs/visual-examples/`. See the [authoring guide](apps/docs/README.md) for link, snippet and lint rules.
 
 ### Adding Examples
 
@@ -246,10 +245,11 @@ Good examples for an animation library:
 - Include comments explaining key parts
 - Consider providing a live demo link (CodeSandbox, JSBin)
 
-To preview documentation changes:
+To preview and check documentation changes:
 
 ```bash
 yarn dev:docs
+yarn test:docs
 ```
 
 ---

@@ -8,7 +8,7 @@ The `interact-element` is a custom HTML element that serves as a wrapper for con
 
 When using the web entry point, you must ensure the custom element is defined before using it:
 
-```typescript
+```typescript {partial}
 import { Interact } from '@wix/interact/web';
 
 // Create your configuration - this automatically defines the custom element
@@ -24,10 +24,10 @@ const interact = Interact.create(config);
 ```
 
 ```typescript
-import { Interact } from '@wix/interact/web';
+import { type InteractConfig, Interact } from '@wix/interact/web';
 
 // Configure interactions for the element
-const config = {
+const config: InteractConfig = {
   interactions: [
     {
       trigger: 'viewEnter',
@@ -195,9 +195,9 @@ console.log('Active effects:', activeEffects);
 ### Vanilla JavaScript
 
 ```typescript
-import { Interact } from '@wix/interact/web';
+import { type InteractConfig, Interact } from '@wix/interact/web';
 
-const config = {
+const config: InteractConfig = {
   interactions: [
     {
       key: 'my-card',
@@ -230,7 +230,7 @@ document.body.innerHTML = `
 
 > **Note**: You can use the [`Interaction` component](../integration/react.md) from `@wix/interact/react` instead.
 
-```tsx
+```tsx {partial}
 import { useEffect } from 'react';
 import { Interact } from '@wix/interact/web';
 

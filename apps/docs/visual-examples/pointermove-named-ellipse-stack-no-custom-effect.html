@@ -446,49 +446,26 @@
        `transform` and a `transition` inline on its target as the pointer moves — and the pose
        before the first event is the CSS above, which is frame 1. There is nothing to pre-render
        and nothing to flash. */
-    /* A SECOND, INDEPENDENT GUARD ON THE SAME SIGNAL THE MESSAGE USES — belt and braces, and the
-       braces exist because the belt can lie. The `conditions` block above rests this example via
-       `(hover: hover)`, which is a claim about the DEVICE, while the "not supported on mobile" plate
-       appears via `vx-mobile`, which is the HOST PAGE's width. visual-example.css used to describe
-       that divergence as deliberate; in practice it is the one way this can go wrong on a real
-       phone, because a device that reports `hover: hover` — some Android browsers, a tablet with a
-       stylus, iPadOS in places — would show the plate and still animate. The designer has now asked twice
-       for these to rest, so the two are welded together: whichever signal says "phone", nothing is
-       created.
-
-       `Interact.create` is what is skipped, not the config or any generate() call, so the at-rest
-       paint and the pre-rendered rules are untouched — the composition still renders exactly as it
-       does with a mouse, it simply has no listeners bound. */
-    const REST_ON_MOBILE = document.documentElement.classList.contains('vx-mobile')
-                        || !matchMedia('(hover: hover)').matches;
-    if (!REST_ON_MOBILE) Interact.create(config);
-
-    /* The three transitionDurations are also the parallax: 200ms on the solid, 320 on the ring,
-       420 on the hatch, so the layers arrive in the order they travel. transitionEasing is
-       'easeOut' on all three — one of the library's own named easings; an unrecognised string
-       silently falls back to linear, so these are not free-form CSS. */
-
-    /* Replay (host chrome). The button posts {type:'replay'} and does NOT reload the iframe, so
-       without a handler it is a dead control. There is no timeline to rewind here, but there IS
-       state to clear: each preset leaves an inline `transform` and `transition` on its anchor, so
-       dropping those returns the board to frame 1 — the pose the CSS above describes — until the
-       pointer moves again. That is the honest meaning of Replay for a pointer-driven example. */
-    window.addEventListener('message', (e) => {
-      if ((e.data || {}).type !== 'replay') return;
-      for (const el of document.querySelectorAll('.ne-anchor')) {
-        el.style.removeProperty('transform');
-        el.style.removeProperty('transition');
-      }
-    });
-
-    /* The web component stamps tabindex="0" on itself, which would leave the board focusable and
-       sitting as document.activeElement after a click. Nothing here answers a key or a click, so
-       take it back off — and again after a restore from the back/forward cache, where the
-       component can re-stamp it on the restored tree. */
     const untab = () => {
       for (const el of document.querySelectorAll('interact-element[tabindex]')) el.removeAttribute('tabindex');
     };
-    untab();
+    const hover = matchMedia('(hover: hover)');
+    let instance;
+
+    // Remount the presets so Replay resets the pose without losing their smoothing.
+    function resetBoard() {
+      instance?.destroy();
+      const canTrack = hover.matches && !document.documentElement.classList.contains('vx-mobile');
+      instance = canTrack ? Interact.create(structuredClone(config)) : null;
+      untab();
+    }
+
+    resetBoard();
+    hover.addEventListener('change', resetBoard);
+    addEventListener('vx-breakpoint', resetBoard);
+    addEventListener('message', ({ data }) => {
+      if (data?.type === 'replay') resetBoard();
+    });
     addEventListener('pageshow', untab);
   </script>
 </body>

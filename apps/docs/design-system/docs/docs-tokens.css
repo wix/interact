@@ -149,6 +149,7 @@
   --doc-nav-panel-bg: #141414;   /* chapter panel background    */
   --doc-nav-muted:    #646464;   /* section / group header text */
   --doc-mnav-h:       56px;      /* mobile nav top-bar height (≤900px) */
+  --doc-subnav-h:     77px;      /* sticky pill sub-nav height; morph headers pin under it */
 
   /* ---------------------------------------------------------------------
      10. VERTICAL RHYTHM  (gaps BETWEEN stacked blocks in the main column)
