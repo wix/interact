@@ -52,9 +52,9 @@ test('desktop keyboard users can enter each chapter panel and return to its sect
     runScripts: 'outside-only',
   });
   window.matchMedia = () => ({ matches: false, addEventListener() {} });
-  window.eval(read('dist/design-system/docs/docs-nav-v2.js'));
+  window.eval(read('dist/design-system/docs/docs-nav.js'));
   const nav = window.document.getElementById('docsNav');
-  window.mountDocsNavV2(nav);
+  window.mountDocsNav(nav);
   function press(key, shiftKey = false) {
     window.document.activeElement.dispatchEvent(
       new window.KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true }),
@@ -71,7 +71,7 @@ test('desktop keyboard users can enter each chapter panel and return to its sect
     press('Tab');
     press('Escape');
     assert.equal(window.document.activeElement, item);
-    assert.ok(!nav.querySelector('.docs-nav-v2').classList.contains('open'));
+    assert.ok(!nav.querySelector('.docs-nav').classList.contains('open'));
     if (item.nextElementSibling) {
       item.blur();
       item.focus();

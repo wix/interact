@@ -107,7 +107,7 @@ export async function build() {
   const search = pages.flatMap(searchEntries);
   const headings = search.map(({ href, heading }) => href + (heading ? '' : '#overview'));
   const legacyRoutes = render('legacy-routes', { routes: redirects(pages), headings });
-  // Pre-migration clients fetched raw Markdown from /docs/docs/<path>.
+  // External consumers fetch raw Markdown from /docs/docs/<path>.
   for (const path of files(packageDocs)) {
     if (path.endsWith('.md'))
       output.set('docs/' + posix.relative(packageDocs, path), readFileSync(path));

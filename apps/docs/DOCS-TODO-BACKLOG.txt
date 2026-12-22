@@ -193,7 +193,7 @@ These were checked and are NOT todos or placeholders:
 
   · .todo card component (docs-chapter.css) — 0 uses in the documentation. The
     component still exists for editorial gaps; nothing currently uses it.
-  · .ph-slot component (docs-chapter-v2.css) — still exists, 0 uses after this
+  · .ph-slot component (docs-components.css) — still exists, 0 uses after this
     cleanup. Keep it: it is how the next unbuilt slot gets marked.
   · introduction.md and first-interaction.md — both had placeholders in the
     first v2 batch. Both now carry real examples (index-mobile.html and

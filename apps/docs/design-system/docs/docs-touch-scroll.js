@@ -24,7 +24,7 @@
      3. Splitting the nav's scroller off its animated card, but leaving
         `will-change: transform` on the card — which promotes it and makes it a
         containing block exactly as a real transform does, so the split gained
-        nothing. (That line is fixed in docs-nav-v2.css and is still worth
+        nothing. (That line is fixed in docs-nav.css and is still worth
         keeping fixed; this file is the belt to it.)
 
    Each of those asked a browser to route a gesture a particular way. This does
