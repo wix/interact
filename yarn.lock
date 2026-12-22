@@ -1303,13 +1303,15 @@ __metadata:
   resolution: "@wix/interact-playground@workspace:apps/playground"
   dependencies:
     "@wix/interact": "npm:^2.8.8"
+    "@wix/interact-validate": "npm:^0.3.0"
     "@wix/motion-presets": "npm:^1.1.0"
+    "@wix/splittext": "npm:^0.2.1"
     typescript: "npm:^5.9.3"
     vite: "npm:^7.2.2"
   languageName: unknown
   linkType: soft
 
-"@wix/interact-validate@workspace:packages/interact-validate":
+"@wix/interact-validate@npm:^0.3.0, @wix/interact-validate@workspace:packages/interact-validate":
   version: 0.0.0-use.local
   resolution: "@wix/interact-validate@workspace:packages/interact-validate"
   dependencies:

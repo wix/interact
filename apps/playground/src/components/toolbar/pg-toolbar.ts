@@ -1,6 +1,15 @@
 import { BaseComponent } from '../base/BaseComponent';
 import type { PlaygroundState } from '../../types';
-import { setBottomPanel, resetConfig, setConfig } from '../../store/actions';
+import {
+  setBottomPanel,
+  resetConfig,
+  setConfig,
+  setJsonDraft,
+  undo,
+  redo,
+} from '../../store/actions';
+import { toPlainConfig } from '../../model/operations';
+import { hasErrors, parseConfigText } from '../../model/validation';
 
 export class PgToolbar extends BaseComponent {
   protected get componentStyles(): string {
@@ -56,6 +65,8 @@ export class PgToolbar extends BaseComponent {
         <slot name="component-selector"></slot>
         <button class="pg-button pg-button--secondary" id="inspector">Inspector</button>
         <div class="actions">
+          <button class="pg-button pg-button--secondary" id="undo-btn" aria-keyshortcuts="Control+Z Meta+Z">Undo</button>
+          <button class="pg-button pg-button--secondary" id="redo-btn" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z">Redo</button>
           <button class="pg-button pg-button--secondary" id="import-btn">Import</button>
           <button class="pg-button pg-button--secondary" id="export-btn">Export</button>
           <button class="pg-button pg-button--secondary" id="json-toggle">JSON</button>
@@ -83,6 +94,8 @@ export class PgToolbar extends BaseComponent {
     this.shadowRoot!.getElementById('clear-btn')!.addEventListener('click', () => {
       this.store.dispatch(resetConfig());
     });
+    this.shadowRoot!.getElementById('undo-btn')!.onclick = () => this.store.dispatch(undo());
+    this.shadowRoot!.getElementById('redo-btn')!.onclick = () => this.store.dispatch(redo());
 
     this.shadowRoot!.getElementById('export-btn')!.addEventListener('click', () => {
       this._exportConfig();
@@ -92,14 +105,19 @@ export class PgToolbar extends BaseComponent {
       this._importConfig();
     });
 
-    this._syncButtonStates(state.bottomPanel);
+    this._syncButtonStates(state);
   }
 
   protected onStateChange(state: PlaygroundState): void {
-    this._syncButtonStates(state.bottomPanel);
+    this._syncButtonStates(state);
   }
 
-  private _syncButtonStates(panel: string): void {
+  private _syncButtonStates(state: PlaygroundState): void {
+    const panel = state.bottomPanel;
+    const undoBtn = this.shadowRoot?.getElementById('undo-btn') as HTMLButtonElement | null;
+    const redoBtn = this.shadowRoot?.getElementById('redo-btn') as HTMLButtonElement | null;
+    if (undoBtn) undoBtn.disabled = !state.history.canUndo;
+    if (redoBtn) redoBtn.disabled = !state.history.canRedo;
     const jsonBtn = this.shadowRoot?.getElementById('json-toggle');
     const timelineBtn = this.shadowRoot?.getElementById('timeline-toggle');
     jsonBtn?.setAttribute('aria-expanded', String(panel === 'json'));
@@ -109,8 +127,13 @@ export class PgToolbar extends BaseComponent {
   }
 
   private _exportConfig(): void {
-    const config = this.store.getState().config;
-    const json = JSON.stringify(config, null, 2);
+    const { config, issues } = this.store.getState();
+    if (
+      hasErrors(issues) &&
+      !confirm('This config has errors, so Interact may reject or skip parts of it. Export anyway?')
+    )
+      return;
+    const json = JSON.stringify(toPlainConfig(config), null, 2);
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -128,14 +151,14 @@ export class PgToolbar extends BaseComponent {
       const file = input.files?.[0];
       if (!file) return;
       file.text().then((text) => {
-        try {
-          const config = JSON.parse(text);
-          if (config && typeof config === 'object' && config.interactions && config.effects) {
-            this.store.dispatch(setConfig(config));
-          }
-        } catch {
-          // Invalid JSON — ignore
+        const { issues } = parseConfigText(text);
+        if (issues.some((issue) => issue.code === 'JSON_PARSE' || issue.code === 'ROOT')) {
+          this.store.dispatch(setJsonDraft({ text, issues }));
+          this.store.dispatch(setBottomPanel('json'));
+          return;
         }
+        this.store.dispatch(setConfig(JSON.parse(text)));
+        if (hasErrors(this.store.getState().issues)) this.store.dispatch(setBottomPanel('json'));
       });
     });
     input.click();

@@ -7,13 +7,6 @@ import './styles/controls.css';
 import './styles/utilities.css';
 import './styles/states.css';
 
-// Shared controls
-import './components/shared/pg-select';
-import './components/shared/pg-number-input';
-import './components/shared/pg-text-input';
-import './components/shared/pg-toggle';
-import './components/shared/pg-easing-picker';
-
 // Components
 import './components/app/pg-app';
 import './components/toolbar/pg-toolbar';
@@ -32,6 +25,8 @@ import './components/inspector/pg-named-effect-picker';
 import './components/inspector/pg-keyframe-editor';
 import './components/inspector/pg-sequence-editor';
 import './components/inspector/pg-condition-editor';
+import './components/inspector/pg-policy-editor';
+import './components/inspector/pg-plugin-editor';
 import './components/json-panel/pg-json-panel';
 import './components/timeline/pg-timeline-panel';
 

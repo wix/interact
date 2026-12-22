@@ -1,197 +1,216 @@
 import { BaseComponent } from '../base/BaseComponent';
 import type { PlaygroundState } from '../../types';
-import type { Effect, TriggerType } from '@wix/interact';
-import { updateEffect, updateInteraction } from '../../store/actions';
-import { address, getComponent, matchesKey } from '../../library';
-
-type EffectType = 'time' | 'scrub' | 'transition';
-
-const ALLOWED_EFFECT_TYPES: Record<string, EffectType[]> = {
-  hover: ['time', 'transition'],
-  click: ['time', 'transition'],
-  activate: ['time', 'transition'],
-  interest: ['time', 'transition'],
-  viewProgress: ['scrub'],
-  pointerMove: ['scrub'],
-  viewEnter: ['time'],
-  animationEnd: ['time'],
-};
-
-function detectEffectType(effect: Effect): EffectType {
-  const e = effect as Record<string, unknown>;
-  if (e.transitionProperties || (e.transition && !e.namedEffect && !e.keyframeEffect)) {
-    return 'transition';
-  }
-  if (typeof e.duration === 'number') {
-    return 'time';
-  }
-  return 'scrub';
-}
-
-function createDefaultEffect(type: EffectType): Effect {
-  switch (type) {
-    case 'time':
-      return {
-        duration: 500,
-        easing: 'ease',
-        fill: 'both',
-        namedEffect: { type: 'FadeIn' },
-      } as Effect;
-    case 'scrub':
-      return { easing: 'ease', fill: 'both', namedEffect: { type: 'FadeScroll' } } as Effect;
-    case 'transition':
-      return { transitionProperties: [{ name: 'transform', value: 'scale(1.05)' }] } as Effect;
-  }
-}
-
-function getAllowedEffectTypes(trigger: string): EffectType[] {
-  return ALLOWED_EFFECT_TYPES[trigger] ?? ['time', 'scrub', 'transition'];
-}
-
-const TRIGGER_TYPES: { value: TriggerType; label: string }[] = [
-  { value: 'hover', label: 'Hover' },
-  { value: 'click', label: 'Click' },
-  { value: 'viewEnter', label: 'View Enter' },
-  { value: 'viewProgress', label: 'View Progress (Scroll)' },
-  { value: 'pointerMove', label: 'Pointer Move' },
-  { value: 'activate', label: 'Activate (a11y click)' },
-  { value: 'interest', label: 'Interest (a11y hover)' },
-  { value: 'animationEnd', label: 'Animation End' },
-];
+import type { TriggerType } from '@wix/interact';
+import { createBinding, renderNodeIssues, sectionStyles, type SubEditor } from './binding';
+import { mountForm } from './form';
+import { conditionSpecs, targetSpecs, targetValues, writeElement } from './pg-effect-editor';
+import { effectItems, renderNodeList, sequenceItems, sharedEffectOptions } from './node-list';
+import { store } from '../../store/PlaygroundStore';
+import { changeTrigger, duplicate, insert, remove, setField } from '../../store/actions';
+import { editContext } from '../../model/editing';
+import {
+  defaultEffect,
+  EFFECT_KIND_LABELS,
+  nodeKind,
+  TRIGGERS,
+  triggerDef,
+  type EffectKind,
+} from '../../model/entities';
+import { esc } from '../../utils/dom';
 
 export class PgInteractionEditor extends BaseComponent {
+  private index: number | null = null;
+  private bound = false;
+
   protected get componentStyles(): string {
-    return /* css */ `
-      :host {
-        display: block;
-      }
-
-      .section {
-        margin-bottom: var(--pg-space-4);
-      }
-
-      .section-title {
-        font-size: var(--pg-font-size-xs);
-        font-weight: var(--pg-font-weight-bold);
-        color: var(--pg-color-text-muted);
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-        margin-bottom: var(--pg-space-2);
-      }
-
-      .field {
-        display: flex;
-        flex-direction: column;
-        gap: var(--pg-space-1);
-        margin-bottom: var(--pg-space-3);
-      }
-
-      .field label {
-        font-size: var(--pg-font-size-xs);
-        font-weight: var(--pg-font-weight-medium);
-        color: var(--pg-color-text-secondary);
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-      }
-
-      .divider {
-        height: var(--pg-border-width);
-        background: var(--pg-color-border);
-        margin: var(--pg-space-3) 0;
-      }
-    `;
+    return sectionStyles;
   }
 
   protected render(state: PlaygroundState): void {
-    const idx = state.selectedInteractionIndex;
-    if (idx == null) {
-      this.shadowRoot!.innerHTML = '';
+    const root = this.shadowRoot!;
+    const selection = state.selection;
+    if (!selection || nodeKind(selection.path) !== 'interaction') {
+      this.index = null;
+      root.innerHTML = '';
       return;
     }
-
-    const interaction = state.config.interactions[idx];
-    if (!interaction) {
-      this.shadowRoot!.innerHTML = '';
+    const ctx = editContext(state.config, selection);
+    if (!ctx) {
+      root.innerHTML = '';
       return;
     }
-
-    const component = getComponent(state.activeComponentId);
-    const keys = component?.keys ?? [];
-
-    const keyOptions = keys
-      .map((k) => {
-        const isSelected = matchesKey(k, interaction);
-        return `<option value="${k.key}" ${isSelected ? 'selected' : ''}>${k.label}</option>`;
-      })
-      .join('');
-
-    const triggerOptions = TRIGGER_TYPES.map(
-      (t) =>
-        `<option value="${t.value}" ${t.value === interaction.trigger ? 'selected' : ''}>${t.label}</option>`,
-    ).join('');
-
-    this.shadowRoot!.innerHTML = `
-      <div class="section">
-        <div class="section-title">Interaction</div>
-
-        <div class="field">
-          <label>Source Element</label>
-          <select class="pg-select" id="key-select">
-            <option value="">-- select element --</option>
-            ${keyOptions}
-          </select>
+    const index = selection.path[1] as number;
+    if (this.index !== index || !root.querySelector('.trigger')) {
+      this.index = index;
+      root.innerHTML = `
+        <div class="section">
+          <div class="section-title">Interaction ${index + 1}
+            <span class="row">
+              <button type="button" class="pg-button pg-button--secondary pg-button--small" data-act="duplicate">Duplicate</button>
+              <button type="button" class="pg-button pg-button--secondary pg-button--small danger-text" data-act="remove">Remove</button>
+            </span>
+          </div>
+          <div class="issues" hidden></div>
         </div>
-
-        <div class="field">
-          <label>Trigger</label>
-          <select class="pg-select" id="trigger-select">
-            ${triggerOptions}
-          </select>
+        <div class="section"><div class="section-title">Trigger element</div><div class="form source"></div></div>
+        <div class="section">
+          <div class="section-title">Trigger</div>
+          <div class="form trigger"></div>
+          <pg-trigger-editor style="margin-top: var(--pg-space-3)"></pg-trigger-editor>
         </div>
-      </div>
+        <div class="section">
+          <div class="section-title">Effects</div>
+          <div class="effects"></div>
+          <div class="add-row effect-add"></div>
+        </div>
+        <div class="section sequences-section">
+          <div class="section-title">Sequences</div>
+          <div class="sequences-note"></div>
+          <div class="sequences"></div>
+          <div class="add-row sequence-add"></div>
+        </div>
+        <div class="section"><div class="section-title">Conditions</div><div class="form conditions"></div></div>
+        <div class="section"><div class="section-title">Reduced motion</div><pg-policy-editor></pg-policy-editor></div>
+        <div class="section"><div class="section-title">Plugins</div><pg-plugin-editor></pg-plugin-editor></div>`;
+      if (!this.bound) {
+        this.bound = true;
+        root.addEventListener('click', (event) => this.onClick(event));
+        root.addEventListener('change', (event) => this.onAddChange(event));
+      }
+    }
 
-      <div class="divider"></div>
+    const path = selection.path;
+    const binding = createBinding(state, ctx);
+    const values = ctx.values;
+    const trigger = triggerDef(values.trigger);
 
-      <pg-trigger-editor></pg-trigger-editor>
+    renderNodeIssues(
+      root.querySelector('.issues')!,
+      state.issues,
+      [path],
+      (p) => ['effects', 'sequences'].includes(String(p[2])) && typeof p[3] === 'number',
+    );
 
-      <div class="divider"></div>
-
-      <slot></slot>
-    `;
-
-    const keySelect = this.shadowRoot!.getElementById('key-select') as HTMLSelectElement;
-    const triggerSelect = this.shadowRoot!.getElementById('trigger-select') as HTMLSelectElement;
-
-    keySelect.addEventListener('change', () => {
-      const selectedKey = keySelect.value;
-      const keyDef = keys.find((k) => k.key === selectedKey);
-      this.store.dispatch(updateInteraction(idx, address(keyDef)));
+    mountForm(root.querySelector('.source')!, targetSpecs(state, null), {
+      values: targetValues(state, values),
+      issues: state.issues,
+      issueBases: [path],
+      onChange: (key, value) => {
+        if (key[0] === '__element') writeElement(state, path, value);
+        else store.dispatch(setField([...path, ...key], value));
+      },
     });
 
-    triggerSelect.addEventListener('change', () => {
-      const newTrigger = triggerSelect.value as TriggerType;
-      this.store.dispatch(
-        updateInteraction(idx, {
-          trigger: newTrigger,
-          params: undefined,
+    mountForm(
+      root.querySelector('.trigger')!,
+      [
+        {
+          type: 'select',
+          key: 'trigger',
+          label: 'When',
+          options: TRIGGERS.map((t) => ({ value: t.value, label: t.label })),
+          wide: true,
+          help: trigger
+            ? `Runs ${trigger.kinds.map((k) => EFFECT_KIND_LABELS[k].toLowerCase()).join(' and ')} effects. Changing the trigger converts effects that can't run on it.`
+            : undefined,
+        },
+      ],
+      {
+        ...binding.form(),
+        onChange: (_key, value) => {
+          if (value) store.dispatch(changeTrigger(index, value as TriggerType));
+        },
+      },
+    );
+
+    const effectList = root.querySelector<HTMLElement>('.effects')!;
+    renderNodeList(
+      effectList,
+      effectItems(state, [...path, 'effects']),
+      selection,
+      'No effects yet.',
+    );
+    const kinds = trigger?.kinds ?? ['time'];
+    root.querySelector('.effect-add')!.innerHTML = `
+      ${kinds.map((k) => `<button type="button" class="pg-button pg-button--secondary pg-button--small" data-add-effect="${k}">+ ${EFFECT_KIND_LABELS[k]} effect</button>`).join('')}
+      ${
+        Object.keys(state.config.effects ?? {}).length
+          ? `<select class="pg-select" data-add="shared-effect" aria-label="Add a shared effect"><option value="">Use shared effect…</option>${sharedEffectOptions(state)}</select>`
+          : ''
+      }`;
+
+    const sequencesSection = root.querySelector<HTMLElement>('.sequences-section')!;
+    const hasSequences = Array.isArray(values.sequences) && values.sequences.length > 0;
+    sequencesSection.hidden = !trigger?.sequences && !hasSequences;
+    root.querySelector('.sequences-note')!.innerHTML =
+      !trigger?.sequences && hasSequences
+        ? `<div class="callout error">${esc(trigger?.label ?? 'This trigger')} can't run sequences. Remove them or change the trigger.</div>`
+        : '<div class="help" style="margin-bottom: var(--pg-space-2)">Effects in a sequence play one after another, offset in time.</div>';
+    renderNodeList(
+      root.querySelector('.sequences')!,
+      sequenceItems(state, [...path, 'sequences']),
+      selection,
+      'No sequences.',
+    );
+    const sharedSequences = Object.keys(state.config.sequences ?? {});
+    root.querySelector('.sequence-add')!.innerHTML = trigger?.sequences
+      ? `<button type="button" class="pg-button pg-button--secondary pg-button--small" data-act="add-sequence">+ Sequence</button>
+         ${sharedSequences.length ? `<select class="pg-select" data-add="shared-sequence" aria-label="Add a shared sequence"><option value="">Use shared sequence…</option>${sharedSequences.map((id) => `<option>${esc(id)}</option>`).join('')}</select>` : ''}`
+      : '';
+
+    mountForm(root.querySelector('.conditions')!, conditionSpecs(state), binding.form());
+    root
+      .querySelectorAll<SubEditor>('pg-trigger-editor, pg-policy-editor, pg-plugin-editor')
+      .forEach((editor) => {
+        editor.binding = binding;
+      });
+  }
+
+  private get path() {
+    return ['interactions', this.index!] as const;
+  }
+
+  private onClick(event: Event): void {
+    const button = (event.target as HTMLElement).closest<HTMLElement>('button');
+    if (!button || this.index == null) return;
+    const path = this.path;
+    if (button.dataset.addEffect) {
+      store.dispatch(
+        insert([...path, 'effects'], defaultEffect(button.dataset.addEffect as EffectKind), {
+          select: true,
         }),
       );
+      return;
+    }
+    switch (button.dataset.act) {
+      case 'duplicate':
+        store.dispatch(duplicate(path));
+        break;
+      case 'remove':
+        store.dispatch(remove(path));
+        break;
+      case 'add-sequence':
+        store.dispatch(
+          insert(
+            [...path, 'sequences'],
+            { offset: 100, effects: [defaultEffect('time')] },
+            { select: true },
+          ),
+        );
+        break;
+    }
+  }
 
-      const allowed = getAllowedEffectTypes(newTrigger);
-      const effectRefs = (interaction.effects ?? []) as { effectId?: string }[];
-      for (const ref of effectRefs) {
-        if (!ref.effectId) continue;
-        const eff = state.config.effects[ref.effectId];
-        if (!eff) continue;
-        const currentType = detectEffectType(eff);
-        if (!allowed.includes(currentType)) {
-          const newEffect = createDefaultEffect(allowed[0]);
-          const base: Record<string, unknown> = {};
-          if (eff.conditions) base.conditions = eff.conditions;
-          this.store.dispatch(updateEffect(ref.effectId, { ...newEffect, ...base } as Effect));
-        }
-      }
-    });
+  private onAddChange(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    if (!select.dataset.add || !select.value || this.index == null) return;
+    const path = this.path;
+    if (select.dataset.add === 'shared-effect')
+      store.dispatch(insert([...path, 'effects'], { effectId: select.value }, { select: true }));
+    else
+      store.dispatch(
+        insert([...path, 'sequences'], { sequenceId: select.value }, { select: true }),
+      );
   }
 }
 

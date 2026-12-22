@@ -1,8 +1,11 @@
 import { Interact } from '@wix/interact/web';
 import { generate } from '@wix/interact';
-import type { InteractConfig } from '@wix/interact';
+import type { InteractConfig, InteractPlugin, InteractPluginStyleGenerator } from '@wix/interact';
+import { splitTextPlugin, splitTextStyle } from '@wix/splittext/plugin';
 import { store } from '../store/PlaygroundStore';
-import { getAllPresets } from './preset-registry';
+import type { RuntimeOptions } from '../types';
+import { toPlainConfig } from '../model/operations';
+import { ensurePresetsRegistered } from './preset-registry';
 
 interface IInteractElement extends HTMLElement {
   connect(): void;
@@ -10,19 +13,19 @@ interface IInteractElement extends HTMLElement {
 
 let generatedSheet: CSSStyleSheet | null = null;
 
-let presetsRegistered = false;
+let pluginsRegistered = false;
 
-function ensurePresets(): void {
-  if (presetsRegistered) return;
-  Interact.registerEffects(getAllPresets() as any);
-  presetsRegistered = true;
+/** SplitText is the one plugin the playground can run; other `$` fields are kept but ignored. */
+function ensurePlugins(): void {
+  if (pluginsRegistered) return;
+  Interact.use('splitText', splitTextPlugin as InteractPlugin);
+  pluginsRegistered = true;
 }
 
 let currentInstance: Interact | null = null;
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 let stageElement: HTMLElement | null = null;
 let paused = false;
-let forceReducedMotion = false;
 
 export function setStageElement(el: HTMLElement): void {
   stageElement = el;
@@ -48,10 +51,10 @@ export function resumeInteract(): void {
   refreshPreview();
 }
 
-export function refreshPreview(reduced = forceReducedMotion): void {
-  forceReducedMotion = reduced;
+export function refreshPreview(): void {
   if (debounceTimer) clearTimeout(debounceTimer);
-  apply(store.getState().config);
+  const { previewConfig, runtime } = store.getState();
+  apply(previewConfig, runtime);
 }
 
 function reconnectShadowElements(): void {
@@ -93,7 +96,7 @@ function injectGeneratedCSS(css: string): void {
   }
 }
 
-function apply(config: InteractConfig): void {
+function apply(config: InteractConfig, runtime: RuntimeOptions): void {
   if (paused) return;
 
   if (currentInstance) {
@@ -105,38 +108,53 @@ function apply(config: InteractConfig): void {
   removeGeneratedCSS();
   if (config.interactions.length === 0) return;
 
-  ensurePresets();
+  ensurePresetsRegistered();
+  ensurePlugins();
 
   // Interact assigns runtime interaction IDs to refs. Keep them out of undo and export.
-  const validConfig: InteractConfig = structuredClone({
-    ...config,
-    interactions: config.interactions.filter((i) => i.key),
-  });
-
+  const plain = toPlainConfig(config);
+  const validConfig: InteractConfig = {
+    ...plain,
+    interactions: plain.interactions.filter((i) => i.key),
+  };
   if (validConfig.interactions.length === 0) return;
 
-  injectGeneratedCSS(generate(validConfig, { useFirstChild: true, forceReducedMotion }));
+  const options = {
+    reducedMotionPolicy: runtime.reducedMotionPolicy,
+    forceReducedMotion: runtime.forceReducedMotion,
+  };
+  injectGeneratedCSS(
+    generate(validConfig, {
+      useFirstChild: true,
+      plugins: { splitText: splitTextStyle as InteractPluginStyleGenerator },
+      ...options,
+    }),
+  );
 
-  currentInstance = Interact.create(validConfig, { forceReducedMotion });
+  currentInstance = Interact.create(validConfig, options);
 
   reconnectShadowElements();
 }
 
-function debouncedApply(config: InteractConfig): void {
+function debouncedApply(): void {
   if (debounceTimer) clearTimeout(debounceTimer);
-  debounceTimer = setTimeout(() => apply(config), 100);
+  debounceTimer = setTimeout(() => {
+    const { previewConfig, runtime } = store.getState();
+    apply(previewConfig, runtime);
+  }, 100);
 }
 
 export function initInteractManager(): void {
-  let previous = store.getState().config;
+  let { previewConfig: previous, runtime: previousRuntime } = store.getState();
   store.addEventListener('state-change', () => {
-    const { config } = store.getState();
-    if (config === previous) return;
-    previous = config;
-    if (!paused) debouncedApply(config);
+    const { previewConfig, runtime } = store.getState();
+    if (previewConfig === previous && runtime === previousRuntime) return;
+    previous = previewConfig;
+    previousRuntime = runtime;
+    if (!paused) debouncedApply();
   });
 
-  debouncedApply(store.getState().config);
+  debouncedApply();
 }
 
 export function destroyInteractManager(): void {

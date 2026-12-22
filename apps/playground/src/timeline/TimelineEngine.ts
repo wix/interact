@@ -1,6 +1,8 @@
 import type { InteractConfig } from '@wix/interact';
 import { cssEasings } from '@wix/motion';
 import { getAllPresets } from '../interact/preset-registry';
+import { resolveNode, type Obj, type Selection } from '../model/entities';
+import type { ConfigPath } from '../model/paths';
 
 const cssEasingMap = cssEasings as Record<string, string>;
 
@@ -21,6 +23,8 @@ function resolveCssEasing(easing: string | undefined): string {
 export interface TrackInfo {
   trackId: string;
   effectId: string;
+  /** Where the effect lives in the config, for selecting it from the timeline. */
+  selection: Selection;
   label: string;
   targetElement: Element | null;
   delay: number;
@@ -122,16 +126,6 @@ function detectEffectType(effect: Record<string, any>): 'time' | 'scrub' | 'tran
   return 'scrub';
 }
 
-function resolveRefTargetKey(
-  ref: Record<string, any>,
-  effect: Record<string, any>,
-  interactionKey: string,
-): string | null {
-  if (ref.key) return ref.key;
-  if (effect.key) return effect.key;
-  return interactionKey || null;
-}
-
 export class TimelineEngine {
   private _stageRoot: ShadowRoot;
   private _animations: Animation[] = [];
@@ -146,84 +140,74 @@ export class TimelineEngine {
 
   buildTracks(config: InteractConfig, interactionIndex: number | null): TrackInfo[] {
     const tracks: TrackInfo[] = [];
+    const interaction =
+      interactionIndex == null ? undefined : config.interactions[interactionIndex];
+    this._tracks = tracks;
+    if (!interaction) return tracks;
 
-    if (interactionIndex == null) {
-      this._tracks = tracks;
-      return tracks;
-    }
-
-    const interaction = config.interactions[interactionIndex];
-    if (!interaction) {
-      this._tracks = tracks;
-      return tracks;
-    }
-
-    let trackCounter = 0;
-    const effects = config.effects ?? {};
-
-    const effectRefs = (interaction.effects ?? []) as Record<string, any>[];
-    for (const ref of effectRefs) {
-      const effectId = ref.effectId as string | undefined;
-      if (!effectId) continue;
-      const effect = effects[effectId];
-      if (!effect) continue;
-
-      const subTracks = this._buildEffectTracks(
-        effectId,
-        effect as Record<string, any>,
-        ref,
-        interaction.key,
-        0,
-        trackCounter,
+    const add = (path: ConfigPath, extraDelay: number, group?: string, via?: ConfigPath) => {
+      const node = resolveNode(config, path);
+      if (!node || node.missingRef) return;
+      const selection: Selection = via ? { path, via } : { path };
+      const target = this._target(node.merged, interaction.key);
+      const label = node.refId ?? `Effect ${(path[path.length - 1] as number) + 1}`;
+      tracks.push(
+        ...this._buildEffectTracks(
+          label,
+          selection,
+          node.merged,
+          target,
+          extraDelay,
+          tracks.length,
+          group,
+        ),
       );
-      tracks.push(...subTracks);
-      trackCounter += subTracks.length;
-    }
+    };
 
-    const sequenceRefs = (interaction.sequences ?? []) as Record<string, any>[];
-    for (const seqRef of sequenceRefs) {
-      const seqId = seqRef.sequenceId as string | undefined;
-      if (!seqId) continue;
-      const seq = config.sequences?.[seqId];
-      if (!seq) continue;
+    const base: ConfigPath = ['interactions', interactionIndex!];
+    interaction.effects?.forEach((_, j) => add([...base, 'effects', j], 0));
 
-      const seqDelay = seq.delay ?? 0;
-      const seqOffset = seq.offset ?? 0;
-      const seqEffects = seq.effects as Record<string, any>[];
+    interaction.sequences?.forEach((_, j) => {
+      const seqPath = [...base, 'sequences', j];
+      const seq = resolveNode(config, seqPath);
+      if (!seq || seq.missingRef) return;
+      const { delay = 0, offset = 0 } = seq.merged as { delay?: number; offset?: number };
+      const effects = (seq.merged.effects as Obj[] | undefined) ?? [];
+      const ownsEffects = Array.isArray(seq.local.effects);
+      const group = seq.refId ? `Seq ${seq.refId}` : `Seq ${j + 1}`;
+      effects.forEach((_, k) => {
+        const stagger = Number(delay) + k * Number(offset);
+        if (ownsEffects || !seq.sharedPath) add([...seqPath, 'effects', k], stagger, group);
+        else add([...seq.sharedPath, 'effects', k], stagger, group, seqPath);
+      });
+    });
 
-      for (let i = 0; i < seqEffects.length; i++) {
-        const effRef = seqEffects[i];
-        const effectId = effRef.effectId as string | undefined;
-        if (!effectId) continue;
-        const effect = effects[effectId];
-        if (!effect) continue;
+    return tracks;
+  }
 
-        const staggerDelay = seqDelay + i * seqOffset;
-        const seqLabel = `Seq #${seqId.replace(/^seq-/, '')}`;
-
-        const subTracks = this._buildEffectTracks(
-          effectId,
-          effect as Record<string, any>,
-          effRef,
-          interaction.key,
-          staggerDelay,
-          trackCounter,
-          seqLabel,
-        );
-        tracks.push(...subTracks);
-        trackCounter += subTracks.length;
+  private _target(effect: Obj, interactionKey: string): Element | null {
+    const key = (effect.key as string | undefined) || interactionKey;
+    if (!key) return null;
+    const wrapper = this._stageRoot.querySelector(
+      `interact-element[data-interact-key="${CSS.escape(key)}"]`,
+    );
+    if (!wrapper) return null;
+    const selector = effect.selector as string | undefined;
+    if (selector) {
+      try {
+        return wrapper.querySelector(selector);
+      } catch {
+        return null;
       }
     }
-
-    this._tracks = tracks;
-    return tracks;
+    return wrapper.firstElementChild ?? wrapper;
   }
 
   private _buildEffectTracks(
     effectId: string,
+    selection: Selection,
     effect: Record<string, any>,
-    ref: Record<string, any>,
-    interactionKey: string,
+    targetElement: Element | null,
     extraDelay: number,
     startIndex: number,
     group?: string,
@@ -236,21 +220,13 @@ export class TimelineEngine {
       : (effect.duration ??
         (type === 'transition' ? (effect.transitionProperties?.[0]?.duration ?? 300) : 300));
 
-    const targetKey = resolveRefTargetKey(ref, effect, interactionKey);
-    let targetElement: Element | null = null;
-    if (targetKey) {
-      const wrapper = this._stageRoot.querySelector(
-        `interact-element[data-interact-key="${targetKey}"]`,
-      );
-      targetElement = wrapper?.firstElementChild ?? wrapper;
-    }
-
     if (effect.namedEffect) {
       const animTracks = resolveNamedEffect(effect);
       for (const animTrack of animTracks) {
         tracks.push({
           trackId: `track-${startIndex + tracks.length}`,
           effectId,
+          selection,
           label: group ? `${group}: ${animTrack.label}` : animTrack.label,
           targetElement,
           delay: extraDelay + (animTrack.delay ?? effect.delay ?? 0),
@@ -268,6 +244,7 @@ export class TimelineEngine {
       tracks.push({
         trackId: `track-${startIndex + tracks.length}`,
         effectId,
+        selection,
         label: group
           ? `${group}: ${resolveLabel(effect, effectId)}`
           : resolveLabel(effect, effectId),

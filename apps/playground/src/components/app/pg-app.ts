@@ -1,6 +1,6 @@
 import { BaseComponent } from '../base/BaseComponent';
 import type { PlaygroundState, Action } from '../../types';
-import { removeInteraction, setBottomPanel, undo } from '../../store/actions';
+import { redo, remove, setBottomPanel, undo } from '../../store/actions';
 
 const SIDEBAR_MIN = 180;
 const SIDEBAR_MAX = 400;
@@ -293,19 +293,24 @@ export class PgApp extends BaseComponent {
       }
     }
 
-    // Ctrl+Z / Cmd+Z → Undo
-    if ((e.metaKey || e.ctrlKey) && e.key === 'z' && !e.shiftKey) {
+    const mod = e.metaKey || e.ctrlKey;
+    if (mod && e.key.toLowerCase() === 'z') {
       e.preventDefault();
-      this.store.dispatch(undo());
+      this.store.dispatch(e.shiftKey ? redo() : undo());
+      return;
+    }
+    if (mod && e.key.toLowerCase() === 'y') {
+      e.preventDefault();
+      this.store.dispatch(redo());
       return;
     }
 
-    // Delete / Backspace → Remove selected interaction
+    // Delete / Backspace → remove the selected node (undoable)
     if (e.key === 'Delete' || e.key === 'Backspace') {
-      const state = this.store.getState();
-      if (state.selectedInteractionIndex != null) {
+      const { selection } = this.store.getState();
+      if (selection) {
         e.preventDefault();
-        this.store.dispatch(removeInteraction(state.selectedInteractionIndex));
+        this.store.dispatch(remove(selection.path));
       }
     }
   }

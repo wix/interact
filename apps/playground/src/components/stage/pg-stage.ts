@@ -2,7 +2,22 @@ import { BaseComponent } from '../base/BaseComponent';
 import type { PlaygroundState, Action } from '../../types';
 import { address, getComponent, matchesKey, type ComponentKey } from '../../library';
 import { pauseInteract, refreshPreview, resumeInteract } from '../../interact/InteractManager';
-import { selectEffect, setBottomPanel, updateInteraction } from '../../store/actions';
+import { patch, select, setBottomPanel, setRuntime } from '../../store/actions';
+import { nodeKind, ownerInteraction, resolveNode, type Obj } from '../../model/entities';
+
+const SCROLL_TRIGGERS = ['viewEnter', 'viewProgress'];
+
+/** Scroll triggers need a tall stage: the selected interaction's trigger decides, or any when none is selected. */
+function scrollMode(state: PlaygroundState): boolean {
+  const owner = ownerInteraction(state.selection);
+  if (owner != null) return SCROLL_TRIGGERS.includes(state.config.interactions[owner]?.trigger);
+  return state.config.interactions.some((i) => SCROLL_TRIGGERS.includes(i.trigger));
+}
+
+function selectedEffectPath(state: PlaygroundState) {
+  const path = state.selection?.path;
+  return path && nodeKind(path) === 'effect' && path[0] !== 'effects' ? path : null;
+}
 
 export class PgStage extends BaseComponent {
   private _activeComponentId: string | null = null;
@@ -104,6 +119,10 @@ export class PgStage extends BaseComponent {
             <option value="800px">Auto</option><option>375px</option><option>600px</option>
           </select></label>
           <label><input type="checkbox" id="reduce">Reduced motion</label>
+          <label title="Instance default for reducedMotionPolicy, passed to Interact.create() and generate()">Default policy
+            <select class="pg-select" id="policy" aria-label="Default reduced-motion policy">
+              <option value="collapse">collapse</option><option value="ignore">ignore</option><option value="cancel">cancel</option>
+            </select></label>
         </div>
         <div class="selection" hidden>
           <select class="pg-select" id="element" aria-label="Pick element"></select>
@@ -122,7 +141,14 @@ export class PgStage extends BaseComponent {
     }
 
     this._renderComponent(state.activeComponentId);
+    this._syncRuntime(state);
     this._syncScrollPreview(state);
+  }
+
+  private _syncRuntime(state: PlaygroundState): void {
+    const root = this.shadowRoot!;
+    root.querySelector<HTMLInputElement>('#reduce')!.checked = state.runtime.forceReducedMotion;
+    root.querySelector<HTMLSelectElement>('#policy')!.value = state.runtime.reducedMotionPolicy;
   }
 
   protected onStateChange(state: PlaygroundState, action: Action): void {
@@ -131,17 +157,19 @@ export class PgStage extends BaseComponent {
     }
     if (state.bottomPanel === 'timeline') {
       this._setPicking(false);
-    } else if (action.type === 'SELECT_INTERACTION' || action.type === 'SELECT_EFFECT') {
+    } else if (action.type === 'SELECT') {
       this._setPicking(true);
     } else if (!this.picking && action.type === 'SET_BOTTOM_PANEL') {
       this._setPicking(false);
     } else if (
       this.picking &&
-      action.type !== 'UPDATE_EFFECT' &&
+      action.type !== 'SET_FIELD' &&
+      action.type !== 'PATCH' &&
       action.type !== 'SET_BOTTOM_PANEL'
     ) {
       this._showSelection(state);
     }
+    this._syncRuntime(state);
     this._syncScrollPreview(state);
   }
 
@@ -149,6 +177,7 @@ export class PgStage extends BaseComponent {
     const root = this.shadowRoot!;
     const width = root.querySelector<HTMLSelectElement>('#width')!;
     const reduced = root.querySelector<HTMLInputElement>('#reduce')!;
+    const policy = root.querySelector<HTMLSelectElement>('#policy')!;
     const element = root.querySelector<HTMLSelectElement>('#element')!;
     const content = root.querySelector<HTMLElement>('.stage-content')!;
     const exitTimeline = () => {
@@ -176,15 +205,18 @@ export class PgStage extends BaseComponent {
       this._setPicking(false);
       width.selectedIndex = 0;
       this.style.removeProperty('--preview-width');
-      reduced.checked = false;
       root.querySelector('.viewport')!.scrollTo(0, 0);
-      refreshPreview(false);
+      this.store.dispatch(
+        setRuntime({ forceReducedMotion: false, reducedMotionPolicy: 'collapse' }),
+      );
+      refreshPreview();
     };
     reduced.onchange = () => {
       exitTimeline();
       this._setPicking(false);
-      refreshPreview(reduced.checked);
+      this.store.dispatch(setRuntime({ forceReducedMotion: reduced.checked }));
     };
+    policy.onchange = () => this.store.dispatch(setRuntime({ reducedMotionPolicy: policy.value }));
     width.onchange = () => this.style.setProperty('--preview-width', width.value);
     element.onchange = () => this._highlight(this.keys[element.selectedIndex]);
     root.getElementById('source')!.onclick = () => this._assign(false);
@@ -252,11 +284,13 @@ export class PgStage extends BaseComponent {
   }
 
   private _showSelection(state: PlaygroundState): void {
-    const interaction = state.config.interactions[state.selectedInteractionIndex ?? -1];
-    const effect = interaction?.effects?.find(
-      (ref) => ref.effectId && ref.effectId === state.selectedEffectId,
+    const owner = ownerInteraction(state.selection);
+    const interaction = owner != null ? state.config.interactions[owner] : undefined;
+    const effectPath = selectedEffectPath(state);
+    const effect = effectPath ? resolveNode(state.config, effectPath)?.local : undefined;
+    const key = this.keys.find((k) =>
+      matchesKey(k, (effect?.key || effect?.selector ? effect : interaction) ?? {}),
     );
-    const key = this.keys.find((k) => matchesKey(k, effect ?? interaction ?? {}));
     this._highlight(key ?? this.keys[0], this.pickedIndex);
     this.shadowRoot!.getElementById('source')!.hidden = !interaction;
   }
@@ -277,11 +311,7 @@ export class PgStage extends BaseComponent {
       node.setAttribute('data-picked', i === this.pickedIndex ? 'selected' : 'match'),
     );
     this.shadowRoot!.querySelector<HTMLSelectElement>('#element')!.value = key.key;
-    const state = this.store.getState();
-    const interaction = state.config.interactions[state.selectedInteractionIndex ?? -1];
-    const hasTarget =
-      state.selectedEffectContext?.source === 'interaction' &&
-      interaction?.effects?.some((ref) => ref.effectId === state.selectedEffectId);
+    const hasTarget = !!selectedEffectPath(this.store.getState());
     const offerHover = key.key === 'card-grid-image';
     this.shadowRoot!.getElementById('hover')!.hidden = !offerHover;
     this.shadowRoot!.getElementById('target')!.hidden = !hasTarget;
@@ -291,25 +321,24 @@ export class PgStage extends BaseComponent {
   }
 
   private _assign(target: boolean): void {
-    const { selectedInteractionIndex: index, selectedEffectId, config } = this.store.getState();
-    if (index == null || !this.picked) return;
+    const state = this.store.getState();
+    const owner = ownerInteraction(state.selection);
+    if (owner == null || !this.picked) return;
     const data = address(this.picked);
-    const interaction = config.interactions[index];
-    if (target && selectedEffectId) {
-      const effects = interaction.effects?.map((ref) =>
-        ref.effectId === selectedEffectId ? { ...ref, ...data } : ref,
-      );
-      this.store.dispatch(updateInteraction(index, { effects }));
+    const effectPath = selectedEffectPath(state);
+    if (target && effectPath) {
+      this.store.dispatch(patch(effectPath, data));
     } else {
-      this.store.dispatch(updateInteraction(index, data));
-      this.store.dispatch(selectEffect(null));
+      this.store.dispatch(patch(['interactions', owner], data));
+      this.store.dispatch(select({ path: ['interactions', owner] }));
     }
   }
 
   private _replay(): void {
     clearTimeout(this.replayTimer);
-    const { config, selectedInteractionIndex } = this.store.getState();
-    const interaction = config.interactions[selectedInteractionIndex ?? 0];
+    const state = this.store.getState();
+    const config = state.previewConfig;
+    const interaction = config.interactions[ownerInteraction(state.selection) ?? 0];
     if (!interaction || !['hover', 'interest', 'click', 'activate'].includes(interaction.trigger))
       return;
     const key = this.keys.find((k) => matchesKey(k, interaction));
@@ -322,9 +351,12 @@ export class PgStage extends BaseComponent {
       return;
     }
     source.dispatchEvent(new MouseEvent('mouseenter'));
+    const index = config.interactions.indexOf(interaction);
     const durations =
-      interaction.effects?.map((ref) => {
-        const effect = ref.effectId ? config.effects[ref.effectId] : ref;
+      interaction.effects?.map((_, j) => {
+        const effect = resolveNode(config, ['interactions', index, 'effects', j])?.merged as
+          | Obj
+          | undefined;
         return effect && 'duration' in effect
           ? Number(effect.duration) + Number(effect.delay ?? 0)
           : 0;
@@ -386,7 +418,7 @@ export class PgStage extends BaseComponent {
   }
 
   private _syncScrollPreview(state: PlaygroundState): void {
-    this.setScrollMode(state.scrollPreview.enabled, state.scrollPreview.stageHeight);
+    this.setScrollMode(scrollMode(state), state.scrollPreview.stageHeight);
 
     const { stickyTop, stickyBottom } = state.scrollPreview;
     if (stickyTop != null) {

@@ -1,343 +1,254 @@
-import { BaseComponent } from '../base/BaseComponent';
-import type { PlaygroundState } from '../../types';
-import type { Effect, TransitionProperty } from '@wix/interact';
-import { updateEffect } from '../../store/actions';
+import { SubEditor, type EditorBinding } from './binding';
+import { mountForm, EASINGS, options } from './form';
+import { esc } from '../../utils/dom';
+import type { Obj } from '../../model/entities';
 
-const COMMON_CSS_PROPERTIES = [
-  'opacity',
+const STYLE_PROPERTIES = [
   'transform',
+  'opacity',
+  'translate',
+  'scale',
+  'rotate',
+  'filter',
   'background-color',
   'color',
   'border-color',
-  'box-shadow',
-  'filter',
-  'clip-path',
-  'width',
-  'height',
-  'padding',
-  'margin',
   'border-radius',
-  'font-size',
+  'box-shadow',
+  'clip-path',
   'letter-spacing',
 ];
 
-const DEFAULT_DURATION = 300;
-const DEFAULT_DELAY = 0;
-const DEFAULT_EASING = 'ease';
+const TIMING_KEYS = ['duration', 'delay', 'easing'] as const;
 
-function getSharedTiming(properties: TransitionProperty[]): {
-  duration: number;
-  delay: number;
-  easing: string;
-} {
-  const first = properties[0];
-  return {
-    duration: first?.duration ?? DEFAULT_DURATION,
-    delay: first?.delay ?? DEFAULT_DELAY,
-    easing: first?.easing ?? DEFAULT_EASING,
-  };
+type Format = 'shared' | 'perProperty';
+
+function formatOf(effect: Obj): Format {
+  return effect.transitionProperties ? 'perProperty' : 'shared';
 }
 
-export class PgTransitionEffectEditor extends BaseComponent {
-  protected get componentStyles(): string {
+function timing(source: Obj): Obj {
+  return Object.fromEntries(
+    TIMING_KEYS.filter((k) => source[k] != null).map((k) => [k, source[k]]),
+  );
+}
+
+/** Edits state effects in either format: `transition` (one timing) or `transitionProperties`. */
+export class PgTransitionEffectEditor extends SubEditor {
+  private signature = '';
+
+  protected get styles(): string {
     return /* css */ `
-      :host {
-        display: block;
-      }
-
-      .section-title {
-        font-size: var(--pg-font-size-xs);
-        font-weight: var(--pg-font-weight-bold);
-        color: var(--pg-color-text-muted);
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-        margin-bottom: var(--pg-space-2);
-        margin-top: var(--pg-space-3);
-      }
-
-      .section-title:first-child {
-        margin-top: 0;
-      }
-
-      .divider {
-        height: var(--pg-border-width);
-        background: var(--pg-color-border);
-        margin: var(--pg-space-3) 0;
-      }
-
-      .field {
-        display: flex;
-        flex-direction: column;
-        gap: var(--pg-space-1);
-        margin-bottom: var(--pg-space-3);
-      }
-
-      .field label {
-        font-size: var(--pg-font-size-xs);
-        font-weight: var(--pg-font-weight-medium);
-        color: var(--pg-color-text-secondary);
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-      }
-
-      .field-row {
-        display: flex;
-        gap: var(--pg-space-2);
-        min-width: 0;
-      }
-
-      .field-row > .field {
-        flex: 1;
-        min-width: 0;
-      }
-
-      .property-row {
-        padding: var(--pg-space-2);
-        background: var(--pg-color-bg-tertiary);
-        border-radius: var(--pg-radius-md);
-        margin-bottom: var(--pg-space-2);
-        position: relative;
-        overflow: hidden;
-      }
-
-      .property-row .field {
-        margin-bottom: var(--pg-space-2);
-      }
-
-      .property-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: var(--pg-space-2);
-      }
-
-      .property-index {
-        font-size: var(--pg-font-size-xs);
-        color: var(--pg-color-text-muted);
-        font-weight: var(--pg-font-weight-bold);
-      }
-
-      .remove-btn {
-        background: none;
-        border: none;
-        color: var(--pg-color-danger);
-        font-size: var(--pg-font-size-sm);
-        cursor: pointer;
-        padding: var(--pg-space-1);
-      }
-
-      .remove-btn:hover {
-        opacity: 0.8;
-      }
-
-      .add-btn {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 100%;
-        height: 28px;
-        background: var(--pg-color-bg-tertiary);
-        border: var(--pg-border-width) dashed var(--pg-color-border);
-        border-radius: var(--pg-radius-md);
-        color: var(--pg-color-text-secondary);
-        font-size: var(--pg-font-size-sm);
-        cursor: pointer;
-        transition: border-color var(--pg-transition-fast), color var(--pg-transition-fast);
-      }
-
-      .add-btn:hover {
-        border-color: var(--pg-color-accent);
-        color: var(--pg-color-accent);
-      }
-
-      .empty {
-        color: var(--pg-color-text-muted);
-        font-size: var(--pg-font-size-sm);
-        font-style: italic;
-        text-align: center;
-        padding: var(--pg-space-3);
-      }
+      .props-head { display: flex; justify-content: space-between; align-items: center; margin-block: var(--pg-space-3) var(--pg-space-2); }
+      .prop-row { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr) auto; gap: var(--pg-space-1); align-items: center; }
+      .prop-timing { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: var(--pg-space-1); margin-top: var(--pg-space-1); }
+      .prop-timing label { font-size: 11px; color: var(--pg-color-text-muted); display: grid; gap: 2px; }
+      .actions { display: flex; }
     `;
   }
 
-  protected render(state: PlaygroundState): void {
-    const effectId = state.selectedEffectId;
-    if (!effectId) {
-      this.shadowRoot!.innerHTML = '';
-      return;
-    }
-
-    const effect = state.config.effects[effectId];
-    if (!effect) {
-      this.shadowRoot!.innerHTML = '';
-      return;
-    }
-
-    const e = effect as Record<string, unknown>;
-    const stateAction = (e.stateAction as string) ?? 'toggle';
-    const properties: TransitionProperty[] = (e.transitionProperties as TransitionProperty[]) ?? [];
-
-    const { duration, delay, easing } = getSharedTiming(properties);
-
-    const propertyRows =
-      properties.length > 0
-        ? properties.map((prop, i) => this._renderPropertyRow(prop, i)).join('')
-        : '<div class="empty">No properties added yet</div>';
-
-    const propertyOptions = COMMON_CSS_PROPERTIES.map(
-      (p) => `<option value="${p}">${p}</option>`,
-    ).join('');
-
-    this.shadowRoot!.innerHTML = `
-      <div class="section-title">Behavior</div>
-
-      <div class="field">
-        <label>State Action</label>
-        <select class="pg-select" id="state-action">
-          <option value="toggle" ${stateAction === 'toggle' ? 'selected' : ''}>Toggle</option>
-          <option value="add" ${stateAction === 'add' ? 'selected' : ''}>Add</option>
-          <option value="remove" ${stateAction === 'remove' ? 'selected' : ''}>Remove</option>
-          <option value="clear" ${stateAction === 'clear' ? 'selected' : ''}>Clear</option>
-        </select>
-      </div>
-
-      <div class="divider"></div>
-      <div class="section-title">Timing</div>
-
-      <div class="field-row">
-        <div class="field">
-          <label>Duration (ms)</label>
-          <input type="number" class="pg-input" id="duration" min="0" max="30000" step="50" value="${duration}">
-        </div>
-        <div class="field">
-          <label>Delay (ms)</label>
-          <input type="number" class="pg-input" id="delay" min="0" max="30000" step="50" value="${delay}">
-        </div>
-      </div>
-
-      <div class="field">
-        <pg-easing-picker label="Easing" value="${easing}" id="easing-picker"></pg-easing-picker>
-      </div>
-
-      <div class="divider"></div>
-      <div class="section-title">Properties</div>
-      <div id="properties">${propertyRows}</div>
-      <button class="add-btn" id="add-property">+ Add Property</button>
-      <datalist id="css-props">${propertyOptions}</datalist>
-    `;
-
-    this._attachListeners(effectId, effect, properties);
+  private get effect(): Obj {
+    return this.binding?.ctx.values ?? {};
   }
 
-  private _renderPropertyRow(prop: TransitionProperty, index: number): string {
-    return `
-      <div class="property-row" data-index="${index}">
-        <div class="property-header">
-          <span class="property-index">#${index + 1}</span>
-          <button class="remove-btn" data-remove="${index}">&times;</button>
-        </div>
-        <div class="field-row">
-          <div class="field" style="flex: 1">
-            <label>Property</label>
-            <input type="text" class="pg-input" data-field="name" data-idx="${index}"
-              list="css-props" value="${prop.name}" placeholder="e.g. transform">
-          </div>
-          <div class="field" style="flex: 2">
-            <label>Value</label>
-            <input type="text" class="pg-input" data-field="value" data-idx="${index}"
-              value="${this._escapeAttr(prop.value)}" placeholder="e.g. scale(1.1)">
-          </div>
-        </div>
-      </div>
-    `;
+  private get properties(): Obj[] {
+    const effect = this.effect;
+    const list =
+      formatOf(effect) === 'perProperty'
+        ? effect.transitionProperties
+        : (effect.transition as Obj | undefined)?.styleProperties;
+    return Array.isArray(list) ? (list as Obj[]) : [];
   }
 
-  private _escapeAttr(str: string): string {
-    return str.replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  private writeProperties(properties: Obj[]): void {
+    const effect = this.effect;
+    if (formatOf(effect) === 'perProperty')
+      this.binding?.write(['transitionProperties'], properties);
+    else
+      this.binding?.write(['transition'], {
+        ...(effect.transition as Obj),
+        styleProperties: properties,
+      });
   }
 
-  private _applyTimingToAll(
-    properties: TransitionProperty[],
-    patch: Partial<TransitionProperty>,
-  ): TransitionProperty[] {
-    return properties.map((p) => ({ ...p, ...patch }));
-  }
-
-  private _attachListeners(
-    effectId: string,
-    effect: Effect,
-    properties: TransitionProperty[],
-  ): void {
-    const shadow = this.shadowRoot!;
-
-    const dispatchProps = (updated: TransitionProperty[]) => {
-      const { transition: _t, ...rest } = effect as Record<string, unknown>;
-      void _t;
-      this.store.dispatch(
-        updateEffect(effectId, {
-          ...rest,
-          transitionProperties: updated,
-        } as Effect),
-      );
-    };
-
-    shadow.getElementById('state-action')?.addEventListener('change', (ev) => {
-      const val = (ev.target as HTMLSelectElement).value;
-      this.store.dispatch(updateEffect(effectId, { ...effect, stateAction: val } as Effect));
-    });
-
-    shadow.getElementById('duration')?.addEventListener('change', (ev) => {
-      const val = parseInt((ev.target as HTMLInputElement).value, 10) || 0;
-      dispatchProps(this._applyTimingToAll(properties, { duration: val }));
-    });
-
-    shadow.getElementById('delay')?.addEventListener('change', (ev) => {
-      const val = parseInt((ev.target as HTMLInputElement).value, 10) || 0;
-      dispatchProps(this._applyTimingToAll(properties, { delay: val }));
-    });
-
-    shadow.getElementById('easing-picker')?.addEventListener('change', (ev) => {
-      const val = (ev as CustomEvent).detail as string;
-      dispatchProps(this._applyTimingToAll(properties, { easing: val }));
-    });
-
-    shadow.getElementById('add-property')?.addEventListener('click', () => {
-      const { duration, delay, easing } = getSharedTiming(properties);
-      dispatchProps([
-        ...properties,
-        {
-          name: 'transform',
-          value: 'scale(1.05)',
-          duration,
-          delay,
-          easing,
+  private setFormat(format: Format): void {
+    const effect = this.effect;
+    if (format === formatOf(effect)) return;
+    if (format === 'perProperty') {
+      const transition = (effect.transition as Obj | undefined) ?? {};
+      const shared = timing(transition);
+      this.binding?.writeMany({
+        transition: undefined,
+        transitionProperties: this.properties.map((p) => ({ ...p, ...shared })),
+      });
+    } else {
+      const shared = timing(this.properties[0] ?? {});
+      this.binding?.writeMany({
+        transitionProperties: undefined,
+        transition: {
+          ...shared,
+          styleProperties: this.properties.map((p) => ({ name: p.name, value: p.value })),
         },
-      ]);
+      });
+    }
+  }
+
+  protected update(binding: EditorBinding): void {
+    const root = this.shadowRoot!;
+    if (!root.querySelector('.state-form')) {
+      root.innerHTML = `
+        <datalist id="style-props">${STYLE_PROPERTIES.map((p) => `<option value="${p}"></option>`).join('')}</datalist>
+        <datalist id="tr-easings">${EASINGS.map((e) => `<option value="${esc(e)}"></option>`).join('')}</datalist>
+        <div class="form state-form"></div>
+        <div class="field" style="margin-top: var(--pg-space-3)">
+          <div class="field-label"><label id="format-label">Timing</label></div>
+          <div class="segmented" role="group" aria-labelledby="format-label">
+            <button type="button" data-format="shared">One for all properties</button>
+            <button type="button" data-format="perProperty">Per property</button>
+          </div>
+        </div>
+        <div class="form shared-timing" style="margin-top: var(--pg-space-2)"></div>
+        <div class="props-head">
+          <span class="section-title" style="margin:0">Style properties</span>
+          <button type="button" class="pg-button pg-button--secondary pg-button--small" data-act="add">+ Property</button>
+        </div>
+        <div class="props"></div>`;
+      root.addEventListener('click', (event) => this.onClick(event));
+      root.querySelector('.props')!.addEventListener('change', (event) => this.onPropChange(event));
+    }
+
+    const effect = binding.ctx.values;
+    const format = formatOf(effect);
+    mountForm(
+      root.querySelector('.state-form')!,
+      [
+        {
+          type: 'select',
+          key: 'stateAction',
+          label: 'State action',
+          unset: 'Default (toggle)',
+          options: options(['toggle', 'add', 'remove', 'clear']),
+          help: 'What the trigger does to the state.',
+          wide: true,
+        },
+      ],
+      binding.form(),
+    );
+
+    root.querySelectorAll<HTMLButtonElement>('[data-format]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.format === format));
+      button.disabled = binding.structureLocked;
+      button.title = binding.structureLocked
+        ? 'Switch to the shared definition to change the format'
+        : '';
     });
 
-    shadow.querySelectorAll('.remove-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const idx = parseInt((btn as HTMLElement).dataset.remove!, 10);
-        dispatchProps(properties.filter((_, i) => i !== idx));
+    const sharedTiming = root.querySelector<HTMLElement>('.shared-timing')!;
+    sharedTiming.hidden = format !== 'shared';
+    if (format === 'shared')
+      mountForm(
+        sharedTiming,
+        [
+          {
+            type: 'number',
+            key: 'duration',
+            label: 'Duration',
+            unit: 'ms',
+            min: 0,
+            step: 50,
+            placeholder: '0',
+          },
+          { type: 'number', key: 'delay', label: 'Delay', unit: 'ms', step: 50, placeholder: '0' },
+          { type: 'easing', key: 'easing', label: 'Easing', placeholder: 'ease', wide: true },
+        ],
+        binding.form((effect.transition as Obj | undefined) ?? {}, ['transition']),
+      );
+
+    this.renderProperties(format);
+  }
+
+  private renderProperties(format: Format): void {
+    const root = this.shadowRoot!;
+    const host = root.querySelector<HTMLElement>('.props')!;
+    const properties = this.properties;
+    const signature = JSON.stringify([format, properties.length]);
+    if (signature !== this.signature) {
+      this.signature = signature;
+      host.innerHTML =
+        properties
+          .map(
+            (_, i) => `<div class="card" data-index="${i}">
+              <div class="prop-row">
+                <input class="pg-input mono" data-key="name" list="style-props" placeholder="property" aria-label="Property ${i + 1} name">
+                <input class="pg-input mono" data-key="value" placeholder="value" aria-label="Property ${i + 1} value">
+                <span class="actions">
+                  <button type="button" class="icon-btn" data-act="up" aria-label="Move property ${i + 1} up" ${i === 0 ? 'disabled' : ''}>↑</button>
+                  <button type="button" class="icon-btn danger" data-act="remove" aria-label="Remove property ${i + 1}">×</button>
+                </span>
+              </div>
+              ${
+                format === 'perProperty'
+                  ? `<div class="prop-timing">
+                      <label>Duration (ms)<input class="pg-input" type="number" min="0" step="50" data-key="duration" placeholder="0"></label>
+                      <label>Delay (ms)<input class="pg-input" type="number" step="50" data-key="delay" placeholder="0"></label>
+                      <label>Easing<input class="pg-input" data-key="easing" list="tr-easings" placeholder="ease"></label>
+                    </div>`
+                  : ''
+              }
+            </div>`,
+          )
+          .join('') || '<div class="empty">No properties yet.</div>';
+    }
+    host.querySelectorAll<HTMLElement>('[data-index]').forEach((card) => {
+      const property = properties[Number(card.dataset.index)] ?? {};
+      card.querySelectorAll<HTMLInputElement>('[data-key]').forEach((input) => {
+        if (root.activeElement !== input) input.value = String(property[input.dataset.key!] ?? '');
       });
     });
+  }
 
-    shadow.querySelectorAll<HTMLInputElement>('[data-field][data-idx]').forEach((input) => {
-      const field = input.dataset.field!;
-      const idx = parseInt(input.dataset.idx!, 10);
+  private onPropChange(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const card = input.closest<HTMLElement>('[data-index]');
+    if (!card || !input.dataset.key) return;
+    const index = Number(card.dataset.index);
+    const key = input.dataset.key;
+    const properties = this.properties.map((p) => ({ ...p }));
+    const raw = input.value.trim();
+    if (!raw && key !== 'name' && key !== 'value') delete properties[index][key];
+    else properties[index][key] = input.type === 'number' ? Number(raw) : input.value;
+    this.writeProperties(properties);
+  }
 
-      input.addEventListener('change', () => {
-        const updated = [...properties];
-        const prop = { ...updated[idx] };
-        if (field === 'name') {
-          prop.name = input.value || 'transform';
-        } else if (field === 'value') {
-          prop.value = input.value;
-        }
-        updated[idx] = prop as TransitionProperty;
-        dispatchProps(updated);
-      });
-    });
+  private onClick(event: Event): void {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
+    if (!button) return;
+    if (button.dataset.format) {
+      this.setFormat(button.dataset.format as Format);
+      return;
+    }
+    const properties = this.properties.map((p) => ({ ...p }));
+    const index = Number(button.closest<HTMLElement>('[data-index]')?.dataset.index);
+    switch (button.dataset.act) {
+      case 'add': {
+        const used = new Set(properties.map((p) => p.name));
+        const name = STYLE_PROPERTIES.find((p) => !used.has(p)) ?? 'opacity';
+        const added: Obj = { name, value: '' };
+        if (formatOf(this.effect) === 'perProperty')
+          Object.assign(added, timing(properties[0] ?? { duration: 300 }));
+        properties.push(added);
+        break;
+      }
+      case 'remove':
+        properties.splice(index, 1);
+        break;
+      case 'up':
+        [properties[index - 1], properties[index]] = [properties[index], properties[index - 1]];
+        break;
+      default:
+        return;
+    }
+    this.writeProperties(properties);
   }
 }
 

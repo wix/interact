@@ -1,6 +1,8 @@
 import { BaseComponent } from '../base/BaseComponent';
-import type { PlaygroundState, Action } from '../../types';
-import { selectEffect } from '../../store/actions';
+import type { PlaygroundState } from '../../types';
+import type { InteractConfig } from '@wix/interact';
+import { select } from '../../store/actions';
+import { ownerInteraction } from '../../model/entities';
 import { TimelineEngine, type TrackInfo } from '../../timeline/TimelineEngine';
 import { getStageElement, pauseInteract, resumeInteract } from '../../interact/InteractManager';
 
@@ -30,6 +32,10 @@ export class PgTimelinePanel extends BaseComponent {
   private _engine: TimelineEngine | null = null;
   private _tracks: TrackInfo[] = [];
   private _active = false;
+  private _builtFrom: { config: InteractConfig | null; owner: number | null } = {
+    config: null,
+    owner: null,
+  };
   private _debounceTimer: ReturnType<typeof setTimeout> | null = null;
 
   protected get componentStyles(): string {
@@ -240,7 +246,7 @@ export class PgTimelinePanel extends BaseComponent {
     }
   }
 
-  protected onStateChange(state: PlaygroundState, action: Action): void {
+  protected onStateChange(state: PlaygroundState): void {
     const isOpen = state.bottomPanel === 'timeline';
     this.classList.toggle('open', isOpen);
 
@@ -255,23 +261,8 @@ export class PgTimelinePanel extends BaseComponent {
     }
 
     if (isOpen && this._active) {
-      const configActions = new Set([
-        'ADD_EFFECT',
-        'UPDATE_EFFECT',
-        'REMOVE_EFFECT',
-        'ADD_INTERACTION',
-        'UPDATE_INTERACTION',
-        'REMOVE_INTERACTION',
-        'SET_CONFIG',
-        'RESET_CONFIG',
-        'SELECT_COMPONENT',
-        'ADD_SEQUENCE',
-        'UPDATE_SEQUENCE',
-        'REMOVE_SEQUENCE',
-        'SELECT_INTERACTION',
-        'UNDO',
-      ]);
-      if (configActions.has(action.type)) {
+      const owner = ownerInteraction(state.selection);
+      if (state.previewConfig !== this._builtFrom.config || owner !== this._builtFrom.owner) {
         this._debouncedRebuild(state);
       }
     }
@@ -316,7 +307,8 @@ export class PgTimelinePanel extends BaseComponent {
     }
 
     this._engine.destroyAnimations();
-    this._tracks = this._engine.buildTracks(state.config, state.selectedInteractionIndex);
+    this._builtFrom = { config: state.previewConfig, owner: ownerInteraction(state.selection) };
+    this._tracks = this._engine.buildTracks(state.previewConfig, ownerInteraction(state.selection));
     this._engine.createAnimations(this._tracks);
     this._engine.onTick((ms) => this._onTick(ms));
     this._renderTimeline(state);
@@ -326,7 +318,7 @@ export class PgTimelinePanel extends BaseComponent {
     const sr = this.shadowRoot!;
     sr.innerHTML = '';
 
-    const hasInteraction = state?.selectedInteractionIndex != null;
+    const hasInteraction = !!state && ownerInteraction(state.selection) != null;
 
     // Transport bar
     const transport = document.createElement('div');
@@ -377,7 +369,7 @@ export class PgTimelinePanel extends BaseComponent {
       row.textContent = track.label;
       row.title = `${track.effectId} (${track.type})`;
       row.addEventListener('click', () => {
-        this.store.dispatch(selectEffect(track.effectId, { source: 'interaction' }));
+        this.store.dispatch(select(track.selection));
       });
       labelsCol.appendChild(row);
     }

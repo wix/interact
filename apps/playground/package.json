@@ -11,7 +11,9 @@
   },
   "dependencies": {
     "@wix/interact": "^2.8.8",
-    "@wix/motion-presets": "^1.1.0"
+    "@wix/interact-validate": "^0.3.0",
+    "@wix/motion-presets": "^1.1.0",
+    "@wix/splittext": "^0.2.1"
   },
   "devDependencies": {
     "typescript": "^5.9.3",

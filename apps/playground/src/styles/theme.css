@@ -21,6 +21,7 @@
     --pg-color-border-focus: var(--pg-color-accent);
     --pg-color-danger: #ef4444;
     --pg-color-success: #22c55e;
+    --pg-color-warning: #f5b84a;
 
     /* -- Spacing scale -- */
     --pg-space-1: 4px;
