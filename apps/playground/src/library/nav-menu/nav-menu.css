@@ -1,34 +1,97 @@
-.nav-menu {
+.nav {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 12px 24px;
-  background: #1e1e24;
-  border-radius: 10px;
-  max-width: 600px;
+  gap: 18px;
   width: 100%;
+  max-width: 900px;
+  margin-inline: auto;
+  padding: 12px 14px 12px 22px;
+  background: var(--scene-card);
+  border-radius: var(--scene-radius);
+  box-shadow: 0 18px 40px -22px rgb(0 0 0 / 0.6);
+}
+
+.nav-brand {
+  font-family: var(--scene-serif);
+  font-size: 22px;
+  text-decoration: none;
+}
+
+.nav-menu {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .nav-menu-item {
-  padding: 8px 16px;
-  color: #a0a0aa;
-  font-size: 14px;
-  font-weight: 500;
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  padding: 8px 12px 10px;
+  border-radius: 10px;
   text-decoration: none;
-  border-radius: 6px;
-  transition:
-    color 0.15s,
-    background 0.15s;
-  cursor: pointer;
-  white-space: nowrap;
 }
 
 .nav-menu-item:hover {
-  color: #e8e8ec;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--scene-paper);
 }
 
-.nav-menu-item.active {
-  color: #e8e8ec;
-  background: rgba(99, 102, 241, 0.15);
+.nav-menu-label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.nav-menu-hint {
+  font-size: 11px;
+  color: var(--scene-ink-muted);
+  white-space: nowrap;
+}
+
+.nav-menu-underline {
+  position: absolute;
+  inset-inline: 12px;
+  inset-block-end: 4px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--scene-accent);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.nav-menu-item.active .nav-menu-underline {
+  transform: none;
+}
+
+.nav-cta {
+  flex-shrink: 0;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--scene-ink);
+  color: var(--scene-paper);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+@container stage (max-width: 640px) {
+  .nav {
+    flex-wrap: wrap;
+    padding: 12px;
+  }
+
+  .nav-menu {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .nav-menu-hint {
+    display: none;
+  }
+
+  .nav-cta {
+    margin-inline-start: auto;
+  }
 }

@@ -1,42 +1,99 @@
 import type { ComponentDefinition } from '../types';
+import { media, photos, type Photo } from '../media';
 import css from './card-list.css?inline';
 
-function listItem(title: string, text: string): string {
+const list = {
+  parentKey: 'card-list',
+  listContainer: '.card-list',
+  listItemSelector: '.card-list-item',
+  isList: true,
+};
+
+interface Note {
+  id: string;
+  image: Photo;
+  alt: string;
+  section: string;
+  minutes: number;
+  title: string;
+  text: string;
+}
+
+function listItem({ id, image, alt, section, minutes, title, text }: Note): string {
   return `
-    <div class="card-list-item">
-      <div class="card-list-item-image">64×64</div>
+    <article class="card-list-item">
+      ${media(image, { clip: 'card-list-item-image', alt })}
       <div class="card-list-item-content">
-        <h4 class="card-list-item-title">${title}</h4>
+        <p class="card-list-item-meta"><span>${section}</span> · ${minutes} min read</p>
+        <h3 class="card-list-item-title"><a href="#${id}">${title}</a></h3>
         <p class="card-list-item-text">${text}</p>
       </div>
-    </div>
+    </article>
   `;
 }
 
 export const cardList: ComponentDefinition = {
   id: 'card-list',
-  name: 'Card List',
-  description: 'Vertical list of cards',
+  name: 'Editorial list',
+  description: 'Journal index with thumbnails, sections and excerpts',
   keys: [
     { key: 'card-list', label: 'List (root)' },
+    { ...list, key: 'card-list-item', label: 'List Item' },
     {
-      key: 'card-list-item',
-      label: 'List Item',
-      isList: true,
-      parentKey: 'card-list',
-      listContainer: '.card-list',
-      listItemSelector: '.card-list-item',
+      ...list,
+      key: 'card-list-image',
+      label: 'Item thumbnail',
+      selector: '.card-list-item-image',
     },
+    { ...list, key: 'card-list-title', label: 'Item title', selector: '.card-list-item-title' },
   ],
   css,
   html: `
     <interact-element data-interact-key="card-list">
-      <div class="card-list">
-        ${listItem('Animation Basics', 'Get started with keyframe animations and easing')}
-        ${listItem('Scroll Effects', 'Create scroll-driven parallax and reveal effects')}
-        ${listItem('Hover States', 'Design interactive hover transitions')}
-        ${listItem('Sequencing', 'Orchestrate staggered animation sequences')}
-      </div>
+      <section class="scene card-list-scene" aria-labelledby="card-list-heading">
+        <header class="card-list-header">
+          <p class="scene-eyebrow">Field notes</p>
+          <h2 class="card-list-heading" id="card-list-heading">From the journal</h2>
+        </header>
+        <div class="card-list">
+          ${listItem({
+            id: 'fiddleheads',
+            image: photos.fern,
+            alt: 'A fern frond uncurling from a tight spiral',
+            section: 'Botany',
+            minutes: 6,
+            title: 'Why ferns unroll the way they do',
+            text: 'A fiddlehead grows faster on the outside of its coil than the inside, and that small difference does all the work.',
+          })}
+          ${listItem({
+            id: 'dolmens',
+            image: photos.dolmen,
+            alt: 'A stone table of three uprights and a capstone',
+            section: 'Landscape',
+            minutes: 9,
+            title: 'Reading a dolmen in the rain',
+            text: 'Five thousand years on, the capstone still sheds water exactly where its builders meant it to.',
+          })}
+          ${listItem({
+            id: 'contours',
+            image: photos.topoMap,
+            alt: 'Contour lines on a survey map',
+            section: 'Maps',
+            minutes: 4,
+            title: 'Contour lines, drawn by hand',
+            text: 'We visited the last surveyor in the valley who still inks every line herself.',
+          })}
+          ${listItem({
+            id: 'grasses',
+            image: photos.tallGrass,
+            alt: 'Tall grass seed heads against a pale sky',
+            section: 'Seasons',
+            minutes: 5,
+            title: 'A field guide to late-summer grasses',
+            text: 'Twelve species you can tell apart by their seed heads alone, from the roadside to the dunes.',
+          })}
+        </div>
+      </section>
     </interact-element>
   `,
 };

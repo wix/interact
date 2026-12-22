@@ -1,33 +1,49 @@
 import type { ComponentDefinition } from '../types';
+import { media, photos } from '../media';
 import css from './card.css?inline';
 
 export const card: ComponentDefinition = {
   id: 'card',
-  name: 'Card',
-  description: 'Image, title, text, and CTA button',
+  name: 'Product card',
+  description: 'Product photo, details, price and an add-to-bag button',
   keys: [
     { key: 'card', label: 'Card (root)' },
     { key: 'card-image', label: 'Image' },
     { key: 'card-title', label: 'Title' },
     { key: 'card-cta', label: 'CTA Button' },
+    { key: 'card-badge', label: 'Badge', parentKey: 'card', selector: '.card-badge' },
+    { key: 'card-price', label: 'Price', parentKey: 'card', selector: '.card-price' },
   ],
   css,
   html: `
     <interact-element data-interact-key="card">
-      <div class="card">
+      <article class="scene card">
         <interact-element data-interact-key="card-image">
-          <div class="card-image">480 × 200</div>
+          ${media(photos.pendant, {
+            clip: 'card-image',
+            alt: 'Dark basalt pendant with a drilled hole, photographed on white',
+          })}
         </interact-element>
+        <span class="card-badge">New in</span>
         <div class="card-body">
+          <p class="scene-eyebrow">Basalt · Hand-finished</p>
           <interact-element data-interact-key="card-title">
-            <h3 class="card-title">Card Title</h3>
+            <h3 class="card-title">Tidewater Pendant</h3>
           </interact-element>
-          <p class="card-text">A brief description of the content goes here. This card component supports hover, click, and scroll animations.</p>
-          <interact-element data-interact-key="card-cta">
-            <a class="card-cta">Learn More</a>
-          </interact-element>
+          <p class="card-text">Cut from a river-worn basalt pebble and oiled by hand. Every stone keeps its own grain, so no two pendants are alike.</p>
+          <ul class="card-specs">
+            <li>42 × 31 mm</li>
+            <li>Waxed cotton cord</li>
+            <li>Ships in 2 days</li>
+          </ul>
+          <div class="card-footer">
+            <p class="card-price">€68 <span>incl. VAT</span></p>
+            <interact-element data-interact-key="card-cta">
+              <a class="card-cta" href="#bag">Add to bag</a>
+            </interact-element>
+          </div>
         </div>
-      </div>
+      </article>
     </interact-element>
   `,
 };
