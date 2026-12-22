@@ -22,7 +22,7 @@ import {
   getEffectsData,
   isNotAScrubTrigger,
 } from './common';
-import { setViewProgressRanges } from './viewportRanges';
+import { createViewProgressAnimation, setViewProgressRanges } from './viewProgressAnimation';
 import fastdom from 'fastdom';
 
 function getWebAnimationEffect(
@@ -154,7 +154,9 @@ function getWebAnimation(
             effectOptions,
             timingOptions,
           ) as Animation)
-        : new Animation(keyframeEffect, timingOptions.timeline);
+        : timeline && effectTarget
+          ? createViewProgressAnimation(keyframeEffect, timeline as AnimationTimeline)
+          : new Animation(keyframeEffect, timingOptions.timeline);
 
     // if this is a ScrubAnimation with view-progress trigger and the browser supports the ViewTimeline API
     if (isViewProgress) {
