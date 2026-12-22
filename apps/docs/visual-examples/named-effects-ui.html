@@ -496,17 +496,8 @@
       cursor: pointer;
       color: var(--ne-dim);
       font-family: inherit;
-      /* Paint-only, so it can be fast and linear without reading as a mistake. A quarter beat is
-         punctuation: the trigger you clicked lights while the track is still crossfading out. */
-      transition: color 150ms linear,
-                  scale 170ms cubic-bezier(0.34, 1.56, 0.64, 1);
     }
-    /* The same press the arrows answer. A trigger switch is the biggest move in the frame and this is
-       the only acknowledgement it gets before the panes start sliding. */
-    .ne-trigger:active { scale: 0.94; transition-duration: 60ms; }
-    .ne-trigger[aria-current="true"] { color: var(--ne-gold); }
-    .ne-trigger:hover { color: rgba(255, 216, 130, .65); }
-    .ne-trigger[aria-current="true"]:hover { color: var(--ne-gold); }
+    .ne-trigger[aria-current="true"] { color: var(--ne-gold); --ne-hover: var(--ne-gold); }
     .ne-trigger:focus-visible { outline: 1px solid var(--ne-gold); outline-offset: calc(2 * var(--ne-p)); }
 
     /* The set's four rows, pinned from ITS design (28 / 66 / 104 / 141) rather than set as one gap —
@@ -667,19 +658,16 @@
        its `50%` padding resolve against the same box they did when the bar held it directly, so the
        label baseline the note below is tuned to does not move. Verified against the design render after
        the change rather than assumed. */
+    @property --ne-slide {
+      syntax: '<percentage>';
+      inherits: true;
+      initial-value: 0%;
+    }
     .ne-pane {
       position: absolute;
       inset: 0;
       overflow: clip;
-    }
-
-    /* Registered so it can TRANSITION: a bare custom property is not animatable, and the whole point
-       of the tug is that it springs back. `<length>` and an initial value are what make it a typed
-       value the interpolator understands. */
-    @property --ne-tug {
-      syntax: '<length>';
-      inherits: false;
-      initial-value: 0px;
+      translate: var(--ne-slide);
     }
 
     .ne-row {
@@ -708,16 +696,6 @@
          and the script's arithmetic needs no half-width terms. */
       padding-left: calc(50% - (147.3 * var(--ne-bp)) / 2);
       will-change: transform;
-      /* The tug's spring. It is on the custom property rather than on `transform`, which is written
-         every frame of a glide and must not be eased twice. See `--ne-tug` above and `tug` in the
-         stage module. */
-      transition: --ne-tug 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
-      /* No opacity transition here any more. The trigger switch used to be a 150ms crossfade, and the
-         fade was only ever a cover for a hard cut: the rebuild re-parks the scroller and rewrites the
-         row's transform in one frame — measured across a switch out of MOUSE, scrollTop goes 18223 ->
-         28533 and the row's translate -3093.61 -> -5596.88 between one sample and the next. Fading
-         over that hides it without making it a movement, which is what read as a jump. It is a slide
-         now; see `slideSwap` in the script. */
     }
 
     /* The outgoing copy of the track: a clone of the whole PANE, so the old catalogue keeps its own
@@ -730,6 +708,7 @@
        one is in place. Not a hit target and not content — the real row is both. */
     .ne-pane--ghost {
       pointer-events: none;
+      translate: calc(var(--ne-slide) - 100%);
       will-change: translate;
     }
 
@@ -789,23 +768,8 @@
     }
     /* `.is-active` rather than `[aria-current]`: the active name exists once per copy and all of
        them have to look active, but only the canonical copy carries aria-current — see buildTrack. */
-    .ne-item.is-active { font-weight: 700; }
-
-    /* The arrival. Every time the bar lands on a new name that name gets a short pop — up 7% and back,
-       on a curve that overshoots slightly before settling. It is the tactile half of the snap: the
-       scroll now stops on every slot it passes, and this is what makes each of those stops feel like
-       it clicked into place rather than merely ending there.
-
-       A transform, so it costs no layout — `.ne-item` is a flex item with a fixed basis and its box
-       does not move. And it returns to exactly 1, so the frame's resting state is still the design's.
-       Driven from the script rather than by a class, because it has to RE-TRIGGER on every change and
-       a class that is already present does not restart an animation. */
-    @media (prefers-reduced-motion: reduce) {
-      /* The pop is real movement, so reduced motion drops it in the script; nothing to do here. */
-    }
-    /* Between dim and active, so a hover never impersonates the current effect. */
-    .ne-item:hover { color: rgba(255, 216, 130, .65); }
-    .ne-item.is-active:hover { color: var(--ne-gold); }
+    .ne-item.is-active { font-weight: 700; --ne-hover: var(--ne-gold); }
+    .ne-item > span { display: inline-block; pointer-events: none; }
     .ne-item:focus-visible { outline: 1px solid var(--ne-gold); outline-offset: calc(2 * var(--ne-p)); }
 
     /* The two edge fades. Left: 344.67 / 33.72, 325.09 x 44.13, #111 solid to 24.391% then to
@@ -902,10 +866,12 @@
        curve the rest of the navigation uses. */
     .ne-arrow svg {
       width: 100%; height: 100%; display: block; fill: var(--ne-gold);
-      transition: scale 170ms cubic-bezier(0.34, 1.56, 0.64, 1), fill 150ms linear;
     }
-    .ne-arrow:hover svg { fill: rgba(255, 216, 130, .65); scale: 1.14; }
-    .ne-arrow:active svg { scale: 0.88; transition-duration: 60ms; }
+    @media (prefers-reduced-motion: no-preference) {
+      .ne-trigger:active { --ne-press: 0.94; }
+      .ne-arrow { --ne-lift: 1.14; }
+      .ne-arrow:active { --ne-press: calc(0.88 / var(--ne-lift)); }
+    }
     .ne-arrow:focus-visible { outline: 1px solid var(--ne-gold); outline-offset: calc(2 * var(--ne-p)); }
 
     /* ── The position badge ──────────────────────────────────────────────────────────────────────
@@ -1175,39 +1141,27 @@
        the used transform is translate -> rotate -> scale -> transform, so a `translate` here would
        wrap the preset's own transform in an outer frame and quietly change what its rotations pivot
        about. The presets write `transform`, and nothing else in this file touches it. */
+    @property --ne-spread {
+      syntax: '<number>';
+      inherits: true;
+      initial-value: 0;
+    }
+    .ne-spread { --ne-spread: 1; }
     .ne-layer {
       position: absolute;
       left: 50%;
       top:  50%;
       width:  calc(var(--ne-disc) * var(--ne-p));
       height: calc(var(--ne-disc) * var(--ne-p));
-      /* --ne-dx / --ne-dy are this layer's REST offset from the stack's centre, in design px, and
-         they are zero unless the board carries `.ne-spread` (see below). They ride in the centring
-         margins rather than in a transform because the presets own `transform` outright and nothing
-         else in this file may touch it. Scaled by --ne-disc / 97.374 as well as by --ne-p, exactly
-         like the hatch's pitch, so a gap keeps its ratio to a disc drawn at 112 instead of the
-         design's 97.374. */
-      --ne-dx: 0;
-      --ne-dy: 0;
       --ne-off: calc(var(--ne-p) * var(--ne-disc) / 97.374);
+      --ne-gap: calc(var(--ne-off) * var(--ne-spread));
       /* NO --ne-ox / --ne-oy here, unlike the other three families. Those centre a drawing that is
          placed by absolute composition coordinates; this one is placed at `left: 50%` of the board
          and pulled back by half its own size, which centres it on the stage whatever the board's
          unit is. Adding the offset on top pushed the whole smiley into the stage's bottom-left
          corner, by exactly the letterbox amount — 118 left and 132 down at the mobile size. */
-      margin-left: calc(var(--ne-dx) * var(--ne-off) - var(--ne-disc) * var(--ne-p) / 2);
-      margin-top:  calc(var(--ne-dy) * var(--ne-off) - var(--ne-disc) * var(--ne-p) / 2);
-      /* Switching between a rotation-only preset and a travelling one changes `--ne-dx`, which moves
-         the outer two layers by 90px each — the row becoming a stack, or the reverse. That is a layout
-         change rather than a transform, so it cannot be left to the preset's own transition, and
-         unanimated it is a hard jump right in the middle of a gesture the reader is watching. Margins
-         transition, so it eases. It is the margins and not a `translate` because `transform` belongs
-         to the presets and `translate` composes into the same used value they do. */
-      transition: margin-left 340ms cubic-bezier(0.22, 1, 0.36, 1),
-                  margin-top  340ms cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .ne-layer { transition-duration: 1ms; }
+      margin-left: calc(var(--ne-dx) * var(--ne-gap) - var(--ne-disc) * var(--ne-p) / 2);
+      margin-top:  calc(var(--ne-dy) * var(--ne-gap) - var(--ne-disc) * var(--ne-p) / 2);
     }
     /* The two inner boxes. Same box, same centre — `inset: 0` — so the art is unaffected by which of
        the three a given transform lands on, and `.ne-disc` is the one that carries the paint. */
@@ -1249,9 +1203,9 @@
        the frame shows a face rocking on its own with two thirds of the composition invisible. Laid
        out as the design's row, each disc turns where it can be seen, and the three lags read as three
        arrival times across the row instead of being hidden. */
-    .ne-spread .ne-ring  { --ne-dx: -79; --ne-dy:  1; }
-    .ne-spread .ne-hatch { --ne-dx:  -7; --ne-dy: -1; }
-    .ne-spread .ne-solid { --ne-dx:  79; --ne-dy:  1; }
+    .ne-ring  { --ne-dx: -79; --ne-dy:  1; }
+    .ne-hatch { --ne-dx:  -7; --ne-dy: -1; }
+    .ne-solid { --ne-dx:  79; --ne-dy:  1; }
 
     /* RING — a hairline outline over an OPAQUE #111 interior. The opacity is measured, not assumed:
        in MOUSE 1 the stage's diagonal hatch and the canvas dots both stop dead at the ring's edge,
@@ -1932,7 +1886,7 @@
     /* The design's own scroll indicator: a 5.957 x 44.431 gold bar at stage-relative (10.559, 10.288)
        — `Rectangle 464` in the frame, and the only piece of chrome the SCROLL frame has that the other
        three do not. It is drawn rather than delegated to a scrollbar, and `--sc-t` is the port's
-       scroll progress 0..1, written by the module. The travel is the port's height less the bar and
+       scroll progress 0..1, scrubbed by Interact. The travel is the port's height less the bar and
        its two margins, so the bar's own top edge tracks the effect's progress exactly.
 
        SQUARE CORNERS, like the bar, the stage and the badge. Figma types `Rectangle 464` as a rounded
@@ -1941,6 +1895,11 @@
        exactly as it does for the frame's other rectangles, so the radius does not survive to the
        drawing. It is the same discrepancy the note on `.ne-stage` records for the stage and the bar,
        and it is resolved the same way: the render is the design. */
+    @property --sc-t {
+      syntax: '<number>';
+      inherits: false;
+      initial-value: 0;
+    }
     .sc-thumb {
       position: absolute;
       left:   calc(10.559 * var(--ne-p));
@@ -1957,18 +1916,6 @@
       pointer-events: none;
     }
 
-    @media (prefers-reduced-motion: reduce) {
-      /* The frame's own chrome only ever transitions colour and opacity, but the smooth re-centring
-         of the track is a real move, so it is dropped in the script rather than here. This just
-         takes the paint transitions down to instant. */
-      .ne-row, .ne-trigger { transition-duration: 1ms; }
-      /* The tug is real movement. Zeroing the property is enough — the module still writes it, and an
-         un-transitioned 9px jump would be worse than none. */
-      .ne-row { --ne-tug: 0px !important; }
-      /* The press feedback and the arrows' hover lift are real movement, so they go too. */
-      .ne-arrow svg, .ne-arrow:hover svg, .ne-arrow:active svg,
-      .ne-trigger:active { scale: 1; transition-duration: 1ms; }
-    }
     /* ── The composition box ────────────────────────────────────────────────────────────────────
        The four families' stage-filling roots. Every composition in this file is laid out in
        stage-relative design px against a 771 x 369 stage — `--en-r`, `--on-x`, the SCROLL tower,
@@ -2172,8 +2119,7 @@
          to. `hidden` keeps the container and takes away the gesture, which is exactly the split.
 
          The Scroll family still scrubs, and now natively: nothing is preventDefault'ed, so a drag
-         over `.sc-port` scrolls the port itself, its own listener writes `--sc-t`, and when it runs
-         out the gesture chains on to the page. */
+         over `.sc-port` scrolls the port itself and then chains on to the page. */
       .ne-drive { overflow-y: hidden; }
 
       /* `position` with them: the section plate is not painted here, but leaving it `fixed` would
@@ -2560,7 +2506,9 @@
         </div>
       </interact-element>
     </div>
-    <div class="sc-thumb"></div>
+    <interact-element data-interact-key="ne-scroll-thumb" aria-hidden="true">
+      <div class="sc-thumb"></div>
+    </interact-element>
   </template>
 
   <!-- ── The ellipses, the earlier cut ───────────────────────────────────────────────────────────
@@ -2625,7 +2573,9 @@
         </div>
       </interact-element>
     </div>
-    <div class="sc-thumb"></div>
+    <interact-element data-interact-key="ne-scroll-thumb" aria-hidden="true">
+      <div class="sc-thumb"></div>
+    </interact-element>
   </template>
 
   <script>
@@ -2694,6 +2644,103 @@
     var slug   = function (s) { return s.toLowerCase(); };
     var reduce = function () { return matchMedia('(prefers-reduced-motion: reduce)').matches; };
 
+    var selectorMotion, controls, track;
+    var SELECTOR_SPRING = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
+    var HOVER_INK = 'var(--ne-hover, rgba(255, 216, 130, .65))';
+
+    function bindControls() {
+      var buttons = [prevEl, nextEl].concat(triggerEls);
+      var interactions = buttons.map(function (button) {
+        var arrow = button === prevEl || button === nextEl;
+        var key = 'ne-selector-btn-' + (button.dataset.family || button.id);
+        var properties = [
+          { name: arrow ? 'fill' : 'color', value: HOVER_INK, duration: 150, easing: 'linear' },
+          { name: 'transform', value: 'scale(var(--ne-press, 1))', duration: 60, easing: SELECTOR_SPRING }
+        ];
+        if (arrow) properties.push({
+          name: 'scale', value: 'var(--ne-lift, 1)', duration: 170, easing: SELECTOR_SPRING
+        });
+        return {
+          key: key, trigger: 'interest',
+          effects: [{
+            ...(arrow ? { selector: 'svg' } : {}),
+            stateAction: 'toggle', transitionProperties: properties
+          }]
+        };
+      });
+      controls = selectorMotion.Interact.create({ interactions: interactions }, { useCustomElement: false });
+      buttons.forEach(function (button, i) { selectorMotion.add(button, interactions[i].key); });
+    }
+
+    // Non-bubbling activations keep gesture and landing events off the native buttons.
+    function activateSelector(el) {
+      el.dispatchEvent(new MouseEvent('click', { detail: 1 }));
+    }
+
+    function bindTrack() {
+      var key = 'ne-selector-list';
+      var labels = '#row .ne-item';
+      track = selectorMotion.Interact.create({ interactions: [
+        {
+          key: key, selector: labels, trigger: 'interest',
+          effects: [{
+            selector: labels, triggerType: 'repeat', duration: 1, fill: 'both',
+            keyframeEffect: { name: 'ne-selector-ink', keyframes: [
+              { color: 'var(--ne-gold)' }, { color: HOVER_INK }
+            ] }
+          }]
+        },
+        {
+          key: key, selector: labels + ' > span', trigger: 'activate',
+          effects: [{
+            selector: labels + ' > span', triggerType: 'repeat', fill: 'both',
+            duration: 340, easing: SELECTOR_SPRING,
+            keyframeEffect: { name: 'ne-selector-pop', keyframes: [
+              { scale: '1' }, { scale: '1.13', offset: 0.42 },
+              { scale: '0.985', offset: 0.74 }, { scale: '1' }
+            ] }
+          }]
+        },
+        {
+          key: key, selector: '.ne-fade--l', trigger: 'activate',
+          effects: [{
+            selector: '#row', triggerType: 'repeat', fill: 'both', duration: 440, easing: 'linear',
+            keyframeEffect: { name: 'ne-selector-tug', keyframes: [
+              { translate: 'var(--ne-tug-from)', easing: SELECTOR_SPRING },
+              { translate: 'var(--ne-tug-to)', offset: 140 / 440, easing: SELECTOR_SPRING },
+              { translate: '0px' }
+            ] }
+          }]
+        }
+      ] }, { useCustomElement: false, reducedMotionPolicy: 'ignore' });
+      selectorMotion.add(bar, key);
+      links.forEach(function (link) {
+        if (link.hasAttribute('aria-hidden')) link.tabIndex = -1;
+      });
+    }
+
+    document.addEventListener('ne:tug', function (event) {
+      if (!track || reduce()) return;
+      var from = getComputedStyle(row).translate;
+      row.style.setProperty('--ne-tug-from', from === 'none' ? '0px' : from);
+      row.style.setProperty('--ne-tug-to', event.detail.dy > 0 ? '-9px' : '9px');
+      activateSelector(bar.querySelector('.ne-fade--l'));
+    });
+
+    import('https://esm.sh/@wix/interact@2.8.8/web').then(function (api) {
+      selectorMotion = api;
+      bindControls();
+      bindTrack();
+    }, function () { /* Keep instant navigation when the CDN is unavailable. */ });
+
+    window.addEventListener('pagehide', function (e) {
+      if (e.persisted) return;
+      endGlide(false);
+      driveCancel();
+      controls?.destroy({ clearCache: true });
+      track?.destroy({ clearCache: true });
+    });
+
     /* ── State ────────────────────────────────────────────────────────────────────────────────────
        `shown` is the LOGICAL index the bar is pointing at — 0..types.length-1, independent of which
        of the row's three copies is currently under the reader's eye. */
@@ -2758,6 +2805,8 @@
        which fires hashchange, which re-centres the scroller, which fires scroll. The hash is written
        as a RECORD of the state instead (see the router), and nothing reads it except on load. */
     function buildTrack() {
+      track?.destroy({ clearCache: true });
+      popOnLand = null;
       var frag = document.createDocumentFragment();
       links = [];
       canon = [];
@@ -2766,7 +2815,9 @@
           var b = document.createElement('button');
           b.type = 'button';
           b.className = 'ne-item';
-          b.textContent = types[i];
+          var label = document.createElement('span');
+          label.textContent = types[i];
+          b.appendChild(label);
           b.dataset.i = String(i);
           if (c !== CANON) {
             b.setAttribute('aria-hidden', 'true');
@@ -2794,6 +2845,7 @@
 
       row.replaceChildren();
       row.appendChild(frag);
+      if (selectorMotion) bindTrack();
 
       measure();
       /* The rail: LOOPS * n cells of exactly one STEP each — the scroll range and the snap points.
@@ -2850,19 +2902,13 @@
     function wrap(x) { return ((x % loop) + loop) % loop; }
     function offsetRaw() { return drive.scrollTop - base; }
 
-    /* `--ne-tug` is a small horizontal offset the STAGE module adds while a Scroll example is
-       scrubbing on the reader's gesture — a lean toward the name it is about to reach, not a position.
-       It is written into the transform here rather than applied to some other element because this is
-       the only place the row's transform is composed, and a second transform on a parent would fight
-       the trigger switch's pane animation. The var resolves live, so the module can move it without
-       this function running again. */
     function applyTransform() {
       if (!loop) return;
       /* The one place the two units meet: `loop` and the wrapped offset are vertical travel, and the
          row moves horizontally, so both are divided by `stretch` — see DRIVE_STRETCH. At stretch 1
          this is the old expression exactly. */
       var x = (loop + wrap(offsetRaw())) / stretch;
-      row.style.transform = 'translateX(calc(' + (-x) + 'px + var(--ne-tug, 0px)))';
+      row.style.transform = 'translateX(' + (-x) + 'px)';
     }
 
     /* Centre logical index `i`. Without `home` it picks the nearest scroll position that shows `i` —
@@ -2893,144 +2939,81 @@
       }, 32);
     }
 
-    /* ── The glide ───────────────────────────────────────────────────────────────────────────────
-       Our own eased scroll instead of `behavior: 'smooth'`, because the browser's is not cancellable on
-       our terms and because the duration wants to scale with the distance.
-
-       THE GLIDE OVERSHOOTS AND SETTLES, and that is a reversal of what this note used to say. The rule
-       here was one direction per gesture, everywhere, on the argument that a reversal drags neighbouring
-       names back through the middle of the bar. The argument was sound and the conclusion was wrong for
-       this particular movement: a strip of names that arrives dead is a strip that reads as a list being
-       indexed, where the same strip caught slightly past its mark and pulled back reads as a thing with
-       weight. It is the difference between a select element and a dial.
-
-       So `SETTLE` is a back-out cubic, and the one direction rule now applies where it belongs — to the
-       EXAMPLES. Nothing in any of the sixty-two effects reverses; the chrome that carries the reader
-       between them does.
-
-       THE OVERSHOOT IS CAPPED IN PIXELS, NOT IN PERCENT, which is the whole reason this is a factory
-       rather than a constant. A back-out curve overshoots by a fraction of the DISTANCE, so the same
-       curve that lifts a one-slot step by 16px would throw a jump across the catalogue 300px past its
-       target — far enough to cross into the next slot, paint the wrong name active and pop it, then crawl
-       back. Scaling the curve's tension by `pitch / distance` holds the overshoot at about a ninth of one
-       slot however far the strip is travelling: 16px against a 147.3px pitch, comfortably inside the
-       73px that would reach a neighbour's territory. Measured, not assumed — the tension constant below
-       peaks at 11% of whatever distance it is given, and the clamp is what keeps that 11% attached to a
-       slot rather than to a fling.
-
-       The duration scales with the distance so a one-slot step is quick and a jump across the
-       catalogue still feels like one gesture, clamped at both ends.
-
-       It writes `scrollTop` every frame, which is exactly what the long note below says never to do
-       DURING A GESTURE — and it is not one. There is no momentum to destroy here: the reader has
-       clicked, and any real gesture cancels the glide on its first event (see the pointerdown/wheel
-       listeners), which is also what hands the physics straight back to the browser. */
-    /* 1.5, DOWN FROM 2.6, AND THE ARROW IS WHY. This constant is at its most visible on exactly one
-       gesture: an arrow click is a ONE-SLOT move, `|d| === stride`, so `min(1, stride/|d|)` in SETTLE
-       is 1 and the tension applies at full strength. Every other path reaches the same curve with a
-       smaller `d` and therefore a smaller overshoot — a wheel landing arrives with the follower
-       already within a fraction of a slot, which is why the same code reads calm there and abrupt
-       here. The designer, 26 Aug 2026: "the animation of the ticker (left right arrows of changing effects)
-       is too agressive. when i change on scroll it looks nice."
-
-       What 2.6 measured, kept because it is the scale the new number is chosen against: a one-slot
-       click carried the scroller 152px and 30px further, the row's translate reading
-       -2881.4 -> -3063.4 -> -3033.4 — the strip visibly passing the name and coming back. 1.8 was the
-       value before that and gave 16px, described at the time as "a soft landing rather than a catch",
-       and a catch is what 2.6 was chosen for. That reading is now the one wanted, so 1.5 goes just
-       under it: about 13px of row travel past the name, a settle rather than a bounce. The
-       neighbour's territory starts 73px away, so there was never a risk of reading as the wrong name
-       at any of these values — this is entirely a question of how hard the stop looks.
-
-       The curve holds now that a slot is three rail slots: the tension is scaled by `stride` (see
-       SETTLE), so a step overshoots three times as much of the RAIL while the row — which is what the
-       reader watches — passes the name by the figure above, because the row's translate divides the
-       travel back down. */
+    // Scale the back-out tension by distance to keep the overshoot within one slot.
     var SETTLE_TENSION = 1.5;
 
     function SETTLE(d) {
-      /* Tension scaled so the overshoot is a fraction of ONE SLOT rather than of the whole journey. */
-      var c1 = SETTLE_TENSION * Math.min(1, stride / Math.max(1, Math.abs(d)));
-      var c3 = c1 + 1;
-      return function (t) {
-        var u = t - 1;
-        return 1 + c3 * u * u * u + c1 * u * u;   /* back-out: passes 1, returns to exactly 1 at t = 1 */
-      };
+      var tension = SETTLE_TENSION * Math.min(1, stride / Math.max(1, Math.abs(d)));
+      return 'cubic-bezier(0.333333, ' + (1 + tension / 3) + ', 0.666667, 1)';
     }
 
-    /* The glide's whole lifecycle in one place, because it holds a snap suspension and a dropped hold
-       leaves the bar with snapping off for the rest of the session. Two ways that happened in an
-       earlier draft, and both are real rather than theoretical:
-
-         • a second arrow click mid-glide cancelled the first rAF chain without releasing its hold, so
-           the count never came back to zero;
-         • rAF does not run in a background tab, so tabbing away mid-glide stalled the chain forever.
-
-       So the hold is taken at most once per glide, `endGlide` is the only way out and always releases
-       it, and a watchdog timer calls it even if no frame ever arrives. Timers keep running where rAF
-       does not, which is exactly the case the watchdog is for. */
-    var gliding = 0;         /* rAF handle */
-    var glideWatch = 0;      /* watchdog timer */
-    var glideHeld = false;   /* whether this glide is holding a snap suspension */
+    var scrolling = null;
     var glideTarget = null;
 
+    function stopScroll() {
+      var current = scrolling;
+      scrolling = null;
+      current?.destroy({ clearCache: true });
+    }
+
+    // Only scrollTop and the wrapped offset need procedural drawing.
+    function moveRail(duration, easing, target, landed) {
+      var key = 'ne-selector-scroll';
+      var from = drive.scrollTop;
+      var instance = selectorMotion.Interact.create({ interactions: [{
+        key: key, selector: '#rail', trigger: 'activate',
+        effects: [{
+          triggerType: 'once', duration: duration, easing: easing, fill: 'none',
+          customEffect: function (el, progress) {
+            if (scrolling !== instance) return;
+            if (progress === null) {
+              queueMicrotask(function () {
+                if (scrolling === instance) landed();
+              });
+              return;
+            }
+            el.scrollTop = from + (target() - from) * progress;
+            applyTransform();
+          }
+        }]
+      }] }, { useCustomElement: false });
+      scrolling = instance;
+      selectorMotion.add(drive, key);
+      activateSelector(rail);
+    }
+
     function endGlide(land) {
-      if (gliding) { cancelAnimationFrame(gliding); gliding = 0; }
-      clearTimeout(glideWatch);
-      glideWatch = 0;
-      /* Land exactly, so the snap that comes back has nothing left to round. Skipped when the reader
-         has taken over — their gesture owns the position now. */
-      if (land && glideTarget !== null) drive.scrollTop = glideTarget;
+      if (glideTarget === null) return;
+      stopScroll();
+      if (land) {
+        drive.scrollTop = glideTarget;
+        applyTransform();
+      }
       glideTarget = null;
-      if (glideHeld) { glideHeld = false; snapOn(); }
-      /* The arrival the held pop was waiting for. Only on a real landing, and only if the name it
-         belongs to is still the one showing — see the note on `popOnLand`. */
-      if (land && popOnLand) {
-        if (popOnLand.classList.contains('is-active')) pop(popOnLand);
+      snapOn();
+      if (land && popOnLand !== null) {
+        if (popOnLand === shown) pop();
         popOnLand = null;
       }
     }
 
     function glideTo(top) {
-      endGlide(false);                           /* release the previous glide before taking a new hold */
-      var from = drive.scrollTop;
-      var d = top - from;
-      /* Already there: no glide to land, so a held pop has to be fired here or it never is. */
+      endGlide(false);
+      driveCancel();
+      var d = top - drive.scrollTop;
       if (Math.abs(d) < 1) {
         drive.scrollTop = top;
-        if (popOnLand) { pop(popOnLand); popOnLand = null; }
+        if (popOnLand === shown) pop();
+        popOnLand = null;
         return;
       }
 
-      /* Distance-scaled, clamped: one slot is 280ms, the whole catalogue is not more than 520. The
-         floor was 210, and it is the arrow's number in practice — a one-slot step is always the
-         shortest journey there is, so it is always the one the floor decides. 210ms for a whole
-         name's width of travel is most of what made the arrow read as abrupt next to a wheel change,
-         where the same distance is spread over the reader's own gesture. 280 is still inside one
-         beat and no longer a snap.
-
-         The 520 ceiling is untouched: a jump across the catalogue was never the complaint, and both
-         numbers came down together when gestures stopped being time-locked — a step can be
-         interrupted by the next one, and two overlapping glides blend into one movement. */
       var ms = Math.min(520, Math.max(280, 170 + Math.abs(d) / stride * 40));
-      var ease = SETTLE(d);                      /* one curve per glide: its tension depends on d */
-      var t0 = null;
       glideTarget = top;
-      glideHeld = true;
       snapOff();
-      glideWatch = setTimeout(function () { endGlide(true); }, ms + 250);
-      gliding = requestAnimationFrame(function step(now) {
-        if (t0 === null) t0 = now;
-        var t = Math.min(1, (now - t0) / ms);
-        drive.scrollTop = from + d * ease(t);
-        if (t < 1) { gliding = requestAnimationFrame(step); return; }
-        gliding = 0;
-        endGlide(true);
-      });
+      moveRail(ms, SETTLE(d), () => top, () => endGlide(true));
     }
 
-    /* A tab that comes back should not come back mid-glide. rAF was suspended while it was away, so
-       the chain is stale; land it and hand the scroller back. */
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) endGlide(true);
     });
@@ -3048,7 +3031,7 @@
       while (top < 0) top += loop;
       while (top > max) top -= loop;
       aiming = top;
-      if (smooth && !reduce()) {
+      if (smooth && selectorMotion && !reduce()) {
         glideTo(top);
       } else {
         /* The hard park, used by the trigger switch and by a resize. Snapping is already suspended
@@ -3084,66 +3067,22 @@
        two arrows' labels. Cheap enough to run on every scroll event, which is what "the names change
        as you scroll" needs — and cheaper than it was, now that the badge sits still in the corner
        instead of being positioned against the track on every tick. */
-    /* The arrival pop. Runs on the copies that just became active, every time the bar lands on a new
-       name — which, now that the scroll stops at every slot it passes, is once per name rather than
-       once per gesture. Up 13%, down through 98.5%, and back to 1: a rise, a small dip past the resting
-       size, and a settle. The dip is what makes it read as a thing landing rather than a thing growing,
-       and it is the same argument as the glide's overshoot one scale down — see the note on SETTLE.
-
-       `Element.animate` rather than a CSS class because it has to RE-TRIGGER: the active name changes
-       from one label to the next, and a class that is already on an element does not restart its
-       animation. A transform costs no layout — `.ne-item` is a flex item with a fixed basis, so its box
-       does not move — and it returns to exactly 1, so the resting frame is still the design's.
-
-       Dropped entirely under reduced motion, and skipped on the very first paint (`shown < 0`), where
-       there has been no arrival to celebrate — the page is just showing its initial state. */
-    function pop(el) {
-      if (!el.animate) return;
-      el.animate(
-        [{ scale: '1', offset: 0 },
-         { scale: '1.13', offset: 0.42 },
-         { scale: '0.985', offset: 0.74 },
-         { scale: '1', offset: 1 }],
-        { duration: 340, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' }
-      );
+    function pop() {
+      if (!track || reduce()) return;
+      row.querySelectorAll('.is-active > span').forEach(activateSelector);
     }
 
-    /* ── WHEN the pop fires, which is not the same question as what it does ──────────────────────
-       The pop celebrates an ARRIVAL, so it belongs at the moment the name reaches the centre. On a
-       wheel change it already does: the scroll listener calls `paint` as each name crosses the
-       middle, at the reader's own pace, so the label swells where the eye is looking and the landing
-       glide that follows finds `i === shown` and pops nothing.
+    var popOnLand = null;
 
-       On an arrow it did not. `select` calls `paint` before `centreOn`, so the label began its 340ms
-       swell at t=0 — while it was still a whole slot off centre and travelling — and was still
-       running after the 280ms glide had finished. Two motions of different lengths starting together
-       and ending apart is most of what "aggressive" meant: the name grew on its way in rather than
-       on arrival, and the strip was moving under it the whole time.
-
-       So an arrow's pop is HELD and fired by `endGlide` when the glide actually lands. `popOnLand`
-       is the element waiting, and it is deliberately not cleared when a glide is cancelled — a
-       second arrow click mid-flight runs `paint` first, which overwrites the pending element with the
-       new one, so two fast clicks pop once, on the final landing. What guards a stale hold is the
-       `is-active` test at the firing end: if the reader has grabbed the strip in the meantime, the
-       scroll path has already painted and popped some other name, and the held one is no longer
-       active so it is dropped rather than fired late. */
-    var popOnLand   = null;    /* a label waiting for its glide to land */
-    var popAtLanding = false;  /* set by `select` for the length of one `paint` call */
-
-    function paint(i) {
+    function paint(i, holdPop) {
       var arrived = shown >= 0 && i !== shown && !reduce();
       shown = i;
       for (var k = 0; k < links.length; k++) {
-        var on = Number(links[k].dataset.i) === i;
-        var was = links[k].classList.contains('is-active');
-        links[k].classList.toggle('is-active', on);
-        /* Held for the glide, or fired now if the reader is driving the strip themselves. Painting
-           from a gesture also drops any held pop: the reader has taken over, so the arrival that one
-           was waiting for is not going to happen. See the note on `popOnLand`. */
-        if (on && !was && arrived) {
-          if (popAtLanding) popOnLand = links[k];
-          else { popOnLand = null; pop(links[k]); }
-        }
+        links[k].classList.toggle('is-active', Number(links[k].dataset.i) === i);
+      }
+      if (arrived) {
+        popOnLand = holdPop ? i : null;
+        if (!holdPop) pop();
       }
       for (var m = 0; m < canon.length; m++) {
         if (m === i) canon[m].setAttribute('aria-current', 'true');
@@ -3159,7 +3098,7 @@
     }
 
     /* ── The handshake with the stage ─────────────────────────────────────────────────────────────
-       The navigation does not know what a named effect IS, and it does not import anything. It only
+       The navigation does not know what a named effect IS. It only
        says, on every change, which trigger and which effect the bar is now pointing at; the module
        at the bottom of the file listens and decides whether it has anything to mount for that pair.
 
@@ -3218,11 +3157,7 @@
     });
 
     function select(i, smooth, home) {
-      /* A glide is coming iff `centreOn` will take its smooth branch, so hold the pop for exactly
-         those calls and fire it on the landing instead. See the note on `popOnLand`. */
-      popAtLanding = smooth && !reduce();
-      paint(i);
-      popAtLanding = false;
+      paint(i, smooth && selectorMotion && !reduce());
       centreOn(i, smooth, home);
     }
 
@@ -3246,10 +3181,7 @@
        arrives — a drag or a wheel cancels the smooth scroll, so it never reaches `aiming` — the
        direct-input events drop the lock explicitly.
 
-       The repaint happens straight out of the scroll event, NOT inside a requestAnimationFrame.
-       `nearest()` reads scrollTop and does arithmetic — it forces no layout — so there is nothing to
-       batch, and rAF would only add a frame of lag to the one update the reader is watching for. (It also hid a bug once: rAF callbacks do not run under headless Chrome's virtual
-       clock, so an rAF-gated repaint is invisible to the harness that checks this file.) */
+       The scroll event also synchronises the row on a native gesture. */
     var aiming = null;
     var idle = 0;
 
@@ -3293,133 +3225,64 @@
       if (i !== shown) paint(i);
     }
 
-    /* ── The gesture drive ───────────────────────────────────────────────────────────────────────
-       The wheel and the finger are preventDefault'ed by the stage module (it has to be, or a Scroll
-       example could never claim a gesture for itself), so the browser does not move this scroller any
-       more. This is what moves it instead, and it is a FOLLOWER rather than a stepper.
-
-       WHAT IT REPLACES, AND WHY THAT LOST. The previous model turned each gesture into exactly ONE
-       name: the first event of a stream stepped the bar, every later event of the same stream was
-       refused and answered with a rubber-band tug. It kept a promise about sequence and it cost the
-       thing the bar is for. Measured on this file before the change: a continuous two-finger drag of
-       600px moved the strip one name and then tugged twenty times; on the SCROLL trigger, where the
-       stage's own port swallows the first 617px of every gesture, five separate flicks moved the bar
-       not at all. Forward and backward were both effectively dead there — the reported bug.
-
-       So the mapping is PROPORTIONAL again, in both directions, on every trigger: a delta of `dy`
-       asks the rail for `dy` pixels, one CELL of vertical travel is one name — three label pitches of
-       it, the same on every trigger; see DRIVE_STRETCH — and the names change under the reader's hand
-       as they pass — which is what `nearest()` in the scroll handler was
-       always written to do. Nothing is gated and nothing is refused, so there is no direction that
-       can be dead.
-
-       SMOOTHNESS comes from the follower, not from the events. `driveTarget` accumulates the deltas
-       and `driveStep` eases scrollTop toward it, frame by frame, at a rate expressed per 16.67ms so
-       the feel is the same at 60Hz and 120Hz. That is what makes a mouse's 120px notches read as a
-       glide rather than a jump, while a trackpad's dense stream of small deltas — which arrives
-       already smooth — passes through with only a few frames of give. The follower is also what makes
-       a reversal mid-flight cheap: the target moves, the scroller eases toward the new one, and there
-       is no animation to cancel.
-
-       THE CATCH AT THE END. A gap of DRIVE_GAP_MS with no delta ends the gesture, and the strip is
-       then handed to `select()` — the same glide, overshoot and snap that an arrow click uses. So a
-       gesture always lands centred on a name, and the landing has the same weight as every other way
-       of arriving at one.
-
-       Snapping is suspended for the whole gesture, for the reason in the note at `.ne-drive`: mandatory
-       snapping quantises every programmatic write, and this writes scrollTop every frame. The hold is
-       released only after the landing glide has taken its own, so the count never reaches zero
-       mid-movement. */
-    var DRIVE_GAP_MS = 130;      /* quiet for this long and the gesture is over */
-    var DRIVE_FOLLOW = 0.30;     /* fraction of the remaining distance per 16.67ms */
-    var driveTarget = null;      /* where the follower is taking scrollTop; null when idle */
-    var driveRAF = 0;
-    var driveFrame = 0;          /* timestamp of the last follower frame */
-    var DRIVE_INTENT = 0.22;     /* of one slot: the least travel that still counts as "next name" */
-    var driveLast = -1e9;        /* timestamp of the last delta */
+    var DRIVE_GAP_MS = 130;
+    var DRIVE_INTENT = 0.22;
+    var driveTarget = null;
     var driveIdle = 0;
-    var driveHeld = false;
-    var driveFrom = 0;           /* scrollTop when this gesture started */
-    var driveAt = 0;             /* the name it started on */
+    var driveFrom = 0;
+    var driveAt = 0;
 
-    /* Keep the target inside the rail without moving anything the eye can see. The rail is LOOPS
-       copies long and the row's transform depends only on the offset MODULO one copy, so shifting
-       both the target and the live scroll position by the same whole number of copies is invisible —
-       the same trick `recentre()` uses, done here because a long fling has to be able to run past the
-       end of the rail without hitting a wall. */
     function railShift(top) {
       var max = drive.scrollHeight - drive.clientHeight;
       if (!loop || max < loop * 5) return Math.max(0, Math.min(max, top));
       var lo = base + loop * 2, hi = max - loop * 2, shift = 0;
       while (top + shift < lo) shift += loop;
       while (top + shift > hi) shift -= loop;
-      if (shift) drive.scrollTop = drive.scrollTop + shift;
+      if (shift) {
+        stopScroll();
+        drive.scrollTop += shift;
+        driveFrom += shift;
+      }
       return top + shift;
     }
 
-    function driveStep(now) {
-      driveRAF = 0;
-      if (driveTarget === null) return;
-      var dt = driveFrame ? Math.min(64, now - driveFrame) : 16.67;
-      driveFrame = now;
-      var cur = drive.scrollTop;
-      var d = driveTarget - cur;
-      if (Math.abs(d) < 0.5) { drive.scrollTop = driveTarget; return; }
-      /* Per-frame rate from a per-16.67ms one, so the follower is display-rate independent. */
-      drive.scrollTop = cur + d * (1 - Math.pow(1 - DRIVE_FOLLOW, dt / 16.67));
-      driveRAF = requestAnimationFrame(driveStep);
-    }
-
-    /* Abandon the gesture without landing it: used by the trigger switch and by a resize, both of
-       which re-park the scroller themselves and would otherwise be dragged back by the follower. */
     function driveCancel() {
+      if (driveTarget === null) return;
       clearTimeout(driveIdle);
-      if (driveRAF) { cancelAnimationFrame(driveRAF); driveRAF = 0; }
+      stopScroll();
       driveTarget = null;
-      driveFrame = 0;
-      if (driveHeld) { driveHeld = false; snapOn(); }
+      snapOn();
     }
 
     function driveLand() {
-      clearTimeout(driveIdle);
-      if (driveRAF) { cancelAnimationFrame(driveRAF); driveRAF = 0; }
       if (driveTarget === null) return;
       var travel = driveTarget - driveFrom;
-      driveTarget = null;
-      driveFrame = 0;
-      /* A SHORT GESTURE STILL COUNTS. Rounding to the nearest slot is right for anything that covered
-         real distance, and wrong for the small deliberate flick — under half a slot it rounds back to
-         where it started, so the strip moves, springs back, and the reader is told their gesture was
-         noise. So a gesture that ended on the name it began on, having travelled at least a fifth of a
-         slot, lands on the NEXT one in the direction it was pushed. Above half a slot `nearest()`
-         already agrees, so this only ever fires in the band it was written for. */
       var i = nearest();
       if (i === driveAt && Math.abs(travel) > stride * DRIVE_INTENT) {
         i = (i + (travel > 0 ? 1 : -1) + types.length) % types.length;
       }
-      /* The glide takes its own suspension before ours is released, so snapping never comes back
-         between the two. */
+      driveCancel();
       select(i, true);
-      if (driveHeld) { driveHeld = false; snapOn(); }
     }
 
     function driveBy(dy) {
       if (!dy || !loop) return;
-      var now = performance.now();
-      if (driveTarget === null || now - driveLast > DRIVE_GAP_MS) {
-        /* A new gesture starts from where the strip actually IS, so an interrupted glide or a
-           half-finished follow is inherited rather than fought. */
+      if (driveTarget === null) {
         endGlide(false);
         aiming = null;
-        driveTarget = drive.scrollTop;
-        driveFrom = drive.scrollTop;
+        driveTarget = driveFrom = drive.scrollTop;
         driveAt = shown < 0 ? nearest() : shown;
-        driveFrame = 0;
-        if (!driveHeld) { driveHeld = true; snapOff(); }
+        snapOff();
       }
-      driveLast = now;
       driveTarget = railShift(driveTarget + dy);
-      if (!driveRAF) driveRAF = requestAnimationFrame(driveStep);
+      if (!selectorMotion || reduce()) {
+        drive.scrollTop = driveTarget;
+      } else if (!scrolling) {
+        moveRail(DRIVE_GAP_MS, 'cubic-bezier(0.25, 0.73, 0.52, 0.98)', () => driveTarget, function () {
+          stopScroll();
+          drive.scrollTop = driveTarget;
+        });
+      }
       clearTimeout(driveIdle);
       driveIdle = setTimeout(driveLand, DRIVE_GAP_MS);
     }
@@ -3456,114 +3319,6 @@
       canon[shown].focus();
     });
 
-    /* ── Trigger switch ──────────────────────────────────────────────────────────────────────────
-       The one thing this frame exists to demonstrate. The bar does not move, its border does not
-       flicker, and the arrows and the callout box stay exactly where they are — only the track's
-       contents change, and they change by SLIDING: the outgoing catalogue travels out to the left and
-       the incoming one comes in from the right, which is the same direction the names travel under a
-       scroll. There is no fade.
-
-       That is a correction, not a preference. The rebuild has to re-park the scroller — a 19-slot
-       track and an 11-slot one have different copy-widths, so the old scroll offset means nothing in
-       the new list — and re-parking rewrites both `scrollTop` and the row's transform in a single
-       frame. The old crossfade covered that cut with 150ms of opacity, so the switch had no motion of
-       its own and the cut was still there underneath: names appeared somewhere new rather than
-       arriving. Sliding replaces the cut with the movement the bar already has.
-
-       ── How it is done without touching `transform` ─────────────────────────────────────────────
-       The row's `transform` belongs to the scroll loop, which rewrites it on every tick from the
-       scroll offset, so the slide cannot live there. It rides on the individual `translate` property
-       instead. `translate` is applied BEFORE `transform` in the used-value order, so the two compose
-       without either knowing about the other: the loop keeps writing the row's horizontal position
-       from the scroll, and the slide is a separate offset layered on top of it that decays to zero.
-
-       Both halves are one WAAPI animation each, on `translate`, and both run over the bar's own width
-       so the outgoing set clears the window completely before the incoming set has arrived. */
-
-    /* Both halves travel exactly one pane, and they say so in PERCENT rather than in pixels: a
-       `translate` percentage resolves against the element's own border box, the pane is the bar's box,
-       and the bar is a function of --ne-p. So a resize between switches — or during one — needs no
-       measurement and no cached width. */
-    var SLIDE_OUT = '-100%';
-    var SLIDE_IN  = '100%';
-
-    /* One easing for both halves, and it now carries the same overshoot the glide does — see the note
-       on SETTLE for the argument. A trigger switch moves a whole catalogue one bar-width, so the curve
-       covers most of that early, passes the mark by a few percent and pulls back. The incoming pane and
-       the outgoing ghost share it, which is what keeps the seam between them rigid: both are the same
-       distance from where they started at every frame, so the overshoot is the two of them moving
-       together rather than a gap opening between them. */
-    var SLIDE_EASE = 'cubic-bezier(0.34, 1.42, 0.64, 1)';
-    var SLIDE_MS   = 420;
-
-    var paneSlide = null;     /* the incoming half, so a fast second switch can cancel it */
-    var lastGhostAt = '0%';   /* where the outgoing half started, so the incoming half can sit against it */
-
-    /* Send the current track out to the left as a ghost. Called BEFORE the rebuild, while the old
-       labels are still in the row.
-
-       Cleanup is belt AND braces: `finished` normally removes it, and a timer removes it regardless.
-       The promise is the right signal but it is not a guarantee — a cancelled or replaced animation
-       rejects or never settles — and a ghost that outlived its slide would sit parked off-screen with
-       `fill: 'forwards'` holding it there, invisible and accumulating one node per switch. */
-    function slideOut() {
-      /* A switch during a switch: the previous ghost has been overtaken and has nothing left to say. */
-      var stale = bar.querySelector('.ne-pane--ghost');
-      if (stale) stale.remove();
-
-      /* The whole PANE is cloned, not just the row, so the old catalogue keeps a window of its own to be
-         clipped by as it leaves. `cloneNode` carries the row's inline transform with it, which freezes
-         the old track exactly where it was when the switch happened; nothing updates it from here. */
-      var ghost = pane.cloneNode(true);
-      ghost.removeAttribute('id');
-      ghost.classList.add('ne-pane--ghost');
-      ghost.setAttribute('aria-hidden', 'true');
-      var ghostRow = ghost.querySelector('#row');
-      if (ghostRow) ghostRow.removeAttribute('id');
-      /* Its buttons are taken out of the tab order — the real row is the one that is focusable. */
-      ghost.querySelectorAll('button').forEach(function (b) { b.tabIndex = -1; });
-      bar.appendChild(ghost);
-
-      /* Where the outgoing pane starts, and this only matters on a SWITCH DURING A SWITCH: the live
-         pane may itself be mid-arrival at, say, 40%, and `cloneNode` copies no running animation, so a
-         ghost that always started at 0% would jump backwards into the bar before leaving it. Reading the
-         pane's own current offset and handing it to the first keyframe makes the second switch continue
-         the first one's movement instead of interrupting it. A percentage survives
-         `getComputedStyle` — `translate` keeps its percentages — so it goes straight back into the
-         keyframe with no measurement. */
-      var at = getComputedStyle(pane).translate;
-      if (!at || at === 'none') at = '0%';
-
-      lastGhostAt = at;
-
-      var drop = function () { ghost.remove(); };
-      var a = ghost.animate(
-        [{ translate: at }, { translate: SLIDE_OUT }],
-        { duration: SLIDE_MS, easing: SLIDE_EASE, fill: 'forwards' });
-      a.finished.then(drop, drop);
-      setTimeout(drop, SLIDE_MS + 200);
-    }
-
-    /* Bring the rebuilt track in from the right. Called AFTER select() has parked it, so the position
-       it slides into is its real one — the slide is an offset on top of that, decaying to zero.
-
-       `fill: 'backwards'` is what holds it off-screen for the frame between the rebuild and the
-       animation's first tick; without it the new labels paint once at their landing position, which is
-       the jump-cut this whole path exists to remove. */
-    /* The incoming half starts exactly ONE PANE to the right of wherever the outgoing half started, so
-       the two are edge to edge and travel the same distance over the same duration — which is what keeps
-       the seam between the two catalogues a seam. At rest that is a plain 100%. Mid-switch it is not:
-       a second switch takes over with the first pane still arriving at, say, 40%, and an incoming half
-       that ignored that would travel a shorter distance than the ghost, drift apart from it, and let the
-       two lists overlap in the middle of the bar — which is the artefact this whole path exists to
-       remove. `calc(100% + <offset>)` puts it back against the ghost whatever the offset's unit. */
-    function slideIn() {
-      if (paneSlide) paneSlide.cancel();
-      var from = lastGhostAt === '0%' ? SLIDE_IN : 'calc(100% + ' + lastGhostAt + ')';
-      paneSlide = pane.animate(
-        [{ translate: from }, { translate: '0%' }],
-        { duration: SLIDE_MS, easing: SLIDE_EASE, fill: 'backwards' });
-    }
     function setFamily(name, i, immediate) {
       if (!TRIGGERS[name]) return;
       var same = name === family;
@@ -3585,37 +3340,12 @@
 
       var idx = Math.min(Math.max(i | 0, 0), types.length - 1);
 
-      function swap(sliding) {
-        /* Snapping stays off across the whole rebuild-and-re-park, and is released a couple of frames
-           after it, once the scroller has laid out at the exact position written below. This is the
-           fix for the switch's jump: without it the browser re-snaps the resized rail to its own
-           nearest cell, `onIdle` then reads that position back 120ms later, and the bar repaints to a
-           name nobody chose. */
-        snapOff();
-        shown = -1;                        // so paint() cannot decide nothing changed
-        buildTrack();
-        /* Land on the new list without a smooth scroll — there is nothing to animate between two
-           different lists, and a 19-slot track easing to a position it has never been in reads as a
-           glitch. The slide is the transition, and it runs on `translate` on top of wherever this
-           parks the row. */
-        /* Land in the rail's MIDDLE copy explicitly. The nearest-position rule that makes the arrows
-           wrap gracefully is meaningless here: the row has just been rebuilt and the old scroll
-           position belongs to a different catalogue with a different copy-width. */
-        select(idx, false, /* home */ true);
-        if (sliding) slideIn();
-        snapOn();
-      }
-
-      /* `same` is a re-entry into the family already showing and has nothing to transition; reduced
-         motion gets the cut without the movement, which is the one case where a hard swap is the
-         right answer. Everything else slides.
-
-         Out first, then the rebuild, in the SAME turn: the ghost is a clone, so the old labels are
-         already safe in the DOM and the rebuild cannot catch up with them. That is why this no longer
-         needs the 150ms timeout the crossfade did — there is no state to wait for. */
-      if (same || immediate || reduce()) { swap(false); return; }
-      slideOut();
-      swap(true);
+      if (!same && !immediate && !reduce()) pane.dispatchEvent(new Event('ne:family'));
+      snapOff();
+      shown = -1;
+      buildTrack();
+      select(idx, false, /* home */ true);
+      snapOn();
     }
 
     triggerEls.forEach(function (b) {
@@ -3679,7 +3409,7 @@
        triggers all still work and the stage simply stays the empty box it is for the other three
        triggers. The two talk over the `ne:effect` / `ne:stage-ready` pair documented up there. -->
   <script type="module">
-    import { Interact } from 'https://esm.sh/@wix/interact@2.8.8/web';
+    import { Interact, add } from 'https://esm.sh/@wix/interact@2.8.8/web';
     import * as presets from 'https://esm.sh/@wix/motion-presets@1.1.0';
 
     /* ── The eleven ──────────────────────────────────────────────────────────────────────────────
@@ -3728,7 +3458,65 @@
     /* The library never reads the media query itself — `forceReducedMotion` is a static that
        defaults to false — so a reader who asked for less motion gets every one of these trackers
        unless this line sets it, and it has to be set before create(). */
-    Interact.forceReducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    Interact.forceReducedMotion = reducedMotion.matches;
+
+    function layoutChange(element, key, from, to, duration, easing, done) {
+      const property = '--' + key;
+      const config = {
+        interactions: [{
+          key, trigger: 'viewEnter', params: { threshold: 0 },
+          effects: [{
+            triggerType: 'once', duration, easing, fill: 'backwards',
+            keyframeEffect: { name: key, keyframes: [{ [property]: from }, { [property]: to }] },
+          }],
+        }],
+      };
+      const instance = Interact.create(config, { useCustomElement: false });
+      element.style.setProperty(property, from); // Hold the first pose until viewEnter fires.
+      add(element, key);
+      function finish(event) {
+        if (event && event.target !== element) return;
+        element.removeEventListener('animationend', finish);
+        instance.destroy({ clearCache: true });
+        delete element.dataset.interactKey;
+        element.style.removeProperty(property);
+        done();
+      }
+      element.addEventListener('animationend', finish);
+      return finish;
+    }
+
+    const pane = document.getElementById('pane');
+    let endSlide, endSpread;
+    pane.addEventListener('ne:family', () => {
+      const bar = pane.parentElement;
+      const sheet = bar.parentElement;
+      const offset = getComputedStyle(sheet).getPropertyValue('--ne-slide') || '0%';
+      endSlide?.();
+      const ghost = pane.cloneNode(true);
+      ghost.removeAttribute('id');
+      ghost.querySelector('#row').removeAttribute('id');
+      ghost.querySelectorAll('[data-interact-key]').forEach(el => el.removeAttribute('data-interact-key'));
+      ghost.classList.add('ne-pane--ghost');
+      ghost.setAttribute('aria-hidden', 'true');
+      ghost.inert = true;
+      bar.appendChild(ghost);
+
+      endSlide = layoutChange(sheet, 'ne-slide', `calc(100% + ${offset})`, '0%',
+        420, 'cubic-bezier(0.34, 1.42, 0.64, 1)', () => {
+          ghost.remove();
+          endSlide = null;
+        });
+    });
+
+    reducedMotion.addEventListener('change', () => {
+      Interact.forceReducedMotion = reducedMotion.matches;
+      if (reducedMotion.matches) {
+        endSlide?.();
+        endSpread?.();
+      }
+    });
 
     /* ── The stack, as three numbers per layer ───────────────────────────────────────────────────
        `depth` is how much of the effect a layer takes, `lag` is how long it takes to get there.
@@ -4509,45 +4297,33 @@
       Rubber:  { stretch: 0.13 },
       Spin:    {},                      /* a full turn; nothing to add — and see the exception above */
       Swing:   { angle: 8 },
-      Wiggle:  {},                      /* at the stage's ceiling on its default — see above */
+      Wiggle:  { travel: 'calc(25 * var(--ne-p))' },
     };
 
-    /* Wiggle alone SEEKS INTO its cycle instead of waiting for it, and it is the only reason its phase
-       can be as wide as it is. A positive delay on an infinite loop has a first pass that the steady
-       state never repeats: under `fill: 'both'` a delayed X is parked at its 0% pose — which for these
-       presets is the composition's rest pose — while its neighbours are already moving. That is
-       invisible at the family's own spread, but Wiggle's is 965ms, and over the mount the still outline
-       X sits there while the gold one tilts and lifts 25px into it: measured -13.5, i.e. ink through
-       ink, in a frame the reader definitely sees.
-
-       A NEGATIVE delay of `phase - duration` is the same phase relationship with no first pass at all.
-       The loop is periodic, so seeking 1235ms in is the same pose as waiting 965ms out, and the
-       animation is live from the first frame. Wiggle then measures 3.1px of clearance, which is the
-       whole difference between overlapping and not.
-
-       It is not applied to the other twelve, deliberately: seeking in means the art appears mid-gesture
-       at mount rather than starting from its drawn pose, and only this one preset has to pay that. */
-    const ON_SEEK = { Wiggle: 1 };
+    /* A flat -1 shifts every start back one cycle, preserving the gaps from frame one. */
+    const ON_SEEK = { Wiggle: 'linear(-1, -1)' };
 
     function ongoingConfig(type) {
       const duration = ON_DURATION_BY[type] || ON_DURATION;
-      return {
-        interactions: [{
-          key: 'ne-cross',
-          trigger: 'viewEnter',
-          effects: ON_LAYERS.map((l) => {
-            const phase = Math.round((ON_PHASE_BY[type] || ON_PHASE) * (l.side - ON_SMALLEST));
-            return {
-              selector: l.selector,
-              namedEffect: Object.assign({ type: type }, ON_SPEC[type] || {}),
-              duration: duration,
-              delay: ON_SEEK[type] ? phase - duration : phase,
-              iterations: Infinity,
-              fill: 'both',
-            };
-          }),
-        }],
-      };
+      const effects = ON_LAYERS.map((l) => ({
+        selector: l.selector,
+        namedEffect: Object.assign({ type: type }, ON_SPEC[type] || {}),
+        duration,
+        delay: Math.round((ON_PHASE_BY[type] || ON_PHASE) * (l.side - ON_SMALLEST)),
+        iterations: Infinity,
+        fill: 'both',
+      }));
+      const interaction = { key: 'ne-cross', trigger: 'viewEnter' };
+      if (ON_SEEK[type]) {
+        interaction.sequences = [{
+          effects,
+          offset: duration / (effects.length - 1),
+          offsetEasing: ON_SEEK[type],
+        }];
+      } else {
+        interaction.effects = effects;
+      }
+      return { interactions: [interaction] };
     }
 
     /* ── The SCROLL trigger, live ────────────────────────────────────────────────────────────────
@@ -6197,7 +5973,7 @@
 
        The teardown order is the one the entrance frame documents and it is not interchangeable:
        unmount FIRST, while the registry is still intact, or <interact-element>'s
-       disconnectedCallback can no longer find its instance; then Interact.destroy(), because
+       disconnectedCallback can no longer find its instance; then destroy only that preset, because
        removing the key alone leaves the registry populated and a second create() for the same key
        keeps the FIRST config. Remounting from the template is also what guarantees a clean pose:
        a preset's inline transform and filter belong to the element, and a fresh element has
@@ -6215,11 +5991,15 @@
        compositions are different trees with different triggers, and because `live` is what decides
        whether a rebuild is needed at all. */
     let live = null;
+    let presetInstance = null;
 
     function unmount() {
       if (live === null) return;
+      endSpread?.();
+      stage.classList.remove('ne-spread');
       stage.replaceChildren();
-      Interact.destroy();
+      presetInstance?.destroy();
+      presetInstance = null;
       live = null;
     }
 
@@ -6249,51 +6029,23 @@
        has why it is the whole set and not SpinMouse alone. Both are properties of the preset rather than
        of the composition, so both have to be cleared again for the presets that travel.
        Set whether or not the pointer condition holds, which is deliberate — a touch-only reader gets
-       the design's row as a still, and a row is as finished a drawing as the stack is.
-
-       On a kept tree these three changes are the only visible discontinuity of a switch, and two of
-       them are unavoidable: the row-to-stack move is 90px of layout (eased by the margin transition on
-       `.ne-layer`), and leaving or entering SpinMouse necessarily reorients the art by up to a quarter
-       turn, because that preset's pose at a given pointer position is 90 degrees off every other
-       preset's. The preset's own transition carries that one. */
+       the design's row as a still, and a row is as finished a drawing as the stack is. */
     function applyMousePose(type) {
       const board = stage.querySelector('.ne-board');
       if (!board) return;
       board.style.setProperty('--motion-rotate', type === 'SpinMouse' ? '-90deg' : '0deg');
-      board.classList.toggle('ne-spread', !!ROTATE_ONLY[type]);
-      board.classList.toggle('ne-spin', !!ROTATE_ONLY[type]);
+      const spread = !!ROTATE_ONLY[type];
+      board.classList.toggle('ne-spin', spread);
+      if (stage.classList.contains('ne-spread') === spread) return;
+      const from = getComputedStyle(stage).getPropertyValue('--ne-spread');
+      endSpread?.();
+      stage.classList.toggle('ne-spread', spread);
+      if (live !== null && !reducedMotion.matches) {
+        endSpread = layoutChange(stage, 'ne-spread', from, spread ? '1' : '0',
+          340, 'cubic-bezier(0.22, 1, 0.36, 1)', () => { endSpread = null; });
+      }
     }
 
-    /* ── Switching Mouse preset without letting go of the pointer ─────────────────────────────────
-       A Mouse preset is not a one-shot: it is a live reading of where the pointer is, and the reader
-       switching from one to the next is asking to see the SAME pose answered a different way. Mounting
-       a fresh tree threw that away — a new element has no inline transform, so the smiley snapped back
-       to its rest layout and sat there until the next pointer event, which read as a reset in the
-       middle of a movement.
-
-       So on a mouse-to-mouse change the tree is kept and only the interaction is rebuilt. Three things
-       make that safe, and each one is a thing a fresh tree used to do for free:
-
-         • RE-REGISTERING. `<interact-element>` binds itself to the registry in its connectedCallback,
-           so an element that never leaves the DOM is still bound to the destroyed instance. Detaching
-           it and putting it back drives that lifecycle again — and it is the file's documented teardown
-           order anyway: take the element out while the registry is intact, THEN destroy, then create,
-           then put it back. It is the same element object, so every inline style survives the trip,
-           which is the whole point.
-         • STALE TRANSFORMS. Which boxes a preset writes to depends on the preset: the seven that take
-           a `direction` are split across `.ne-layer`, `.ne-shift` and `.ne-disc`, the other four write only
-           the outermost box. Leaving TrackMouse for SwivelMouse would therefore abandon a translate on
-           `.ne-shift` that nothing would ever update again. So every box the new config does not target
-           is handed back to the stylesheet — and because the old preset left its own `transition` on
-           that box, it eases home instead of snapping.
-         • THE POSE ITSELF. Boxes the new preset DOES target keep their old transform, so the preset's
-           first write moves them from where they are to where it wants them — through the transition it
-           sets itself. That is the seam: the composition never passes through its rest pose.
-
-       A leftover `filter` is the one thing that cannot be eased: BlurMouse is the only preset that
-       writes one, the transition it leaves behind covers `transform` only, and claiming `transition`
-       for a frame would mean fighting the incoming preset for it. So the blur is cleared outright and
-       leaving BlurMouse snaps sharp. */
     function swapMouse(type) {
       const el = stage.querySelector('interact-element');
       const board = stage.querySelector('.ne-board');
@@ -6301,53 +6053,42 @@
 
       const config = configFor(type);
       const writes = new Set(config.interactions[0].effects.map((e) => e.selector));
-
-      /* Capture the live pose FIRST, and this is the step the whole thing turns on. `Interact.destroy()`
-         cancels every effect, and a Mouse preset's `cancel()` is
-         `this.target.style.transform = ''; this.target.style.transition = ''` — so the library itself
-         wipes the inline transform it wrote. Keeping the tree is necessary but not sufficient; measured
-         without this capture, the element was provably the same object and the pose was still gone. */
       const pose = [];
-      for (const l of LAYERS) {
-        for (const sel of [l.selector, l.selector + ' .ne-shift', l.selector + ' .ne-disc']) {
+      const returns = [];
+      for (const { selector } of LAYERS) {
+        for (const sel of [selector, selector + ' .ne-shift', selector + ' .ne-disc']) {
           const box = board.querySelector(sel);
-          if (box) pose.push({ box, sel, transform: box.style.transform, transition: box.style.transition });
+          if (!box?.style.transform) continue;
+          const css = getComputedStyle(box);
+          const transform = css.transform;
+          if (writes.has(sel)) {
+            pose.push({ box, transform });
+          } else if (transform !== 'none') {
+            returns.push({
+              selector: sel, triggerType: 'once', fill: 'backwards',
+              duration: parseFloat(css.transitionDuration) * 1000 || 300,
+              easing: css.transitionTimingFunction,
+              keyframeEffect: {
+                name: 'ne-return-' + returns.length,
+                keyframes: [{ transform }, { transform: 'none' }],
+              },
+            });
+          }
         }
       }
+      if (returns.length) {
+        config.interactions.push({ key: 'ne-smiley', trigger: 'viewEnter', effects: returns });
+      }
 
-      /* The documented order: take the element out while the registry is still intact so the component's
-         disconnectedCallback can find its instance, then destroy, then create, then put it back — which
-         runs connectedCallback again and binds the same element to the new instance. Same element
-         object, so nothing else about it is disturbed. */
+      // Keep the live pose only on layers the incoming preset will control.
       el.remove();
-      Interact.destroy();
-      Interact.create(config);
-
-      /* Put the pose back, transition included, so the incoming preset's first write eases from where
-         the composition actually is rather than from its rest layout. */
-      for (const p of pose) {
-        if (!p.transform) continue;
-        p.box.style.transition = p.transition;
-        p.box.style.transform = p.transform;
+      presetInstance.destroy();
+      for (const { box, transform } of pose) box.style.transform = transform;
+      if (type !== 'BlurMouse') {
+        board.querySelectorAll('.ne-layer, .ne-shift, .ne-disc').forEach(box => box.style.removeProperty('filter'));
       }
+      presetInstance = Interact.create(config);
       stage.appendChild(el);
-
-      /* One frame later, let go of the boxes the new preset will never write to. Which boxes those are
-         depends on the preset: the six that take a `direction` are split across `.ne-layer`, `.ne-shift` and
-         `.ne-disc`, the rest write only the outermost box — so leaving TrackMouse for SwivelMouse would
-         otherwise abandon a translate on `.ne-shift` that nothing would ever update again. Deferred by a
-         frame on purpose: the transform restored above is the transition's starting value, so clearing it
-         here EASES home instead of snapping.
-
-         The blur cannot be eased and is not tried. BlurMouse is the only preset that writes `filter`, the
-         transition it leaves covers `transform` only, and claiming `transition` for a frame would mean
-         fighting the incoming preset for it. So leaving BlurMouse snaps sharp. */
-      requestAnimationFrame(() => {
-        for (const p of pose) {
-          if (!writes.has(p.sel)) p.box.style.transform = '';
-          if (type !== 'BlurMouse' && p.box.style.filter) p.box.style.filter = '';
-        }
-      });
       return true;
     }
 
@@ -6410,12 +6151,7 @@
 
       unmount();
 
-      /* SCROLL. The composition brings its own scroll container, so the mount has two extra jobs the
-         other three do not: park it at the top, so a freshly chosen effect starts at progress 0 rather
-         than wherever the last one was left; and follow it, so the design's indicator reports where the
-         reader is inside the effect. Both are done after the append, because neither exists before it. */
       if (family === 'scroll') {
-        Interact.create(scrollConfig(type));
         /* Two compositions, one per cut, and the layout decides which: `cascade` is the earlier cut's
            three sizes and needs its own viewBoxes, so it is a template of its own rather than a third
            set of custom properties on the first. The attribute is written either way — the cascade
@@ -6427,9 +6163,8 @@
         scrollOpen(frag, type);           /* before the append, for the same reason as the line above */
         scrollColumn(frag, type);         /* likewise: `--sc-open`, the svg's angle, the drawn size */
         scrollLean(frag, type);           /* likewise: the standing shear under SkewPan's animated one */
-        stage.appendChild(frag);
+        bindPort(type, frag);
         for (const el of stage.querySelectorAll('interact-element[tabindex]')) el.removeAttribute('tabindex');
-        bindPort();
         live = key;
         return;
       }
@@ -6438,7 +6173,7 @@
         const one = family === 'entrance'
           ? { config: entranceConfig(type), tpl: tplArrow }
           : { config: ongoingConfig(type),  tpl: tplCross };
-        Interact.create(one.config);
+        presetInstance = Interact.create(one.config);
         const frag = one.tpl.content.cloneNode(true);
         const board = frag.querySelector('.en-board, .on-board');
         stage.appendChild(frag);
@@ -6448,7 +6183,7 @@
         return;
       }
 
-      Interact.create(configFor(type));
+      presetInstance = Interact.create(configFor(type));
       stage.appendChild(tplSmiley.content.cloneNode(true));
       applyMousePose(type);
 
@@ -6509,39 +6244,23 @@
       requestAnimationFrame(look);
     }
 
-    /* The indicator, and nothing else in this module listens to the port. `--sc-t` is progress 0..1
-       and the stylesheet turns it into the bar's top edge; the listener is passive because it only
-       ever writes a custom property, and it lives on the port itself so it goes away with the tree on
-       the next mount. Written once at mount as well as on scroll, so the bar is right before the reader
-       has touched anything.
-
-       THE PORT IS ALWAYS PARKED AT THE BEGINNING, whichever direction the reader arrived from, and that
-       is a deliberate change from parking a backwards arrival at its END. The previous rule optimised
-       for one continuous gesture: arriving from below, an effect opened at its last frame so the same
-       upward wheel rewound it and then chained on, and the reader never had to reverse. It cost the
-       thing the frame is for. An effect met on the way back played from its finish to its start —
-       backwards — and a scroll-in run backwards is a scroll-out: the shapes assembled by every preset
-       here came apart instead, which is not the example. Worse, it was the only way some effects were
-       ever seen, since a reader who overshoots and comes back gets the reversed version of everything
-       they passed.
-
-       So every effect starts at its beginning and plays forwards, and the cost is named rather than
-       hidden: arriving from below, the reader's upward gesture has to reverse to scrub the effect, and
-       if they keep going up instead, the port is already at its start, so the gesture chains straight
-       out to the previous name. That is the same behaviour the bar has for a reader who clicks a name,
-       and it is the right way round — every example is shown the way it was built, and passing one by is
-       the reader's choice rather than the frame's. `lastDriveTop` and the direction test that went with
-       it are gone; nothing else was reading them. */
-    function bindPort() {
-      const port = stage.querySelector('.sc-port');
-      if (!port) return;
-      const write = () => {
-        const room = port.scrollHeight - port.clientHeight;
-        stage.style.setProperty('--sc-t', room > 0 ? String(port.scrollTop / room) : '0');
-      };
-      port.scrollTop = 0;               /* always the beginning; see above */
-      write();
-      port.addEventListener('scroll', write, { passive: true });
+    function bindPort(type, frag) {
+      const config = scrollConfig(type);
+      config.interactions[0].effects.push({
+        key: 'ne-scroll-thumb',
+        keyframeEffect: {
+          name: 'ne-scroll-thumb',
+          keyframes: [{ '--sc-t': '0' }, { '--sc-t': '1' }],
+        },
+        rangeStart: { name: 'cover', offset: { unit: 'percentage', value: SC_START } },
+        rangeEnd:   { name: 'cover', offset: { unit: 'percentage', value: SC_START + SC_SPAN } },
+        easing: 'linear',
+        fill: 'both',
+        reducedMotionPolicy: 'ignore', // Keep the scroll position visible with reduced motion.
+      });
+      presetInstance = Interact.create(config);
+      stage.appendChild(frag);
+      stage.querySelector('.sc-port').scrollTop = 0;
     }
 
     /* ── Who gets the delta ──────────────────────────────────────────────────────────────────────
@@ -6578,7 +6297,6 @@
 
        What is NOT routed through the port at all: clicking a name, the arrows, the keyboard. Those
        are explicit navigation and go straight to the bar. */
-    const rowEl = document.querySelector('.ne-row');
 
     /* ── What an effect costs to scroll past ─────────────────────────────────────────────────────
        The port's travel is 734px — the subject is three times its height, of which two are
@@ -6628,32 +6346,11 @@
       return deltaY - (after - before) / SCRUB_GAIN; /* zero mid-effect, the tail at its end */
     }
 
-    /* The rubber-band, kept from the previous model but pointed at the one thing it can now mean: the
-       example is holding the gesture. It is written while the port is scrubbing, in the direction the
-       reader is pushing, and sprung back by the transition on `.ne-row` — so the strip leans toward
-       the name it is about to reach while the effect plays, and lets go when it does. Nothing else
-       writes it, and no gesture is ever refused outright any more. */
-    const TUG_PX = 9;
-    let tugRelease = 0;
-
-    function tug(deltaY) {
-      if (!rowEl) return;
-      rowEl.style.setProperty('--ne-tug', (deltaY > 0 ? -TUG_PX : TUG_PX) + 'px');
-      clearTimeout(tugRelease);
-      tugRelease = setTimeout(() => rowEl.style.setProperty('--ne-tug', '0px'), 140);
+    function tug(dy) {
+      document.dispatchEvent(new CustomEvent('ne:tug', { detail: { dy } }));
     }
 
-    /* Hand a raw delta to the rail, letting the navigation's follower accumulate it and land on
-       whichever name it stops nearest.
-
-       NOTHING CALLS THIS ANY MORE, and the line is kept rather than deleted because it is one half
-       of the module contract at `ne:drive` — the navigation still listens, and this is the only
-       documentation of what it is for. Every gesture now buys a WHOLE NAME through `ne:step`
-       instead; see THE HAND-OFF and the note on the two gates. Free-scrolling the rail from a wheel
-       is exactly the behaviour that read as delicate — a 120px notch moved it 1.06 names — so it is
-       off the input path deliberately, not by accident. Deleting the pair (`driveBy`, `driveStep`,
-       `DRIVE_FOLLOW` and this) is a real simplification and a separate job; it would also throw away
-       the follower, which is the thing to restore if the stepping ever proves too coarse. */
+    // The direct delta API remains available alongside the discrete wheel steps.
     const driveBar = (dy) => document.dispatchEvent(new CustomEvent('ne:drive', { detail: { dy } }));
     void driveBar;
 

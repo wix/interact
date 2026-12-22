@@ -400,23 +400,20 @@
     const host = document.getElementById('host');
     const tpl  = document.getElementById('tpl');
     const genStyle = document.head.appendChild(document.createElement('style'));
+    // Clone for each pass because Interact mutates the config.
+    genStyle.textContent = generate(structuredClone(config), true);
 
-    // Register FIRST, then mount the clone, so the keyed element connects with every descendant
-    // already present and each `selector` binds.
+    let instance;
     function mount() {
-      genStyle.textContent = generate(config, /* useFirstChild: web / interact-element */ true);
-      Interact.create(config);
+      instance = Interact.create(structuredClone(config));
       host.appendChild(tpl.content.cloneNode(true));
     }
     mount();
 
-    // Replay (host chrome). `fill: both` holds after a run, so the animations are cancelled as
-    // well as the DOM replaced — otherwise the rebuilt card would come back mid-build.
     window.addEventListener('message', (e) => {
       if ((e.data || {}).type !== 'replay') return;
       host.replaceChildren();
-      Interact.destroy();
-      document.getAnimations().forEach((a) => a.cancel());
+      instance.destroy();
       mount();
     });
   </script>

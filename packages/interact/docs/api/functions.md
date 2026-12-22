@@ -53,10 +53,10 @@ function add(element: HTMLElement, key?: string): void;
 #### Basic Usage
 
 ```typescript
-import { Interact, add } from '@wix/interact';
+import { type InteractConfig, Interact, add } from '@wix/interact';
 
 // Create interaction configuration
-const config = {
+const config: InteractConfig = {
   interactions: [
     {
       trigger: 'viewEnter',
@@ -98,6 +98,7 @@ if (element) {
 #### With Regular HTML Elements (React approach)
 
 ```tsx
+import { useEffect, useRef } from 'react';
 import { add, remove } from '@wix/interact/react';
 
 function MyComponent() {
@@ -321,9 +322,9 @@ A named view timeline is visible only to its source element and its descendants,
 #### Entrance animation (viewEnter)
 
 ```typescript
-import { Interact, generate } from '@wix/interact';
+import { type InteractConfig, Interact, generate } from '@wix/interact';
 
-const config = {
+const config: InteractConfig = {
   interactions: [
     {
       key: 'hero',
@@ -358,9 +359,9 @@ Interact.create(config);
 #### Scroll-driven animation (viewProgress)
 
 ```typescript
-import { generate } from '@wix/interact';
+import { type InteractConfig, generate } from '@wix/interact';
 
-const config = {
+const config: InteractConfig = {
   interactions: [
     {
       key: 'parallax-section',

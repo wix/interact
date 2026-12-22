@@ -598,7 +598,7 @@ AI agents can discover @wix/interact documentation through:
 - [**Reduced motion**](https://wix.github.io/interact/docs/chapters-v2/understanding-conditions.html#reduced) — `reducedMotionPolicy` and its levels
 - [**Conditions**](https://wix.github.io/interact/docs/chapters-v2/understanding-conditions.html), [**lists**](https://wix.github.io/interact/docs/chapters-v2/what-is-a-list.html) and [**sequences**](https://wix.github.io/interact/docs/chapters-v2/what-is-a-sequence.html)
 - [**HTML integration**](https://wix.github.io/interact/docs/chapters-v2/html-integration.html) — web components, React, `generate()` and FOUC prevention
-- [**API reference (markdown)**](https://github.com/wix/interact/blob/master/packages/interact/docs/api/README.md) — `Interact` class, `InteractionController`, standalone functions, types
+- [**API reference**](https://wix.github.io/interact/docs/chapters-v2/api.html) — `Interact` class, `InteractionController`, standalone functions, types
 
 ## License
 

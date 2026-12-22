@@ -1,0 +1,113 @@
+.search-open {
+  position: fixed;
+  z-index: 81;
+  top: 12px;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 84px;
+  height: 36px;
+  font: 500 12px var(--font-sans);
+  color: var(--doc-text);
+  background: var(--doc-surface);
+  border: 1px solid var(--doc-border-strong);
+  border-radius: var(--doc-r-tab);
+  cursor: pointer;
+}
+.search-open:hover {
+  color: var(--doc-gold);
+}
+.docs-search {
+  width: min(580px, 92vw);
+  margin: 10dvh auto auto;
+  padding: 16px;
+  color: var(--doc-text);
+  background: var(--doc-surface);
+  font-family: var(--font-sans);
+  border: 1px solid var(--doc-border-strong);
+  border-radius: var(--doc-r-card);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+.docs-search::backdrop {
+  background: rgba(0, 0, 0, 0.65);
+}
+.docs-search form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.docs-search input {
+  min-width: 0;
+  flex: 1;
+  padding: 12px;
+  font: inherit;
+  font-size: 16px;
+  color: inherit;
+  background: var(--doc-bg);
+  border: 1px solid var(--doc-border-strong);
+  border-radius: 8px;
+}
+.docs-search button {
+  font: inherit;
+  font-size: 13px;
+  color: inherit;
+  padding: 10px;
+  cursor: pointer;
+  background: var(--doc-surface-raised);
+  border-radius: 6px;
+  border: none;
+}
+.docs-search p {
+  color: var(--doc-text-muted);
+  font-size: 13px;
+  padding: 14px 10px 6px;
+}
+.search-results {
+  max-height: 52dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.search-results a {
+  display: block;
+  padding: 12px;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.search-results a:hover,
+.search-results a:focus-visible {
+  background: var(--doc-surface-raised);
+  color: var(--doc-gold);
+}
+.search-results small {
+  display: block;
+  margin-top: 4px;
+  color: var(--doc-text-muted);
+}
+@media (max-width: 900px) {
+  .dnm-toggle {
+    padding-right: 60px;
+  }
+  .search-open {
+    inset: 0 6px auto auto;
+    width: 44px;
+    height: var(--doc-mnav-h);
+    border: none;
+    background: transparent;
+  }
+  .search-open span {
+    display: none;
+  }
+}
+@media (min-width: 901px) {
+  .docs-nav-v2 .docs-nav-rail {
+    padding: 58px 0 12px;
+    gap: clamp(3px, calc(10vh - 70px), 21px);
+    justify-content: safe center;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}

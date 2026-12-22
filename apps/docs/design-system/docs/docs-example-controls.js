@@ -122,10 +122,20 @@
        announced on open while the reader sees only the example, which labels itself. */
     var title = frame.getAttribute('data-vx-name') || frame.getAttribute('title') || 'Example';
     var src   = frame.getAttribute('src');
-    full.addEventListener('click', function () { modal.open(src, title, false); });
-    code.addEventListener('click', function () { modal.open(src, title, true); });
+    activate(full, function () { modal.open(src, title, false, full); });
+    activate(code, function () { modal.open(src, title, true, code); });
     rep.addEventListener('click', function () { replay(frame); });
     return root;
+  }
+
+  function activate(button, action) {
+    button.addEventListener('click', action);
+    /* Interact's activate prevents the native Space click. */
+    button.addEventListener('keydown', function (event) {
+      if (event.code !== 'Space' || !button.dataset.interactKey) return;
+      event.preventDefault();
+      if (!event.repeat) action();
+    });
   }
 
   /* Replay: the house pattern — every new-batch example listens for this message and resets
@@ -138,6 +148,7 @@
   function buildModal() {
     var overlay = el('div', 'ex-modal'); overlay.id = 'vxExModal';
     overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-modal', 'true');
+    overlay.inert = true;
     overlay.innerHTML =
       '<div class="ex-modal-wrapper">' +
         /* No visible heading — the example's own label plate already names the trigger, so the
@@ -182,6 +193,9 @@
     var codeP      = overlay.querySelector('.ex-code');
     var mount      = overlay.querySelector('.vx-code-mount');
     var codeToggle = overlay.querySelector('.ex-btn-code');
+    var closeBtn   = overlay.querySelector('.ex-btn-close');
+    var replayBtn  = overlay.querySelector('.ex-btn-replay');
+    var opener;
 
     var curSrc = null, loadedSrc = null, cm = null;
 
@@ -192,17 +206,19 @@
       mount.innerHTML = ''; cm = null;
       fetch(src).then(function (r) { return r.text(); }).then(function (t) {
         ensureCodeMirror(function (ok) {
+          if (loadedSrc !== src) return;
           if (ok && window.CodeMirror) {
             cm = window.CodeMirror(mount, {
               value: t, mode: 'htmlmixed', theme: 'material-darker',
               readOnly: true, lineNumbers: true, lineWrapping: false
             });
-            requestAnimationFrame(function () { cm.refresh(); });
+            requestAnimationFrame(function () { if (cm) cm.refresh(); });
           } else {
             var pre = document.createElement('pre'); pre.textContent = t; mount.appendChild(pre);  /* plaintext fallback */
           }
         });
       }).catch(function () {
+        if (loadedSrc !== src) return;
         var pre = document.createElement('pre'); pre.textContent = '// could not load ' + src +
           '\n// (the Code panel fetches the source — view the docs over http://, not file://)'; mount.appendChild(pre);
       });
@@ -211,27 +227,90 @@
       if (on) loadCode(curSrc);
       codeP.classList.toggle('visible', on);
       preview.classList.toggle('hidden', on);
+      codeP.inert = !on;
+      preview.inert = on;
       codeToggle.classList.toggle('active', on);
-      if (on && cm) requestAnimationFrame(function () { cm.refresh(); });   /* CM needs a refresh once visible */
+      codeToggle.setAttribute('aria-pressed', String(on));
+      if (on && cm) requestAnimationFrame(function () { if (cm) cm.refresh(); });   /* CM needs a refresh once visible */
     }
-    function open(src, title, withCode) {
+    function open(src, title, withCode, button) {
+      opener = button;
       if (curSrc !== src) {                 /* new example → reset both panels */
         curSrc = src; loadedSrc = null; cm = null; mount.innerHTML = '';
         frame.setAttribute('src', src);
       }
       overlay.setAttribute('aria-label', title || 'Example');   /* names the dialog without drawing it */
       showCode(!!withCode);
+      overlay.inert = false;
       overlay.classList.add('open');
       document.body.style.overflow = 'hidden';
     }
-    function close() { overlay.classList.remove('open'); document.body.style.overflow = ''; }
+    function close() {
+      overlay.classList.remove('open');
+      overlay.inert = true;
+      document.body.style.overflow = '';
+      if (opener) opener.focus({ preventScroll: true });
+    }
 
-    codeToggle.addEventListener('click', function () { showCode(!codeP.classList.contains('visible')); });
-    overlay.querySelector('.ex-btn-close').addEventListener('click', close);
-    overlay.querySelector('.ex-btn-replay').addEventListener('click', function () { replay(frame); });
+    activate(codeToggle, function () { showCode(!codeP.classList.contains('visible')); });
+    activate(closeBtn, close);
+    replayBtn.addEventListener('click', function () { replay(frame); });
     overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && overlay.classList.contains('open')) close();
+    });
+
+    if (window.docsMotion) window.docsMotion(function (mount) {
+      var spring = 'cubic-bezier(.16,1,.3,1)';
+      var elements = {
+        'vx-overlay': overlay, 'vx-dialog': overlay.querySelector('.ex-modal-wrapper'),
+        'vx-preview': preview, 'vx-source': codeP,
+        'vx-close': closeBtn, 'vx-toggle': codeToggle, 'vx-replay': replayBtn
+      };
+      function state(duration, styles, springDuration) {
+        return { transitionProperties: Object.keys(styles).map(function (name) {
+          var useSpring = name === 'transform' && springDuration;
+          return { name: name, value: styles[name], duration: useSpring ? springDuration : duration,
+            easing: useSpring ? spring : 'ease' };
+        }) };
+      }
+      var effects = {
+        'vx-overlay': state(350, {
+          'background-color': 'rgba(0,0,0,.85)', 'backdrop-filter': 'blur(12px)', opacity: '1', visibility: 'visible'
+        }),
+        'vx-dialog': state(300, { transform: 'none', opacity: '1' }, 350),
+        'vx-preview': state(300, { opacity: '0', visibility: 'hidden', transform: 'scale(1.02)' }, 300),
+        'vx-source': state(300, { opacity: '1', visibility: 'visible', transform: 'scale(1)' }, 300),
+        'vx-highlight': state(180, { 'background-color': '#6d5f40', color: '#ffe6ab' }),
+        'vx-action': state(200, { 'background-color': 'var(--doc-bg)', color: 'var(--doc-gold)',
+          'border-color': 'var(--doc-border)', transform: 'none' }),
+        'vx-turn': state(200, { transform: 'rotate(90deg)' })
+      };
+      var dialog = ['vx-overlay', 'vx-dialog'];
+      var panels = ['vx-preview', 'vx-source'];
+      function change(keys, action) {
+        return keys.map(function (key) { return { key: key, effectId: key, stateAction: action }; });
+      }
+      var interactions = [
+        { key: 'vx-close', trigger: 'activate', effects: change(dialog, 'remove') },
+        { key: 'vx-toggle', trigger: 'activate', effects: change(panels, 'toggle') },
+        { key: 'vx-close', trigger: 'interest', effects: [{ effectId: 'vx-action' }, { effectId: 'vx-turn', selector: 'svg' }] },
+        { key: 'vx-toggle', trigger: 'interest', effects: [{ effectId: 'vx-action' }] },
+        { key: 'vx-replay', trigger: 'interest', effects: [{ effectId: 'vx-action' }] }
+      ];
+      previews.forEach(function (host, i) {
+        ['full', 'code', 'replay'].forEach(function (type) {
+          var key = 'vx-' + type + '-' + i;
+          elements[key] = host.querySelector('.vx-cbtn--' + type);
+          interactions.push({ key: key, trigger: 'interest', effects: [{ effectId: 'vx-highlight' }] });
+          if (type !== 'replay') interactions.push({
+            key: key, trigger: 'activate',
+            effects: change(dialog, 'add').concat(change(panels, type === 'code' ? 'add' : 'remove'))
+          });
+        });
+      });
+      var dispose = mount({ interactions: interactions, effects: effects }, elements);
+      window.addEventListener('pagehide', function (event) { if (!event.persisted) dispose(); });
     });
 
     return { open: open, close: close };

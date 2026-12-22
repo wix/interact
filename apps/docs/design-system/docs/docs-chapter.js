@@ -1,92 +1,139 @@
-/* =========================================================================
-   @wix/interact — DOCUMENTATION shared CHAPTER behavior
-   Reusable interactions for every chapter page:
-     1. Language tabs for all tabbed code blocks + gooey sliding indicator.
-     2. Chapter sub-nav pill bar: scroll-spy active state + gooey sliding indicator.
-   Both guard for missing elements, so a page without those components is fine.
-   Load once, at the end of <body> (after the markup it enhances).
-   ========================================================================= */
+/* Chapter code tabs and scroll-spy pills share a measured sliding indicator. */
 (function () {
   'use strict';
 
-  /* ---- language tabs (all tabbed code blocks) + gooey sliding indicator ---- */
-  document.querySelectorAll('.codeblock').forEach(function (block) {
-    var track = block.querySelector('.codetabs-track');
-    var tabs  = Array.prototype.slice.call(block.querySelectorAll('.codetab'));
-    var ind   = null;
-    if (track) {
-      ind = document.createElement('span');
-      ind.className = 'codetab-indicator init';
-      /* painted fill is a separate child (like the sub-nav pill indicator) so the transformed
-         parent stays unpainted — lets the rounded clipper clip it cleanly during the spring */
-      var fill = document.createElement('span');
-      fill.className = 'codetab-indicator-fill';
-      ind.appendChild(fill);
-      track.appendChild(ind);   /* inside the clipper → overshoot is masked at the edges */
-    }
-    function moveInd(tab) {
-      if (!ind || !tab) return;
-      ind.style.width  = tab.offsetWidth + 'px';
-      ind.style.height = tab.offsetHeight + 'px';
-      ind.style.top    = tab.offsetTop + 'px';
-      ind.style.transform = 'translateX(' + tab.offsetLeft + 'px)';
-      ind.classList.add('on');
-    }
-    // place under the initial active tab without a slide, then enable sliding
-    moveInd(block.querySelector('.codetab.active'));
-    requestAnimationFrame(function () { if (ind) ind.classList.remove('init'); });
+  function setup(track, type, index) {
+    var selector = '.' + type;
+    var items = Array.from(track.querySelectorAll(selector));
+    if (!items.length) return;
+    var current = track.querySelector(selector + '.active') || items[0];
+    var indicator = document.createElement('span');
+    var fill = document.createElement('span');
+    indicator.className = type + '-indicator';
+    fill.className = type + '-indicator-fill';
+    indicator.appendChild(fill);
+    track.appendChild(indicator);
 
-    tabs.forEach(function (tab) {
-      tab.addEventListener('click', function () {
-        var lang = tab.dataset.lang;
-        tabs.forEach(function (t) { t.classList.toggle('active', t === tab); });
-        block.querySelectorAll('.codebody pre').forEach(function (pre) { pre.hidden = pre.dataset.lang !== lang; });
-        moveInd(tab);
+    function place() {
+      var width = current.offsetWidth + 'px';
+      var height = current.offsetHeight + 'px';
+      var transform = 'translateX(' + current.offsetLeft + 'px)';
+      var style = indicator.style;
+      style.top = current.offsetTop + 'px';
+      // Keep direct placement until Interact takes over on activation.
+      var activated = indicator.dataset.interactEffect;
+      style.setProperty('--indicator-width', width);
+      style.setProperty('--indicator-height', height);
+      style.setProperty('--indicator-transform', transform);
+      style.width = activated ? '' : width;
+      style.height = activated ? '' : height;
+      style.transform = activated ? '' : transform;
+    }
+
+    function select(item) {
+      if (item === current) return;
+      current.classList.remove('active');
+      current = item;
+      current.classList.add('active');
+      if (type === 'codetab') {
+        track.closest('.codeblock').querySelectorAll('.codebody pre').forEach(function (pre) {
+          pre.hidden = pre.dataset.lang !== current.dataset.lang;
+        });
+      }
+      place();
+    }
+
+    place();
+    window.addEventListener('resize', place, { passive: true });
+    track.addEventListener('click', function (event) {
+      var item = event.target.closest(selector);
+      if (!item) return;
+      if (item.getAttribute('href') === '#') event.preventDefault();
+      select(item);
+    });
+    // Interact handles Space on keydown, preventing the native button click.
+    track.addEventListener('keydown', function (event) {
+      if (event.code !== 'Space' || !event.defaultPrevented) return;
+      var item = event.target.closest(selector);
+      if (!item) return;
+      select(item);
+      if (item.hash) window.location.hash = item.hash;
+    });
+
+    if (type === 'pill') {
+      var sections = items.map(function (pill) {
+        return pill.hash ? document.getElementById(pill.hash.slice(1)) : null;
+      });
+      if (sections.some(Boolean)) {
+        window.addEventListener('scroll', function () {
+          var y = window.scrollY + 140, idx = 0;
+          sections.forEach(function (section, i) {
+            if (section && section.offsetTop <= y) idx = i;
+          });
+          select(items[idx]);
+        }, { passive: true });
+      }
+    }
+
+    if (!window.docsMotion) return;
+    window.docsMotion(function (mount) {
+      var key = 'chapter-' + type + '-' + index;
+      var marker = key + '-indicator';
+      var hover = key + '-interest';
+      var fade = marker + '-show';
+      var reducedFade = fade + '-reduced';
+      var opacity = [{ opacity: 0 }, { opacity: 1 }];
+      var slide = key + '-slide';
+      var elements = { [key]: track, [marker]: indicator };
+      var properties = type === 'pill'
+        ? [{ name: 'color', value: 'var(--indicator-ink, var(--doc-text-2))' }]
+        : [{ name: 'color', value: 'var(--indicator-ink, var(--doc-gold))' }, { name: 'opacity', value: '1' }];
+      var interactions = items.map(function (item, i) {
+        var itemKey = key + '-' + i;
+        elements[itemKey] = item;
+        return { key: itemKey, trigger: 'interest', effects: [{ effectId: hover }] };
+      });
+      interactions.push({
+        key: key, selector: selector, trigger: 'activate',
+        effects: [{ key: marker, effectId: slide }]
+      }, {
+        key: marker, trigger: 'viewEnter',
+        effects: [{
+          selector: selector + '-indicator-fill', triggerType: 'once',
+          duration: 200, easing: 'ease', fill: 'backwards',
+          keyframeEffect: { name: fade, keyframes: opacity }, reducedMotionPolicy: reducedFade
+        }]
+      });
+      var dispose = mount({
+        interactions: interactions,
+        effects: {
+          [reducedFade]: {
+            duration: 120, easing: 'linear', fill: 'backwards',
+            keyframeEffect: { name: reducedFade, keyframes: opacity }
+          },
+          [hover]: {
+            stateAction: 'toggle', reducedMotionPolicy: 'ignore',
+            transition: { duration: 200, easing: 'ease', styleProperties: properties }
+          },
+          [slide]: {
+            stateAction: 'add',
+            transition: {
+              duration: 440, easing: 'var(--doc-ease-spring)',
+              styleProperties: [
+                { name: 'transform', value: 'var(--indicator-transform)' },
+                { name: 'width', value: 'var(--indicator-width)' },
+                { name: 'height', value: 'var(--indicator-height)' }
+              ]
+            }
+          }
+        }
+      }, elements);
+      window.addEventListener('pagehide', function (event) {
+        if (!event.persisted) dispose();
       });
     });
-    window.addEventListener('resize', function () { moveInd(block.querySelector('.codetab.active')); }, { passive: true });
-  });
-
-  /* ---- chapter sub-nav active state on scroll + gooey sliding indicator ---- */
-  var track    = document.querySelector('.pill-track');
-  if (!track) return;
-  var pills    = Array.prototype.slice.call(document.querySelectorAll('.pill'));
-  var sections = pills.map(function (p) { return document.querySelector(p.getAttribute('href')); });
-  var curIdx   = -1;
-  var indicator = document.createElement('span');
-  indicator.className = 'pill-indicator init';
-  var fill = document.createElement('span');
-  fill.className = 'pill-indicator-fill';
-  indicator.appendChild(fill);
-  track.appendChild(indicator);   /* inside the clipper → overshoot is masked at the edges */
-
-  function moveIndicator(pill) {
-    if (!pill) return;
-    indicator.style.width  = pill.offsetWidth + 'px';
-    indicator.style.height = pill.offsetHeight + 'px';
-    indicator.style.top    = pill.offsetTop + 'px';
-    indicator.style.transform = 'translateX(' + pill.offsetLeft + 'px)';
-    indicator.classList.add('on');
-  }
-  function setActive(idx) {
-    if (idx === curIdx) return;
-    curIdx = idx;
-    pills.forEach(function (p, i) { p.classList.toggle('active', i === idx); });
-    moveIndicator(pills[idx]);
   }
 
-  // place the indicator under the initial active pill without a slide, then enable sliding
-  var startIdx = Math.max(0, pills.indexOf(document.querySelector('.pill.active')));
-  moveIndicator(pills[startIdx]); curIdx = startIdx;
-  requestAnimationFrame(function () { indicator.classList.remove('init'); });
-
-  // instant gooey feedback on click (before the scroll settles)
-  pills.forEach(function (p, i) { p.addEventListener('click', function () { setActive(i); }); });
-
-  window.addEventListener('scroll', function () {
-    var y = window.scrollY + 140, idx = 0;
-    sections.forEach(function (s, i) { if (s && s.offsetTop <= y) idx = i; });
-    setActive(idx);
-  }, { passive: true });
-  window.addEventListener('resize', function () { moveIndicator(pills[curIdx]); }, { passive: true });
+  document.querySelectorAll('.codetabs-track').forEach(function (track, i) { setup(track, 'codetab', i); });
+  document.querySelectorAll('.pill-track').forEach(function (track, i) { setup(track, 'pill', i); });
 })();
