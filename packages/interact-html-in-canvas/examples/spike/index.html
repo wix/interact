@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="data:," />
+    <title>HTML-in-Canvas spike</title>
+    <style>
+      body {
+        margin: 20px;
+      }
+      #host {
+        width: 400px;
+      }
+      .src {
+        box-sizing: border-box;
+        padding: 10px;
+        background: rgb(255, 0, 0);
+        height: 100px;
+      }
+      .src::after {
+        content: '';
+        display: block;
+        height: 40px;
+        margin-top: 20px;
+        background: rgb(0, 0, 255);
+      }
+      .spin {
+        animation: w 10s linear;
+      }
+      @keyframes w {
+        from {
+          opacity: 1;
+        }
+        to {
+          opacity: 0.2;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="host"></div>
+    <script type="module" src="./spike.ts"></script>
+  </body>
+</html>

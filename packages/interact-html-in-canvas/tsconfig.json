@@ -1,0 +1,18 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "noEmit": true,
+    "declarationMap": false
+  },
+  "include": ["src", "test", "examples", "e2e"],
+  "exclude": [
+    "examples/vite.config.ts",
+    "examples/dist",
+    "e2e/vitest.config.ts",
+    "e2e/harness.ts",
+    "e2e/browser.test.ts",
+    "e2e/spike.ts"
+  ]
+}

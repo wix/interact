@@ -44,7 +44,11 @@ function addPointerMoveHandler(
     axis: options.axis ?? 'y',
   };
 
-  const scene = getScrubScene(target, effectToAnimationOptions(effect), triggerParams);
+  const scene = getScrubScene(
+    target,
+    effectToAnimationOptions(effect, triggerParams.axis),
+    triggerParams,
+  );
 
   if (scene) {
     const scenes = Array.isArray(scene) ? scene : [scene];

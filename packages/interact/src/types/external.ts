@@ -26,6 +26,9 @@ export type {
   StateEffect,
   EffectRef,
   Effect,
+  CustomEffectStops,
+  CustomEffectValues,
+  SceneEventDetail,
 } from './effects';
 
 // Config
@@ -54,6 +57,7 @@ export type {
   InteractPluginContext,
   InteractPluginCleanup,
   InteractPluginOptions,
+  InteractPluginSchema,
   InteractPluginConfigMap,
   InteractPluginStyleContext,
   InteractPluginStyleGenerator,

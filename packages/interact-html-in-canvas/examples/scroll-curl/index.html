@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="data:," />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Page curl — HTML in canvas</title>
+    <link rel="stylesheet" href="../shared/style.css" />
+    <style>
+      .runway {
+        height: 300vh;
+      }
+      .stage {
+        position: sticky;
+        top: 0;
+        display: grid;
+        place-items: center;
+        height: 100vh;
+        overflow: clip;
+      }
+      .sheet,
+      .top {
+        grid-area: 1 / 1;
+        width: min(34rem, 100vw - 3rem);
+      }
+      .sheet {
+        height: 22rem;
+        padding: 3rem;
+        background: #fffdf7;
+      }
+      .sheet.under {
+        background: #e3d9f5;
+      }
+      .rest {
+        height: 100vh;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Turn the page by scrolling</h1>
+      <p class="note">The top sheet curls away; the strips below it slide apart.</p>
+    </main>
+    <section class="runway" data-interact-key="book">
+      <div class="stage">
+        <article class="sheet under">
+          <h2>Chapter two</h2>
+          <p>Which was underneath all along. <a href="#two">Read on</a></p>
+        </article>
+        <div class="top">
+          <article class="sheet">
+            <h2>Chapter one</h2>
+            <p>
+              In which a page of ordinary HTML is picked up by its corner.
+              <a href="#one">Read on</a>
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+    <main>
+      <section data-interact-key="strips">
+        <div class="card">
+          <h2>Coming apart</h2>
+          <p>Eight strips, each a source rectangle of the same element.</p>
+        </div>
+      </section>
+      <div class="rest"></div>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

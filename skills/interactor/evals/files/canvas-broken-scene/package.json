@@ -1,0 +1,19 @@
+{
+  "name": "northlight",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build"
+  },
+  "dependencies": {
+    "@wix/interact": "^2.0.0",
+    "@wix/interact-canvas": "^1.0.0",
+    "@wix/motion-presets": "^1.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vite": "^7.2.2"
+  }
+}

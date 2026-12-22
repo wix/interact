@@ -37,11 +37,30 @@ type ValidationError = {
 
 **Options:** `strict` (promote warnings and infos to errors), `max` (truncate issue list), `severityOverrides` (per rule category — see full docs).
 
-**Register presets first.** `namedEffect` params are validated against the `schema`
-of the presets registered on `Interact` **in the same process**. In the scratch/dev
-script, call `Interact.registerEffects(...)` with the presets the config uses before
-validating (see the example below). Unregistered `type` names are not reported and
-their params go unchecked.
+**Register before validating.** Validate checks against what is registered on `Interact` **in the same process**, so in the scratch/dev script register what the config uses before validating:
+
+- `namedEffect` params → the `schema` of the effects registered with `Interact.registerEffects()`. Unregistered `type` names are not reported and their params go unchecked.
+- `$<name>` plugin values → the JSON Schema of the plugin registered with `Interact.use(name, plugin)` (shipped plugins carry theirs: `splitTextPlugin`, `canvasPlugin`).
+
+```js
+import { Interact } from '@wix/interact';
+import { FadeIn } from '@wix/motion-presets';
+import { splitTextPlugin } from '@wix/splittext/plugin';
+import { canvasPlugin } from '@wix/interact-canvas';
+import { validateInteractConfig } from '@wix/interact-validate';
+
+Interact.registerEffects({ FadeIn });
+Interact.use('splitText', splitTextPlugin);
+Interact.use('canvas', canvasPlugin);
+const { valid, errors } = validateInteractConfig(config);
+```
+
+| Plugin code                 | Severity | Fix                                                                                        |
+| --------------------------- | -------- | ------------------------------------------------------------------------------------------ |
+| `PLUGIN_INVALID_VALUE`      | error    | The `$<name>` value breaks the plugin's schema at `path`; `hint` describes the field.      |
+| `PLUGIN_UNKNOWN_PROPERTY`   | warning  | A misspelled or unsupported option; the message lists the valid ones.                      |
+| `PLUGIN_NOT_REGISTERED`     | info     | The value was **not checked** — register the plugin in the validation script and re-run.   |
+| `PLUGIN_SCHEMA_UNSUPPORTED` | warning  | The plugin's schema can't be used (e.g. `if`/`then`); check the value by reading the docs. |
 
 ---
 
@@ -49,7 +68,7 @@ their params go unchecked.
 
 | Environment                                             | Config is…     | How the agent runs validation                                                                                                               |
 | ------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| This monorepo                                           | any            | `@wix/interact-validate` is built + symlinked; run a scratch `node` script that imports it and calls `validateInteractConfig(config)`.      |
+| The wix/interact monorepo itself                        | any            | `@wix/interact-validate` is built + symlinked; run a scratch `node` script that imports it and calls `validateInteractConfig(config)`.      |
 | User project, package already installed                 | any            | Scratch script or dev test importing the installed package.                                                                                 |
 | User project, package NOT installed, **static** config  | static literal | `npm i -D @wix/interact-validate` → validate in scratch script → **`npm uninstall`** it. Nothing touches shipped files.                     |
 | User project, package NOT installed, **dynamic** config | runtime-built  | If builder module is importable in isolation → dev-only validation script (never ships). Else → temporary in-page injection (next section). |
@@ -105,6 +124,7 @@ Only when scaffolding a new project or the user asks for CI — **not** the temp
 import { assertValidInteractConfig } from '@wix/interact-validate';
 
 Interact.registerEffects({ FadeIn }); // first, so namedEffect params get checked
+Interact.use('splitText', splitTextPlugin); // and $<name> values against registered plugin schemas
 assertValidInteractConfig(config); // throws InteractValidationError
 const css = generate(config, { useFirstChild: false });
 Interact.create(config);
@@ -112,10 +132,11 @@ Interact.create(config);
 
 Install as devDependency: `npm install -D @wix/interact-validate`.
 
-**Plugin fields:** only `$`-prefixed keys on an interaction/effect pass through as
-opaque plugin config. A non-prefixed unknown key is rejected as an unrecognized
-field — so a mistyped plugin field name (e.g. `splitText` instead of `$splitText`)
-surfaces as a validation error.
+**Plugin fields:** only `$`-prefixed keys on an interaction/effect are plugin
+config; each value is checked against its registered plugin's schema. A
+non-prefixed unknown key is rejected as an unrecognized field — so a mistyped
+plugin field name (e.g. `splitText` instead of `$splitText`) surfaces as a
+validation error.
 
 ---
 
@@ -127,8 +148,9 @@ Keep applying the semantic checklist in SKILL.md and trigger/preset references f
 - **DOM / markup** — element existence for keys/selectors, matching `data-interact-key` / `interactKey`
 - **`registerEffects()` order** — unregistered presets log a warning, not a validation error
 - **FOUC / `generate()`** — CSS injection, `useFirstChild` parity (validator also emits `RECOMMENDED_FILL_BACKWARDS` when a `viewEnter` + `once` named/keyframe effect targeting another element or using a same-element delay omits `backwards`/`both`, and `FUNCTION_OFFSET_EASING` when a sequence's function easing keeps it out of the generated CSS)
-- **Plugin registration / value shape** — whether the plugin is registered via `Interact.use()`, whether the `$<name>` value is valid for the plugin, or whether a `container` selector matches anything in the DOM
+- **Plugin semantics** — `$<name>` values are shape-checked against the registered plugin's schema, but not whether a `container` selector matches anything in the DOM, whether `$canvas.effect` names a registered canvas effect, or rules spanning two fields (e.g. splitText's multi-type `nested`)
 - **`overflow: clip`** — ancestors with `overflow: hidden` break `viewProgress`
+- **Canvas scenes** — value stops (`customEffect: { name: number[] }`, `{ x, y }` groups) and `sceneId` are shape-checked, and `$canvas` values are checked against `canvasPlugin`'s schema once it is registered, but not: competing value effects in one interaction, a missing `CustomMouse` registration, kampos binding names, or `duration: Infinity` clocks. On canvas configs expect `SAME_ELEMENT_RETRIGGER` (warning) when a `viewEnter` clock has no separate target (fix it with `selector`), and `RECOMMENDED_FILL_BOTH` (info) when a value effect lacks `fill: 'both'` (fix it — values snap back without it). See `canvas.md`.
 - **Instance options** — whether `generate()` got the same `reducedMotionPolicy` / `forceReducedMotion` / `configIndex` as `Interact.setup()` / `Interact.create()`
 
 ---

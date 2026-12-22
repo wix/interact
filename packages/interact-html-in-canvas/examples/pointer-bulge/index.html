@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="data:," />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lens — HTML in canvas</title>
+    <link rel="stylesheet" href="../shared/style.css" />
+    <style>
+      .card ul {
+        columns: 2;
+        margin: 1rem 0 0;
+        padding: 0;
+        list-style: none;
+        line-height: 2.4;
+      }
+      .card a {
+        color: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>A lens that follows the pointer</h1>
+      <p class="note">The links under the lens are the links you click.</p>
+      <section data-interact-key="index">
+        <div class="card">
+          <h2>Index</h2>
+          <ul>
+            <li><a href="#aperture">Aperture</a>, 12</li>
+            <li><a href="#barrel">Barrel distortion</a>, 31</li>
+            <li><a href="#caustics">Caustics</a>, 48</li>
+            <li><a href="#diopter">Diopter</a>, 52</li>
+            <li><a href="#exposure">Exposure</a>, 77</li>
+            <li><a href="#focus">Focus</a>, 80</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
