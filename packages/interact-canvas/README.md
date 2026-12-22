@@ -243,6 +243,9 @@ Rules for every effect:
 - Don't assume a clean context in `setup`. A reused WebGL context still has the previous scene's
   bindings and state. Set what you need explicitly.
 - Free everything in `destroy`: programs, buffers, textures, library instances.
+- The canvas element goes back to the pool with its context. Undo in `destroy` whatever the effect
+  did to it (inline styles such as `visibility` or `position`, listeners, attributes), or the next
+  scene that gets the canvas inherits it.
 - Don't run your own `requestAnimationFrame` loop. Rendering is driven by values.
 - The canvas is sized once, when mounted. If the container can change size, follow it yourself
   (see [three.js](#threejs)).

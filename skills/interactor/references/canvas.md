@@ -7,6 +7,8 @@ Works with 2D canvas, raw WebGL, three.js, and kampos (through a shipped adapter
 **Do not** reach for canvas when CSS can do it (fades, slides, tilts of DOM elements). Canvas
 scenes cost a WebGL context each, and browsers cap those.
 
+To run an effect over **live HTML** instead of media, see `html-in-canvas.md`.
+
 ## Contents
 
 1. [Mental model](#mental-model)
@@ -332,6 +334,9 @@ Rules for every canvas effect:
   what you need.
 - Free everything in `destroy()` (programs, buffers, textures, geometries, library instances). It
   runs every time the scene gives its context back, which happens often while scrolling.
+- The canvas element is pooled too. Undo in `destroy()` whatever the effect did to it (inline
+  styles such as `visibility` or `position`, listeners, attributes), or the next scene inherits
+  it.
 - No own `requestAnimationFrame` loop. Draw in `render`.
 - Read every value with a default, or apply initial values in `setup`.
 - The canvas is sized once at mount. 2D and raw WebGL effects that must follow resizes set

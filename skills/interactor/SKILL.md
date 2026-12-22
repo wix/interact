@@ -12,14 +12,15 @@ library does the DOM wiring. You almost never call the motion engine directly.
 
 ## Mental model — packages and one config
 
-| Package                  | Role                                                                                                                         | You touch it…                                                                                            |
-| :----------------------- | :--------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------- |
-| `@wix/interact`          | Declarative layer. Binds **triggers → effects** via an `InteractConfig`. Ships vanilla / React / Web-Component entry points. | Always. This is the API.                                                                                 |
-| `@wix/motion-presets`    | Ready-made named effects (entrance, scroll, ongoing, mouse). Referenced as `namedEffect: { type: 'FadeIn' }`.                | When you want a prebuilt effect (the common case).                                                       |
-| `@wix/motion`            | The engine (WAAPI, CSS, ViewTimeline, fastdom). Bundled inside interact.                                                     | Rarely — only for programmatic/escape-hatch animation. See `references/motion-engine.md`.                |
-| `@wix/interact-validate` | Static validator for `InteractConfig` (schema, referential and semantic checks). No DOM.                                     | Agent-side validation always; optional dev/CI guard in user projects. See `references/validate.md`.      |
-| `@wix/splittext`         | Splits text into per-char/word/line spans. Ships an Interact adapter at `@wix/splittext/plugin`.                             | When animating text per character, word, or line. See `references/plugins.md`.                           |
-| `@wix/interact-canvas`   | Canvas/WebGL scenes (2D, WebGL, three.js, kampos) whose values are driven by Interact triggers. Plugin field `$canvas`.      | When the motion is drawn, not styled: shaders, video effects, particles, 3D. See `references/canvas.md`. |
+| Package                        | Role                                                                                                                            | You touch it…                                                                                               |
+| :----------------------------- | :------------------------------------------------------------------------------------------------------------------------------ | :---------------------------------------------------------------------------------------------------------- |
+| `@wix/interact`                | Declarative layer. Binds **triggers → effects** via an `InteractConfig`. Ships vanilla / React / Web-Component entry points.    | Always. This is the API.                                                                                    |
+| `@wix/motion-presets`          | Ready-made named effects (entrance, scroll, ongoing, mouse). Referenced as `namedEffect: { type: 'FadeIn' }`.                   | When you want a prebuilt effect (the common case).                                                          |
+| `@wix/motion`                  | The engine (WAAPI, CSS, ViewTimeline, fastdom). Bundled inside interact.                                                        | Rarely — only for programmatic/escape-hatch animation. See `references/motion-engine.md`.                   |
+| `@wix/interact-validate`       | Static validator for `InteractConfig` (schema, referential and semantic checks). No DOM.                                        | Agent-side validation always; optional dev/CI guard in user projects. See `references/validate.md`.         |
+| `@wix/splittext`               | Splits text into per-char/word/line spans. Ships an Interact adapter at `@wix/splittext/plugin`.                                | When animating text per character, word, or line. See `references/plugins.md`.                              |
+| `@wix/interact-canvas`         | Canvas/WebGL scenes (2D, WebGL, three.js, kampos) whose values are driven by Interact triggers. Plugin field `$canvas`.         | When the motion is drawn, not styled: shaders, video effects, particles, 3D. See `references/canvas.md`.    |
+| `@wix/interact-html-in-canvas` | Draws live HTML through canvas and shader effects, on top of `@wix/interact-canvas`. Plugin field `$htmlInCanvas`. Chrome only. | When a shader or canvas effect should apply to HTML that keeps working. See `references/html-in-canvas.md`. |
 
 The whole job is: **pick a trigger, pick an effect, bind it to an element with a
 key.** Everything else is detail.
@@ -56,11 +57,14 @@ npm install @wix/interact @wix/motion-presets
 # (yarn add / pnpm add work too — match the project's package manager)
 npm install @wix/splittext              # only for per-char/word/line text animation; not transitive
 npm install @wix/interact-canvas
+npm install @wix/interact-html-in-canvas
 npm install -D @wix/interact-validate   # optional — permanent dev/CI config guard only
 ```
 
 Install `@wix/interact-canvas` only for canvas/WebGL scenes, plus `kampos` or `three`
-(with `@types/three`) as the scene needs — see `references/canvas.md`.
+(with `@types/three`) as the scene needs — see `references/canvas.md`. Install
+`@wix/interact-html-in-canvas`, with `@wix/interact-canvas`, only for effects over live
+HTML — see `references/html-in-canvas.md`.
 
 A no-build / plain-HTML site can skip npm and import Interact from a CDN for
 runtime wiring — see the CDN recipe in `references/integration-recipes.md`.
@@ -200,7 +204,9 @@ To **add** an interaction:
    `registerCanvasEffects`, and drive it with **value effects** — normal effects with
    `sceneId` and `customEffect: { name: [stops] }`, on any trigger, anywhere on the
    page. Read `references/canvas.md` first: it has the 2D / WebGL / three.js / kampos
-   templates and the rules that fail silently (invariant 14).
+   templates and the rules that fail silently (invariant 14). When the effect should apply to
+   live HTML rather than media, use `$htmlInCanvas` and also read
+   `references/html-in-canvas.md` (Chrome only, plain HTML elsewhere).
 
 To **edit** an existing config: read the current config first, find the
 interaction/effect by its `key`/`effectId`, and change _only_ what's asked.
@@ -375,7 +381,8 @@ animation no-ops. Apply them every time, even if you don't open a reference file
     Half a wiring fails silently: with `hideUntilReady` but no runtime plugin the
     container stays `visibility: hidden` forever, because nothing ever sets the ready
     marker the generated CSS is waiting on. See `references/plugins.md`.
-    Exception: `$canvas` (`@wix/interact-canvas`) is runtime-only — it has no SSR half.
+    Exception: `$canvas` (`@wix/interact-canvas`) and `$htmlInCanvas`
+    (`@wix/interact-html-in-canvas`) are runtime-only — they have no SSR half.
 
 13. **Reduced motion is per effect, and `generate()` must match the instance.**
     `reducedMotionPolicy` goes on effects, sequences or interactions — the config
@@ -445,5 +452,6 @@ Read the one(s) relevant to the task — they are self-contained and source-accu
 - **`references/integration-recipes.md`** — complete copy-paste setup per entry point (web / React / vanilla / CDN), with SSR, lifecycle/cleanup, and verification.
 - **`references/plugins.md`** — Interact's `$`-field plugin bridge (`Interact.use`, SSR style generators) with `@wix/splittext` as the worked example for per-char/word/line text animation.
 - **`references/canvas.md`** — `@wix/interact-canvas`: declaring scenes with `$canvas`, value effects (stops, clocks, scroll, pointer, hover/click, waiting for a scene), templates for 2D canvas, raw WebGL, three.js and kampos, recipes (scroll paths with holds, one scene driven from many triggers, galleries), the context budget, and silent failure modes.
+- **`references/html-in-canvas.md`** — `@wix/interact-html-in-canvas`: drawing live HTML through filters, shaders and kampos with `$htmlInCanvas`, built-in effects, writing a shader, and what the source element must look like.
 - **`references/validate.md`** — how to run `@wix/interact-validate` (static scratch script vs temporary injection for dynamic configs), options, limitations, and what the validator does not check.
 - **`references/motion-engine.md`** — thin escape-hatch reference for calling `@wix/motion` directly (programmatic `getWebAnimation`/`getScrubScene`/`getSequence`), easings, and engine gotchas. Only when the declarative config can't express what's needed.

@@ -372,6 +372,13 @@ Match the selector to the class the chosen `type` produces: `.split-c` for
 **runtime-only** — there is no SSR generator, so nothing goes into `generate()`'s `plugins`
 option for it. Full wiring, templates and failure modes: `canvas.md`.
 
+## Other plugin — `@wix/interact-html-in-canvas`
+
+`$htmlInCanvas` draws an element of the page through a canvas effect, on top of `$canvas`: register
+it as `Interact.use('htmlInCanvas', createHtmlInCanvasPlugin(canvasPlugin))` next to the canvas
+plugin. **Runtime-only**, and Chrome-only: elsewhere it does nothing and holds nothing back. Full
+wiring, effects and rules: `html-in-canvas.md`.
+
 ## Failure modes
 
 Most plugin mistakes are silent at runtime; the exceptions are noted below.
