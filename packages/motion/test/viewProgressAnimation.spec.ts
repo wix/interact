@@ -6,7 +6,6 @@ import {
 
 const timeline = {} as AnimationTimeline;
 const sheets: string[] = [];
-let cssAnimation: Animation & EventTarget;
 
 function stubBrowser({ rejectsViewportUnits }: { rejectsViewportUnits: boolean }) {
   vi.stubGlobal(
@@ -39,9 +38,16 @@ function stubBrowser({ rejectsViewportUnits }: { rejectsViewportUnits: boolean }
       return { replaceSync: (text: string) => sheets.push(text) };
     }),
   );
-  cssAnimation = Object.assign(new EventTarget(), { effect: null, timeline: null }) as never;
   (HTMLElement.prototype as any).getAnimations = function () {
-    return this.hasAttribute('data-motion-view-progress') ? [cssAnimation] : [];
+    if (!this.hasAttribute('data-motion-view-progress')) {
+      return [];
+    }
+    this.cssAnimation ??= Object.assign(new EventTarget(), {
+      effect: null,
+      timeline: null,
+      cancel: vi.fn(),
+    });
+    return [this.cssAnimation];
   };
 }
 
@@ -86,8 +92,8 @@ describe('view-progress animations', () => {
     const animation = createViewProgressAnimation(effect, timeline);
     setViewProgressRanges(animation, 'cover 0%', 'cover calc(0% + calc(100svh + 57px))');
 
-    const [host] = hosts() as NodeListOf<HTMLElement>;
-    expect(animation).toBe(cssAnimation);
+    const [host] = hosts() as NodeListOf<HTMLElement & { cssAnimation: Animation }>;
+    expect(animation).toBe(host.cssAnimation);
     expect(animation.effect).toBe(effect);
     expect(animation.timeline).toBe(timeline);
     expect(host.style.getPropertyValue('animation-range-start')).toBe('cover 0%');
@@ -115,5 +121,18 @@ describe('view-progress animations', () => {
 
     animation.dispatchEvent(new Event('cancel'));
     expect(hosts()).toHaveLength(0);
+  });
+
+  test('cancel and remove the CSS host of an animation whose target left the document when another one is created', () => {
+    stubBrowser({ rejectsViewportUnits: true });
+    const detached = document.createElement('div');
+    document.body.appendChild(detached);
+
+    const animation = createViewProgressAnimation(new KeyframeEffect(detached, []), timeline);
+    detached.remove();
+    createViewProgressAnimation(new KeyframeEffect(target, []), timeline);
+
+    expect(animation.cancel).toHaveBeenCalled();
+    expect(hosts()).toHaveLength(1);
   });
 });

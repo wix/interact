@@ -3,7 +3,7 @@ type RangedAnimation = Animation & { rangeStart: string; rangeEnd: string };
 const KEYFRAMES = 'motion-view-progress';
 const HOST_ATTRIBUTE = 'data-motion-view-progress';
 
-const hosts = new WeakMap<Animation, HTMLElement>();
+const hosts = new Map<Animation, HTMLElement>();
 const documentsWithSheet = new WeakSet<Document>();
 
 function rangesRejectViewportUnits(target: Element, timeline: AnimationTimeline) {
@@ -15,6 +15,20 @@ function rangesRejectViewportUnits(target: Element, timeline: AnimationTimeline)
   } catch {
     return true;
   }
+}
+
+function releaseHost(animation: Animation) {
+  hosts.get(animation)?.remove();
+  hosts.delete(animation);
+}
+
+function cancelDetachedHosts() {
+  hosts.forEach((_, animation) => {
+    if (!(animation.effect as KeyframeEffect | null)?.target?.isConnected) {
+      animation.cancel();
+      releaseHost(animation);
+    }
+  });
 }
 
 function adoptHostSheet(doc: Document) {
@@ -37,6 +51,8 @@ export function createViewProgressAnimation(effect: KeyframeEffect, timeline: An
     return new Animation(effect, timeline);
   }
 
+  cancelDetachedHosts();
+
   const doc = target.ownerDocument;
   adoptHostSheet(doc);
 
@@ -48,7 +64,7 @@ export function createViewProgressAnimation(effect: KeyframeEffect, timeline: An
   const [animation] = host.getAnimations();
   animation.effect = effect;
   animation.timeline = timeline;
-  animation.addEventListener('cancel', () => host.remove(), { once: true });
+  animation.addEventListener('cancel', () => releaseHost(animation), { once: true });
   hosts.set(animation, host);
 
   return animation;
