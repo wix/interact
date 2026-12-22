@@ -9,5 +9,5 @@
     "baseUrl": "."
   },
   "include": ["src", "test", "examples", "e2e"],
-  "exclude": ["examples/**/vite.config.ts", "examples/landing/dist"]
+  "exclude": ["examples/**/vite.config.ts", "e2e/fixtures/vite.config.ts", "examples/landing/dist"]
 }
