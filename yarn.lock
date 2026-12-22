@@ -1282,7 +1282,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@wix/interact-canvas@workspace:packages/interact-canvas":
+"@wix/interact-canvas@workspace:*, @wix/interact-canvas@workspace:packages/interact-canvas":
   version: 0.0.0-use.local
   resolution: "@wix/interact-canvas@workspace:packages/interact-canvas"
   dependencies:
@@ -1330,6 +1330,25 @@ __metadata:
     typescript: "npm:^5.9.3"
     vite: "npm:^7.2.2"
     yaml: "npm:^2.8.2"
+  languageName: unknown
+  linkType: soft
+
+"@wix/interact-html-in-canvas@workspace:packages/interact-html-in-canvas":
+  version: 0.0.0-use.local
+  resolution: "@wix/interact-html-in-canvas@workspace:packages/interact-html-in-canvas"
+  dependencies:
+    "@playwright/test": "npm:^1.58.2"
+    "@wix/interact": "workspace:*"
+    "@wix/interact-canvas": "workspace:*"
+    "@wix/interact-validate": "workspace:*"
+    "@wix/motion": "workspace:*"
+    "@wix/motion-presets": "workspace:*"
+    rimraf: "npm:^6.0.1"
+    typescript: "npm:^5.9.3"
+    vite: "npm:^7.2.2"
+    vitest: "npm:^4.0.14"
+  peerDependencies:
+    "@wix/interact-canvas": "*"
   languageName: unknown
   linkType: soft
 

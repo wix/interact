@@ -1,0 +1,59 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  font:
+    1rem / 1.5 system-ui,
+    sans-serif;
+  color: #1b1a2e;
+  background: #f3efe6;
+}
+main {
+  width: min(44rem, 100% - 3rem);
+  margin: 0 auto;
+  padding: 3rem 0;
+}
+.note {
+  color: #5c586e;
+}
+.card {
+  padding: 2rem;
+  border-radius: 1.25rem;
+  color: #fdf6e8;
+  background: linear-gradient(135deg, #3b2a7a, #c2437a 70%, #f08a4b);
+}
+.card h2 {
+  margin: 0 0 0.5rem;
+  font-size: 2rem;
+  line-height: 1.1;
+}
+button,
+input {
+  font: inherit;
+  padding: 0.6rem 1rem;
+  border: 0;
+  border-radius: 0.6rem;
+}
+button {
+  cursor: pointer;
+  color: #fff;
+  background: #1b1a2e;
+}
+:focus-visible {
+  outline: 3px solid #ffd166;
+  outline-offset: 2px;
+}
+.unsupported {
+  padding: 0.75rem 1rem;
+  border-radius: 0.6rem;
+  background: #ffd166;
+}
+/* A canvas is as large as its source with its margins; the margin is room for blurs and waves. */
+.roomy {
+  margin: -0.5rem -1.5rem;
+}
+.roomy .card {
+  margin: 1.5rem;
+}
