@@ -18,7 +18,8 @@
     "format:check": "prettier . --check",
     "serve": "npx http-server apps/website -l 3000",
     "serve:public": "npx http-server apps/website -l tcp://0.0.0.0:3000",
-    "generate:llms": "node scripts/generate-llms.mjs"
+    "generate:llms": "node scripts/generate-llms.mjs",
+    "dev:canvas": "yarn workspace @wix/interact-canvas examples"
   },
   "repository": {
     "type": "git",
