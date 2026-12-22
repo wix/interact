@@ -5,6 +5,7 @@ const HOST_ATTRIBUTE = 'data-motion-view-progress';
 
 const hosts = new Map<Animation, HTMLElement>();
 const documentsWithSheet = new WeakSet<Document>();
+const detachObservers = new Map<Document, MutationObserver>();
 
 function rangesRejectViewportUnits(target: Element, timeline: AnimationTimeline) {
   const probe = new Animation(new KeyframeEffect(target, []), timeline) as RangedAnimation;
@@ -18,8 +19,20 @@ function rangesRejectViewportUnits(target: Element, timeline: AnimationTimeline)
 }
 
 function releaseHost(animation: Animation) {
-  hosts.get(animation)?.remove();
+  const host = hosts.get(animation);
+
+  if (!host) {
+    return;
+  }
+
+  host.remove();
   hosts.delete(animation);
+
+  const doc = host.ownerDocument;
+  if (![...hosts.values()].some((other) => other.ownerDocument === doc)) {
+    detachObservers.get(doc)?.disconnect();
+    detachObservers.delete(doc);
+  }
 }
 
 function cancelDetachedHosts() {
@@ -29,6 +42,16 @@ function cancelDetachedHosts() {
       releaseHost(animation);
     }
   });
+}
+
+function observeDetachedTargets(doc: Document) {
+  if (detachObservers.has(doc)) {
+    return;
+  }
+
+  const observer = new (doc.defaultView || window).MutationObserver(cancelDetachedHosts);
+  observer.observe(doc, { childList: true, subtree: true });
+  detachObservers.set(doc, observer);
 }
 
 function adoptHostSheet(doc: Document) {
@@ -51,8 +74,6 @@ export function createViewProgressAnimation(effect: KeyframeEffect, timeline: An
     return new Animation(effect, timeline);
   }
 
-  cancelDetachedHosts();
-
   const doc = target.ownerDocument;
   adoptHostSheet(doc);
 
@@ -66,6 +87,7 @@ export function createViewProgressAnimation(effect: KeyframeEffect, timeline: An
   animation.timeline = timeline;
   animation.addEventListener('cancel', () => releaseHost(animation), { once: true });
   hosts.set(animation, host);
+  observeDetachedTargets(doc);
 
   return animation;
 }

@@ -123,16 +123,16 @@ describe('view-progress animations', () => {
     expect(hosts()).toHaveLength(0);
   });
 
-  test('cancel and remove the CSS host of an animation whose target left the document when another one is created', () => {
+  test('cancel and remove the CSS host of an animation whose target left the document', async () => {
     stubBrowser({ rejectsViewportUnits: true });
-    const detached = document.createElement('div');
-    document.body.appendChild(detached);
 
-    const animation = createViewProgressAnimation(new KeyframeEffect(detached, []), timeline);
-    detached.remove();
-    createViewProgressAnimation(new KeyframeEffect(target, []), timeline);
+    const animation = createViewProgressAnimation(new KeyframeEffect(target, []), timeline);
+    expect(hosts()).toHaveLength(1);
+
+    target.remove();
+    await new Promise((resolve) => setTimeout(resolve));
 
     expect(animation.cancel).toHaveBeenCalled();
-    expect(hosts()).toHaveLength(1);
+    expect(hosts()).toHaveLength(0);
   });
 });
