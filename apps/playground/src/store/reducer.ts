@@ -1,251 +1,273 @@
-import type { PlaygroundState, Action } from '../types';
+import type { Action, ComponentDraft, PlaygroundConfig, PlaygroundState } from '../types';
+import { cards, images } from '../library/card-grid/targets';
+import { isRegistryPath, nodeKind, ownerInteraction, type Selection } from '../model/entities';
+import {
+  getAt,
+  insertAt,
+  moveAt,
+  patchAt,
+  pathAfterInsert,
+  pathAfterMove,
+  pathAfterRemove,
+  pathAfterRename,
+  setAt,
+  type ConfigPath,
+} from '../model/paths';
+import {
+  changeTrigger,
+  detachNode,
+  duplicateNode,
+  normalizeConfig,
+  removeNode,
+  renameEntry,
+  shareNode,
+} from '../model/operations';
+import { hasErrors, validateConfig } from '../model/validation';
 
-export function createInitialState(componentId = 'card'): PlaygroundState {
+const EMPTY_CONFIG: PlaygroundConfig = { effects: {}, interactions: [] };
+
+function addCardHover(draft: ComponentDraft): ComponentDraft {
+  const { effects, interactions } = draft.config;
+  for (const [index, interaction] of interactions.entries()) {
+    if (
+      interaction.trigger !== 'hover' ||
+      interaction.key !== cards.key ||
+      interaction.listContainer !== cards.listContainer ||
+      interaction.selector
+    )
+      continue;
+    const refIndex =
+      interaction.effects?.findIndex(
+        (item) =>
+          item.effectId &&
+          effects[item.effectId] &&
+          item.selector === images.selector &&
+          item.listContainer === images.listContainer,
+      ) ?? -1;
+    if (refIndex !== -1)
+      return { ...draft, selection: { path: ['interactions', index, 'effects', refIndex] } };
+  }
+  let id = 'zoom';
+  for (let i = 2; id in effects; i++) id = `zoom${i}`;
   return {
     config: {
-      effects: {},
-      interactions: [],
+      ...draft.config,
+      interactions: [
+        ...interactions,
+        {
+          ...cards,
+          trigger: 'hover',
+          effects: [{ ...images, effectId: id }],
+        },
+      ],
+      effects: {
+        ...effects,
+        [id]: {
+          triggerType: 'alternate',
+          duration: 450,
+          easing: 'ease-out',
+          fill: 'both',
+          keyframeEffect: {
+            name: 'ImageZoom',
+            keyframes: [{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }],
+          },
+        },
+      },
     },
+    selection: { path: ['interactions', interactions.length, 'effects', 0] },
+  };
+}
+
+export function createComponentDraft(componentId: string): ComponentDraft {
+  const draft: ComponentDraft = { config: EMPTY_CONFIG, selection: null };
+  return componentId === 'card-grid' ? addCardHover(draft) : draft;
+}
+
+export function createInitialState(componentId = 'card-grid'): PlaygroundState {
+  const { config, selection } = createComponentDraft(componentId);
+  const issues = validateConfig(config);
+  return {
+    config,
+    previewConfig: config,
+    issues,
+    jsonDraft: null,
     activeComponentId: componentId,
-    selectedInteractionIndex: null,
-    selectedEffectId: null,
-    selectedEffectContext: null,
+    drafts: {},
+    selection,
+    runtime: { reducedMotionPolicy: 'collapse', forceReducedMotion: false },
+    history: { canUndo: false, canRedo: false },
     bottomPanel: 'none',
-    scrollPreview: {
-      enabled: false,
-      stageHeight: 3,
-    },
+    scrollPreview: { stageHeight: 3 },
+  };
+}
+
+/** Keeps a selection pointing at something that exists, falling back to its interaction. */
+function repairSelection(config: PlaygroundConfig, selection: Selection | null): Selection | null {
+  if (!selection) return null;
+  if (getAt(config, selection.path) !== undefined && nodeKind(selection.path)) {
+    if (selection.via && getAt(config, selection.via) === undefined)
+      return { ...selection, via: undefined };
+    return selection;
+  }
+  const owner = ownerInteraction(selection);
+  return owner != null && config.interactions[owner] ? { path: ['interactions', owner] } : null;
+}
+
+function mapSelection(
+  selection: Selection | null,
+  map: (path: ConfigPath) => ConfigPath | null,
+): Selection | null {
+  if (!selection) return null;
+  const path = map(selection.path);
+  if (!path) return null;
+  const via = selection.via ? map(selection.via) : undefined;
+  return { ...selection, path, via: via ?? undefined };
+}
+
+function withConfig(
+  state: PlaygroundState,
+  config: PlaygroundConfig,
+  selection: Selection | null = state.selection,
+): PlaygroundState {
+  const issues = validateConfig(config);
+  return {
+    ...state,
+    config,
+    issues,
+    previewConfig: hasErrors(issues) ? state.previewConfig : config,
+    selection: repairSelection(config, selection),
   };
 }
 
 export function reduce(state: PlaygroundState, action: Action): PlaygroundState {
+  const { config, selection } = state;
   switch (action.type) {
-    case 'SELECT_COMPONENT':
+    case 'SELECT_COMPONENT': {
+      if (action.payload === state.activeComponentId) return state;
+      const drafts = { ...state.drafts, [state.activeComponentId]: { config, selection } };
+      const next = drafts[action.payload] ?? createComponentDraft(action.payload);
+      const issues = validateConfig(next.config);
       return {
-        ...createInitialState(action.payload),
+        ...state,
+        drafts,
+        activeComponentId: action.payload,
+        config: next.config,
+        previewConfig: hasErrors(issues) ? EMPTY_CONFIG : next.config,
+        issues,
+        selection: repairSelection(next.config, next.selection),
+        jsonDraft: null,
       };
+    }
+
+    case 'SELECT':
+      return { ...state, selection: repairSelection(config, action.payload) };
+
+    case 'SET_SCOPE':
+      return selection ? { ...state, selection: { ...selection, scope: action.payload } } : state;
+
+    case 'SET_FIELD':
+      return withConfig(state, setAt(config, action.payload.path, action.payload.value));
+
+    case 'PATCH':
+      return withConfig(state, patchAt(config, action.payload.path, action.payload.patch));
+
+    case 'INSERT': {
+      const { listPath, value, select } = action.payload;
+      const list = getAt(config, listPath);
+      const index = action.payload.index ?? (Array.isArray(list) ? list.length : 0);
+      const next = insertAt(config, listPath, index, value);
+      const moved = mapSelection(selection, (p) => pathAfterInsert(p, listPath, index));
+      return withConfig(state, next, select ? { path: [...listPath, index] } : moved);
+    }
+
+    case 'REMOVE': {
+      const path = action.payload;
+      const next = removeNode(config, path);
+      const after = isRegistryPath(path)
+        ? mapSelection(selection, (p) => (p[0] === path[0] && p[1] === path[1] ? null : p))
+        : mapSelection(selection, (p) => pathAfterRemove(p, path));
+      return withConfig(state, next, after ?? fallbackAfterRemove(path));
+    }
+
+    case 'MOVE': {
+      const { path, to } = action.payload;
+      const next = moveAt(config, path, to);
+      if (next === config) return state;
+      return withConfig(
+        state,
+        next,
+        mapSelection(selection, (p) => pathAfterMove(p, path, to)),
+      );
+    }
+
+    case 'DUPLICATE': {
+      const result = duplicateNode(config, action.payload);
+      return withConfig(state, result.config, { path: result.path });
+    }
+
+    case 'DETACH':
+      return withConfig(state, detachNode(config, action.payload), {
+        path: action.payload,
+        via: selection?.via,
+      });
+
+    case 'MAKE_SHARED': {
+      const result = shareNode(config, action.payload.path, action.payload.id);
+      return withConfig(state, result.config, {
+        path: action.payload.path,
+        via: selection?.via,
+        scope: 'shared',
+      });
+    }
+
+    case 'RENAME': {
+      const { registry, from, to } = action.payload;
+      const next = renameEntry(config, registry, from, to);
+      if (next === config) return state;
+      return withConfig(
+        state,
+        next,
+        mapSelection(selection, (p) => pathAfterRename(p, registry, from, to)),
+      );
+    }
+
+    case 'CHANGE_TRIGGER':
+      return withConfig(state, changeTrigger(config, action.payload.index, action.payload.trigger));
 
     case 'SET_CONFIG':
-      return {
-        ...state,
-        config: { ...action.payload, effects: action.payload.effects ?? {} },
-        selectedInteractionIndex: null,
-        selectedEffectId: null,
-        selectedEffectContext: null,
-      };
+      return { ...withConfig(state, normalizeConfig(action.payload)), jsonDraft: null };
 
-    case 'ADD_INTERACTION': {
-      const newInteraction = {
-        key: '',
-        trigger: 'hover' as const,
-        effects: [],
-      };
-      return {
-        ...state,
-        config: {
-          ...state.config,
-          interactions: [...state.config.interactions, newInteraction],
-        },
-        selectedInteractionIndex: state.config.interactions.length,
-      };
+    case 'SET_JSON_DRAFT':
+      return { ...state, jsonDraft: action.payload };
+
+    case 'RESET_CONFIG':
+      return { ...withConfig(state, EMPTY_CONFIG, null), jsonDraft: null };
+
+    case 'ADD_CARD_HOVER': {
+      const next = addCardHover({ config, selection });
+      return next.config === config
+        ? { ...state, selection: next.selection }
+        : withConfig(state, next.config, next.selection);
     }
 
-    case 'REMOVE_INTERACTION': {
-      const interactions = state.config.interactions.filter((_, i) => i !== action.payload);
-      const wasSelected = state.selectedInteractionIndex === action.payload;
-      return {
-        ...state,
-        config: { ...state.config, interactions },
-        selectedInteractionIndex: wasSelected ? null : state.selectedInteractionIndex,
-        selectedEffectId: wasSelected ? null : state.selectedEffectId,
-        selectedEffectContext: wasSelected ? null : state.selectedEffectContext,
-      };
-    }
+    case 'RESTORE':
+      return withConfig(state, action.payload.config, action.payload.selection);
 
-    case 'UPDATE_INTERACTION': {
-      const { index, data } = action.payload;
-      const interactions = state.config.interactions.map((interaction, i) =>
-        i === index ? { ...interaction, ...data } : interaction,
-      );
-      return {
-        ...state,
-        config: { ...state.config, interactions },
-      };
-    }
-
-    case 'SELECT_INTERACTION':
-      return {
-        ...state,
-        selectedInteractionIndex: action.payload,
-        selectedEffectId: null,
-        selectedEffectContext: null,
-      };
-
-    case 'ADD_EFFECT': {
-      const { id, effect } = action.payload;
-      return {
-        ...state,
-        config: {
-          ...state.config,
-          effects: { ...state.config.effects, [id]: effect },
-        },
-        selectedEffectId: id,
-        selectedEffectContext: { source: 'interaction' },
-      };
-    }
-
-    case 'UPDATE_EFFECT': {
-      const { id, effect } = action.payload;
-      return {
-        ...state,
-        config: {
-          ...state.config,
-          effects: { ...state.config.effects, [id]: effect },
-        },
-      };
-    }
-
-    case 'REMOVE_EFFECT': {
-      const { [action.payload]: _removed, ...remainingEffects } = state.config.effects;
-      const wasSelected = state.selectedEffectId === action.payload;
-      return {
-        ...state,
-        config: { ...state.config, effects: remainingEffects },
-        selectedEffectId: wasSelected ? null : state.selectedEffectId,
-        selectedEffectContext: wasSelected ? null : state.selectedEffectContext,
-      };
-    }
-
-    case 'SELECT_EFFECT':
-      return {
-        ...state,
-        selectedEffectId: action.payload.id,
-        selectedEffectContext: action.payload.id
-          ? (action.payload.context ?? { source: 'interaction' })
-          : null,
-      };
+    case 'SET_RUNTIME':
+      return { ...state, runtime: { ...state.runtime, ...action.payload } };
 
     case 'SET_BOTTOM_PANEL':
       return { ...state, bottomPanel: action.payload };
 
     case 'SET_SCROLL_PREVIEW':
-      return {
-        ...state,
-        scrollPreview: { ...state.scrollPreview, ...action.payload },
-      };
-
-    case 'RESET_CONFIG':
-      return {
-        ...state,
-        config: { effects: {}, interactions: [] },
-        selectedInteractionIndex: null,
-        selectedEffectId: null,
-        selectedEffectContext: null,
-      };
-
-    case 'ADD_CONDITION': {
-      const { id, condition } = action.payload;
-      return {
-        ...state,
-        config: {
-          ...state.config,
-          conditions: { ...state.config.conditions, [id]: condition },
-        },
-      };
-    }
-
-    case 'UPDATE_CONDITION': {
-      const { id, condition } = action.payload;
-      return {
-        ...state,
-        config: {
-          ...state.config,
-          conditions: { ...state.config.conditions, [id]: condition },
-        },
-      };
-    }
-
-    case 'REMOVE_CONDITION': {
-      const condId = action.payload;
-      const { [condId]: _removed, ...remainingConditions } = state.config.conditions ?? {};
-      const stripConditionRef = (arr: string[] | undefined) =>
-        arr ? arr.filter((c) => c !== condId) : undefined;
-      const interactions = state.config.interactions.map((interaction) => ({
-        ...interaction,
-        conditions: stripConditionRef(interaction.conditions),
-        effects: interaction.effects?.map((eff) => ({
-          ...eff,
-          conditions: stripConditionRef((eff as { conditions?: string[] }).conditions),
-        })),
-        sequences: interaction.sequences?.map((seq) => ({
-          ...seq,
-          conditions: stripConditionRef((seq as { conditions?: string[] }).conditions),
-        })),
-      }));
-      const effects = Object.fromEntries(
-        Object.entries(state.config.effects).map(([eid, eff]) => [
-          eid,
-          { ...eff, conditions: stripConditionRef(eff.conditions) },
-        ]),
-      );
-      return {
-        ...state,
-        config: {
-          ...state.config,
-          conditions: Object.keys(remainingConditions).length > 0 ? remainingConditions : undefined,
-          interactions,
-          effects,
-        },
-      };
-    }
-
-    case 'ADD_SEQUENCE': {
-      const { id, sequence } = action.payload;
-      return {
-        ...state,
-        config: {
-          ...state.config,
-          sequences: { ...state.config.sequences, [id]: sequence },
-        },
-      };
-    }
-
-    case 'UPDATE_SEQUENCE': {
-      const { id, sequence } = action.payload;
-      return {
-        ...state,
-        config: {
-          ...state.config,
-          sequences: { ...state.config.sequences, [id]: sequence },
-        },
-      };
-    }
-
-    case 'REMOVE_SEQUENCE': {
-      const seqId = action.payload;
-      const { [seqId]: _removedSeq, ...remainingSequences } = state.config.sequences ?? {};
-      const interactionsUpdated = state.config.interactions.map((interaction) => ({
-        ...interaction,
-        sequences: interaction.sequences?.filter(
-          (s) => !('sequenceId' in s && s.sequenceId === seqId),
-        ),
-      }));
-      const ctxCleared =
-        state.selectedEffectContext?.source === 'sequence' &&
-        state.selectedEffectContext.sequenceId === seqId;
-      return {
-        ...state,
-        config: {
-          ...state.config,
-          sequences: Object.keys(remainingSequences).length > 0 ? remainingSequences : undefined,
-          interactions: interactionsUpdated,
-        },
-        selectedEffectId: ctxCleared ? null : state.selectedEffectId,
-        selectedEffectContext: ctxCleared ? null : state.selectedEffectContext,
-      };
-    }
+      return { ...state, scrollPreview: { ...state.scrollPreview, ...action.payload } };
 
     default:
       return state;
   }
+}
+
+function fallbackAfterRemove(path: ConfigPath): Selection | null {
+  const owner = ownerInteraction({ path });
+  return owner != null && path.length > 2 ? { path: ['interactions', owner] } : null;
 }

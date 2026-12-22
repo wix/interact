@@ -1,382 +1,230 @@
-import { BaseComponent } from '../base/BaseComponent';
-import type { PlaygroundState } from '../../types';
+import { SubEditor, type EditorBinding } from './binding';
+import { mountForm, EASINGS } from './form';
+import { esc } from '../../utils/dom';
+import type { Obj } from '../../model/entities';
 
 const CSS_PROPERTIES = [
   'opacity',
   'transform',
-  'background-color',
-  'color',
-  'clip-path',
-  'filter',
-  'border-radius',
-  'box-shadow',
-  'width',
-  'height',
-  'padding',
-  'margin',
-  'font-size',
-  'letter-spacing',
-  'top',
-  'left',
-  'right',
-  'bottom',
+  'translate',
   'scale',
   'rotate',
-  'translate',
+  'filter',
+  'clipPath',
+  'backgroundColor',
+  'color',
+  'borderRadius',
+  'boxShadow',
+  'width',
+  'height',
+  'letterSpacing',
+  'backgroundPosition',
 ];
 
-interface KeyframeEntry {
-  offset?: number;
-  properties: { name: string; value: string }[];
+const META_KEYS = ['offset', 'easing', 'composite'];
+
+function kebabToCamel(name: string): string {
+  return name.trim().replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
 }
 
-function kebabToCamel(s: string): string {
-  return s.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+function propertiesOf(keyframe: Obj): string[] {
+  return Object.keys(keyframe).filter((key) => !META_KEYS.includes(key));
 }
 
-function camelToKebab(s: string): string {
-  return s.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
-}
+/** Edits `keyframeEffect`: its name and each keyframe's offset, easing, composite and properties. */
+export class PgKeyframeEditor extends SubEditor {
+  /** Keyframes with a property row added but not yet named. */
+  private pending = new Set<number>();
+  private signature = '';
 
-function toEntries(keyframes: Record<string, unknown>[]): KeyframeEntry[] {
-  return keyframes.map((kf) => {
-    const offset = typeof kf.offset === 'number' ? kf.offset : undefined;
-    const properties: { name: string; value: string }[] = [];
-    for (const [key, val] of Object.entries(kf)) {
-      if (key === 'offset' || key === 'composite' || key === 'easing') continue;
-      properties.push({ name: key, value: String(val ?? '') });
-    }
-    if (properties.length === 0) {
-      properties.push({ name: '', value: '' });
-    }
-    return { offset, properties };
-  });
-}
-
-function fromEntries(entries: KeyframeEntry[]): Record<string, unknown>[] {
-  return entries.map((entry) => {
-    const kf: Record<string, unknown> = {};
-    if (entry.offset != null) kf.offset = entry.offset;
-    for (const prop of entry.properties) {
-      const name = prop.name.trim();
-      if (!name) continue;
-      kf[kebabToCamel(name)] = prop.value;
-    }
-    return kf;
-  });
-}
-
-export class PgKeyframeEditor extends BaseComponent {
-  private _name = 'custom';
-  private _entries: KeyframeEntry[] = [
-    { offset: 0, properties: [{ name: 'opacity', value: '0' }] },
-  ];
-
-  protected get componentStyles(): string {
+  protected get styles(): string {
     return /* css */ `
-      :host {
-        display: block;
-      }
-
-      .field {
-        display: flex;
-        flex-direction: column;
-        gap: var(--pg-space-1);
-        margin-bottom: var(--pg-space-3);
-      }
-
-      .field label {
-        font-size: var(--pg-font-size-xs);
-        font-weight: var(--pg-font-weight-medium);
-        color: var(--pg-color-text-secondary);
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-      }
-
-      .keyframe-card {
-        padding: var(--pg-space-2);
-        background: var(--pg-color-bg-tertiary);
-        border-radius: var(--pg-radius-md);
-        margin-bottom: var(--pg-space-2);
-        overflow: hidden;
-      }
-
-      .keyframe-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: var(--pg-space-2);
-      }
-
-      .keyframe-label {
-        font-size: var(--pg-font-size-sm);
-        font-weight: var(--pg-font-weight-bold);
-        color: var(--pg-color-text-primary);
-      }
-
-      .remove-keyframe-btn {
-        background: none;
-        border: none;
-        color: var(--pg-color-text-muted);
-        font-size: var(--pg-font-size-md);
-        cursor: pointer;
-        padding: 0 var(--pg-space-1);
-        line-height: 1;
-      }
-
-      .remove-keyframe-btn:hover {
-        color: var(--pg-color-danger);
-      }
-
-      .offset-field {
-        margin-bottom: var(--pg-space-2);
-      }
-
-      .property-row {
-        display: flex;
-        align-items: center;
-        gap: var(--pg-space-1);
-        margin-bottom: 4px;
-      }
-
-      .property-row input {
-        flex: 1;
-        min-width: 0;
-      }
-
-      .property-row .prop-name {
-        flex: 0.8;
-      }
-
-      .property-row .prop-value {
-        flex: 1;
-      }
-
-      .remove-prop-btn {
-        background: none;
-        border: none;
-        color: var(--pg-color-text-muted);
-        font-size: var(--pg-font-size-sm);
-        cursor: pointer;
-        padding: 0 2px;
-        line-height: 1;
-        flex-shrink: 0;
-      }
-
-      .remove-prop-btn:hover {
-        color: var(--pg-color-danger);
-      }
-
-      .add-prop-btn {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 100%;
-        height: 22px;
-        background: var(--pg-color-bg-surface);
-        border: var(--pg-border-width) dashed var(--pg-color-border);
-        border-radius: var(--pg-radius-sm);
-        color: var(--pg-color-text-muted);
-        font-size: var(--pg-font-size-xs);
-        cursor: pointer;
-        transition: border-color var(--pg-transition-fast), color var(--pg-transition-fast);
-        margin-top: var(--pg-space-1);
-      }
-
-      .add-prop-btn:hover {
-        border-color: var(--pg-color-accent);
-        color: var(--pg-color-accent);
-      }
-
-      .add-keyframe-btn {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 100%;
-        height: 28px;
-        background: var(--pg-color-bg-tertiary);
-        border: var(--pg-border-width) dashed var(--pg-color-border);
-        border-radius: var(--pg-radius-md);
-        color: var(--pg-color-text-secondary);
-        font-size: var(--pg-font-size-sm);
-        cursor: pointer;
-        transition: border-color var(--pg-transition-fast), color var(--pg-transition-fast);
-      }
-
-      .add-keyframe-btn:hover {
-        border-color: var(--pg-color-accent);
-        color: var(--pg-color-accent);
-      }
+      .kf-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--pg-space-2); }
+      .kf-title { font-size: var(--pg-font-size-sm); font-weight: var(--pg-font-weight-bold); }
+      .kf-meta { display: grid; grid-template-columns: 64px 1fr 96px; gap: var(--pg-space-1); margin-bottom: var(--pg-space-2); }
+      .kf-meta label { font-size: 11px; color: var(--pg-color-text-muted); display: grid; gap: 2px; }
+      .prop { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) 24px; gap: var(--pg-space-1); margin-bottom: 2px; }
+      .add-prop { width: 100%; margin-top: var(--pg-space-1); }
     `;
   }
 
-  setKeyframeEffect(effect: { name: string; keyframes: Record<string, unknown>[] } | null): void {
-    if (effect) {
-      this._name = effect.name || 'custom';
-      this._entries = toEntries(effect.keyframes);
-    } else {
-      this._name = 'custom';
-      this._entries = [{ offset: 0, properties: [{ name: 'opacity', value: '0' }] }];
+  private get effect(): Obj {
+    return (
+      (this.binding?.ctx.values.keyframeEffect as Obj | undefined) ?? { name: '', keyframes: [] }
+    );
+  }
+
+  private get keyframes(): Obj[] {
+    const keyframes = this.effect.keyframes;
+    return Array.isArray(keyframes) ? (keyframes as Obj[]) : [];
+  }
+
+  private write(keyframes: Obj[], name = this.effect.name): void {
+    this.binding?.write(['keyframeEffect'], { ...this.effect, name, keyframes });
+  }
+
+  protected update(binding: EditorBinding): void {
+    const root = this.shadowRoot!;
+    if (!root.querySelector('.name-form')) {
+      root.innerHTML = `
+        <datalist id="css-props">${CSS_PROPERTIES.map((p) => `<option value="${p}"></option>`).join('')}</datalist>
+        <datalist id="kf-easings">${EASINGS.map((e) => `<option value="${esc(e)}"></option>`).join('')}</datalist>
+        <div class="form single name-form"></div>
+        <div class="frames"></div>
+        <button class="pg-button pg-button--secondary pg-button--small add-kf" type="button">+ Add keyframe</button>`;
+      root.addEventListener('change', (event) => this.onChange(event));
+      root.addEventListener('click', (event) => this.onClick(event));
     }
-    this._renderInternals();
-  }
 
-  protected render(_state: PlaygroundState): void {
-    this._renderInternals();
-  }
-
-  protected onStateChange(): void {
-    /* Externally driven via setKeyframeEffect — no re-render on state change */
-  }
-
-  private _emitChange(): void {
-    const keyframes = fromEntries(this._entries);
-    this.dispatchEvent(
-      new CustomEvent('change', {
-        detail: { name: this._name, keyframes },
-        bubbles: true,
-        composed: true,
-      }),
-    );
-  }
-
-  private _renderInternals(): void {
-    const shadow = this.shadowRoot!;
-
-    const datalistOptions = CSS_PROPERTIES.map((p) => `<option value="${camelToKebab(p)}">`).join(
-      '',
+    mountForm(
+      root.querySelector('.name-form')!,
+      [
+        {
+          type: 'text',
+          key: 'name',
+          label: 'Keyframes name',
+          placeholder: 'my-animation',
+          mono: true,
+          help: 'Names the generated CSS animation. Must be unique in the config.',
+        },
+      ],
+      binding.form(this.effect, ['keyframeEffect']),
     );
 
-    const canRemoveKeyframes = this._entries.length > 1;
+    const keyframes = this.keyframes;
+    const signature = JSON.stringify([keyframes.map(propertiesOf), [...this.pending]]);
+    const frames = root.querySelector<HTMLElement>('.frames')!;
+    if (signature !== this.signature) {
+      this.signature = signature;
+      frames.innerHTML = keyframes
+        .map((keyframe, i) => {
+          const rows = propertiesOf(keyframe).map((name) => this.propRow(i, name));
+          if (this.pending.has(i) || !rows.length) rows.push(this.propRow(i, ''));
+          return `<div class="card" data-kf="${i}">
+            <div class="kf-head">
+              <span class="kf-title">Keyframe ${i + 1}</span>
+              <span>
+                <button class="icon-btn" data-act="up" aria-label="Move keyframe ${i + 1} up" ${i === 0 ? 'disabled' : ''}>↑</button>
+                <button class="icon-btn" data-act="down" aria-label="Move keyframe ${i + 1} down" ${i === keyframes.length - 1 ? 'disabled' : ''}>↓</button>
+                <button class="icon-btn danger" data-act="remove-kf" aria-label="Remove keyframe ${i + 1}" ${keyframes.length < 2 ? 'disabled' : ''}>×</button>
+              </span>
+            </div>
+            <div class="kf-meta">
+              <label>Offset<input class="pg-input" type="number" min="0" max="1" step="0.05" data-meta="offset" placeholder="auto"></label>
+              <label>Easing to next<input class="pg-input" data-meta="easing" list="kf-easings" placeholder="effect easing"></label>
+              <label>Composite<select class="pg-select" data-meta="composite">
+                <option value="">Effect's</option><option>replace</option><option>add</option><option>accumulate</option>
+              </select></label>
+            </div>
+            ${rows.join('')}
+            <button class="pg-button pg-button--secondary pg-button--small add-prop" data-act="add-prop" type="button">+ Property</button>
+          </div>`;
+        })
+        .join('');
+    }
 
-    const keyframeCards = this._entries
-      .map((entry, kfIdx) => {
-        const showOffset = this._entries.length !== 2 || entry.offset != null;
-        const offsetHtml = showOffset
-          ? `
-          <div class="offset-field">
-            <label style="font-size:var(--pg-font-size-xs);color:var(--pg-color-text-secondary)">Offset</label>
-            <input type="number" class="pg-input" data-kf-offset="${kfIdx}"
-              min="0" max="1" step="0.01" value="${entry.offset ?? ''}" placeholder="auto"
-              style="width:80px">
-          </div>`
-          : '';
-
-        const canRemoveProp = entry.properties.length > 1;
-        const propRows = entry.properties
-          .map(
-            (prop, pIdx) => `
-          <div class="property-row">
-            <input type="text" class="pg-input prop-name" data-kf="${kfIdx}" data-prop="${pIdx}" data-field="name"
-              list="css-props-list" value="${this._escapeAttr(prop.name)}" placeholder="property">
-            <input type="text" class="pg-input prop-value" data-kf="${kfIdx}" data-prop="${pIdx}" data-field="value"
-              value="${this._escapeAttr(prop.value)}" placeholder="value">
-            ${canRemoveProp ? `<button class="remove-prop-btn" data-kf="${kfIdx}" data-remove-prop="${pIdx}">&times;</button>` : ''}
-          </div>`,
-          )
-          .join('');
-
-        return `
-        <div class="keyframe-card">
-          <div class="keyframe-header">
-            <span class="keyframe-label">Keyframe ${kfIdx + 1}</span>
-            ${canRemoveKeyframes ? `<button class="remove-keyframe-btn" data-remove-kf="${kfIdx}">&times;</button>` : ''}
-          </div>
-          ${offsetHtml}
-          ${propRows}
-          <button class="add-prop-btn" data-add-prop="${kfIdx}">+ add property</button>
-        </div>`;
-      })
-      .join('');
-
-    shadow.innerHTML = `
-      <datalist id="css-props-list">${datalistOptions}</datalist>
-
-      <div class="field">
-        <label>Effect Name</label>
-        <input type="text" class="pg-input" id="effect-name" value="${this._escapeAttr(this._name)}">
-      </div>
-
-      ${keyframeCards}
-      <button class="add-keyframe-btn" id="add-keyframe">+ Add Keyframe</button>
-    `;
-
-    this._attachListeners();
+    frames.querySelectorAll<HTMLElement>('[data-kf]').forEach((card) => {
+      const keyframe = keyframes[Number(card.dataset.kf)] ?? {};
+      card.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-meta]').forEach((el) => {
+        if (root.activeElement !== el) el.value = String(keyframe[el.dataset.meta!] ?? '');
+      });
+      card.querySelectorAll<HTMLInputElement>('[data-field="value"]').forEach((el) => {
+        if (root.activeElement !== el) el.value = String(keyframe[el.dataset.prop!] ?? '');
+      });
+    });
   }
 
-  private _escapeAttr(s: string): string {
-    return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  private propRow(index: number, name: string): string {
+    return `<div class="prop">
+      <input class="pg-input mono" data-field="name" data-prop="${esc(name)}" value="${esc(name)}" list="css-props"
+        placeholder="property" aria-label="Keyframe ${index + 1} property">
+      <input class="pg-input mono" data-field="value" data-prop="${esc(name)}" placeholder="value"
+        aria-label="${esc(name || 'New property')} value" ${name ? '' : 'disabled'}>
+      <button class="icon-btn danger" data-act="remove-prop" data-prop="${esc(name)}" aria-label="Remove ${esc(name || 'property')}">×</button>
+    </div>`;
   }
 
-  private _attachListeners(): void {
-    const shadow = this.shadowRoot!;
+  private onChange(event: Event): void {
+    const el = event.target as HTMLInputElement;
+    const card = el.closest<HTMLElement>('[data-kf]');
+    if (!card) return;
+    const index = Number(card.dataset.kf);
+    const keyframes = this.keyframes.map((kf) => ({ ...kf }));
+    const keyframe = keyframes[index];
 
-    shadow.getElementById('effect-name')?.addEventListener('change', (e) => {
-      this._name = (e.target as HTMLInputElement).value || 'custom';
-      this._emitChange();
-    });
+    if (el.dataset.meta) {
+      const key = el.dataset.meta;
+      const raw = el.value.trim();
+      if (!raw) delete keyframe[key];
+      else keyframe[key] = key === 'offset' ? Number(raw) : raw;
+    } else if (el.dataset.field === 'value') {
+      keyframe[el.dataset.prop!] = el.value;
+    } else if (el.dataset.field === 'name') {
+      const from = el.dataset.prop!;
+      const to = kebabToCamel(el.value);
+      if (!to || to === from || (to in keyframe && to !== from)) {
+        el.value = from;
+        return;
+      }
+      const renamed = Object.fromEntries(
+        from
+          ? Object.entries(keyframe).map(([k, v]) => [k === from ? to : k, v])
+          : [...Object.entries(keyframe), [to, '']],
+      );
+      keyframes[index] = renamed;
+      this.pending.delete(index);
+    }
+    this.write(keyframes);
+  }
 
-    shadow.querySelectorAll<HTMLInputElement>('[data-kf-offset]').forEach((input) => {
-      const kfIdx = parseInt(input.dataset.kfOffset!, 10);
-      input.addEventListener('change', () => {
-        const val = input.value.trim();
-        this._entries[kfIdx].offset = val ? parseFloat(val) : undefined;
-        this._emitChange();
-      });
-    });
-
-    shadow.querySelectorAll<HTMLInputElement>('[data-field="name"]').forEach((input) => {
-      const kfIdx = parseInt(input.dataset.kf!, 10);
-      const pIdx = parseInt(input.dataset.prop!, 10);
-      input.addEventListener('change', () => {
-        const raw = input.value.trim();
-        this._entries[kfIdx].properties[pIdx].name = raw.includes('-') ? kebabToCamel(raw) : raw;
-        this._emitChange();
-      });
-    });
-
-    shadow.querySelectorAll<HTMLInputElement>('[data-field="value"]').forEach((input) => {
-      const kfIdx = parseInt(input.dataset.kf!, 10);
-      const pIdx = parseInt(input.dataset.prop!, 10);
-      input.addEventListener('change', () => {
-        this._entries[kfIdx].properties[pIdx].value = input.value;
-        this._emitChange();
-      });
-    });
-
-    shadow.querySelectorAll<HTMLButtonElement>('[data-remove-prop]').forEach((btn) => {
-      const kfIdx = parseInt(btn.dataset.kf!, 10);
-      const pIdx = parseInt(btn.dataset.removeProp!, 10);
-      btn.addEventListener('click', () => {
-        this._entries[kfIdx].properties.splice(pIdx, 1);
-        this._renderInternals();
-        this._emitChange();
-      });
-    });
-
-    shadow.querySelectorAll<HTMLButtonElement>('[data-add-prop]').forEach((btn) => {
-      const kfIdx = parseInt(btn.dataset.addProp!, 10);
-      btn.addEventListener('click', () => {
-        this._entries[kfIdx].properties.push({ name: '', value: '' });
-        this._renderInternals();
-      });
-    });
-
-    shadow.querySelectorAll<HTMLButtonElement>('[data-remove-kf]').forEach((btn) => {
-      const kfIdx = parseInt(btn.dataset.removeKf!, 10);
-      btn.addEventListener('click', () => {
-        if (this._entries.length <= 1) return;
-        this._entries.splice(kfIdx, 1);
-        this._renderInternals();
-        this._emitChange();
-      });
-    });
-
-    shadow.getElementById('add-keyframe')?.addEventListener('click', () => {
-      this._entries.push({ properties: [{ name: '', value: '' }] });
-      this._renderInternals();
-      this._emitChange();
-    });
+  private onClick(event: Event): void {
+    const button = (event.target as HTMLElement).closest<HTMLElement>('button');
+    if (!button) return;
+    if (button.classList.contains('add-kf')) {
+      const last = this.keyframes[this.keyframes.length - 1] ?? { opacity: '1' };
+      this.write([
+        ...this.keyframes,
+        Object.fromEntries(propertiesOf(last).map((p) => [p, last[p]])),
+      ]);
+      return;
+    }
+    const card = button.closest<HTMLElement>('[data-kf]');
+    if (!card) return;
+    const index = Number(card.dataset.kf);
+    const keyframes = this.keyframes.map((kf) => ({ ...kf }));
+    switch (button.dataset.act) {
+      case 'add-prop':
+        this.pending.add(index);
+        this.signature = '';
+        if (this.binding) this.update(this.binding);
+        card.querySelector<HTMLInputElement>('[data-field="name"][data-prop=""]')?.focus();
+        return;
+      case 'remove-prop': {
+        const prop = button.dataset.prop!;
+        if (!prop) {
+          this.pending.delete(index);
+          this.signature = '';
+          if (this.binding) this.update(this.binding);
+          return;
+        }
+        delete keyframes[index][prop];
+        break;
+      }
+      case 'remove-kf':
+        keyframes.splice(index, 1);
+        this.pending.clear();
+        break;
+      case 'up':
+      case 'down': {
+        const to = button.dataset.act === 'up' ? index - 1 : index + 1;
+        [keyframes[index], keyframes[to]] = [keyframes[to], keyframes[index]];
+        this.pending.clear();
+        break;
+      }
+      default:
+        return;
+    }
+    this.write(keyframes);
   }
 }
 

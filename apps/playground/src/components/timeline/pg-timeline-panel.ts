@@ -1,8 +1,11 @@
 import { BaseComponent } from '../base/BaseComponent';
-import type { PlaygroundState, Action } from '../../types';
-import { selectEffect } from '../../store/actions';
-import { TimelineEngine, type TrackInfo } from '../../timeline/TimelineEngine';
+import type { PlaygroundState } from '../../types';
+import type { InteractConfig } from '@wix/interact';
+import { select } from '../../store/actions';
+import { ownerInteraction } from '../../model/entities';
+import { PROGRESS_SPAN, TimelineEngine, type TrackInfo } from '../../timeline/TimelineEngine';
 import { getStageElement, pauseInteract, resumeInteract } from '../../interact/InteractManager';
+import type { PgStage } from '../stage/pg-stage';
 
 function formatTime(ms: number): string {
   const totalSecs = ms / 1000;
@@ -11,7 +14,12 @@ function formatTime(ms: number): string {
   return `${String(mins).padStart(2, '0')}:${secs.toFixed(3).padStart(6, '0')}`;
 }
 
-function pickTickInterval(totalMs: number): number {
+function formatProgress(value: number): string {
+  return `${Math.round((value / PROGRESS_SPAN) * 100)}%`;
+}
+
+function pickTickInterval(totalMs: number, progress: boolean): number {
+  if (progress) return PROGRESS_SPAN / 10;
   const candidates = [50, 100, 250, 500, 1000, 2000, 5000];
   for (const c of candidates) {
     if (totalMs / c <= 14 && totalMs / c >= 4) return c;
@@ -23,13 +31,20 @@ function pickTickInterval(totalMs: number): number {
 const TRACK_COLORS: Record<string, string> = {
   time: 'var(--pg-color-accent)',
   scrub: 'var(--pg-color-success)',
-  transition: 'var(--pg-color-accent-hover)',
 };
+
+function stage(): PgStage | null {
+  return getStageElement() as PgStage | null;
+}
 
 export class PgTimelinePanel extends BaseComponent {
   private _engine: TimelineEngine | null = null;
   private _tracks: TrackInfo[] = [];
   private _active = false;
+  private _builtFrom: { config: InteractConfig | null; owner: number | null } = {
+    config: null,
+    owner: null,
+  };
   private _debounceTimer: ReturnType<typeof setTimeout> | null = null;
 
   protected get componentStyles(): string {
@@ -127,9 +142,42 @@ export class PgTimelinePanel extends BaseComponent {
         transition: background var(--pg-transition-fast);
       }
 
-      .label-row:hover {
+      button.label-row {
+        width: 100%;
+        background: none;
+        border: 0;
+        border-bottom: var(--pg-border-width) solid var(--pg-color-border);
+        font: inherit;
+        font-size: var(--pg-font-size-xs);
+        text-align: start;
+      }
+
+      .label-row:hover, .label-row:focus-visible {
         background: var(--pg-color-bg-hover);
         color: var(--pg-color-text-primary);
+      }
+
+      .label-row.live { color: var(--pg-color-text-muted); font-style: italic; }
+
+      .live-note {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        padding-inline: var(--pg-space-2);
+        color: var(--pg-color-text-muted);
+        font-size: var(--pg-font-size-xs);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        background: repeating-linear-gradient(-45deg, transparent 0 6px, #ffffff08 6px 12px);
+      }
+
+      .banner {
+        padding: var(--pg-space-1) var(--pg-panel-padding);
+        border-bottom: var(--pg-border-width) solid var(--pg-color-border);
+        color: var(--pg-color-warning);
+        font-size: var(--pg-font-size-xs);
       }
 
       .timeline-column {
@@ -240,7 +288,7 @@ export class PgTimelinePanel extends BaseComponent {
     }
   }
 
-  protected onStateChange(state: PlaygroundState, action: Action): void {
+  protected onStateChange(state: PlaygroundState): void {
     const isOpen = state.bottomPanel === 'timeline';
     this.classList.toggle('open', isOpen);
 
@@ -255,23 +303,8 @@ export class PgTimelinePanel extends BaseComponent {
     }
 
     if (isOpen && this._active) {
-      const configActions = new Set([
-        'ADD_EFFECT',
-        'UPDATE_EFFECT',
-        'REMOVE_EFFECT',
-        'ADD_INTERACTION',
-        'UPDATE_INTERACTION',
-        'REMOVE_INTERACTION',
-        'SET_CONFIG',
-        'RESET_CONFIG',
-        'SELECT_COMPONENT',
-        'ADD_SEQUENCE',
-        'UPDATE_SEQUENCE',
-        'REMOVE_SEQUENCE',
-        'SELECT_INTERACTION',
-        'UNDO',
-      ]);
-      if (configActions.has(action.type)) {
+      const owner = ownerInteraction(state.selection);
+      if (state.previewConfig !== this._builtFrom.config || owner !== this._builtFrom.owner) {
         this._debouncedRebuild(state);
       }
     }
@@ -285,6 +318,7 @@ export class PgTimelinePanel extends BaseComponent {
   private _activate(state: PlaygroundState): void {
     this._active = true;
     pauseInteract();
+    stage()?.revealScene();
     this._ensureEngine();
     this._buildAndRender(state);
   }
@@ -316,7 +350,12 @@ export class PgTimelinePanel extends BaseComponent {
     }
 
     this._engine.destroyAnimations();
-    this._tracks = this._engine.buildTracks(state.config, state.selectedInteractionIndex);
+    this._builtFrom = { config: state.previewConfig, owner: ownerInteraction(state.selection) };
+    this._tracks = this._engine.buildTracks(
+      state.previewConfig,
+      ownerInteraction(state.selection),
+      stage()?.activeItem ?? 0,
+    );
     this._engine.createAnimations(this._tracks);
     this._engine.onTick((ms) => this._onTick(ms));
     this._renderTimeline(state);
@@ -326,7 +365,7 @@ export class PgTimelinePanel extends BaseComponent {
     const sr = this.shadowRoot!;
     sr.innerHTML = '';
 
-    const hasInteraction = state?.selectedInteractionIndex != null;
+    const hasInteraction = !!state && ownerInteraction(state.selection) != null;
 
     // Transport bar
     const transport = document.createElement('div');
@@ -339,11 +378,17 @@ export class PgTimelinePanel extends BaseComponent {
     const timeDisplay = document.createElement('span');
     timeDisplay.className = 'time-display';
     timeDisplay.id = 'time-display';
-    const total = this._engine?.totalDuration ?? 0;
-    timeDisplay.textContent = `${formatTime(0)} / ${formatTime(total)}`;
+    timeDisplay.textContent = this._formatPosition(0);
 
     transport.append(playBtn, pauseBtn, stopBtn, timeDisplay);
     sr.appendChild(transport);
+
+    if (state?.runtime.forceReducedMotion) {
+      const banner = document.createElement('div');
+      banner.className = 'banner';
+      banner.textContent = 'The timeline shows full motion. Reduced-motion policies apply in Play.';
+      sr.appendChild(banner);
+    }
 
     if (!hasInteraction) {
       const empty = document.createElement('div');
@@ -372,12 +417,13 @@ export class PgTimelinePanel extends BaseComponent {
     labelsCol.appendChild(rulerSpacer);
 
     for (const track of this._tracks) {
-      const row = document.createElement('div');
-      row.className = 'label-row';
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = `label-row${track.mode === 'live' ? ' live' : ''}`;
       row.textContent = track.label;
-      row.title = `${track.effectId} (${track.type})`;
+      row.title = [track.label, track.note].filter(Boolean).join(' — ');
       row.addEventListener('click', () => {
-        this.store.dispatch(selectEffect(track.effectId, { source: 'interaction' }));
+        this.store.dispatch(select(track.selection));
       });
       labelsCol.appendChild(row);
     }
@@ -387,12 +433,13 @@ export class PgTimelinePanel extends BaseComponent {
     timelineCol.className = 'timeline-column';
     timelineCol.id = 'timeline-col';
 
-    const totalDuration = this._engine?.totalDuration ?? 1;
+    const totalDuration = this._engine?.totalDuration || 1;
+    const progress = this._engine?.isProgress ?? false;
 
     // Ruler
     const ruler = document.createElement('div');
     ruler.className = 'ruler';
-    const interval = pickTickInterval(totalDuration);
+    const interval = pickTickInterval(totalDuration, progress);
     for (let t = 0; t <= totalDuration; t += interval) {
       const pct = (t / totalDuration) * 100;
       const tick = document.createElement('div');
@@ -401,7 +448,11 @@ export class PgTimelinePanel extends BaseComponent {
       const label = document.createElement('span');
       label.className = 'ruler-tick-label';
       label.style.left = `${pct}%`;
-      label.textContent = t >= 1000 ? `${(t / 1000).toFixed(1)}s` : `${t}ms`;
+      label.textContent = progress
+        ? formatProgress(t)
+        : t >= 1000
+          ? `${(t / 1000).toFixed(1)}s`
+          : `${t}ms`;
       ruler.append(tick, label);
     }
     ruler.addEventListener('click', (e) => this._onRulerClick(e));
@@ -415,13 +466,23 @@ export class PgTimelinePanel extends BaseComponent {
     for (const track of this._tracks) {
       const lane = document.createElement('div');
       lane.className = 'track-lane';
+      if (track.mode === 'live') {
+        const note = document.createElement('span');
+        note.className = 'live-note';
+        note.textContent = track.note ?? 'Runs only in Play';
+        lane.title = note.textContent;
+        lane.appendChild(note);
+        tracksContainer.appendChild(lane);
+        continue;
+      }
 
       const bar = document.createElement('div');
       bar.className = 'track-bar';
       bar.dataset.trackId = track.trackId;
+      if (track.note) bar.title = track.note;
       const color = track.group
         ? 'var(--pg-color-success)'
-        : (TRACK_COLORS[track.type] ?? TRACK_COLORS.time);
+        : (TRACK_COLORS[track.mode] ?? TRACK_COLORS.time);
       bar.style.background = color;
       bar.style.left = `${(track.delay / totalDuration) * 100}%`;
       bar.style.width = `${((track.duration * track.iterations) / totalDuration) * 100}%`;
@@ -458,8 +519,15 @@ export class PgTimelinePanel extends BaseComponent {
     btn.className = 'transport-btn';
     btn.id = id;
     btn.textContent = icon;
+    btn.setAttribute('aria-label', id.replace('-btn', ''));
     btn.addEventListener('click', () => this._onTransport(id));
     return btn;
+  }
+
+  private _formatPosition(timeMs: number): string {
+    const total = this._engine?.totalDuration ?? 0;
+    if (this._engine?.isProgress) return `Progress ${formatProgress(timeMs)}`;
+    return `${formatTime(timeMs)} / ${formatTime(total)}`;
   }
 
   private _onTransport(action: string): void {
@@ -496,9 +564,7 @@ export class PgTimelinePanel extends BaseComponent {
     if (playhead) playhead.style.left = `${pct}%`;
 
     const timeDisplay = this.shadowRoot?.getElementById('time-display');
-    if (timeDisplay) {
-      timeDisplay.textContent = `${formatTime(timeMs)} / ${formatTime(total)}`;
-    }
+    if (timeDisplay) timeDisplay.textContent = this._formatPosition(timeMs);
 
     this._tracks.forEach((track) => {
       const bar = this.shadowRoot?.querySelector(`.track-bar[data-track-id="${track.trackId}"]`);

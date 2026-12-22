@@ -1,1478 +1,243 @@
-import { BaseComponent } from '../base/BaseComponent';
-import type { PlaygroundState } from '../../types';
-import { getPresetsByCategory } from '../../interact/preset-registry';
+import { SubEditor, type EditorBinding } from './binding';
+import { mountForm, options, LENGTH_UNITS, type FieldSpec } from './form';
+import { esc } from '../../utils/dom';
+import {
+  compatibleCategories,
+  getPreset,
+  incompatibilityReason,
+  presetCatalog,
+  type PresetCategory,
+  type PresetEntry,
+  type PresetParam,
+} from '../../interact/preset-registry';
+import type { Obj } from '../../model/entities';
 
-const FOUR_DIRECTIONS = ['top', 'right', 'bottom', 'left'];
-const TWO_SIDES = ['left', 'right'];
-const FOUR_CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
-const ROTATE_DIRS = ['clockwise', 'counter-clockwise'];
-const ORIENTATIONS = ['vertical', 'horizontal'];
-const SHAPES = ['circle', 'ellipse', 'rectangle', 'diamond', 'window'];
-const EIGHT_DIRECTIONS = [...FOUR_DIRECTIONS, ...FOUR_CORNERS];
-const NINE_DIRECTIONS = ['center', ...FOUR_DIRECTIONS, ...FOUR_CORNERS];
-const SCROLL_RANGE = ['in', 'out', 'continuous'];
-const MOUSE_AXIS = ['both', 'horizontal', 'vertical'];
-const PIVOT_AXIS = ['top', 'bottom', 'right', 'left', 'center-horizontal', 'center-vertical'];
-const CURVE_DIRECTIONS = ['left', 'right', 'pseudoLeft', 'pseudoRight'];
-const UNIT_OPTIONS = ['px', 'percentage', 'em', 'rem', 'vh', 'vw'];
+const ANGLE_SUGGESTIONS = [
+  '0',
+  '45',
+  '90',
+  '135',
+  '180',
+  '225',
+  '270',
+  '315',
+  'top',
+  'right',
+  'bottom',
+  'left',
+];
 
-interface OptionDef {
-  name: string;
-  label: string;
-  type: 'select' | 'number' | 'boolean' | 'unit-value';
-  options?: string[];
-  min?: number;
-  max?: number;
-  step?: number;
-  defaultValue?: string | number | boolean | { value: number; unit: string };
-  units?: string[];
+function describeDefault(value: unknown): string {
+  if (value == null) return '';
+  if (typeof value === 'object' && 'value' in (value as Obj)) {
+    const { value: n, unit } = value as { value: unknown; unit?: string };
+    return `${n}${unit === 'percentage' ? '%' : (unit ?? '')}`;
+  }
+  return String(value);
 }
 
-const PRESET_OPTIONS: Record<string, OptionDef[]> = {
-  // ── Entrance ──
-  ArcIn: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: FOUR_DIRECTIONS,
-      defaultValue: 'right',
-    },
-    {
-      name: 'depth',
-      label: 'Depth',
-      type: 'unit-value',
-      defaultValue: { value: 200, unit: 'px' },
-      step: 10,
-    },
-    {
-      name: 'perspective',
-      label: 'Perspective (px)',
-      type: 'number',
-      min: 100,
-      max: 2000,
-      step: 50,
-      defaultValue: 800,
-    },
-  ],
-  BlurIn: [
-    { name: 'blur', label: 'Blur (px)', type: 'number', min: 1, max: 50, step: 1, defaultValue: 6 },
-  ],
-  BounceIn: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: [...FOUR_DIRECTIONS, 'center'],
-      defaultValue: 'bottom',
-    },
-    {
-      name: 'distanceFactor',
-      label: 'Distance Factor',
-      type: 'number',
-      min: 0.1,
-      max: 5,
-      step: 0.1,
-      defaultValue: 1,
-    },
-    {
-      name: 'perspective',
-      label: 'Perspective (px)',
-      type: 'number',
-      min: 100,
-      max: 2000,
-      step: 50,
-      defaultValue: 800,
-    },
-  ],
-  CurveIn: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: CURVE_DIRECTIONS,
-      defaultValue: 'right',
-    },
-    {
-      name: 'depth',
-      label: 'Depth',
-      type: 'unit-value',
-      defaultValue: { value: 300, unit: 'px' },
-      step: 10,
-    },
-    {
-      name: 'perspective',
-      label: 'Perspective (px)',
-      type: 'number',
-      min: 100,
-      max: 1000,
-      step: 50,
-      defaultValue: 200,
-    },
-  ],
-  DropIn: [
-    {
-      name: 'initialScale',
-      label: 'Initial Scale',
-      type: 'number',
-      min: 0.1,
-      max: 5,
-      step: 0.1,
-      defaultValue: 1.6,
-    },
-  ],
-  ExpandIn: [
-    {
-      name: 'initialScale',
-      label: 'Initial Scale',
-      type: 'number',
-      min: 0,
-      max: 2,
-      step: 0.1,
-      defaultValue: 0,
-    },
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: FOUR_DIRECTIONS,
-      defaultValue: 'top',
-    },
-    {
-      name: 'distance',
-      label: 'Distance',
-      type: 'unit-value',
-      defaultValue: { value: 120, unit: 'percentage' },
-      step: 10,
-    },
-  ],
-  FlipIn: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: FOUR_DIRECTIONS,
-      defaultValue: 'top',
-    },
-    {
-      name: 'initialRotate',
-      label: 'Rotation (deg)',
-      type: 'number',
-      min: 0,
-      max: 360,
-      step: 5,
-      defaultValue: 90,
-    },
-    {
-      name: 'perspective',
-      label: 'Perspective (px)',
-      type: 'number',
-      min: 100,
-      max: 2000,
-      step: 50,
-      defaultValue: 800,
-    },
-  ],
-  FloatIn: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: FOUR_DIRECTIONS,
-      defaultValue: 'left',
-    },
-  ],
-  FoldIn: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: FOUR_DIRECTIONS,
-      defaultValue: 'top',
-    },
-    {
-      name: 'initialRotate',
-      label: 'Rotation (deg)',
-      type: 'number',
-      min: 0,
-      max: 180,
-      step: 5,
-      defaultValue: 90,
-    },
-    {
-      name: 'perspective',
-      label: 'Perspective (px)',
-      type: 'number',
-      min: 100,
-      max: 2000,
-      step: 50,
-      defaultValue: 800,
-    },
-  ],
-  GlideIn: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: FOUR_DIRECTIONS,
-      defaultValue: 'left',
-    },
-    {
-      name: 'distance',
-      label: 'Distance',
-      type: 'unit-value',
-      defaultValue: { value: 100, unit: 'percentage' },
-      step: 10,
-    },
-  ],
-  RevealIn: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: FOUR_DIRECTIONS,
-      defaultValue: 'left',
-    },
-  ],
-  ShapeIn: [
-    { name: 'shape', label: 'Shape', type: 'select', options: SHAPES, defaultValue: 'rectangle' },
-  ],
-  ShuttersIn: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: FOUR_DIRECTIONS,
-      defaultValue: 'right',
-    },
-    {
-      name: 'shutters',
-      label: 'Shutters',
-      type: 'number',
-      min: 2,
-      max: 24,
-      step: 1,
-      defaultValue: 12,
-    },
-    { name: 'staggered', label: 'Staggered', type: 'boolean', defaultValue: true },
-  ],
-  SlideIn: [
-    {
-      name: 'from',
-      label: 'From',
-      type: 'select',
-      options: FOUR_DIRECTIONS,
-      defaultValue: 'left',
-    },
-    {
-      name: 'start',
-      label: 'Start (0-1)',
-      type: 'number',
-      min: 0,
-      max: 1,
-      step: 0.1,
-      defaultValue: 0,
-    },
-  ],
-  SpinIn: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: ROTATE_DIRS,
-      defaultValue: 'clockwise',
-    },
-    {
-      name: 'spins',
-      label: 'Spins',
-      type: 'number',
-      min: 0.1,
-      max: 10,
-      step: 0.1,
-      defaultValue: 0.5,
-    },
-    {
-      name: 'initialScale',
-      label: 'Initial Scale',
-      type: 'number',
-      min: 0,
-      max: 2,
-      step: 0.1,
-      defaultValue: 0,
-    },
-  ],
-  TiltIn: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: TWO_SIDES,
-      defaultValue: 'left',
-    },
-    {
-      name: 'depth',
-      label: 'Depth',
-      type: 'unit-value',
-      defaultValue: { value: 200, unit: 'px' },
-      step: 10,
-    },
-    {
-      name: 'perspective',
-      label: 'Perspective (px)',
-      type: 'number',
-      min: 100,
-      max: 2000,
-      step: 50,
-      defaultValue: 800,
-    },
-  ],
-  TurnIn: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: FOUR_CORNERS,
-      defaultValue: 'top-left',
-    },
-  ],
-  WinkIn: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: ORIENTATIONS,
-      defaultValue: 'horizontal',
-    },
-  ],
+function paramSpec(param: PresetParam): FieldSpec {
+  const label = param.name;
+  const fallback = describeDefault(param.default);
+  switch (param.type) {
+    case 'enum':
+      return {
+        type: 'select',
+        key: param.name,
+        label,
+        unset: fallback ? `Default (${fallback})` : 'Not set',
+        options: options(param.values ?? []),
+      };
+    case 'number': {
+      const range =
+        param.min != null || param.max != null
+          ? `${param.min ?? '−∞'} to ${param.max ?? '∞'}${param.int ? ', whole numbers' : ''}`
+          : param.int
+            ? 'Whole numbers'
+            : undefined;
+      return {
+        type: 'number',
+        key: param.name,
+        label,
+        min: param.min,
+        max: param.max,
+        step: param.int
+          ? 1
+          : param.max != null && param.min != null && param.max - param.min <= 2
+            ? 0.05
+            : 'any',
+        placeholder: fallback,
+        help: range,
+      };
+    }
+    case 'bool':
+      return {
+        type: 'bool',
+        key: param.name,
+        label,
+        defaultValue: param.default as boolean | undefined,
+      };
+    case 'length':
+    case 'lengthObject':
+      return {
+        type: 'length',
+        key: param.name,
+        label,
+        units: LENGTH_UNITS,
+        placeholder: fallback,
+      };
+    case 'angle':
+      return {
+        type: 'text',
+        key: param.name,
+        label,
+        placeholder: fallback,
+        suggestions: ANGLE_SUGGESTIONS,
+        help: 'Degrees, or top, right, bottom or left.',
+      };
+    default:
+      return { type: 'json', key: param.name, label, placeholder: fallback, wide: true };
+  }
+}
 
-  // ── Ongoing ──
-  Bounce: [
-    {
-      name: 'intensity',
-      label: 'Intensity',
-      type: 'number',
-      min: 0,
-      max: 1,
-      step: 0.05,
-      defaultValue: 0,
-    },
-    {
-      name: 'iterationDelay',
-      label: 'Iteration Delay (ms)',
-      type: 'number',
-      min: 0,
-      max: 10000,
-      step: 50,
-    },
-  ],
-  Breathe: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: [...ORIENTATIONS, 'center'],
-      defaultValue: 'vertical',
-    },
-    {
-      name: 'distance',
-      label: 'Distance',
-      type: 'unit-value',
-      defaultValue: { value: 25, unit: 'px' },
-      step: 5,
-    },
-    {
-      name: 'perspective',
-      label: 'Perspective (px)',
-      type: 'number',
-      min: 100,
-      max: 2000,
-      step: 50,
-      defaultValue: 800,
-    },
-    {
-      name: 'iterationDelay',
-      label: 'Iteration Delay (ms)',
-      type: 'number',
-      min: 0,
-      max: 10000,
-      step: 50,
-    },
-  ],
-  Cross: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: EIGHT_DIRECTIONS,
-      defaultValue: 'right',
-    },
-    {
-      name: 'iterationDelay',
-      label: 'Iteration Delay (ms)',
-      type: 'number',
-      min: 0,
-      max: 10000,
-      step: 50,
-    },
-  ],
-  DVD: [],
-  Flip: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: ORIENTATIONS,
-      defaultValue: 'horizontal',
-    },
-    {
-      name: 'perspective',
-      label: 'Perspective (px)',
-      type: 'number',
-      min: 100,
-      max: 2000,
-      step: 50,
-      defaultValue: 800,
-    },
-    {
-      name: 'iterationDelay',
-      label: 'Iteration Delay (ms)',
-      type: 'number',
-      min: 0,
-      max: 10000,
-      step: 50,
-    },
-  ],
-  Flash: [
-    {
-      name: 'iterationDelay',
-      label: 'Iteration Delay (ms)',
-      type: 'number',
-      min: 0,
-      max: 10000,
-      step: 50,
-    },
-  ],
-  Fold: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: FOUR_DIRECTIONS,
-      defaultValue: 'top',
-    },
-    {
-      name: 'angle',
-      label: 'Angle (deg)',
-      type: 'number',
-      min: 1,
-      max: 90,
-      step: 1,
-      defaultValue: 15,
-    },
-    {
-      name: 'iterationDelay',
-      label: 'Iteration Delay (ms)',
-      type: 'number',
-      min: 0,
-      max: 10000,
-      step: 50,
-    },
-  ],
-  Jello: [
-    {
-      name: 'intensity',
-      label: 'Intensity',
-      type: 'number',
-      min: 0,
-      max: 1,
-      step: 0.05,
-      defaultValue: 0.25,
-    },
-    {
-      name: 'iterationDelay',
-      label: 'Iteration Delay (ms)',
-      type: 'number',
-      min: 0,
-      max: 10000,
-      step: 50,
-    },
-  ],
-  Poke: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: FOUR_DIRECTIONS,
-      defaultValue: 'right',
-    },
-    {
-      name: 'intensity',
-      label: 'Intensity',
-      type: 'number',
-      min: 0,
-      max: 1,
-      step: 0.05,
-      defaultValue: 0.5,
-    },
-    {
-      name: 'iterationDelay',
-      label: 'Iteration Delay (ms)',
-      type: 'number',
-      min: 0,
-      max: 10000,
-      step: 50,
-    },
-  ],
-  Pulse: [
-    {
-      name: 'intensity',
-      label: 'Intensity',
-      type: 'number',
-      min: 0,
-      max: 1,
-      step: 0.05,
-      defaultValue: 0,
-    },
-    {
-      name: 'iterationDelay',
-      label: 'Iteration Delay (ms)',
-      type: 'number',
-      min: 0,
-      max: 10000,
-      step: 50,
-    },
-  ],
-  Rubber: [
-    {
-      name: 'intensity',
-      label: 'Intensity',
-      type: 'number',
-      min: 0,
-      max: 1,
-      step: 0.05,
-      defaultValue: 0.5,
-    },
-    {
-      name: 'iterationDelay',
-      label: 'Iteration Delay (ms)',
-      type: 'number',
-      min: 0,
-      max: 10000,
-      step: 50,
-    },
-  ],
-  Spin: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: ROTATE_DIRS,
-      defaultValue: 'clockwise',
-    },
-    {
-      name: 'iterationDelay',
-      label: 'Iteration Delay (ms)',
-      type: 'number',
-      min: 0,
-      max: 10000,
-      step: 50,
-    },
-  ],
-  Swing: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: FOUR_DIRECTIONS,
-      defaultValue: 'top',
-    },
-    {
-      name: 'swing',
-      label: 'Swing (deg)',
-      type: 'number',
-      min: 1,
-      max: 90,
-      step: 1,
-      defaultValue: 20,
-    },
-    {
-      name: 'iterationDelay',
-      label: 'Iteration Delay (ms)',
-      type: 'number',
-      min: 0,
-      max: 10000,
-      step: 50,
-    },
-  ],
-  Wiggle: [
-    {
-      name: 'intensity',
-      label: 'Intensity',
-      type: 'number',
-      min: 0,
-      max: 1,
-      step: 0.05,
-      defaultValue: 0.5,
-    },
-  ],
+function parseAngle(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim();
+  return /^-?\d*\.?\d+$/.test(trimmed) ? Number(trimmed) : trimmed;
+}
 
-  // ── Scroll ──
-  ArcScroll: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: ORIENTATIONS,
-      defaultValue: 'horizontal',
-    },
-    { name: 'range', label: 'Range', type: 'select', options: SCROLL_RANGE, defaultValue: 'in' },
-    {
-      name: 'perspective',
-      label: 'Perspective (px)',
-      type: 'number',
-      min: 100,
-      max: 2000,
-      step: 50,
-      defaultValue: 500,
-    },
-  ],
-  BlurScroll: [
-    { name: 'blur', label: 'Blur (px)', type: 'number', min: 1, max: 50, step: 1, defaultValue: 6 },
-    { name: 'range', label: 'Range', type: 'select', options: SCROLL_RANGE, defaultValue: 'in' },
-  ],
-  FadeScroll: [
-    {
-      name: 'opacity',
-      label: 'Opacity',
-      type: 'number',
-      min: 0,
-      max: 1,
-      step: 0.1,
-      defaultValue: 0,
-    },
-    { name: 'range', label: 'Range', type: 'select', options: SCROLL_RANGE, defaultValue: 'in' },
-  ],
-  FlipScroll: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: ORIENTATIONS,
-      defaultValue: 'horizontal',
-    },
-    {
-      name: 'rotate',
-      label: 'Rotation (deg)',
-      type: 'number',
-      min: 0,
-      max: 720,
-      step: 10,
-      defaultValue: 240,
-    },
-    {
-      name: 'range',
-      label: 'Range',
-      type: 'select',
-      options: SCROLL_RANGE,
-      defaultValue: 'continuous',
-    },
-    {
-      name: 'perspective',
-      label: 'Perspective (px)',
-      type: 'number',
-      min: 100,
-      max: 2000,
-      step: 50,
-      defaultValue: 800,
-    },
-  ],
-  GrowScroll: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: NINE_DIRECTIONS,
-      defaultValue: 'center',
-    },
-    { name: 'range', label: 'Range', type: 'select', options: SCROLL_RANGE, defaultValue: 'in' },
-    { name: 'scale', label: 'Scale', type: 'number', min: 0, max: 5, step: 0.1, defaultValue: 0 },
-    { name: 'speed', label: 'Speed', type: 'number', min: 0, max: 5, step: 0.1, defaultValue: 0 },
-  ],
-  MoveScroll: [
-    {
-      name: 'angle',
-      label: 'Angle (deg)',
-      type: 'number',
-      min: 0,
-      max: 360,
-      step: 5,
-      defaultValue: 120,
-    },
-    { name: 'range', label: 'Range', type: 'select', options: SCROLL_RANGE, defaultValue: 'in' },
-    {
-      name: 'distance',
-      label: 'Distance',
-      type: 'unit-value',
-      defaultValue: { value: 400, unit: 'px' },
-      step: 10,
-    },
-  ],
-  PanScroll: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: TWO_SIDES,
-      defaultValue: 'left',
-    },
-    {
-      name: 'distance',
-      label: 'Distance',
-      type: 'unit-value',
-      defaultValue: { value: 400, unit: 'px' },
-      step: 10,
-    },
-    { name: 'startFromOffScreen', label: 'Start Off-Screen', type: 'boolean', defaultValue: true },
-    { name: 'range', label: 'Range', type: 'select', options: SCROLL_RANGE, defaultValue: 'in' },
-  ],
-  ParallaxScroll: [
-    {
-      name: 'parallaxFactor',
-      label: 'Parallax Factor',
-      type: 'number',
-      min: 0,
-      max: 2,
-      step: 0.1,
-      defaultValue: 0.5,
-    },
-    { name: 'range', label: 'Range', type: 'select', options: SCROLL_RANGE, defaultValue: 'in' },
-  ],
-  RevealScroll: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: FOUR_DIRECTIONS,
-      defaultValue: 'bottom',
-    },
-    { name: 'range', label: 'Range', type: 'select', options: SCROLL_RANGE, defaultValue: 'in' },
-  ],
-  ShapeScroll: [
-    { name: 'shape', label: 'Shape', type: 'select', options: SHAPES, defaultValue: 'circle' },
-    { name: 'range', label: 'Range', type: 'select', options: SCROLL_RANGE, defaultValue: 'in' },
-    {
-      name: 'intensity',
-      label: 'Intensity',
-      type: 'number',
-      min: 0,
-      max: 1,
-      step: 0.05,
-      defaultValue: 0.5,
-    },
-  ],
-  ShrinkScroll: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: NINE_DIRECTIONS,
-      defaultValue: 'center',
-    },
-    { name: 'range', label: 'Range', type: 'select', options: SCROLL_RANGE, defaultValue: 'in' },
-    { name: 'scale', label: 'Scale', type: 'number', min: 0, max: 3, step: 0.1, defaultValue: 1.2 },
-    { name: 'speed', label: 'Speed', type: 'number', min: 0, max: 5, step: 0.1, defaultValue: 0 },
-  ],
-  ShuttersScroll: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: FOUR_DIRECTIONS,
-      defaultValue: 'right',
-    },
-    {
-      name: 'shutters',
-      label: 'Shutters',
-      type: 'number',
-      min: 2,
-      max: 24,
-      step: 1,
-      defaultValue: 12,
-    },
-    { name: 'staggered', label: 'Staggered', type: 'boolean', defaultValue: true },
-    { name: 'range', label: 'Range', type: 'select', options: SCROLL_RANGE, defaultValue: 'in' },
-  ],
-  SkewPanScroll: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: TWO_SIDES,
-      defaultValue: 'right',
-    },
-    {
-      name: 'skew',
-      label: 'Skew (deg)',
-      type: 'number',
-      min: 0,
-      max: 45,
-      step: 1,
-      defaultValue: 10,
-    },
-    { name: 'range', label: 'Range', type: 'select', options: SCROLL_RANGE, defaultValue: 'in' },
-  ],
-  SlideScroll: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: FOUR_DIRECTIONS,
-      defaultValue: 'bottom',
-    },
-    { name: 'range', label: 'Range', type: 'select', options: SCROLL_RANGE, defaultValue: 'in' },
-  ],
-  Spin3dScroll: [
-    {
-      name: 'rotate',
-      label: 'Rotation (deg)',
-      type: 'number',
-      min: -360,
-      max: 360,
-      step: 10,
-      defaultValue: -100,
-    },
-    { name: 'speed', label: 'Speed', type: 'number', min: 0, max: 5, step: 0.1, defaultValue: 0 },
-    { name: 'range', label: 'Range', type: 'select', options: SCROLL_RANGE, defaultValue: 'in' },
-    {
-      name: 'perspective',
-      label: 'Perspective (px)',
-      type: 'number',
-      min: 100,
-      max: 2000,
-      step: 50,
-      defaultValue: 1000,
-    },
-  ],
-  SpinScroll: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: ROTATE_DIRS,
-      defaultValue: 'clockwise',
-    },
-    {
-      name: 'spins',
-      label: 'Spins',
-      type: 'number',
-      min: 0.05,
-      max: 5,
-      step: 0.05,
-      defaultValue: 0.15,
-    },
-    { name: 'range', label: 'Range', type: 'select', options: SCROLL_RANGE, defaultValue: 'in' },
-    { name: 'scale', label: 'Scale', type: 'number', min: 0, max: 3, step: 0.1, defaultValue: 1 },
-  ],
-  StretchScroll: [
-    {
-      name: 'stretch',
-      label: 'Stretch',
-      type: 'number',
-      min: 0,
-      max: 3,
-      step: 0.1,
-      defaultValue: 0.6,
-    },
-    { name: 'range', label: 'Range', type: 'select', options: SCROLL_RANGE, defaultValue: 'out' },
-  ],
-  TiltScroll: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: TWO_SIDES,
-      defaultValue: 'right',
-    },
-    {
-      name: 'parallaxFactor',
-      label: 'Parallax Factor',
-      type: 'number',
-      min: 0,
-      max: 2,
-      step: 0.1,
-      defaultValue: 0,
-    },
-    {
-      name: 'perspective',
-      label: 'Perspective (px)',
-      type: 'number',
-      min: 100,
-      max: 2000,
-      step: 50,
-      defaultValue: 400,
-    },
-    { name: 'range', label: 'Range', type: 'select', options: SCROLL_RANGE, defaultValue: 'in' },
-  ],
-  TurnScroll: [
-    {
-      name: 'direction',
-      label: 'Direction',
-      type: 'select',
-      options: TWO_SIDES,
-      defaultValue: 'right',
-    },
-    {
-      name: 'spin',
-      label: 'Spin',
-      type: 'select',
-      options: ROTATE_DIRS,
-      defaultValue: 'clockwise',
-    },
-    { name: 'scale', label: 'Scale', type: 'number', min: 0, max: 3, step: 0.1, defaultValue: 1 },
-    { name: 'range', label: 'Range', type: 'select', options: SCROLL_RANGE, defaultValue: 'in' },
-  ],
+/** Picks a preset from `@wix/motion-presets` and edits its parameters from the preset's schema. */
+export class PgNamedEffectPicker extends SubEditor {
+  private query = '';
+  private showAll = false;
+  private listSignature = '';
 
-  // ── Mouse ──
-  AiryMouse: [
-    { name: 'inverted', label: 'Inverted', type: 'boolean', defaultValue: false },
-    {
-      name: 'distance',
-      label: 'Distance',
-      type: 'unit-value',
-      defaultValue: { value: 200, unit: 'px' },
-      step: 10,
-    },
-    {
-      name: 'angle',
-      label: 'Angle (deg)',
-      type: 'number',
-      min: 0,
-      max: 90,
-      step: 1,
-      defaultValue: 30,
-    },
-    { name: 'axis', label: 'Axis', type: 'select', options: MOUSE_AXIS, defaultValue: 'both' },
-  ],
-  BlobMouse: [
-    { name: 'inverted', label: 'Inverted', type: 'boolean', defaultValue: false },
-    {
-      name: 'distance',
-      label: 'Distance',
-      type: 'unit-value',
-      defaultValue: { value: 200, unit: 'px' },
-      step: 10,
-    },
-    {
-      name: 'scale',
-      label: 'Scale',
-      type: 'number',
-      min: 0.1,
-      max: 5,
-      step: 0.1,
-      defaultValue: 1.4,
-    },
-  ],
-  BlurMouse: [
-    { name: 'inverted', label: 'Inverted', type: 'boolean', defaultValue: false },
-    {
-      name: 'distance',
-      label: 'Distance',
-      type: 'unit-value',
-      defaultValue: { value: 80, unit: 'px' },
-      step: 10,
-    },
-    {
-      name: 'angle',
-      label: 'Angle (deg)',
-      type: 'number',
-      min: 0,
-      max: 90,
-      step: 1,
-      defaultValue: 5,
-    },
-    { name: 'scale', label: 'Scale', type: 'number', min: 0, max: 3, step: 0.1, defaultValue: 0.3 },
-    {
-      name: 'blur',
-      label: 'Blur (px)',
-      type: 'number',
-      min: 0,
-      max: 50,
-      step: 1,
-      defaultValue: 20,
-    },
-    {
-      name: 'perspective',
-      label: 'Perspective (px)',
-      type: 'number',
-      min: 100,
-      max: 2000,
-      step: 50,
-      defaultValue: 600,
-    },
-  ],
-  ScaleMouse: [
-    { name: 'inverted', label: 'Inverted', type: 'boolean', defaultValue: false },
-    {
-      name: 'distance',
-      label: 'Distance',
-      type: 'unit-value',
-      defaultValue: { value: 80, unit: 'px' },
-      step: 10,
-    },
-    { name: 'scale', label: 'Scale', type: 'number', min: 0, max: 5, step: 0.1, defaultValue: 1.4 },
-    { name: 'axis', label: 'Axis', type: 'select', options: MOUSE_AXIS, defaultValue: 'both' },
-  ],
-  SkewMouse: [
-    { name: 'inverted', label: 'Inverted', type: 'boolean', defaultValue: false },
-    {
-      name: 'distance',
-      label: 'Distance',
-      type: 'unit-value',
-      defaultValue: { value: 200, unit: 'px' },
-      step: 10,
-    },
-    {
-      name: 'angle',
-      label: 'Angle (deg)',
-      type: 'number',
-      min: 0,
-      max: 90,
-      step: 1,
-      defaultValue: 25,
-    },
-    { name: 'axis', label: 'Axis', type: 'select', options: MOUSE_AXIS, defaultValue: 'both' },
-  ],
-  SwivelMouse: [
-    { name: 'inverted', label: 'Inverted', type: 'boolean', defaultValue: false },
-    {
-      name: 'angle',
-      label: 'Angle (deg)',
-      type: 'number',
-      min: 0,
-      max: 90,
-      step: 1,
-      defaultValue: 5,
-    },
-    {
-      name: 'perspective',
-      label: 'Perspective (px)',
-      type: 'number',
-      min: 100,
-      max: 2000,
-      step: 50,
-      defaultValue: 800,
-    },
-    {
-      name: 'pivotAxis',
-      label: 'Pivot Axis',
-      type: 'select',
-      options: PIVOT_AXIS,
-      defaultValue: 'center-horizontal',
-    },
-  ],
-  Tilt3DMouse: [
-    { name: 'inverted', label: 'Inverted', type: 'boolean', defaultValue: false },
-    {
-      name: 'angle',
-      label: 'Angle (deg)',
-      type: 'number',
-      min: 0,
-      max: 90,
-      step: 1,
-      defaultValue: 5,
-    },
-    {
-      name: 'perspective',
-      label: 'Perspective (px)',
-      type: 'number',
-      min: 100,
-      max: 2000,
-      step: 50,
-      defaultValue: 800,
-    },
-  ],
-  Track3DMouse: [
-    { name: 'inverted', label: 'Inverted', type: 'boolean', defaultValue: false },
-    {
-      name: 'distance',
-      label: 'Distance',
-      type: 'unit-value',
-      defaultValue: { value: 200, unit: 'px' },
-      step: 10,
-    },
-    {
-      name: 'angle',
-      label: 'Angle (deg)',
-      type: 'number',
-      min: 0,
-      max: 90,
-      step: 1,
-      defaultValue: 5,
-    },
-    { name: 'axis', label: 'Axis', type: 'select', options: MOUSE_AXIS, defaultValue: 'both' },
-    {
-      name: 'perspective',
-      label: 'Perspective (px)',
-      type: 'number',
-      min: 100,
-      max: 2000,
-      step: 50,
-      defaultValue: 800,
-    },
-  ],
-  TrackMouse: [
-    { name: 'inverted', label: 'Inverted', type: 'boolean', defaultValue: false },
-    {
-      name: 'distance',
-      label: 'Distance',
-      type: 'unit-value',
-      defaultValue: { value: 200, unit: 'px' },
-      step: 10,
-    },
-    { name: 'axis', label: 'Axis', type: 'select', options: MOUSE_AXIS, defaultValue: 'both' },
-  ],
-
-  // ── Background Scroll ──
-  BgPan: [{ name: 'direction', label: 'Direction', type: 'select', options: TWO_SIDES }],
-  BgRotate: [{ name: 'direction', label: 'Direction', type: 'select', options: ROTATE_DIRS }],
-  BgSkew: [{ name: 'direction', label: 'Direction', type: 'select', options: ROTATE_DIRS }],
-  BgZoom: [{ name: 'direction', label: 'Direction', type: 'select', options: ['in', 'out'] }],
-  BgFade: [{ name: 'range', label: 'Range', type: 'select', options: ['in', 'out'] }],
-};
-
-export class PgNamedEffectPicker extends BaseComponent {
-  private _currentPreset = '';
-  private _currentOptions: Record<string, unknown> = {};
-  private _allowedCategories: string[] | undefined;
-  private _rendered = false;
-
-  protected get componentStyles(): string {
+  protected get styles(): string {
     return /* css */ `
-      :host {
-        display: block;
-      }
-
-      .section-title {
-        font-size: var(--pg-font-size-xs);
-        font-weight: var(--pg-font-weight-bold);
-        color: var(--pg-color-text-muted);
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-        margin-bottom: var(--pg-space-2);
-      }
-
-      .preset-select {
-        margin-bottom: var(--pg-space-3);
-      }
-
-      .field {
-        display: flex;
-        flex-direction: column;
-        gap: var(--pg-space-1);
-        margin-bottom: var(--pg-space-2);
-      }
-
-      .field label {
-        font-size: var(--pg-font-size-xs);
-        font-weight: var(--pg-font-weight-medium);
-        color: var(--pg-color-text-secondary);
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-      }
-
-      .options-section {
-        padding: var(--pg-space-2);
-        background: var(--pg-color-bg-tertiary);
-        border-radius: var(--pg-radius-md);
-        overflow: hidden;
-      }
-
-      .options-title {
-        font-size: var(--pg-font-size-xs);
-        color: var(--pg-color-text-muted);
-        margin-bottom: var(--pg-space-2);
-      }
-
-      .no-preset {
-        color: var(--pg-color-text-muted);
-        font-size: var(--pg-font-size-sm);
-        font-style: italic;
-      }
-
-      .unit-value-row {
-        display: flex;
-        gap: var(--pg-space-1);
-      }
-
-      .unit-value-input {
-        flex: 1;
-        min-width: 0;
-      }
-
-      .unit-value-select {
-        width: 80px;
-        flex-shrink: 0;
-      }
-
-      .toggle-row-option {
-        display: flex;
-        align-items: center;
-        gap: var(--pg-space-2);
-        margin-bottom: var(--pg-space-2);
-      }
-
-      .toggle-row-option label {
-        font-size: var(--pg-font-size-xs);
-        font-weight: var(--pg-font-weight-medium);
-        color: var(--pg-color-text-secondary);
-        cursor: pointer;
-      }
+      .search-row { display: flex; gap: var(--pg-space-2); align-items: center; margin-bottom: var(--pg-space-2); }
+      .search-row input[type='search'] { flex: 1; }
+      .search-row label { display: flex; gap: var(--pg-space-1); align-items: center; font-size: var(--pg-font-size-xs); white-space: nowrap; }
+      select[size] { height: auto; padding: var(--pg-space-1); }
+      select[size] option { padding: 2px var(--pg-space-1); }
+      select[size] optgroup { font-style: normal; color: var(--pg-color-text-muted); }
+      .meta { display: flex; gap: var(--pg-space-2); align-items: center; margin-block: var(--pg-space-2); flex-wrap: wrap; }
     `;
   }
 
-  setAllowedCategories(categories: string[] | undefined): void {
-    this._allowedCategories = categories;
-    this._renderContent();
-  }
-
-  setPreset(name: string, options: Record<string, unknown> = {}): void {
-    if (
-      this._currentPreset === name &&
-      JSON.stringify(this._currentOptions) === JSON.stringify(options)
-    ) {
-      return;
-    }
-    this._currentPreset = name;
-    this._currentOptions = { ...options };
-    this._renderContent();
-  }
-
-  protected render(_state: PlaygroundState): void {
-    if (this._rendered) return;
-    this._rendered = true;
-    this._renderContent();
-  }
-
-  private _renderContent(): void {
-    const byCategory = getPresetsByCategory(this._allowedCategories);
-
-    const optgroups: string[] = [];
-    for (const [category, entries] of byCategory) {
-      const opts = entries
-        .map(
-          (e) =>
-            `<option value="${e.name}" ${e.name === this._currentPreset ? 'selected' : ''}>${e.name}</option>`,
-        )
-        .join('');
-      optgroups.push(`<optgroup label="${category}">${opts}</optgroup>`);
-    }
-
-    const presetDefs = PRESET_OPTIONS[this._currentPreset];
-    let optionsHtml = '';
-    if (presetDefs && presetDefs.length > 0) {
-      const fields = presetDefs.map((def) => this._renderOption(def)).join('');
-      optionsHtml = `
-        <div class="options-section">
-          <div class="options-title">Preset Options</div>
-          ${fields}
+  protected update(binding: EditorBinding): void {
+    const root = this.shadowRoot!;
+    if (!root.querySelector('.presets')) {
+      root.innerHTML = `
+        <div class="search-row">
+          <input type="search" class="pg-input" placeholder="Search presets" aria-label="Search presets" aria-controls="presets">
+          <label><input type="checkbox" class="show-all"> Show all</label>
         </div>
-      `;
+        <select class="pg-select presets" id="presets" size="7" aria-label="Preset"></select>
+        <div class="meta" role="status"></div>
+        <div class="form params"></div>`;
+      const search = root.querySelector<HTMLInputElement>('input[type="search"]')!;
+      search.addEventListener('input', () => {
+        this.query = search.value;
+        if (this.binding) this.update(this.binding);
+      });
+      root.querySelector<HTMLInputElement>('.show-all')!.addEventListener('change', (event) => {
+        this.showAll = (event.target as HTMLInputElement).checked;
+        if (this.binding) this.update(this.binding);
+      });
+      root.querySelector<HTMLSelectElement>('.presets')!.addEventListener('change', (event) => {
+        const type = (event.target as HTMLSelectElement).value;
+        const current = (this.binding?.ctx.values.namedEffect as Obj | undefined)?.type;
+        if (type && type !== current) this.binding?.write(['namedEffect'], { type });
+      });
     }
 
-    this.shadowRoot!.innerHTML = `
-      <div class="section-title">Named Effect</div>
-      <div class="preset-select">
-        <div class="field">
-          <label>Preset</label>
-          <select class="pg-select" id="preset-select">
-            <option value="">-- none --</option>
-            ${optgroups.join('')}
-          </select>
-        </div>
-      </div>
-      <div id="options-container">${optionsHtml}</div>
-    `;
+    const { ctx } = binding;
+    const named = (ctx.values.namedEffect as Obj | undefined) ?? {};
+    const type = typeof named.type === 'string' ? named.type : '';
+    const allowed = compatibleCategories(ctx.kind, ctx.trigger?.value);
+    this.renderList(type, allowed);
+    this.renderMeta(getPreset(type), type, allowed);
 
-    this._attachListeners();
-  }
-
-  private _renderOption(def: OptionDef): string {
-    if (def.type === 'boolean') {
-      const checked = this._currentOptions[def.name] ?? def.defaultValue;
-      return `
-        <div class="toggle-row-option">
-          <input type="checkbox" data-option="${def.name}" ${checked ? 'checked' : ''}>
-          <label>${def.label}</label>
-        </div>
-      `;
-    }
-
-    if (def.type === 'unit-value') {
-      const current = this._currentOptions[def.name] as
-        | { value?: number; unit?: string }
-        | undefined;
-      const defaults = def.defaultValue as { value: number; unit: string } | undefined;
-      const numVal = current?.value ?? defaults?.value ?? 0;
-      const unitVal = current?.unit ?? defaults?.unit ?? 'px';
-      const units = def.units ?? UNIT_OPTIONS;
-      const unitOpts = units
-        .map(
-          (u) =>
-            `<option value="${u}" ${u === unitVal ? 'selected' : ''}>${u === 'percentage' ? '%' : u}</option>`,
-        )
-        .join('');
-      return `
-        <div class="field">
-          <label>${def.label}</label>
-          <div class="unit-value-row">
-            <input type="number" class="pg-input unit-value-input" data-unit-option="${def.name}"
-              data-unit-part="value" min="${def.min ?? ''}" max="${def.max ?? ''}"
-              step="${def.step ?? 1}" value="${numVal}">
-            <select class="pg-select unit-value-select" data-unit-option="${def.name}"
-              data-unit-part="type">
-              ${unitOpts}
-            </select>
-          </div>
-        </div>
-      `;
-    }
-
-    const currentVal = this._currentOptions[def.name] ?? def.defaultValue ?? '';
-    if (def.type === 'select' && def.options) {
-      const opts = def.options
-        .map(
-          (o) => `<option value="${o}" ${String(currentVal) === o ? 'selected' : ''}>${o}</option>`,
-        )
-        .join('');
-      return `
-        <div class="field">
-          <label>${def.label}</label>
-          <select class="pg-select" data-option="${def.name}">
-            ${opts}
-          </select>
-        </div>
-      `;
-    }
-    return `
-      <div class="field">
-        <label>${def.label}</label>
-        <input type="number" class="pg-input" data-option="${def.name}"
-          min="${def.min ?? ''}" max="${def.max ?? ''}" step="${def.step ?? 1}"
-          value="${currentVal}">
-      </div>
-    `;
-  }
-
-  private _attachListeners(): void {
-    const shadow = this.shadowRoot!;
-    const presetSelect = shadow.getElementById('preset-select') as HTMLSelectElement;
-
-    presetSelect?.addEventListener('change', () => {
-      this._currentPreset = presetSelect.value;
-      this._currentOptions = {};
-      this._emitChange();
-
-      const presetDefs = PRESET_OPTIONS[this._currentPreset];
-      const container = shadow.getElementById('options-container')!;
-      if (presetDefs && presetDefs.length > 0) {
-        const fields = presetDefs.map((def) => this._renderOption(def)).join('');
-        container.innerHTML = `
-          <div class="options-section">
-            <div class="options-title">Preset Options</div>
-            ${fields}
-          </div>
-        `;
-        this._attachOptionListeners();
-      } else {
-        container.innerHTML = '';
-      }
-    });
-
-    this._attachOptionListeners();
-  }
-
-  private _attachOptionListeners(): void {
-    const shadow = this.shadowRoot!;
-
-    shadow.querySelectorAll('[data-option]').forEach((el) => {
-      const optName = (el as HTMLElement).dataset.option!;
-
-      const handler = () => {
-        if (el instanceof HTMLInputElement && el.type === 'checkbox') {
-          this._currentOptions[optName] = el.checked;
-        } else if (el instanceof HTMLSelectElement) {
-          this._currentOptions[optName] = el.value;
-        } else {
-          this._currentOptions[optName] = parseFloat((el as HTMLInputElement).value);
-        }
-        this._emitChange();
-      };
-
-      el.addEventListener('change', handler);
-      if (el instanceof HTMLInputElement && el.type !== 'checkbox') {
-        el.addEventListener('input', handler);
-      }
-    });
-
-    shadow.querySelectorAll('[data-unit-option]').forEach((el) => {
-      const optName = (el as HTMLElement).dataset.unitOption!;
-      const part = (el as HTMLElement).dataset.unitPart!;
-
-      const handler = () => {
-        const presetDefs = PRESET_OPTIONS[this._currentPreset];
-        const def = presetDefs?.find((d) => d.name === optName);
-        const defaults = def?.defaultValue as { value: number; unit: string } | undefined;
-        const current = (this._currentOptions[optName] as { value?: number; unit?: string }) ?? {};
-        const merged = {
-          value: current.value ?? defaults?.value ?? 0,
-          unit: current.unit ?? defaults?.unit ?? 'px',
-        };
-        if (part === 'value') {
-          merged.value = parseFloat((el as HTMLInputElement).value) || 0;
-        } else {
-          merged.unit = (el as HTMLSelectElement).value;
-        }
-        this._currentOptions[optName] = merged;
-        this._emitChange();
-      };
-
-      if (el instanceof HTMLSelectElement) {
-        el.addEventListener('change', handler);
-      } else {
-        el.addEventListener('input', handler);
-      }
+    const preset = getPreset(type);
+    const known = new Set(preset?.params.map((p) => p.name) ?? []);
+    const extra = Object.keys(named).filter((key) => key !== 'type' && !known.has(key));
+    const specs: FieldSpec[] = [
+      ...(preset?.params.map(paramSpec) ?? []),
+      ...extra.map(
+        (key): FieldSpec => ({
+          type: 'json',
+          key,
+          label: `${key} (not in the preset schema)`,
+          wide: true,
+        }),
+      ),
+    ];
+    if (!specs.length && preset)
+      specs.push({ type: 'note', html: `${esc(preset.name)} has no parameters.` });
+    const angles = new Set(preset?.params.filter((p) => p.type === 'angle').map((p) => p.name));
+    mountForm(root.querySelector('.params')!, specs, {
+      ...binding.form(named, ['namedEffect']),
+      onChange: (path, value) =>
+        binding.write(
+          ['namedEffect', ...path],
+          angles.has(String(path[0])) ? parseAngle(value) : value,
+        ),
     });
   }
 
-  private _emitChange(): void {
-    if (!this._currentPreset) {
-      this.dispatchEvent(
-        new CustomEvent('change', { detail: null, bubbles: true, composed: true }),
-      );
-      return;
-    }
+  private renderList(current: string, allowed: PresetCategory[]): void {
+    const query = this.query.trim().toLowerCase();
+    const signature = JSON.stringify([query, this.showAll, allowed, current]);
+    if (signature === this.listSignature) return;
+    this.listSignature = signature;
 
-    const namedEffect: Record<string, unknown> = { type: this._currentPreset };
-    for (const [key, value] of Object.entries(this._currentOptions)) {
-      if (value !== '' && value !== undefined) {
-        namedEffect[key] = value;
-      }
+    const list = this.shadowRoot!.querySelector<HTMLSelectElement>('.presets')!;
+    const groups = new Map<PresetCategory, PresetEntry[]>();
+    for (const preset of presetCatalog) {
+      const reason = incompatibilityReason(preset, allowed);
+      if (reason && !this.showAll && preset.name !== current) continue;
+      if (query && !`${preset.name} ${preset.category}`.toLowerCase().includes(query)) continue;
+      if (!groups.has(preset.category)) groups.set(preset.category, []);
+      groups.get(preset.category)!.push(preset);
     }
-
-    this.dispatchEvent(
-      new CustomEvent('change', { detail: namedEffect, bubbles: true, composed: true }),
+    const parts = [...groups].map(
+      ([category, presets]) => `<optgroup label="${esc(category)}">
+        ${presets
+          .map((preset) => {
+            const reason = incompatibilityReason(preset, allowed);
+            return `<option value="${esc(preset.name)}" ${reason && preset.name !== current ? 'disabled' : ''}>
+              ${esc(preset.name)}${reason ? ` (${esc(reason)})` : ''}</option>`;
+          })
+          .join('')}
+      </optgroup>`,
     );
+    if (current && !getPreset(current))
+      parts.unshift(
+        `<option value="${esc(current)}">${esc(current)} (not a built-in preset)</option>`,
+      );
+    list.innerHTML = parts.join('') || '<option disabled>No presets match</option>';
+    list.value = current;
   }
 
-  getNamedEffect(): Record<string, unknown> | null {
-    if (!this._currentPreset) return null;
-    const result: Record<string, unknown> = { type: this._currentPreset };
-    for (const [key, value] of Object.entries(this._currentOptions)) {
-      if (value !== '' && value !== undefined) {
-        result[key] = value;
-      }
+  private renderMeta(
+    preset: PresetEntry | undefined,
+    type: string,
+    allowed: PresetCategory[],
+  ): void {
+    const meta = this.shadowRoot!.querySelector<HTMLElement>('.meta')!;
+    if (!type) {
+      meta.innerHTML = '<span class="muted">Choose a preset.</span>';
+      return;
     }
-    return result;
+    if (!preset) {
+      meta.innerHTML = `<span class="badge warning">Custom</span><span class="muted">Registered by app code; parameters aren't checked.</span>`;
+      return;
+    }
+    const reason = incompatibilityReason(preset, allowed);
+    meta.innerHTML = `
+      <span class="badge">${esc(preset.category)}</span>
+      ${preset.experimental ? '<span class="badge warning">Experimental</span><span class="muted">Needs background media markup.</span>' : ''}
+      ${reason ? `<span class="badge error">Incompatible</span><span class="muted">${esc(preset.name)} ${esc(reason)}.</span>` : ''}`;
   }
 }
 
