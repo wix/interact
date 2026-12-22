@@ -1243,49 +1243,34 @@ export function _generate(
   );
 
   const targets = [...ctx.targetsMap.values()];
-  const lengthsOf = (targets: TargetContext[]) =>
+  const lengthsOf = (counter: 'listIndex' | 'slotCursor') =>
     Object.fromEntries(
       LIST_KINDS.map((kind) => [
         kind,
-        Math.max(0, ...targets.map((target) => target[kind].listIndex)),
+        Math.max(0, ...targets.map((target) => target[kind][counter])),
       ]),
     ) as Record<ListKind, number>;
-  const listsRuleOf = (targets: TargetContext[]) => {
-    const lengths = lengthsOf(targets);
-    return buildListsRule(
-      targets.flatMap((target) => [
-        target,
-        ...[...target.partSelectors].map((childSelector) => ({ key: target.key, childSelector })),
-      ]),
-      lengths.animation,
-      lengths.transition,
-      lengths.timeline,
-      ctx.configIndex,
-      lengths.trigger,
-    );
-  };
+  const lengths = lengthsOf('listIndex');
+  const slotLengths = lengthsOf('slotCursor');
 
-  // a scroller is assigned only the lists it holds, keeping the page's other list properties on it
-  const scrollers = targets.filter(({ key }) => key === undefined);
-  const listsRule = [
-    listsRuleOf(targets.filter(({ key }) => key !== undefined)),
-    ...scrollers.map((scroller) => listsRuleOf([scroller])),
-  ]
-    .filter((rule) => rule)
-    .join('\n');
-
-  const lengths = lengthsOf(targets);
-  const animationSlotLength = Math.max(0, ...targets.map(({ animation }) => animation.slotCursor));
-  const transitionSlotLength = Math.max(
-    0,
-    ...targets.map(({ transition }) => transition.slotCursor),
+  const listsRule = buildListsRule(
+    targets.flatMap((target) => [
+      target,
+      ...[...target.partSelectors].map((childSelector) => ({ key: target.key, childSelector })),
+    ]),
+    lengths.animation,
+    lengths.transition,
+    lengths.timeline,
+    ctx.configIndex,
+    lengths.trigger,
   );
+
   const atProperty = [
     ...buildAtPropertyRules(
       lengths.animation,
       lengths.transition,
-      animationSlotLength,
-      transitionSlotLength,
+      slotLengths.animation,
+      slotLengths.transition,
       lengths.timeline,
       ctx.configIndex,
       lengths.trigger,

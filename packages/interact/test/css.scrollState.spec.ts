@@ -31,6 +31,8 @@ describe('css.generate scrollState', () => {
     cssRules.flatMap(({ declarations }) =>
       declarations.filter((declaration) => declaration.name === name),
     );
+  const listsSelectorsOf = (listsRule: string) =>
+    listsRule.slice(0, listsRule.indexOf(' {')).split(', ');
 
   describe('state effects', () => {
     it('applies the state in the root container past the offset threshold', () => {
@@ -71,24 +73,26 @@ describe('css.generate scrollState', () => {
         { '--intrct-scrl-0': 1 },
         { '--intrct-scrl-0': 1 },
       ]);
-      expect(listsRule).toContain(':root {\n  animation: var(--anm-0);');
+      expect(listsSelectorsOf(listsRule)).toContain(':root');
+      expect(listsRule).toContain('  animation: var(--anm-0);');
       expect(scrollStateRule).toBe(':root {\n  --intrct-scrl: 1;\n}');
     });
 
-    it('assigns the root only the lists it holds', () => {
+    it("assigns the root all of the config's lists, in the config's single lists rule", () => {
       const { listsRule } = _generate(
         { interactions: [scrollState({ offset: 80 }, [color])] },
         options,
       );
 
-      expect(listsRule).toContain(
+      expect(listsRule).toBe(
         [
-          ':root {',
+          '[data-interact-key="header"] > :first-child, :root {',
           '  animation: var(--anm-0);',
           '  animation-composition: var(--anm-cmps-0);',
           '  animation-timeline: var(--anm-tmln-0);',
           '  animation-range: var(--anm-rng-0);',
           '  animation-trigger: var(--anm-trggr-0);',
+          '  transition: var(--trns-0);',
           '}',
         ].join('\n'),
       );
@@ -114,7 +118,8 @@ describe('css.generate scrollState', () => {
       expect(declarationsNamed(cssRules, '--anm-tmln-1')).toEqual([
         { name: '--anm-tmln-1', value: 'scroll(root inline)' },
       ]);
-      expect(listsRule).toContain(':root {\n  animation: var(--anm-0), var(--anm-1);');
+      expect(listsSelectorsOf(listsRule)).toContain(':root');
+      expect(listsRule).toContain('  animation: var(--anm-0), var(--anm-1);');
     });
 
     it('serializes length-percentage offsets', () => {
@@ -415,7 +420,11 @@ describe('css.generate scrollState', () => {
       );
       // a threshold and the container are only needed by state effects
       expect(atProperty.join('\n')).not.toContain('--intrct-scrl');
-      expect(listsRule).toContain(':root {\n  timeline-trigger: var(--tmln-trggr-0);\n}');
+      expect(listsSelectorsOf(listsRule)).toEqual([
+        '[data-interact-key="header"] > :first-child',
+        ':root',
+      ]);
+      expect(listsRule).toContain('  timeline-trigger: var(--tmln-trggr-0);\n}');
       expect(scrollStateRule).toBe(
         [
           ':root {',
@@ -509,13 +518,12 @@ describe('css.generate scrollState', () => {
 
       expect(listsRule).toContain(
         [
-          '[data-interact-key="header"] > :first-child, [data-interact-key="card"] > :first-child {',
+          '[data-interact-key="header"] > :first-child, :root, [data-interact-key="card"] > :first-child {',
           '  animation: var(--anm-0);',
           '  animation-composition: var(--anm-cmps-0);',
           '  animation-timeline: var(--anm-tmln-0);',
           '  animation-range: var(--anm-rng-0);',
           '  animation-trigger: var(--anm-trggr-0);',
-          '}',
         ].join('\n'),
       );
     });
@@ -603,8 +611,9 @@ describe('css.generate scrollState', () => {
       expect(declarationsNamed(cssRules, '--anm-trggr-c1-0')[0].value).toBe(
         '--intrct-trgr-c1-0 play-forwards play-backwards',
       );
+      expect(listsSelectorsOf(listsRule)).toContain(':root');
       expect(listsRule).toContain(
-        ':root {\n  --anm-c1: var(--anm-c1-0);\n  animation: var(--anm-c0), var(--anm-c1);',
+        '  --anm-c1: var(--anm-c1-0);\n  animation: var(--anm-c0), var(--anm-c1);',
       );
       expect(listsRule).toContain('timeline-trigger: var(--tmln-trggr-c0), var(--tmln-trggr-c1);');
       expect(listsRule).toContain('animation-trigger: var(--anm-trggr-c0), var(--anm-trggr-c1);');
@@ -642,7 +651,11 @@ describe('css.generate scrollState', () => {
         },
       ]);
       expect(rulesOf(cssRules, ':root')).toEqual([]);
-      expect(listsRule).toContain('#main {\n  animation: var(--anm-0);');
+      expect(listsSelectorsOf(listsRule)).toEqual([
+        '[data-interact-key="header"] > :first-child',
+        '#main',
+      ]);
+      expect(listsRule).toContain('  animation: var(--anm-0);');
     });
 
     it('queries the container the page names, without setting it', () => {
@@ -767,8 +780,9 @@ describe('css.generate scrollState', () => {
       expect(declarationsNamed(rulesOf(cssRules, '#main'), '--tmln-trggr-0')[0].value).toBe(
         `--intrct-trgr-1 scroll(self block) ${range('80px')}`,
       );
-      expect(listsRule).toContain(':root {\n  animation: var(--anm-0);');
-      expect(listsRule).toContain('#main {\n  animation: var(--anm-0);');
+      // a single lists rule, which lists both scrollers
+      expect(listsRule.match(/\{/g)).toHaveLength(1);
+      expect(listsSelectorsOf(listsRule)).toEqual(expect.arrayContaining([':root', '#main']));
     });
 
     it.each([
