@@ -172,6 +172,19 @@ function generateTranslate(direction: keyof typeof FOUR_CORNERS_TRANSLATIONS) {
   };
 }
 
+function getParentSize(target: HTMLElement, parent: HTMLElement | null) {
+  if (parent) {
+    return { width: parent.offsetWidth, height: parent.offsetHeight };
+  }
+
+  if (!target.getClientRects().length) {
+    return { width: 0, height: 0 };
+  }
+
+  const { clientWidth, clientHeight } = target.ownerDocument.documentElement;
+  return { width: clientWidth, height: clientHeight };
+}
+
 export function web(options: TimeAnimationOptions & AnimationExtraOptions, dom?: DomApi) {
   const namedEffect = options.namedEffect as Cross;
   const direction = parseDirection(namedEffect?.direction, EIGHT_DIRECTIONS, DEFAULTS.direction);
@@ -208,13 +221,14 @@ export function web(options: TimeAnimationOptions & AnimationExtraOptions, dom?:
 
       const parent = target.offsetParent as HTMLElement;
       const offset = getElementOffset(target, parent);
+      const parentSize = getParentSize(target, parent);
 
       left = offset.left;
       top = offset.top;
       width = target.offsetWidth;
       height = target.offsetHeight;
-      parentWidth = parent?.offsetWidth || 0;
-      parentHeight = parent?.offsetHeight || 0;
+      parentWidth = parentSize.width;
+      parentHeight = parentSize.height;
     });
 
     dom.mutate((target) => {

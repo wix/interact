@@ -681,4 +681,56 @@ describe('Cross', () => {
       },
     );
   });
+
+  describe('target without an offsetParent', () => {
+    const measureWithoutParent = (rendered: boolean) => {
+      const target = document.createElement('div');
+      document.body.appendChild(target);
+      Object.defineProperties(target, {
+        offsetParent: { value: null },
+        offsetLeft: { value: 100 },
+        offsetTop: { value: 50 },
+        offsetWidth: { value: 200 },
+        offsetHeight: { value: 100 },
+        getClientRects: { value: () => (rendered ? [{}] : []) },
+      });
+      Object.defineProperties(document.documentElement, {
+        clientWidth: { value: 1200, configurable: true },
+        clientHeight: { value: 800, configurable: true },
+      });
+
+      const [effect] = Cross.web(
+        {
+          ...baseMockOptions,
+          duration: 1000,
+          namedEffect: { type: 'Cross', direction: 'right' } as CrossType,
+        },
+        { measure: (fn) => fn(target), mutate: (fn) => fn(target) },
+      );
+      target.remove();
+
+      return {
+        offsets: (effect.keyframes as Keyframe[]).map((keyframe) => keyframe.offset),
+        parentWidth: target.style.getPropertyValue('--motion-parent-width'),
+        parentHeight: target.style.getPropertyValue('--motion-parent-height'),
+      };
+    };
+
+    test('a fixed target crosses the viewport', () => {
+      const { offsets, parentWidth, parentHeight } = measureWithoutParent(true);
+
+      expect(parentWidth).toBe('1200px');
+      expect(parentHeight).toBe('800px');
+      // (viewport width - left) / (viewport width + width) = 1100 / 1400
+      expect(offsets[1]).toBeCloseTo(1100 / 1400);
+    });
+
+    test('a hidden target measures a 0 parent', () => {
+      const { offsets, parentWidth, parentHeight } = measureWithoutParent(false);
+
+      expect(parentWidth).toBe('0px');
+      expect(parentHeight).toBe('0px');
+      expect(offsets).toEqual([0, 0, 0, 1, 1]);
+    });
+  });
 });
