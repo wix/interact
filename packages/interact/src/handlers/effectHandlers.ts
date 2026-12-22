@@ -112,16 +112,18 @@ export function createTransitionHandler(
   enterLeave?: EventTriggerConfigEnterLeave,
 ): (event: Event) => void {
   const shouldSetStateOnElement = !!listContainer;
+  const listItem = `${listContainer} > ${listItemSelector || '*'}`;
   const action = stateAction ?? 'toggle';
   const isToggle = action === 'toggle';
 
   return (event: Event) => {
     if (selectorCondition && !element.matches(selectorCondition)) return;
 
+    // The item that holds the state: the element itself when it is a list item, else the item it sits in
     const item: HTMLElement | null | undefined = shouldSetStateOnElement
-      ? (element.closest(
-          `${listContainer} > ${listItemSelector || ''}:has(:scope)`,
-        ) as HTMLElement | null)
+      ? element.matches(listItem)
+        ? element
+        : (element.closest(`${listItem}:has(:scope)`) as HTMLElement | null)
       : undefined; // undefined when no listContainer so controller delegates to element.toggleEffect
     const isToggleMode = !enterLeave;
     const isEnter = enterLeave?.enter?.includes(event.type);

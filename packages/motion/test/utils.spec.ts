@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
+  escapeCSSIdentifier,
   getJsEasing,
   normalizeKeyframes,
   toCSSPropertyName,
@@ -190,5 +191,31 @@ describe('utils/normalizeKeyframes()', () => {
     const keyframes = [{ constructor: 'red', toString: 'blue', valueOf: '1' }];
 
     expect(normalizeKeyframes(keyframes)).toBe(keyframes);
+  });
+});
+
+describe('utils/escapeCSSIdentifier()', () => {
+  test('returns ids made of letters, digits, - and _ unchanged', () => {
+    for (const id of [
+      'fade',
+      'copy-lines',
+      'seq-0-0',
+      'wi-abcdefgh',
+      'my_effect',
+      '--custom',
+      'é-fade',
+    ]) {
+      expect(escapeCSSIdentifier(id)).toBe(id);
+    }
+  });
+
+  test('escapes characters that are invalid in an identifier', () => {
+    expect(escapeCSSIdentifier('copy-lines@mobile')).toBe('copy-lines\\@mobile');
+    expect(escapeCSSIdentifier('a.b:c d')).toBe('a\\.b\\:c\\ d');
+  });
+
+  test('hex-escapes a leading digit, or a digit after a leading hyphen', () => {
+    expect(escapeCSSIdentifier('3d-spin')).toBe('\\33 d-spin');
+    expect(escapeCSSIdentifier('-1x')).toBe('-\\31 x');
   });
 });

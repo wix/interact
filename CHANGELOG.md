@@ -119,7 +119,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## @wix/interact
 
-### [Unreleased]
+### [2.8.9] - 2026-12-21
 
 #### Added
 
@@ -128,6 +128,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 #### Changed
 
 - `generate()` merges an interaction's `container` conditions onto its effects and sequences, as it already did for `media` conditions; `selector` conditions are still not merged (#437)
+
+#### Fixed
+
+- `interest`, and `hover` with `allowA11yTriggers`, ignore a second enter or leave while hover and focus overlap (#449)
+- Transition states on list items: setting or removing a state keeps the other states the item holds (#454)
+- A source element that is itself a list item holds its own transition state instead of dropping it (#454)
+- `generate()` escapes effect ids used as `@keyframes` names, so an id with characters such as `@`, `.`, `:` or a space no longer makes the browser drop the rule (#455)
+- Updated `@wix/motion` to 2.2.5: sequence and effect ids are escaped in generated CSS animation names and stagger `var()`s (#455)
 
 ### [2.8.7] - 2026-11-26
 
@@ -533,6 +541,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ---
 
 ## @wix/motion
+
+### [2.2.5] - 2026-12-21
+
+#### Added
+
+- `escapeCSSIdentifier()`: escapes a string for use in a CSS identifier, like `CSS.escape()` but also available during SSR (#455)
+
+#### Fixed
+
+- `getCSSAnimation()` escapes effect names used as the animation name and sequence ids in the stagger `var(--motion-<sequenceId>-index)` / `-last` delays, so ids with characters such as `@`, `.`, `:` or a space no longer make the browser drop the declaration. Ids that start with a letter and use only letters, digits, `-` and `_` produce identical CSS (#455)
 
 ### [2.2.1] - 2026-11-16
 
