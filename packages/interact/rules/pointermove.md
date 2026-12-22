@@ -39,10 +39,10 @@ type PointerMoveParams = {
 - `hitArea` — determines where mouse movement is tracked. **Omitting it behaves as `'root'`**: only an explicit `'self'` scopes tracking to the source element.
   - `'self'` — tracks pointer within the source element's bounds only. Use for local pointer-tracking effects on a specific element.
   - `'root'` (default) — tracks pointer anywhere in the viewport. Use for global cursor followers, ambient effects.
-- `axis` — restricts pointer tracking to a single axis. Used with `keyframeEffect` to map one axis to 0–1 progress; ignored by `namedEffect` and `customEffect` which receive the full 2D progress:
+- `axis` — restricts pointer tracking to a single axis. Used with `keyframeEffect` and with flat `customEffect` value stops to map one axis to 0–1 progress; ignored by `namedEffect`, function `customEffect` (which receive the full 2D progress) and value stops grouped under `x`/`y`:
   - `'x'` — maps horizontal pointer position to 0–1 progress for keyframe interpolation.
   - `'y'` — maps vertical pointer position to 0–1 progress for keyframe interpolation. **Default** when `keyframeEffect` is used.
-  - For `namedEffect` or `customEffect` both axes are available via the 2D progress object, and will be ignored.
+  - For `namedEffect` or a function `customEffect` both axes are available via the 2D progress object, and `axis` is ignored.
 
 ---
 
@@ -269,3 +269,29 @@ Use `customEffect` when you need full imperative control over pointer-driven ani
 - `[CENTERED_TO_TARGET]` — optional. `true` or `false`. See **Centering with `centeredToTarget`** above. Defaults to `false`.
 - `[TRANSITION_DURATION_MS]` — optional. Milliseconds for smoothing between progress updates. See Rule 1 for details.
 - `[TRANSITION_EASING]` — optional. CSS easing function for the smoothing transition. See Rule 1 for supported values.
+
+> `pointerMove` runs every `customEffect` through the `CustomMouse` preset. Register it before `Interact.create()` — `Interact.registerEffects({ CustomMouse })` with `CustomMouse` from `@wix/motion-presets` — or the effect silently does nothing.
+
+### Value stops for a canvas scene
+
+With `@wix/interact-canvas`, `customEffect` can be value stops instead of a callback. Interact interpolates them from the pointer position and sends them to the scene named by `sceneId`:
+
+```typescript
+{
+    key: '[SOURCE_KEY]',
+    trigger: 'pointerMove',
+    params: { hitArea: '[HIT_AREA]' },
+    effects: [
+        {
+            sceneId: '[SCENE_ID]',
+            fill: 'both',
+            customEffect: { x: { [X_VALUE]: [X_STOPS] }, y: { [Y_VALUE]: [Y_STOPS] } }
+        }
+    ]
+}
+```
+
+- Group values under `x` and `y` to follow both axes; `params.axis` is then ignored.
+- Or use flat values (`customEffect: { hue: [-30, 30] }`), which follow `params.axis` (default `'y'`).
+- `transitionDuration` / `transitionEasing` smooth the values like any `customEffect`.
+- See `packages/interact-canvas/README.md` for declaring the scene.

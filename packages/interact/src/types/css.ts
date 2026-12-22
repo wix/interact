@@ -1,6 +1,7 @@
 import type { MotionKeyframeEffect, NamedEffect } from '@wix/motion';
 import type { InteractPluginStyles } from './plugins';
 import type {
+  CustomEffectValues,
   EffectBase,
   ReducedMotionPolicy,
   StateEffect,
@@ -65,7 +66,7 @@ export type FullEffect = EffectBase &
   StateEffect & {
     triggerType?: TimeAnimationTriggerType;
     namedEffect?: NamedEffect;
-    customEffect?: (element: Element, progress: any) => void;
+    customEffect?: ((element: Element, progress: any) => void) | CustomEffectValues;
     keyframeEffect?: MotionKeyframeEffect;
   };
 
