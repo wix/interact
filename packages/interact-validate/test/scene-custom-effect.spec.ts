@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Interact } from '@wix/interact';
 import { validateInteractConfig } from '../src';
 
-// `$canvas` stands for a registered plugin, as it is in an app.
+// `$canvas` is registered (without a value schema) so it is not reported as PLUGIN_NOT_REGISTERED.
 Interact.use('canvas', () => {});
 
 const withEffects = (effects: Record<string, unknown>) => ({

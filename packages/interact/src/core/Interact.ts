@@ -13,6 +13,7 @@ import {
   InteractPlugin,
   ReducedMotionPolicy,
   InteractPluginOptions,
+  InteractPluginSchema,
 } from '../types';
 import { getElementHash, getInterpolatedKey } from './utilities';
 import { getFallbackId, getKeyframeSlots, getSlotKey } from './css';
@@ -64,6 +65,7 @@ export class Interact {
   static elementSequenceMap = new WeakMap<HTMLElement, Set<Sequence>>();
   private static plugins = new Map<string, InteractPlugin>();
   private static pluginDefers = new Map<string, string[]>();
+  private static pluginSchemas = new Map<string, InteractPluginSchema>();
   /** Released defer names: `name` (every key) or `name::key` (a single key). */
   static _released = new Set<string>();
 
@@ -278,9 +280,19 @@ export class Interact {
    *
    * With `options.defer`, the plugin — and every interaction carrying its field, on itself or on
    * one of its effects or sequences — is deferred until each named event is released via `Interact.ready()`.
+   *
+   * The schema of the plugin's value — `options.schema`, else the plugin's own `schema` — is kept
+   * for static validation (see `getPluginSchema()`); Interact itself never reads it.
    */
   static use(name: string, plugin: InteractPlugin, options?: InteractPluginOptions): void {
     Interact.plugins.set(name, plugin);
+
+    const schema = options?.schema ?? plugin.schema;
+    if (schema) {
+      Interact.pluginSchemas.set(name, schema);
+    } else {
+      Interact.pluginSchemas.delete(name);
+    }
 
     const defer = options?.defer;
     if (defer && defer.length) {
@@ -317,6 +329,14 @@ export class Interact {
 
   static getPlugin(name: string): InteractPlugin | undefined {
     return Interact.plugins.get(name);
+  }
+
+  /**
+   * The JSON Schema of the `$<name>` value of the plugin registered under `name`, if it has one —
+   * read by `@wix/interact-validate` to validate plugin values.
+   */
+  static getPluginSchema(name: string): InteractPluginSchema | undefined {
+    return Interact.pluginSchemas.get(name);
   }
 
   static getPluginsNames(): Set<string> {

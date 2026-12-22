@@ -73,6 +73,31 @@ describe('interact plugin bridge', () => {
     it('returns undefined for an unregistered plugin name', () => {
       expect(Interact.getPlugin('never-registered')).toBeUndefined();
     });
+
+    it("keeps the plugin's own schema", () => {
+      const schema = { type: 'object', properties: { container: { type: 'string' } } };
+      Interact.use('demo-schema', Object.assign(vi.fn(), { schema }));
+
+      expect(Interact.getPluginSchema('demo-schema')).toBe(schema);
+    });
+
+    it('prefers options.schema over the plugin schema', () => {
+      const own = { type: 'object' };
+      const override = { type: 'string' };
+      Interact.use('demo-schema-override', Object.assign(vi.fn(), { schema: own }), {
+        schema: override,
+      });
+
+      expect(Interact.getPluginSchema('demo-schema-override')).toBe(override);
+    });
+
+    it('drops the schema when a plugin is re-registered without one', () => {
+      Interact.use('demo-schema-reset', vi.fn(), { schema: { type: 'object' } });
+      Interact.use('demo-schema-reset', vi.fn());
+
+      expect(Interact.getPluginSchema('demo-schema-reset')).toBeUndefined();
+      expect(Interact.getPluginSchema('never-registered')).toBeUndefined();
+    });
   });
 
   describe('interaction-level plugins', () => {

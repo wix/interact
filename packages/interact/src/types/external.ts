@@ -57,6 +57,7 @@ export type {
   InteractPluginContext,
   InteractPluginCleanup,
   InteractPluginOptions,
+  InteractPluginSchema,
   InteractPluginConfigMap,
   InteractPluginStyleContext,
   InteractPluginStyleGenerator,
