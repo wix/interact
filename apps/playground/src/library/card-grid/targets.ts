@@ -4,4 +4,8 @@ export const cards = {
   listItemSelector: '.card-grid-item',
 };
 
-export const images = { ...cards, selector: '.card-grid-item-image' };
+const parts = { key: cards.key, listContainer: cards.listContainer };
+
+export const images = { ...parts, selector: '.card-grid-item-image' };
+
+export const titles = { ...parts, selector: '.card-grid-item-title' };

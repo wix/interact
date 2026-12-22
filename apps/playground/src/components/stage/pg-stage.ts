@@ -1,6 +1,12 @@
 import { BaseComponent } from '../base/BaseComponent';
 import type { PlaygroundState, Action } from '../../types';
-import { address, getComponent, matchesKey, type ComponentKey } from '../../library';
+import {
+  address,
+  getComponent,
+  matchesKey,
+  resolveElements,
+  type ComponentKey,
+} from '../../library';
 import { pauseInteract, refreshPreview, resumeInteract } from '../../interact/InteractManager';
 import { patch, select, setBottomPanel, setRuntime } from '../../store/actions';
 import { nodeKind, ownerInteraction, resolveNode, type Obj } from '../../model/entities';
@@ -22,10 +28,17 @@ function selectedEffectPath(state: PlaygroundState) {
 export class PgStage extends BaseComponent {
   private _activeComponentId: string | null = null;
   private _librarySheet: CSSStyleSheet | null = null;
+  private _sceneCleanup?: () => void;
+  private _sizeObserver?: ResizeObserver;
   private picking = false;
   private picked?: ComponentKey;
   private pickedIndex = 0;
   private replayTimer?: ReturnType<typeof setTimeout>;
+
+  /** The list item the preview acts on: picked on the stage, or the first one. */
+  get activeItem(): number {
+    return this.pickedIndex;
+  }
 
   protected get componentStyles(): string {
     return /* css */ `
@@ -53,7 +66,14 @@ export class PgStage extends BaseComponent {
       .pg-select { width: auto; }
       .selection[hidden] { display: none; }
       output { color: var(--pg-color-accent); overflow-wrap: anywhere; }
+      #size {
+        color: var(--pg-color-text-muted);
+        font-family: var(--pg-font-mono);
+        font-size: var(--pg-font-size-xs);
+        cursor: help;
+      }
       .viewport {
+        container-type: size;
         overflow: auto;
         flex: 1;
         overscroll-behavior: contain;
@@ -77,11 +97,35 @@ export class PgStage extends BaseComponent {
         padding: clamp(12px, 2vw, 32px);
       }
 
+      /* A viewport-height run-up before and after the scene, so it really enters and leaves view. */
       :host(.scroll-mode) .stage-canvas {
-        min-height: calc(var(--stage-height-multiplier, 3) * 100%);
+        padding-block: calc((var(--stage-height-multiplier, 3) - 1) * 50cqh);
+      }
+
+      .scroll-hint {
+        position: sticky;
+        top: 0;
+        height: 0;
+        z-index: 1;
+        display: none;
+        justify-content: center;
+        pointer-events: none;
+      }
+      :host(.scroll-mode) .scroll-hint { display: flex; }
+      .scroll-hint span {
+        margin-top: 10px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: var(--pg-color-bg-tertiary);
+        border: 1px solid var(--pg-color-border);
+        color: var(--pg-color-text-secondary);
+        font-size: var(--pg-font-size-xs);
+        white-space: nowrap;
+        height: max-content;
       }
 
       .stage-content {
+        container: stage / inline-size;
         width: 100%;
         max-width: var(--preview-width, 800px);
       }
@@ -115,9 +159,10 @@ export class PgStage extends BaseComponent {
           <button class="pg-button pg-button--secondary" id="play" aria-pressed="true">Play</button>
           <button class="pg-button pg-button--secondary" id="replay">Replay</button>
           <button class="pg-button pg-button--secondary" id="reset" title="Reset preview">Reset</button>
-          <label>Width <select class="pg-select" id="width" aria-label="Preview maximum width">
-            <option value="800px">Auto</option><option>375px</option><option>600px</option>
+          <label>Stage width <select class="pg-select" id="width" aria-label="Stage width">
+            <option value="800px">Auto</option><option value="100%">Fill</option><option>1024px</option><option>768px</option><option>600px</option><option>375px</option>
           </select></label>
+          <output id="size" title="Scenes respond to the stage width through container queries. Media queries and media conditions in the config use the browser window."></output>
           <label><input type="checkbox" id="reduce">Reduced motion</label>
           <label title="Instance default for reducedMotionPolicy, passed to Interact.create() and generate()">Default policy
             <select class="pg-select" id="policy" aria-label="Default reduced-motion policy">
@@ -132,17 +177,25 @@ export class PgStage extends BaseComponent {
           <button class="pg-button" id="hover">Apply hover</button>
         </div>
         <div class="viewport">
+          <div class="scroll-hint"><span>Scroll the stage to move the scene through view · Replay runs the entry</span></div>
           <div class="stage-canvas">
             <div class="stage-content"></div>
           </div>
         </div>
       `;
       this._bindControls();
+      this._observeSize();
     }
 
     this._renderComponent(state.activeComponentId);
     this._syncRuntime(state);
     this._syncScrollPreview(state);
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._sizeObserver?.disconnect();
+    this._sceneCleanup?.();
   }
 
   private _syncRuntime(state: PlaygroundState): void {
@@ -171,6 +224,17 @@ export class PgStage extends BaseComponent {
     }
     this._syncRuntime(state);
     this._syncScrollPreview(state);
+  }
+
+  private _observeSize(): void {
+    const content = this.shadowRoot!.querySelector<HTMLElement>('.stage-content')!;
+    const output = this.shadowRoot!.getElementById('size')!;
+    const update = () => {
+      output.textContent = `stage ${Math.round(content.clientWidth)} · window ${window.innerWidth} px`;
+    };
+    this._sizeObserver = new ResizeObserver(update);
+    this._sizeObserver.observe(content);
+    update();
   }
 
   private _bindControls(): void {
@@ -230,7 +294,12 @@ export class PgStage extends BaseComponent {
     content.addEventListener(
       'click',
       (event) => {
-        if (!this.picking) return;
+        if (!this.picking) {
+          // Scene links are placeholders; following them would change the playground URL.
+          const link = (event.target as Element).closest?.('a[href^="#"]');
+          if (link) event.preventDefault();
+          return;
+        }
         event.preventDefault();
         event.stopPropagation();
         for (const node of event.composedPath()) {
@@ -254,13 +323,7 @@ export class PgStage extends BaseComponent {
   }
 
   private _matches(key: ComponentKey): Element[] {
-    const root = this.shadowRoot!.querySelector(
-      `[data-interact-key="${key.parentKey ?? key.key}"]`,
-    );
-    if (!root) return [];
-    if (!key.listContainer) return root.firstElementChild ? [root.firstElementChild] : [];
-    const selector = `${key.listContainer} > ${key.listItemSelector ?? '*'} ${key.selector ?? ''}`;
-    return Array.from(root.querySelectorAll(selector));
+    return resolveElements(this.shadowRoot!, address(key));
   }
 
   private _setPicking(picking: boolean): void {
@@ -339,8 +402,12 @@ export class PgStage extends BaseComponent {
     const state = this.store.getState();
     const config = state.previewConfig;
     const interaction = config.interactions[ownerInteraction(state.selection) ?? 0];
-    if (!interaction || !['hover', 'interest', 'click', 'activate'].includes(interaction.trigger))
+    if (!interaction) return;
+    if (SCROLL_TRIGGERS.includes(interaction.trigger)) {
+      this._replayScroll();
       return;
+    }
+    if (!['hover', 'interest', 'click', 'activate'].includes(interaction.trigger)) return;
     const key = this.keys.find((k) => matchesKey(k, interaction));
     if (!key) return;
     const sources = this._matches(key);
@@ -369,6 +436,26 @@ export class PgStage extends BaseComponent {
     );
   }
 
+  /** Scrolls the scene out of view and back to the middle, so scroll triggers run from the start. */
+  private _replayScroll(): void {
+    this.shadowRoot!.querySelector('.viewport')!.scrollTo({ top: 0 });
+    this.replayTimer = setTimeout(() => {
+      const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      this.revealScene(smooth ? 'smooth' : 'instant');
+    }, 300);
+  }
+
+  /** Scrolls the stage so the scene sits in the middle of it, or starts at its top if taller. */
+  revealScene(behavior: ScrollBehavior = 'instant'): void {
+    const viewport = this.shadowRoot!.querySelector<HTMLElement>('.viewport')!;
+    const content = this.shadowRoot!.querySelector<HTMLElement>('.stage-content')!;
+    const box = content.getBoundingClientRect();
+    const view = viewport.getBoundingClientRect();
+    const slack = Math.max(0, viewport.clientHeight - box.height) / 2;
+    const top = viewport.scrollTop + box.top - view.top - slack;
+    viewport.scrollTo({ top: Math.max(0, top), behavior });
+  }
+
   private _renderComponent(componentId: string): void {
     if (this._activeComponentId === componentId) return;
     this._activeComponentId = componentId;
@@ -378,6 +465,8 @@ export class PgStage extends BaseComponent {
 
     const definition = getComponent(componentId);
     if (!definition) {
+      this._sceneCleanup?.();
+      this._sceneCleanup = undefined;
       content.innerHTML = `
         <div class="empty-state">
           Select a component to start
@@ -388,12 +477,42 @@ export class PgStage extends BaseComponent {
       return;
     }
 
-    content.innerHTML = definition.html;
+    this._mountScene();
     this.pickedIndex = 0;
     this.shadowRoot!.querySelector('#element')!.replaceChildren(
       ...definition.keys.map((k) => new Option(k.label, k.key)),
     );
     this._applyComponentStyles(definition.css);
+  }
+
+  private _mountScene(): void {
+    const content = this.shadowRoot!.querySelector<HTMLElement>('.stage-content')!;
+    const definition = getComponent(this._activeComponentId ?? '');
+    this._sceneCleanup?.();
+    this._sceneCleanup = undefined;
+    if (!definition) return;
+    content.innerHTML = definition.html;
+    this._sceneCleanup = definition.setup?.(content);
+  }
+
+  /**
+   * Replaces the scene with fresh markup, dropping whatever a previous Interact instance left on
+   * it: states, inline styles, split text and fill-forwards animations. Keeps focus and the
+   * scroll offsets inside the scene.
+   */
+  resetScene(): void {
+    const content = this.shadowRoot!.querySelector<HTMLElement>('.stage-content');
+    if (!content || !getComponent(this._activeComponentId ?? '')) return;
+    const before = Array.from(content.querySelectorAll('*'));
+    const focused = before.indexOf(this.shadowRoot!.activeElement as Element);
+    const scrolled = before.flatMap((el, i) =>
+      el.scrollLeft || el.scrollTop ? [[i, el.scrollLeft, el.scrollTop] as const] : [],
+    );
+    this._mountScene();
+    const after = content.querySelectorAll('*');
+    for (const [i, left, top] of scrolled) after[i]?.scrollTo({ left, top, behavior: 'instant' });
+    if (focused !== -1) (after[focused] as HTMLElement | undefined)?.focus({ preventScroll: true });
+    if (this.picking) this._showSelection(this.store.getState());
   }
 
   private _applyComponentStyles(css: string): void {
