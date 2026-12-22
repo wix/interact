@@ -8,14 +8,24 @@ import {
   buildListsRule,
   buildSequenceListsRule,
   buildAtPropertyRules,
-  buildScrollStateRule,
+  buildTriggerPlayStateRule,
   getCustomPropName,
   getScrollerId,
   listKind,
 } from '../src/core/cssUtils';
-import type { ListSlots } from '../src/core/cssUtils';
+import type { ListKind, ListSlots } from '../src/core/cssUtils';
 import type { CSSRuleData } from '../src/types/css';
 import { getContainerQueries, withContainerQuery } from '../src/utils';
+
+const listLengths = (
+  lengths: Partial<Record<ListKind, number>> = {},
+): Record<ListKind, number> => ({
+  animation: 0,
+  transition: 0,
+  timeline: 0,
+  trigger: 0,
+  ...lengths,
+});
 
 describe('keyframePropertyToCSS', () => {
   it('should convert cssFloat to float', () => {
@@ -326,11 +336,11 @@ describe('CSSRuleToString', () => {
   it('should nest the queries of different containers, the first one outermost', () => {
     const rule: CSSRuleData = {
       key: 'my-el',
-      containers: { '': '(min-width: 300px)', '--intrct-root': 'style(--x: 1)' },
+      containers: { '': '(min-width: 300px)', '--intrct-rt': 'style(--x: 1)' },
       declarations: [{ name: 'opacity', value: '1' }],
     };
     expect(CSSRuleToString(rule)).toBe(
-      '@container (min-width: 300px) {\n@container --intrct-root style(--x: 1) {\n[data-interact-key="my-el"] {\n  opacity: 1;\n}\n}\n}',
+      '@container (min-width: 300px) {\n@container --intrct-rt style(--x: 1) {\n[data-interact-key="my-el"] {\n  opacity: 1;\n}\n}\n}',
     );
   });
 
@@ -369,7 +379,7 @@ describe('getCustomPropName', () => {
 
 describe('buildAtPropertyRules', () => {
   it('should declare one @property per list property with its fallback as initial-value', () => {
-    const rules = buildAtPropertyRules(1, 1, 0, 0);
+    const rules = buildAtPropertyRules(listLengths({ animation: 1, transition: 1 }), listLengths());
 
     expect(rules).toEqual([
       '@property --anm-0 { syntax: "*"; inherits: false; initial-value: none; }',
@@ -382,7 +392,7 @@ describe('buildAtPropertyRules', () => {
   });
 
   it('should declare one @property per index', () => {
-    const rules = buildAtPropertyRules(2, 0, 0, 0);
+    const rules = buildAtPropertyRules(listLengths({ animation: 2 }), listLengths());
 
     expect(rules.filter((rule) => rule.startsWith('@property --anm-'))).toHaveLength(10);
     expect(rules).toContain(
@@ -391,7 +401,10 @@ describe('buildAtPropertyRules', () => {
   });
 
   it('should declare slot properties alongside the non-slot ones', () => {
-    const rules = buildAtPropertyRules(1, 0, 2, 0);
+    const rules = buildAtPropertyRules(
+      listLengths({ animation: 1 }),
+      listLengths({ animation: 2 }),
+    );
 
     expect(rules).toContain(
       '@property --anm-slot-0 { syntax: "*"; inherits: false; initial-value: none; }',
@@ -405,7 +418,10 @@ describe('buildAtPropertyRules', () => {
   });
 
   it('should use the transition lengths for the transition property', () => {
-    const rules = buildAtPropertyRules(0, 2, 0, 1);
+    const rules = buildAtPropertyRules(
+      listLengths({ transition: 2 }),
+      listLengths({ transition: 1 }),
+    );
 
     expect(rules.filter((rule) => rule.startsWith('@property --trns-'))).toEqual([
       '@property --trns-0 { syntax: "*"; inherits: false; initial-value: _; }',
@@ -415,17 +431,17 @@ describe('buildAtPropertyRules', () => {
   });
 
   it('should declare the view-timeline list entries', () => {
-    expect(buildAtPropertyRules(0, 0, 0, 0, 1)).toEqual([
+    expect(buildAtPropertyRules(listLengths({ timeline: 1 }), listLengths())).toEqual([
       '@property --vw-tmln-0 { syntax: "*"; inherits: false; initial-value: none; }',
     ]);
   });
 
   it('should return no rules when all lengths are zero', () => {
-    expect(buildAtPropertyRules(0, 0, 0, 0)).toEqual([]);
+    expect(buildAtPropertyRules(listLengths(), listLengths())).toEqual([]);
   });
 
   it('should declare the timeline-trigger list entries with a trigger without a timeline', () => {
-    expect(buildAtPropertyRules(0, 0, 0, 0, 0, undefined, 1)).toEqual([
+    expect(buildAtPropertyRules(listLengths({ trigger: 1 }), listLengths())).toEqual([
       '@property --tmln-trggr-0 { syntax: "*"; inherits: false; initial-value: --_ none; }',
     ]);
   });
@@ -433,17 +449,28 @@ describe('buildAtPropertyRules', () => {
   it('should declare the animation-trigger entries and slots with the animation ones', () => {
     const trigger = (rule: string) => rule.includes('--anm-trggr');
 
-    expect(buildAtPropertyRules(2, 0, 1, 0).filter(trigger)).toEqual([
+    expect(
+      buildAtPropertyRules(listLengths({ animation: 2 }), listLengths({ animation: 1 })).filter(
+        trigger,
+      ),
+    ).toEqual([
       '@property --anm-trggr-0 { syntax: "*"; inherits: false; initial-value: none; }',
       '@property --anm-trggr-1 { syntax: "*"; inherits: false; initial-value: none; }',
       '@property --anm-trggr-slot-0 { syntax: "*"; inherits: false; initial-value: none; }',
+    ]);
+  });
+
+  it('should declare the scroll thresholds as integers', () => {
+    expect(buildAtPropertyRules(listLengths(), listLengths(), 1, 2)).toEqual([
+      '@property --intrct-scrll-c1-0 { syntax: "<integer>"; inherits: false; initial-value: 0; }',
+      '@property --intrct-scrll-c1-1 { syntax: "<integer>"; inherits: false; initial-value: 0; }',
     ]);
   });
 });
 
 describe('buildListsRule', () => {
   it('should build one rule assigning each list property from its custom properties', () => {
-    const rule = buildListsRule([{ key: 'my-el' }], 2, 1);
+    const rule = buildListsRule([{ key: 'my-el' }], listLengths({ animation: 2, transition: 1 }));
 
     expect(rule).toBe(
       [
@@ -460,7 +487,10 @@ describe('buildListsRule', () => {
   });
 
   it('should append childSelector to the target selector', () => {
-    const rule = buildListsRule([{ key: 'my-el', childSelector: '> :first-child' }], 1, 0);
+    const rule = buildListsRule(
+      [{ key: 'my-el', childSelector: '> :first-child' }],
+      listLengths({ animation: 1 }),
+    );
 
     expect(rule).toContain('[data-interact-key="my-el"] > :first-child {');
   });
@@ -468,56 +498,58 @@ describe('buildListsRule', () => {
   it('should join all targets into a single selector list', () => {
     const rule = buildListsRule(
       [{ key: 'a', childSelector: '> :first-child' }, { key: 'b' }],
-      1,
-      0,
+      listLengths({ animation: 1 }),
     );
 
     expect(rule).toContain('[data-interact-key="a"] > :first-child, [data-interact-key="b"] {');
   });
 
   it('should omit animation properties when there are no animations', () => {
-    const rule = buildListsRule([{ key: 'my-el' }], 0, 1);
+    const rule = buildListsRule([{ key: 'my-el' }], listLengths({ transition: 1 }));
 
     expect(rule).not.toContain('animation');
     expect(rule).toContain('transition: var(--trns-0);');
   });
 
   it('should omit the transition property when there are no transitions', () => {
-    const rule = buildListsRule([{ key: 'my-el' }], 1, 0);
+    const rule = buildListsRule([{ key: 'my-el' }], listLengths({ animation: 1 }));
 
     expect(rule).not.toContain('transition');
     expect(rule).toContain('animation: var(--anm-0);');
   });
 
   it('should list the view timelines', () => {
-    const rule = buildListsRule([{ key: 'my-el' }], 0, 0, 2);
+    const rule = buildListsRule([{ key: 'my-el' }], listLengths({ timeline: 2 }));
 
     expect(rule).toContain('view-timeline: var(--vw-tmln-0), var(--vw-tmln-1);');
     expect(rule).not.toContain('animation');
   });
 
   it('should return an empty string when there are no targets', () => {
-    expect(buildListsRule([], 2, 1)).toBe('');
+    expect(buildListsRule([], listLengths({ animation: 2, transition: 1 }))).toBe('');
   });
 
   it('should return an empty string when there are no list properties', () => {
-    expect(buildListsRule([{ key: 'my-el' }], 0, 0)).toBe('');
+    expect(buildListsRule([{ key: 'my-el' }], listLengths())).toBe('');
   });
 
   it('should select a target without a key by its childSelector alone', () => {
-    const rule = buildListsRule([{ childSelector: ':root' }, { key: 'b' }], 1, 0);
+    const rule = buildListsRule(
+      [{ childSelector: ':root' }, { key: 'b' }],
+      listLengths({ animation: 1 }),
+    );
 
     expect(rule).toContain(':root, [data-interact-key="b"] {');
   });
 
   it('should list the timeline triggers', () => {
-    const rule = buildListsRule([{ childSelector: '#main' }], 0, 0, 0, undefined, 2);
+    const rule = buildListsRule([{ childSelector: '#main' }], listLengths({ trigger: 2 }));
 
     expect(rule).toBe('#main {\n  timeline-trigger: var(--tmln-trggr-0), var(--tmln-trggr-1);\n}');
   });
 
   it('should list animation-trigger after the animation shorthand, which resets it', () => {
-    const rule = buildListsRule([{ key: 'my-el' }], 1, 0);
+    const rule = buildListsRule([{ key: 'my-el' }], listLengths({ animation: 1 }));
 
     expect(rule.split('\n').slice(1, 2)).toEqual(['  animation: var(--anm-0);']);
     expect(rule.split('\n').slice(-2)).toEqual(['  animation-trigger: var(--anm-trggr-0);', '}']);
@@ -541,6 +573,7 @@ describe('buildSequenceListsRule', () => {
     animation: { listIndex: 0, slotCursor: 0, slotsInSequence: 0, ...animation },
     transition: { listIndex: 0, slotCursor: 0, slotsInSequence: 0, ...transition },
     timeline: { listIndex: 0, slotCursor: 0, slotsInSequence: 0 },
+    trigger: { listIndex: 0, slotCursor: 0, slotsInSequence: 0 },
   });
 
   it('should assign the interaction custom property from the sequence slot properties', () => {
@@ -713,21 +746,13 @@ describe('list properties', () => {
   });
 });
 
-describe('buildScrollStateRule', () => {
-  it('should mark the generated CSS on the root', () => {
-    expect(buildScrollStateRule(false)).toBe(':root {\n  --intrct-scrl: 1;\n}');
-    expect(buildScrollStateRule(false, 1)).toBe(':root {\n  --intrct-scrl-c1: 1;\n}');
-  });
-
+describe('buildTriggerPlayStateRule', () => {
   it('should play triggered animations where triggers are supported', () => {
-    expect(buildScrollStateRule(true)).toBe(
+    expect(buildTriggerPlayStateRule()).toBe(
       [
-        ':root {',
-        '  --intrct-scrl: 1;',
-        '}',
         '@supports ((animation-trigger: --x play) and (animation-timeline: scroll()) and (animation-range: 0% 100%)) {',
         ':root {',
-        '  --intrct-trgr-play-state: running;',
+        '  --intrct-trggr-ply-stt: running;',
         '}',
         '}',
       ].join('\n'),

@@ -33,6 +33,8 @@ type InteractInitOptions = {
   // override Interact's for this instance
   forceReducedMotion?: boolean;
   reducedMotionPolicy?: ReducedMotionPolicy;
+  // defaults to whether the page has a `<style data-interact-style="<configIndex>">`
+  hasGeneratedCSS?: boolean;
 };
 
 function _convertToKeyTemplate(key: string) {
@@ -55,6 +57,8 @@ export class Interact {
     [listContainer: string]: { [interactionId: string]: boolean };
   };
   controllers: Set<IInteractionController>;
+  // whether the page has generate()'s CSS of the instance's config
+  hasGeneratedCSS: boolean = false;
   static forceReducedMotion: boolean = false;
   static reducedMotionPolicy: ReducedMotionPolicy = 'collapse';
   static allowA11yTriggers: boolean = true;
@@ -82,6 +86,9 @@ export class Interact {
 
     const useCustomElement = options?.useCustomElement ?? !!Interact.defineInteractElement;
 
+    this.hasGeneratedCSS =
+      options?.hasGeneratedCSS ??
+      !!document.querySelector(`style[data-interact-style="${options?.configIndex ?? 0}"]`);
     this.dataCache = parseConfig(config, useCustomElement, {
       configIndex: options?.configIndex,
       forceReducedMotion: options?.forceReducedMotion ?? Interact.forceReducedMotion,
@@ -482,7 +489,9 @@ function parseConfig(
   const { configIndex } = options;
   const { effects: effectMap = {}, sequences: sequenceMap = {}, conditions = {} } = config;
   const interactions: InteractCache['interactions'] = {};
-  const { keyframes: slots, stateGates } = getRuntimeSlots(config, options);
+  const { keyframes: slots, stateGates } = config.interactions
+    ? getRuntimeSlots(config, options)
+    : { keyframes: new Map<string, string>(), stateGates: new Map() };
 
   config.interactions?.forEach((interaction_, interactionIndex) => {
     const source = interaction_.key;

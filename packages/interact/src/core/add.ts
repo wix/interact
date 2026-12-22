@@ -1379,8 +1379,9 @@ function addInteraction<T extends TriggerType>(
     }
 
     const gate = (effect as { [STATE_GATE]?: string })[STATE_GATE];
-    // The generated state selectors already carry their container conditions and transition slots.
-    if (!gate || !getComputedStyle(target).getPropertyValue(`${gate}-css`).trim()) {
+    const hasGeneratedCSS = !!sourceKey && Interact.getInstance(sourceKey)?.hasGeneratedCSS;
+    // the generated state selectors already carry their gate, conditions and transition slots
+    if (!gate || !hasGeneratedCSS) {
       targetController.renderStyle(createTransitionCSS(args));
     }
   }

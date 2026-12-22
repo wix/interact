@@ -27,6 +27,7 @@ class Interact {
       configIndex?: number;
       forceReducedMotion?: boolean;
       reducedMotionPolicy?: ReducedMotionPolicy;
+      hasGeneratedCSS?: boolean;
     },
   ): Interact;
   static getInstance(key: string): Interact | undefined;
@@ -66,6 +67,7 @@ class Interact {
       configIndex?: number;
       forceReducedMotion?: boolean;
       reducedMotionPolicy?: ReducedMotionPolicy;
+      hasGeneratedCSS?: boolean;
     },
   ): void;
   destroy(options?: { clearCache?: boolean }): void;
@@ -87,6 +89,7 @@ Creates a new `Interact` instance with the provided configuration and initialize
 - `options?.configIndex?: number` - The config's index when several configs are on the same page. It must match the `configIndex` passed to [`generate()`](./functions.md#generateconfig-options) for the same config. Unnamed effects and sequences get ids suffixed by it (`eff-c1-0-0`), which become their generated keyframe and state names, so the configs' names don't collide.
 - `options?.forceReducedMotion?: boolean` - Forces reduced motion for this instance, overriding the one set by [`Interact.setup()`](#interactsetupoptions). It must match the `forceReducedMotion` passed to `generate()` for the same config.
 - `options?.reducedMotionPolicy?: ReducedMotionPolicy` - The [`ReducedMotionPolicy`](./types.md#reducedmotionpolicy) of the instance's effects that don't set one on their interaction, sequence or effect, overriding the one set by `Interact.setup()`. It must match the `reducedMotionPolicy` passed to `generate()` for the same config.
+- `options?.hasGeneratedCSS?: boolean` - Whether the page has the CSS [`generate()`](./functions.md#generateconfig-options) produced for this config. When it does, the runtime doesn't render the states of [`scrollState`](./functions.md#scroll-state-css-scrollstate) effects that the generated CSS already renders. Defaults to whether the page has a `<style data-interact-style="<configIndex>">` element (`"0"` without a `configIndex`), so mark the generated stylesheet with it or pass this option.
 
 **Returns:** `Interact` - The initialized interact instance
 

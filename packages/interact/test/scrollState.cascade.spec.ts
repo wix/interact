@@ -4,6 +4,62 @@ import { InteractionController } from '../src/core/InteractionController';
 import { createMediaQueryList } from './matchMedia';
 import type { InteractConfig } from '../src/types';
 
+describe('scrollState generated CSS detection', () => {
+  afterEach(() => {
+    Interact.destroy();
+    document.head.replaceChildren();
+    document.body.replaceChildren();
+    vi.restoreAllMocks();
+  });
+
+  function setup(options: { configIndex?: number; hasGeneratedCSS?: boolean } = {}) {
+    const config: InteractConfig = {
+      interactions: [
+        {
+          key: 'header',
+          trigger: 'scrollState',
+          params: { offset: 80, scroller: { scrollerSelector: '#main' } },
+          effects: [
+            { effectId: 'fade', transitionProperties: [{ name: 'opacity', value: '0' }] },
+            { effectId: 'red', transitionProperties: [{ name: 'color', value: 'red' }] },
+          ],
+        },
+      ],
+    };
+    const header = document.createElement('header');
+    document.body.append(header);
+    const render = vi
+      .spyOn(InteractionController.prototype, 'renderStyle')
+      .mockImplementation(() => {});
+    Interact.create(config, { reducedMotionPolicy: 'ignore', ...options });
+    add(header, 'header');
+    return render;
+  }
+
+  it('renders the gated states without generated CSS', () => {
+    expect(setup()).toHaveBeenCalled();
+  });
+
+  it('leaves the gated states to the generated CSS given hasGeneratedCSS', () => {
+    expect(setup({ hasGeneratedCSS: true })).not.toHaveBeenCalled();
+  });
+
+  it("detects the generated CSS by its config's style element", () => {
+    document.head.innerHTML = '<style data-interact-style="1"></style>';
+    expect(setup({ configIndex: 1 })).not.toHaveBeenCalled();
+  });
+
+  it("ignores another config's style element", () => {
+    document.head.innerHTML = '<style data-interact-style="1"></style>';
+    expect(setup()).toHaveBeenCalled();
+  });
+
+  it('prefers hasGeneratedCSS over the style element', () => {
+    document.head.innerHTML = '<style data-interact-style="0"></style>';
+    expect(setup({ hasGeneratedCSS: false })).toHaveBeenCalled();
+  });
+});
+
 // TODO: unskip once the scrollState runtime handler lands (Phase 4, #442)
 describe.skip('scrollState cascade fallback', () => {
   afterEach(() => {
@@ -38,7 +94,6 @@ describe.skip('scrollState cascade fallback', () => {
     };
     const options = { reducedMotionPolicy: 'ignore' as const, configIndex: 2, forceReducedMotion };
     const css = generate(config, { ...options, useFirstChild: marker !== '0' });
-    expect(css).toContain('--intrct-stt-c2-0-css: 0');
     if (marker === '0') expect(css).not.toContain('--intrct-stt-c2-0-css: 1');
     else expect(css).toContain('@container style(--intrct-stt-c2-0) {');
     const main = document.createElement('main');
@@ -49,7 +104,7 @@ describe.skip('scrollState cascade fallback', () => {
     main.append(header);
     document.body.append(main);
     // jsdom doesn't evaluate container queries. Simulate the computed probe on the target.
-    if (marker) header.style.setProperty('--intrct-stt-c2-0-css', marker);
+    if (marker === '1') header.style.setProperty('--intrct-stt-c2-0-css', marker);
     vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
       createMediaQueryList(query, desktop),
     );
@@ -57,7 +112,7 @@ describe.skip('scrollState cascade fallback', () => {
       .spyOn(InteractionController.prototype, 'renderStyle')
       .mockImplementation(() => {});
     const listen = vi.spyOn(main, 'addEventListener');
-    Interact.create(config, options);
+    Interact.create(config, { ...options, hasGeneratedCSS: marker !== undefined });
     add(header, 'header');
     return { main, header, listen, render };
   }

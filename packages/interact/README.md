@@ -505,7 +505,7 @@ Creates an instance and returns it. Options:
 | `reducedMotionPolicy` | `Interact.reducedMotionPolicy` | Must match the instance's.                                                                                        |
 | `forceReducedMotion`  | `Interact.forceReducedMotion`  | Must match the instance's.                                                                                        |
 
-An interaction's `media` and `container` conditions also apply to its effects' and sequences' generated CSS; `selector` conditions do not. When several configs share a page, insert their stylesheets in `configIndex` order. See [Several configs on one page](https://wix.github.io/interact/docs/chapters-v2/html-integration.html#config-index).
+An interaction's `media` conditions also apply to its effects' and sequences' generated CSS; `selector` conditions do not. When several configs share a page, insert their stylesheets in `configIndex` order. See [Several configs on one page](https://wix.github.io/interact/docs/chapters-v2/html-integration.html#config-index).
 
 ### Plugins
 

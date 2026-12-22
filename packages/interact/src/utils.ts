@@ -194,26 +194,22 @@ export function getContainerQueries(
   conditionNames: string[] | undefined,
   conditions: Record<string, Condition>,
 ): Record<string, string> {
-  const containerConditions = (conditionNames || []).filter(
-    (conditionName) =>
-      conditions[conditionName]?.type === 'container' && conditions[conditionName].predicate,
-  );
-  const named = containerConditions.filter((conditionName) =>
-    NAMED_CONTAINER_QUERY.test(conditions[conditionName].predicate),
-  );
-  const unnamed = getFullPredicateByType(
-    containerConditions.filter((conditionName) => !named.includes(conditionName)),
-    conditions,
-    'container',
-  );
+  const unnamed: string[] = [];
+  let named: Record<string, string> = {};
 
-  return named.reduce(
-    (containers, conditionName) => {
-      const [, name, query] = conditions[conditionName].predicate.match(NAMED_CONTAINER_QUERY)!;
-      return withContainerQuery(containers, name, query);
-    },
-    (unnamed ? { '': unnamed } : {}) as Record<string, string>,
-  );
+  for (const conditionName of conditionNames || []) {
+    const condition = conditions[conditionName];
+    if (condition?.type !== 'container' || !condition.predicate) continue;
+
+    const [, name, query] = condition.predicate.match(NAMED_CONTAINER_QUERY) || [];
+    if (name) {
+      named = withContainerQuery(named, name, query);
+    } else {
+      unnamed.push(condition.predicate);
+    }
+  }
+
+  return unnamed.length ? { '': `(${unnamed.join(') and (')})`, ...named } : named;
 }
 
 export function getMediaQuery(
