@@ -17,6 +17,7 @@ import { checkEmptyStyleProperties, checkStateRemoveWithoutEffectId } from './pa
 import { checkRecommendedFill } from './recommendedPatterns';
 import { findAnimationEndWarnings } from './animationEndGraph';
 import { checkNamedEffectParams } from './namedEffectParams';
+import { checkPluginFields } from './pluginFields';
 import { createReducedMotionWarnings } from './reducedMotion';
 
 // Collect every warning/info-level semantic issue (consumed by `transform`).
@@ -29,6 +30,7 @@ export function collectSemanticWarnings(config: AnyConfig): SemanticIssue[] {
       warnings.push(...checkListItemSelectorWithoutContainer(path, interaction));
       warnings.push(...checkRedundantSelector(path, interaction));
       warnings.push(...checkInvalidInset(path, interaction));
+      warnings.push(...checkPluginFields(path, interaction));
       warnings.push(...reducedMotion.onInteraction(path, interaction));
     },
     // checks that only look at depth>1 properties in effects/sequences do not need resolving
@@ -48,6 +50,7 @@ export function collectSemanticWarnings(config: AnyConfig): SemanticIssue[] {
       warnings.push(...checkPointerAxisIgnored(path, resolvedEffect, owner));
       warnings.push(...checkCSSPropertyNames(path, effect));
       warnings.push(...checkNamedEffectParams(path, effect));
+      warnings.push(...checkPluginFields(path, effect));
       warnings.push(...reducedMotion.onEffect(path, effect, isTopLevel, owner, sequence));
     },
     onSequence: (path, sequence, isTopLevel, owner) => {
