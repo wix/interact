@@ -1,25 +1,27 @@
 @layer theme {
   :root {
     /* -- Colors -- */
-    --pg-color-bg-primary: #0f0f11;
-    --pg-color-bg-secondary: #1a1a1f;
-    --pg-color-bg-tertiary: #242429;
+    color-scheme: dark;
+    --pg-color-bg-primary: #101214;
+    --pg-color-bg-secondary: #1b1e21;
+    --pg-color-bg-tertiary: #25292d;
     --pg-color-bg-surface: #2a2a30;
     --pg-color-bg-hover: #32323a;
     --pg-color-bg-active: #3a3a44;
 
     --pg-color-text-primary: #e8e8ec;
-    --pg-color-text-secondary: #a0a0aa;
-    --pg-color-text-muted: #6a6a74;
+    --pg-color-text-secondary: #c5cbd1;
+    --pg-color-text-muted: #a3abb4;
     --pg-color-text-inverse: #0f0f11;
 
-    --pg-color-accent: #6366f1;
-    --pg-color-accent-hover: #818cf8;
-    --pg-color-accent-muted: #6366f133;
-    --pg-color-border: #2e2e36;
-    --pg-color-border-focus: #6366f1;
+    --pg-color-accent: #70e1c1;
+    --pg-color-accent-hover: #a2f5dd;
+    --pg-color-accent-muted: #70e1c11c;
+    --pg-color-border: #393f45;
+    --pg-color-border-focus: var(--pg-color-accent);
     --pg-color-danger: #ef4444;
     --pg-color-success: #22c55e;
+    --pg-color-warning: #f5b84a;
 
     /* -- Spacing scale -- */
     --pg-space-1: 4px;
@@ -34,7 +36,7 @@
     /* -- Typography -- */
     --pg-font-family: 'Inter', system-ui, -apple-system, sans-serif;
     --pg-font-mono: 'JetBrains Mono', 'Fira Code', monospace;
-    --pg-font-size-xs: 11px;
+    --pg-font-size-xs: 12px;
     --pg-font-size-sm: 12px;
     --pg-font-size-md: 13px;
     --pg-font-size-lg: 15px;
@@ -46,7 +48,7 @@
 
     /* -- Layout -- */
     --pg-toolbar-height: 48px;
-    --pg-sidebar-width: 260px;
+    --pg-sidebar-width: 224px;
     --pg-inspector-width: 320px;
     --pg-json-panel-height: 240px;
     --pg-panel-padding: var(--pg-space-4);

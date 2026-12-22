@@ -1,29 +1,44 @@
-import type { PlaygroundState, Action } from '../types';
+import type { PlaygroundState, Action, ComponentDraft } from '../types';
 import { createInitialState, reduce } from './reducer';
+import { pathKey } from '../model/paths';
 
-const MAX_UNDO = 50;
+const MAX_UNDO = 100;
+const COALESCE_MS = 800;
 
-const UNDOABLE_ACTIONS = new Set([
-  'SELECT_COMPONENT',
+const UNDOABLE_ACTIONS = new Set<Action['type']>([
+  'SET_FIELD',
+  'PATCH',
+  'INSERT',
+  'REMOVE',
+  'MOVE',
+  'DUPLICATE',
+  'DETACH',
+  'MAKE_SHARED',
+  'RENAME',
+  'CHANGE_TRIGGER',
   'SET_CONFIG',
-  'ADD_INTERACTION',
-  'REMOVE_INTERACTION',
-  'UPDATE_INTERACTION',
-  'ADD_EFFECT',
-  'UPDATE_EFFECT',
-  'REMOVE_EFFECT',
-  'ADD_CONDITION',
-  'UPDATE_CONDITION',
-  'REMOVE_CONDITION',
-  'ADD_SEQUENCE',
-  'UPDATE_SEQUENCE',
-  'REMOVE_SEQUENCE',
   'RESET_CONFIG',
+  'ADD_CARD_HOVER',
 ]);
+
+interface History {
+  undo: ComponentDraft[];
+  redo: ComponentDraft[];
+  lastKey?: string;
+  lastTime?: number;
+}
+
+/** Repeated edits of one field in quick succession (typing, spinning a number) undo together. */
+function coalesceKey(action: Action): string | undefined {
+  if (action.type === 'SET_FIELD') return `field:${pathKey(action.payload.path)}`;
+  if (action.type === 'PATCH')
+    return `patch:${pathKey(action.payload.path)}:${Object.keys(action.payload.patch).sort().join(',')}`;
+  return undefined;
+}
 
 export class PlaygroundStore extends EventTarget {
   private state: PlaygroundState;
-  private _undoStack: PlaygroundState[] = [];
+  private histories = new Map<string, History>();
 
   constructor() {
     super();
@@ -34,32 +49,73 @@ export class PlaygroundStore extends EventTarget {
     return this.state;
   }
 
+  private get history(): History {
+    const id = this.state.activeComponentId;
+    let history = this.histories.get(id);
+    if (!history) {
+      history = { undo: [], redo: [] };
+      this.histories.set(id, history);
+    }
+    return history;
+  }
+
+  private snapshot(): ComponentDraft {
+    return { config: this.state.config, selection: this.state.selection };
+  }
+
   dispatch(action: Action): void {
-    if (action.type === 'UNDO') {
-      const prev = this._undoStack.pop();
-      if (!prev) return;
-      this.state = prev;
-      this.dispatchEvent(new CustomEvent('state-change', { detail: { action } }));
+    if (action.type === 'UNDO' || action.type === 'REDO') {
+      const history = this.history;
+      const [from, to] =
+        action.type === 'UNDO' ? [history.undo, history.redo] : [history.redo, history.undo];
+      const target = from.pop();
+      if (!target) return;
+      to.push(this.snapshot());
+      history.lastKey = undefined;
+      this.commit(reduce(this.state, { type: 'RESTORE', payload: target }), action);
       return;
     }
 
     const prev = this.state;
+    const next = reduce(prev, action);
+    if (next === prev) return;
 
-    if (UNDOABLE_ACTIONS.has(action.type)) {
-      this._undoStack.push(prev);
-      if (this._undoStack.length > MAX_UNDO) {
-        this._undoStack.shift();
+    if (!UNDOABLE_ACTIONS.has(action.type)) this.history.lastKey = undefined;
+    if (next.activeComponentId !== prev.activeComponentId) {
+      const incoming = this.histories.get(next.activeComponentId);
+      if (incoming) incoming.lastKey = undefined;
+    }
+
+    if (UNDOABLE_ACTIONS.has(action.type) && next.config !== prev.config) {
+      const history = this.history;
+      const key = coalesceKey(action);
+      const now = Date.now();
+      const coalesce =
+        key !== undefined && key === history.lastKey && now - (history.lastTime ?? 0) < COALESCE_MS;
+      if (!coalesce) {
+        history.undo.push({ config: prev.config, selection: prev.selection });
+        if (history.undo.length > MAX_UNDO) history.undo.shift();
       }
+      history.redo = [];
+      history.lastKey = key;
+      history.lastTime = now;
     }
+    this.commit(next, action);
+  }
 
-    this.state = reduce(this.state, action);
-    if (this.state !== prev) {
-      this.dispatchEvent(new CustomEvent('state-change', { detail: { action } }));
-    }
+  private commit(next: PlaygroundState, action: Action): void {
+    const history = this.histories.get(next.activeComponentId);
+    const canUndo = !!history?.undo.length;
+    const canRedo = !!history?.redo.length;
+    this.state =
+      next.history.canUndo === canUndo && next.history.canRedo === canRedo
+        ? next
+        : { ...next, history: { canUndo, canRedo } };
+    this.dispatchEvent(new CustomEvent('state-change', { detail: { action } }));
   }
 
   get canUndo(): boolean {
-    return this._undoStack.length > 0;
+    return this.state.history.canUndo;
   }
 }
 
