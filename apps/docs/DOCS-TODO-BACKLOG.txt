@@ -2,7 +2,7 @@
 DOCS TODO / PLACEHOLDER BACKLOG
 Written down 19 Aug 2026 so these could be deleted from the chapters and picked
 up again in the next phase of the design. Chapters are the Markdown files in
-content/; the build generates chapters-v2/<slug>.html from them.
+content/; the build generates <slug>.html from them.
 
 Scope: every TODO marker and every unbuilt-example placeholder in the chapters. Complete as of 19 Aug 2026 — verified by element count, not
 by eye: 5 x class="todo-tag", 1 x class="ph-slot", 0 x class="todo" cards,

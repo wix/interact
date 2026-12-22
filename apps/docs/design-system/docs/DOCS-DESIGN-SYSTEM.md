@@ -9,7 +9,7 @@ over a visual example.
 - **Visual guide** at [the local preview](http://localhost:4173/design-system/docs/docs-styleguide.html) after `yarn dev:docs`,
   built from [templates/docs-styleguide.ejs](../../templates/docs-styleguide.ejs).
 - **Chapters** in [content/](../../content/), ordered by [navigation.yaml](../../navigation.yaml).
-  The build generates `dist/chapters-v2/`. See the [authoring guide](../../README.md).
+  The build generates `dist/`. See the [authoring guide](../../README.md).
 
 ---
 

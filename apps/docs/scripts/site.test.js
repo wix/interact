@@ -14,15 +14,19 @@ import { config as motion } from '../design-system/docs/docs-motion-config.js';
 const read = (file) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
 const chapters = parse(read('navigation.yaml')).flatMap((section) => section.chapters);
 const sources = new Map(navigation().flatMap((s) => s.chapters.map((p) => [p.href, p])));
-const filenames = chapters.map((id) => `${id}.html`);
+const filenames = chapters.map((id) => (id === 'introduction' ? './' : `${id}.html`));
+const filename = (href) => (href === './' ? 'index.html' : href);
 const pages = new Map(
-  filenames.map((name) => [name, new JSDOM(read(`dist/chapters-v2/${name}`)).window.document]),
+  filenames.map((name) => [name, new JSDOM(read(`dist/${filename(name)}`)).window.document]),
 );
 
 test('chapter URLs, both menus, and chapter controls follow navigation.yaml', () => {
-  assert.deepEqual(readdirSync('dist/chapters-v2').sort(), filenames.toSorted());
-  const index = new JSDOM(read('dist/index.html')).window.document;
-  assert.equal(index.querySelector('link[rel=canonical]').href, `chapters-v2/${filenames[0]}`);
+  assert.deepEqual(
+    readdirSync('dist')
+      .filter((name) => name.endsWith('.html'))
+      .sort(),
+    filenames.map(filename).sort(),
+  );
   for (const [name, doc] of pages) {
     const i = filenames.indexOf(name);
     for (const selector of ['.panel-link', '.dnm-link']) {
@@ -44,7 +48,7 @@ test('chapter URLs, both menus, and chapter controls follow navigation.yaml', ()
 });
 
 test('desktop keyboard users can enter each chapter panel and return to its section', () => {
-  const { window } = new JSDOM(read('dist/chapters-v2/installation.html'), {
+  const { window } = new JSDOM(read('dist/installation.html'), {
     runScripts: 'outside-only',
   });
   window.matchMedia = () => ({ matches: false, addEventListener() {} });
@@ -92,14 +96,14 @@ test('local assets, demos and chapter fragments resolve under the Pages subpath'
     );
     for (const node of doc.querySelectorAll('[href], [src]')) {
       const href = node.getAttribute('href') ?? node.getAttribute('src');
-      const url = new URL(href, `https://example.org/interact/docs/chapters-v2/${name}`);
+      const url = new URL(href, `https://example.org/interact/docs/${name}`);
       if (url.origin !== 'https://example.org') continue;
       const message = `${name} → ${href}`;
       assert.ok(url.pathname.startsWith('/interact/docs/'), message);
       const path = decodeURIComponent(url.pathname.slice('/interact/docs/'.length));
       assert.ok(existsSync(join('dist', path)), message);
       if (url.hash) {
-        const target = pages.get(path.slice('chapters-v2/'.length));
+        const target = pages.get(path || './');
         assert.ok(target?.getElementById(decodeURIComponent(url.hash.slice(1))), message);
       }
       if (node.tagName === 'IFRAME') assert.ok(node.title && node.dataset.vxName, message);
@@ -150,6 +154,30 @@ test('offsets address original UTF-16 text, including markup and emoji', () => {
   assert.deepEqual(highlights('plain', 'text'), {});
 });
 
+test('old chapter bookmarks preserve queries and fragments under the Pages subpath', () => {
+  for (const [i, id] of chapters.entries()) {
+    const path = `chapters-v2/${id}.html`;
+    const doc = new JSDOM(read('dist/' + path)).window.document;
+    const root = 'https://example.org/interact/docs/';
+    const expected = new URL(filenames[i], root);
+    assert.equal(
+      new URL(doc.querySelector('link[rel=canonical]').href, root + path).href,
+      expected.href,
+    );
+    let target;
+    runInNewContext(doc.querySelector('script').textContent, {
+      location: {
+        search: '?from=old',
+        hash: '#overview',
+        replace(value) {
+          target = value;
+        },
+      },
+    });
+    assert.equal(new URL(target, root + path).href, expected.href + '?from=old#overview');
+  }
+});
+
 test('every former package route and raw Markdown URL still works', () => {
   const script = new JSDOM(read('dist/index.html')).window.document.querySelector(
     'script',
@@ -173,30 +201,31 @@ test('every former package route and raw Markdown URL still works', () => {
     assert.equal(read(join('dist/docs', file)), read(join(packageDocs, file)));
     const route = file.replaceAll('\\', '/').replace(/(?:^|\/)README\.md$|\.md$/, '');
     const target = redirect('#/' + route);
-    if (route) assert.notEqual(target, 'chapters-v2/introduction.html', route);
+    if (!route) {
+      assert.equal(target, undefined);
+      continue;
+    }
     const [path, id] = target.split('#');
-    const doc = pages.get(path.slice('chapters-v2/'.length));
+    const doc = pages.get(path || './');
     assert.ok(doc && (!id || doc.getElementById(id)), route);
   }
-  assert.equal(redirect('#/api'), 'chapters-v2/api.html');
+  assert.equal(redirect('#api'), 'api.html');
+  assert.equal(redirect('#/api'), 'api.html');
   assert.equal(
     redirect('#/api/functions#generateconfig-options'),
-    'chapters-v2/api-functions.html#generateconfig-options',
+    'api-functions.html#generateconfig-options',
   );
-  assert.equal(redirect('#/guides/plugins#async-plugins'), 'chapters-v2/plugins.html#async');
-  assert.equal(redirect('#/integration/react/'), 'chapters-v2/html-integration.html#react');
+  assert.equal(redirect('#/guides/plugins#async-plugins'), 'plugins.html#async');
+  assert.equal(redirect('#/integration/react/'), 'html-integration.html#react');
   for (const fragment of ['quick-start', 'unknown-heading', 'constructor']) {
-    assert.equal(
-      redirect('#/integration/react#' + fragment),
-      'chapters-v2/html-integration.html#react',
-    );
+    assert.equal(redirect('#/integration/react#' + fragment), 'html-integration.html#react');
   }
-  assert.equal(redirect('#/guides/plugins#how'), 'chapters-v2/plugins.html#how');
-  assert.equal(redirect('#/guides/plugins#overview'), 'chapters-v2/plugins.html#overview');
-  assert.equal(redirect('#/api/functions#missing'), 'chapters-v2/api-functions.html');
-  assert.equal(redirect('#/guides/getting-started'), 'chapters-v2/installation.html');
-  for (const hash of ['', '#/constructor', '#//other.example.com']) {
-    assert.equal(redirect(hash), 'chapters-v2/introduction.html');
+  assert.equal(redirect('#/guides/plugins#how'), 'plugins.html#how');
+  assert.equal(redirect('#/guides/plugins#overview'), 'plugins.html#overview');
+  assert.equal(redirect('#/api/functions#missing'), 'api-functions.html');
+  assert.equal(redirect('#/guides/getting-started'), 'installation.html');
+  for (const hash of ['', '#overview', '#what', '#/constructor', '#//other.example.com']) {
+    assert.equal(redirect(hash), undefined);
   }
 });
 

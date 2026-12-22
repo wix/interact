@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { apiDir, apiSlug, packageDocs, redirects } from './routes.js';
+import { apiDir, apiSlug, chapterUrl, packageDocs, redirects } from './routes.js';
 import { parse } from 'yaml';
 import ejs from 'ejs';
 import { marked } from 'marked';
@@ -35,6 +35,7 @@ export function navigation() {
       const source = remaining.get(id);
       if (
         !/^[a-z0-9-]+$/.test(id) ||
+        id === 'index' ||
         !source ||
         (section.id === 'api') !== source.startsWith(apiDir + '/')
       ) {
@@ -43,7 +44,7 @@ export function navigation() {
       remaining.delete(id);
       const chapter = readChapter(read(source), source);
       if (id === 'api') chapter.shortTitle = 'Overview';
-      return { ...chapter, source, id, section: section.id, href: `${id}.html` };
+      return { ...chapter, source, id, section: section.id, href: chapterUrl(id) };
     });
   }
   if (remaining.size) throw new Error(`Missing from navigation.yaml: ${[...remaining.keys()]}`);
@@ -104,13 +105,8 @@ export async function build() {
   // Keep the previous preview intact if parsing or rendering an edit fails.
   const output = new Map();
   const search = pages.flatMap(searchEntries);
-  const headings = search.map(
-    ({ href, heading }) => 'chapters-v2/' + href + (heading ? '' : '#overview'),
-  );
-  output.set(
-    'index.html',
-    render('index', { first: pages[0], routes: redirects(pages), headings }),
-  );
+  const headings = search.map(({ href, heading }) => href + (heading ? '' : '#overview'));
+  const legacyRoutes = render('legacy-routes', { routes: redirects(pages), headings });
   // Pre-migration clients fetched raw Markdown from /docs/docs/<path>.
   for (const path of files(packageDocs)) {
     if (path.endsWith('.md'))
@@ -120,10 +116,16 @@ export async function build() {
     try {
       const section = sections.find((s) => s.id === page.section);
       const article = renderArticle(page, section, render, icon);
+      const home = page.id === 'introduction';
       output.set(
-        `chapters-v2/${page.href}`,
+        `chapters-v2/${page.id}.html`,
+        render('redirect', { target: home ? '../' : '../' + page.href }),
+      );
+      output.set(
+        home ? 'index.html' : page.href,
         render('chapter', {
           ...article,
+          legacyRoutes: home ? legacyRoutes : '',
           page,
           previous: pages[i - 1],
           next: pages[i + 1] ?? pages[0],
@@ -141,7 +143,7 @@ export async function build() {
   const motion = await import(`../design-system/docs/docs-motion-config.js?v=${version}`);
   output.set('design-system/docs/docs-motion.css', generate(motion.config, motion.options));
   const preview = pages.find((p) => p.id === 'click-hover') ?? pages[0];
-  const sidebar = render('sidebar', { sections, page: preview, base: '../../chapters-v2/' });
+  const sidebar = render('sidebar', { sections, page: preview, base: '../../' });
   const samples = marked
     .lexer(read('design-system/docs/code-samples.md'))
     .filter((t) => t.type === 'code');

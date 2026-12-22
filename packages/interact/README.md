@@ -465,7 +465,7 @@ Set it on an interaction, a sequence or an effect; the most specific level wins.
 }
 ```
 
-Effects that don't set a policy use the instance's: `Interact.setup({ reducedMotionPolicy })` sets it for every instance, and `Interact.create(config, { reducedMotionPolicy })` for one. `forceReducedMotion` applies the reduced-motion outcome whatever the media query says. `generate()` emits both outcomes under `prefers-reduced-motion` media queries, and needs the same `reducedMotionPolicy` and `forceReducedMotion` as the instance. See [Reduced motion](https://wix.github.io/interact/docs/chapters-v2/understanding-conditions.html#reduced) and the [`ReducedMotionPolicy` type](https://github.com/wix/interact/blob/master/packages/interact/docs/api/types.md).
+Effects that don't set a policy use the instance's: `Interact.setup({ reducedMotionPolicy })` sets it for every instance, and `Interact.create(config, { reducedMotionPolicy })` for one. `forceReducedMotion` applies the reduced-motion outcome whatever the media query says. `generate()` emits both outcomes under `prefers-reduced-motion` media queries, and needs the same `reducedMotionPolicy` and `forceReducedMotion` as the instance. See [Reduced motion](https://wix.github.io/interact/docs/understanding-conditions.html#reduced) and the [`ReducedMotionPolicy` type](https://github.com/wix/interact/blob/master/packages/interact/docs/api/types.md).
 
 ## API Overview
 
@@ -505,7 +505,7 @@ Creates an instance and returns it. Options:
 | `reducedMotionPolicy` | `Interact.reducedMotionPolicy` | Must match the instance's.                                                                                        |
 | `forceReducedMotion`  | `Interact.forceReducedMotion`  | Must match the instance's.                                                                                        |
 
-An interaction's `media` and `container` conditions also apply to its effects' and sequences' generated CSS; `selector` conditions do not. When several configs share a page, insert their stylesheets in `configIndex` order. See [Several configs on one page](https://wix.github.io/interact/docs/chapters-v2/html-integration.html#config-index).
+An interaction's `media` and `container` conditions also apply to its effects' and sequences' generated CSS; `selector` conditions do not. When several configs share a page, insert their stylesheets in `configIndex` order. See [Several configs on one page](https://wix.github.io/interact/docs/html-integration.html#config-index).
 
 ### Plugins
 
@@ -523,7 +523,7 @@ Interact.ready('hydrated');
 - `defer` takes one name or several. The plugin, and every interaction that uses it, waits until each name is released with `Interact.ready(name, key?)`: without `key` for every element, with `key` for one element.
 - [`@wix/splittext/plugin`](https://github.com/wix/interact/blob/master/packages/splittext/README.md#using-with-wixinteract) ships a ready-made `splitTextPlugin` and its `splitTextStyle` generator for `generate()`.
 
-See [Plugins](https://wix.github.io/interact/docs/chapters-v2/plugins.html) and [Deferring plugins](https://wix.github.io/interact/docs/chapters-v2/plugins.html#defer).
+See [Plugins](https://wix.github.io/interact/docs/plugins.html) and [Deferring plugins](https://wix.github.io/interact/docs/plugins.html#defer).
 
 ### Effects registry
 
@@ -590,15 +590,15 @@ AI agents can discover @wix/interact documentation through:
 
 ## Documentation
 
-- [**Getting Started**](https://wix.github.io/interact/docs/chapters-v2/installation.html) — installation, entry points, a first interaction
-- [**The config object**](https://wix.github.io/interact/docs/chapters-v2/config-object.html)
-- [**Triggers**](https://wix.github.io/interact/docs/chapters-v2/what-is-a-trigger.html) — `viewEnter`, `click`, `hover`, `viewProgress`, `pointerMove`, `animationEnd`, and the `activate` / `interest` variants
-- [**Effects**](https://wix.github.io/interact/docs/chapters-v2/what-are-effects.html) — named, keyframe, transition and custom effects
-- [**Plugins**](https://wix.github.io/interact/docs/chapters-v2/plugins.html) — `Interact.use()`, async plugins, [deferring](https://wix.github.io/interact/docs/chapters-v2/plugins.html#defer) and SSR styles
-- [**Reduced motion**](https://wix.github.io/interact/docs/chapters-v2/understanding-conditions.html#reduced) — `reducedMotionPolicy` and its levels
-- [**Conditions**](https://wix.github.io/interact/docs/chapters-v2/understanding-conditions.html), [**lists**](https://wix.github.io/interact/docs/chapters-v2/what-is-a-list.html) and [**sequences**](https://wix.github.io/interact/docs/chapters-v2/what-is-a-sequence.html)
-- [**HTML integration**](https://wix.github.io/interact/docs/chapters-v2/html-integration.html) — web components, React, `generate()` and FOUC prevention
-- [**API reference**](https://wix.github.io/interact/docs/chapters-v2/api.html) — `Interact` class, `InteractionController`, standalone functions, types
+- [**Getting Started**](https://wix.github.io/interact/docs/installation.html) — installation, entry points, a first interaction
+- [**The config object**](https://wix.github.io/interact/docs/config-object.html)
+- [**Triggers**](https://wix.github.io/interact/docs/what-is-a-trigger.html) — `viewEnter`, `click`, `hover`, `viewProgress`, `pointerMove`, `animationEnd`, and the `activate` / `interest` variants
+- [**Effects**](https://wix.github.io/interact/docs/what-are-effects.html) — named, keyframe, transition and custom effects
+- [**Plugins**](https://wix.github.io/interact/docs/plugins.html) — `Interact.use()`, async plugins, [deferring](https://wix.github.io/interact/docs/plugins.html#defer) and SSR styles
+- [**Reduced motion**](https://wix.github.io/interact/docs/understanding-conditions.html#reduced) — `reducedMotionPolicy` and its levels
+- [**Conditions**](https://wix.github.io/interact/docs/understanding-conditions.html), [**lists**](https://wix.github.io/interact/docs/what-is-a-list.html) and [**sequences**](https://wix.github.io/interact/docs/what-is-a-sequence.html)
+- [**HTML integration**](https://wix.github.io/interact/docs/html-integration.html) — web components, React, `generate()` and FOUC prevention
+- [**API reference**](https://wix.github.io/interact/docs/api.html) — `Interact` class, `InteractionController`, standalone functions, types
 
 ## License
 
