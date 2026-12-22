@@ -30,7 +30,7 @@ Interact.use('<plugin-name>', (value, context) => {
 
 ### Value schemas (validation)
 
-A plugin may carry a JSON Schema of its `$<name>` value as `plugin.schema` (shipped plugins do, e.g. `splitTextPlugin`), or get one at registration with `Interact.use(name, plugin, { schema })`. Interact never reads it; `@wix/interact-validate` checks `$<name>` values against it (`Interact.getPluginSchema(name)`).
+A plugin may carry a JSON Schema of its `$<name>` value as `plugin.schema` (shipped plugins do: `splitTextPlugin`, `canvasPlugin`), or get one at registration with `Interact.use(name, plugin, { schema })`. Interact never reads it; `@wix/interact-validate` checks `$<name>` values against it (`Interact.getPluginSchema(name)`).
 
 - **MUST** call `Interact.use()` for every plugin the config uses **before** `validateInteractConfig()` — an unregistered plugin's value is not checked (`PLUGIN_NOT_REGISTERED`, info).
 - A hand-rolled plugin **SHOULD** pass a `schema` (plain JSON Schema: `type`, `properties`, `required`, `additionalProperties: false`, `enum`, `anyOf`, `minimum`, `pattern`, `description`…; no `if`/`then`, and no `allOf` around `additionalProperties: false`, where unknown properties go unreported).
@@ -149,3 +149,7 @@ declare module '@wix/interact' {
   }
 }
 ```
+
+## Example: `@wix/interact-canvas`
+
+`$canvas` declares a canvas/WebGL scene (`{ sceneId, effect, container?, params? }`) or, with only `{ sceneId }`, holds the effect or interaction carrying it until that scene is ready (an async plugin). Register with `Interact.use('canvas', canvasPlugin)` and `registerCanvasEffects({...})` before `Interact.create()`. It has **no SSR half** — no `generate()` plugin option is needed. Full rules: `packages/interact-canvas/README.md`.

@@ -97,7 +97,7 @@ Interact.use('myPlugin', myPlugin);
 Interact.use('myPlugin', prepare, { schema: mySchema });
 ```
 
-Interact never reads the schema — it is kept for `@wix/interact-validate` (see [Validation](#validation)) and `Interact.getPluginSchema(name)`. Use the keywords `zod`'s `z.fromJSONSchema` supports: conditional keywords (`if` / `then` / `else`) are not supported, `minItems` / `maxItems` apply only next to `items`, and `required` only to keys listed in `properties`. Prefer one object with `additionalProperties: false` to `allOf`, where unknown properties go unreported. Give fields a `description`: the validator returns it as the `hint` of an invalid value. Shipped plugins carry theirs, for example `splitTextPlugin.schema` (`@wix/splittext/plugin`).
+Interact never reads the schema — it is kept for `@wix/interact-validate` (see [Validation](#validation)) and `Interact.getPluginSchema(name)`. Use the keywords `zod`'s `z.fromJSONSchema` supports: conditional keywords (`if` / `then` / `else`) are not supported, `minItems` / `maxItems` apply only next to `items`, and `required` only to keys listed in `properties`. Prefer one object with `additionalProperties: false` to `allOf`, where unknown properties go unreported. Give fields a `description`: the validator returns it as the `hint` of an invalid value. Shipped plugins carry theirs: `splitTextPlugin.schema` (`@wix/splittext/plugin`) and `canvasPlugin.schema` (`@wix/interact-canvas`).
 
 ### Type-safe config (optional)
 
@@ -180,6 +180,40 @@ A `$`-prefixed field can also sit on an individual effect, using that effect's *
   ],
 }
 ```
+
+## Example: `@wix/interact-canvas`
+
+`@wix/interact-canvas` uses a `$canvas` field to put canvas and WebGL scenes on the page, and an
+async form of the same field to hold effects until a scene is ready:
+
+```ts
+import { canvasPlugin, registerCanvasEffects } from '@wix/interact-canvas';
+
+registerCanvasEffects({ ripple });
+Interact.use('canvas', canvasPlugin);
+
+Interact.create({
+  interactions: [
+    {
+      key: 'hero',
+      trigger: 'viewEnter',
+      $canvas: { sceneId: 'hero', effect: 'ripple', container: '.media' },
+      effects: [
+        {
+          sceneId: 'hero',
+          duration: 1200,
+          fill: 'both',
+          customEffect: { reveal: [0, 1] },
+          $canvas: { sceneId: 'hero' },
+        },
+      ],
+    },
+  ],
+});
+```
+
+It has no SSR half: canvas scenes are drawn at runtime only. See the
+[package README](../../../interact-canvas/README.md).
 
 ## Deferring plugins
 
