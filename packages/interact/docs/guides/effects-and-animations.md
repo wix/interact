@@ -313,6 +313,25 @@ For complete control, use custom effects with JavaScript functions:
 }
 ```
 
+### Values for a canvas scene
+
+Instead of a function, `customEffect` can be an object of number lists. Interact interpolates the
+lists over the effect's progress and sends the result to the canvas scene named by `sceneId`:
+
+```typescript
+{
+    sceneId: 'hero',
+    rangeStart: { name: 'contain', offset: { value: 0, unit: 'percentage' } },
+    rangeEnd: { name: 'contain', offset: { value: 100, unit: 'percentage' } },
+    fill: 'both',
+    customEffect: { strength: [0, 1, 0] }
+}
+```
+
+The scene itself is declared and drawn by the [`@wix/interact-canvas`](../../../interact-canvas/README.md)
+plugin, which also covers clocks, pointer values, kampos and three.js scenes, and the rules for
+driving one scene from many effects.
+
 ## Combining Multiple Effects
 
 You can apply multiple effects to different targets from a single trigger:

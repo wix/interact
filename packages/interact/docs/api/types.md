@@ -747,7 +747,30 @@ type EffectProperty =
 
 - `keyframeEffect` - Raw keyframe animation definition
 - `namedEffect` - Pre-built animations from `@wix/motion-presets`
-- `customEffect` - Function `(element: Element, progress: number) => void` for custom scrub/behavior
+- `customEffect` - Either a function `(element: Element, progress: number) => void` for custom scrub/behavior, or **value stops** (`CustomEffectValues`) that send interpolated numbers to a canvas scene named by the effect's `sceneId` (see below)
+
+**Value stops:**
+
+```typescript
+type CustomEffectStops = Record<string, number[]>;
+
+type CustomEffectValues = CustomEffectStops | { x?: CustomEffectStops; y?: CustomEffectStops };
+```
+
+Each list of numbers is spread evenly over the effect's progress and interpolated linearly
+(`[0, 1, 0]` rises then falls; `[42]` is a constant). On each update Interact dispatches an
+`interact:scene` event (exported as `SCENE_EVENT`) from the effect's target, with
+`detail: SceneEventDetail`:
+
+```typescript
+type SceneEventDetail = { sceneId?: string; values: Record<string, number> };
+```
+
+The event bubbles and is `composed`. `@wix/interact-canvas` listens for it and renders the matching
+scene. The `{ x, y }` form is for `pointerMove`: each group follows its own pointer axis. Flat values
+on `pointerMove` follow `params.axis` (default `'y'`).
+
+Every effect accepts a `sceneId?: string` field, which is only meaningful with value stops.
 
 **Examples:**
 
@@ -773,6 +796,13 @@ const customEffect = {
   customEffect: (element: Element, progress: number) => {
     (element as HTMLElement).style.opacity = String(progress);
   },
+};
+
+// Value stops for a canvas scene
+const sceneValues = {
+  sceneId: 'hero',
+  fill: 'both',
+  customEffect: { glow: [0, 1], hue: [120, 0] },
 };
 ```
 
