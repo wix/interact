@@ -19,7 +19,7 @@ declare module '@wix/interact' {
 /** Registers everything, in the order it has to happen, and connects the keyed elements. */
 export const start = (
   config: InteractConfig,
-  // biome-ignore lint/suspicious/noExplicitAny: each effect has its own context type.
+  // each effect has its own context type.
   effects: Record<string, HtmlCanvasEffect<any>>,
 ) => {
   if (!supportsHtmlInCanvas()) {

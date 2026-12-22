@@ -7,11 +7,8 @@ are as proposed.
 Plugin name `htmlInCanvas`, config field `$htmlInCanvas`, package `@wix/interact-html-in-canvas`
 (`packages/interact-html-in-canvas`).
 
-> This plan was written while the package was built in a separate pnpm monorepo, against prebuilt
-> `@wix/interact-canvas` packages, and it keeps that repository's names for packages, scripts and
-> the skill: `pnpm check` is `yarn test` here, `pnpm --filter … spike` is
-> `yarn workspace @wix/interact-html-in-canvas spike`, and `skill/references/` is
-> `skills/interactor/references/`.
+> This plan was written while the package was built outside this repository, against prebuilt
+> `@wix/interact-canvas` packages. Paths, commands and the layout below are this repository's.
 
 Sources: the Chrome for Developers HTML-in-Canvas pages
 ([intro](https://developer.chrome.com/docs/web-platform/html-in-canvas),
@@ -22,8 +19,8 @@ Sources: the Chrome for Developers HTML-in-Canvas pages
 [WICG explainer](https://github.com/WICG/html-in-canvas), the demo sites
 [html-in-canvas.dev](https://html-in-canvas.dev/) and
 [chrome.dev/html-in-canvas](https://chrome.dev/html-in-canvas/), the Interact plugin contract
-(`skill/references/plugins.md`), and `@wix/interact-canvas` as installed in
-`packages/animate-all-around-interact-canvas` (types and the built `dist/es/index.js`).
+(`skill/references/plugins.md`), and `@wix/interact-canvas` (its types and built
+`dist/es/index.js`).
 
 The proposal was written without running anything in a browser. Section 5 has what the spike found.
 
@@ -297,14 +294,11 @@ A small set that covers the three families the demo sites show, each driven by n
 
 ## 4. Package layout
 
-`packages/animate-all-around-interact-html-in-canvas`, following `AGENTS.md` and the two sibling
-plugin packages.
+`packages/interact-html-in-canvas`, laid out like `packages/interact-canvas`.
 
 ```
-package.json            name, private, type: module, exports ./src/index.ts and ./kampos
-tsconfig.json           extends ../../tsconfig.base.json
-vite.config.ts          dedupe @wix/motion, as interact-canvas does
-index.html              demo index
+package.json            exports . and ./kampos; @wix/interact-canvas is a peer dependency
+vite.config.ts          library build; vitest.config.ts runs test/ against the sources
 src/
   index.ts              public exports
   types.ts              HtmlInCanvasConfig, HtmlCanvasEffect, HtmlScene
@@ -316,24 +310,20 @@ src/
   geometry.ts           fill matrix, quad-to-matrix helpers (pure, unit-tested)
   effects/              filter, slices, shader, bulge, curl
   kampos.ts             createHtmlKamposEffects
-  *.test.ts             next to the code
-demos/                  hello, shader-card, pointer-bulge, scroll-curl, kampos-hero
-test/browser.test.ts    Playwright, behind an env flag like the view-transition package
+test/                   unit tests, in Node against fakes
+examples/               hello, shader-card, pointer-bulge, scroll-curl, compose, kampos-hero, spike
+e2e/                    browser tests in installed Chrome, behind INTERACT_BROWSER_TESTS
 ```
 
-- Dependencies: `@wix/interact`, `@wix/interact-canvas` and `@wix/motion` from the same pinned
-  commit as `animate-all-around-interact-canvas` (`ameerf-wix/interact#b273844…`), since value
-  effects exist only on that branch. `@wix/interact-canvas` is a peer dependency of the library
-  surface. `kampos` is a dev dependency, for the demo.
-- `typescript` 7.0.2, `vite` 8.4.0, `vitest` 5.1.2, all exact, matching the canvas package.
+- `kampos` is not a dependency: the examples load it from jsdelivr at a pinned version, like the
+  `@wix/interact-canvas` examples.
 - Unit tests run in Node against fakes: schema, config translation, the no-API paths, geometry
-  maths, and the adapter's teardown order with a stub canvas. The browser test needs Chromium 157
-  or newer. Check which Chromium the pinned `playwright-core` drives, and use `channel: 'chrome'`
-  if it is older.
+  maths and the kampos bindings. The browser tests need Chrome 157 or newer, so they use
+  `channel: 'chrome'`.
 
 ## 5. What the spike found
 
-Chrome 158, `pnpm --filter animate-all-around-interact-html-in-canvas spike`.
+Chrome 158, `yarn workspace @wix/interact-html-in-canvas spike`.
 
 1. **`moveBefore` keeps everything**: focus without `blur` or `focus` events, selection, and the
    same running CSS animation, both ways. A playing video was not tried. One catch: moving a focused
@@ -363,17 +353,17 @@ Also found:
 
 ## 6. Work plan
 
-| Step | Output                                                                                                                                                | Depends on       |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| 0    | Spike page under `demos/spike`, answers written back into section 5                                                                                   |                  |
-| 1    | Package scaffold, ambient types, `support.ts`, schema, `pnpm check` green                                                                             |                  |
-| 2    | `adapter.ts` for 2D: move, size, paint loop, teardown. `filter` effect. Hello demo                                                                    | 0                |
-| 3    | `plugin.ts`: `$htmlInCanvas` declare, wait, no-API paths. Unit tests                                                                                  | 1                |
-| 4    | WebGL in the adapter: texture, geometry. `shader` and `bulge`. Pointer demo                                                                           | 2                |
-| 5    | `slices`, `curl`, the scroll demo. A demo where a CSS entrance and a shader compose                                                                   | 4                |
-| 6    | kampos route and `createHtmlKamposEffects`. Hero demo reusing the landing effects                                                                     | 4, spike 6 and 7 |
-| 7    | Browser test, README, failure-mode table                                                                                                              | 5                |
-| 8    | `skill/references/html-in-canvas.md` in `animate-all-around-skill-animate`, linked from `canvas.md` and `plugins.md`. Validation in the agent package | 7                |
+| Step | Output                                                                                           | Depends on       |
+| ---- | ------------------------------------------------------------------------------------------------ | ---------------- |
+| 0    | Spike page under `demos/spike`, answers written back into section 5                              |                  |
+| 1    | Package scaffold, ambient types, `support.ts`, schema, unit tests green                          |                  |
+| 2    | `adapter.ts` for 2D: move, size, paint loop, teardown. `filter` effect. Hello demo               | 0                |
+| 3    | `plugin.ts`: `$htmlInCanvas` declare, wait, no-API paths. Unit tests                             | 1                |
+| 4    | WebGL in the adapter: texture, geometry. `shader` and `bulge`. Pointer demo                      | 2                |
+| 5    | `slices`, `curl`, the scroll demo. A demo where a CSS entrance and a shader compose              | 4                |
+| 6    | kampos route and `createHtmlKamposEffects`. Hero demo reusing the landing effects                | 4, spike 6 and 7 |
+| 7    | Browser test, README, failure-mode table                                                         | 5                |
+| 8    | `references/html-in-canvas.md` in the interactor skill, linked from `canvas.md` and `plugins.md` | 7                |
 
 Steps 0 to 4 are the first version. Step 6 is the first to cut if time runs short.
 
@@ -391,8 +381,8 @@ None is needed for the first version. These would make it simpler or wider:
 
 ## 8. Decisions to confirm
 
-1. **Build on interact-canvas, not beside it.** Recommended. The cost is a hard dependency on the
-   canvas branch of Interact, which this repository already carries.
+1. **Build on interact-canvas, not beside it.** Recommended. The cost is a hard dependency on
+   `@wix/interact-canvas`.
 2. **Move the DOM at runtime, not author the canvas in markup.** Recommended, because markup
    authoring shows nothing outside Chromium.
 3. **`$htmlInCanvas` plus a plain-`$canvas` adapter, both public.** Recommended. Dropping the
@@ -418,8 +408,5 @@ None is needed for the first version. These would make it simpler or wider:
 
 Not done:
 
-- **The agent package** (step 8). `ani-mate-agent-public` has no canvas support to extend: it
-  registers no plugins, does not bundle `@wix/interact-canvas`, and its `@wix/interact-validate`
-  0.3.0 does not read plugin schemas. `$htmlInCanvas` needs `$canvas` there first.
 - A three.js demo, and evals for the skill.
-- An adapter unit test with a stub canvas. The browser tests cover it, but `pnpm check` skips them.
+- An adapter unit test with a stub canvas. The browser tests cover it, but `yarn test` skips them.

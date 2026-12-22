@@ -9,7 +9,7 @@ type Cleanup = () => void;
 
 const CONTAINER_ATTRIBUTE = 'data-html-in-canvas-container';
 
-// biome-ignore lint/suspicious/noExplicitAny: each effect has its own context type.
+// each effect has its own context type.
 type AnyHtmlCanvasEffect = HtmlCanvasEffect<any>;
 
 /** Registers effects for `$htmlInCanvas` (and, by the same names, for `$canvas`). */
@@ -83,7 +83,7 @@ export const createHtmlInCanvasPlugin = (
   const plugin = (
     value: unknown,
     { root }: { root: HTMLElement },
-    // biome-ignore lint/suspicious/noConfusingVoidType: the plugin contract of @wix/interact.
+    // the plugin contract of @wix/interact.
   ): void | Cleanup | Promise<void> => {
     const config = value as HtmlInCanvasConfig;
     if (config.effect) {

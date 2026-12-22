@@ -1,4 +1,4 @@
-// biome-ignore-all lint/suspicious/noExplicitAny: the probes poke at an API TypeScript does not know.
+// the probes poke at an API TypeScript does not know.
 /** The probes behind section 5 of docs/plan.md. Each one builds its own DOM; run with `yarn spike`. */
 import { Kampos, effects as kamposEffects } from 'kampos';
 
