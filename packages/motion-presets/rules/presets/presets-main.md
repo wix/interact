@@ -9,6 +9,7 @@ description: Reference for selecting and configuring Interact motion presets. Re
 
 - [Terminology](#terminology)
 - [Preset Categories](#preset-categories)
+- [Loading the Presets](#loading-the-presets)
 - [Trigger and Effect Binding](#trigger-and-effect-binding)
 - [Combining Effects](#combining-effects)
 - [Parameter Standards](#parameter-standards)
@@ -44,6 +45,24 @@ For full parameter details per category, see the dedicated reference files:
 - [Ongoing Presets](./ongoing-presets.md)
 - [Mouse Presets](./mouse-presets.md)
 
+## Loading the Presets
+
+Register presets before using them by name: `Interact.registerEffects(presets)` with `@wix/interact`, or `registerEffects(presets)` from `@wix/motion`. Register selectively (`{ FadeIn, SlideIn }`) to keep bundles small.
+
+```typescript
+import * as presets from '@wix/motion-presets';
+Interact.registerEffects(presets);
+```
+
+Without a bundler, load the self-contained `@wix/motion-presets/browser` entry (`@wix/motion` is inlined) from a CDN:
+
+```js
+const presets =
+  await import('https://cdn.jsdelivr.net/npm/@wix/motion-presets@1/dist/browser/motion-presets.js');
+```
+
+With a bundler, keep importing from `@wix/motion-presets`.
+
 ## Trigger and Effect Binding
 
 In the simplest case, a trigger and its effect are bound to the same element. However, an effect on one element can also be triggered by another element (e.g., hovering a button triggers a FadeIn on a sibling panel).
@@ -66,8 +85,9 @@ These are set on the effect configuration level, not on the preset itself:
 - `easing`: Easing function
 - `iterations`: Number of iterations
 - `alternate`: Alternate direction on each iteration
-- `fill`: Animation fill mode
+- `fill`: Animation fill mode. Entrance presets default to `'backwards'`, so the first keyframe applies during the delay; set `fill` on the effect to override it.
 - `reversed`: Reverse the animation
+- `suffix`: Appended to a preset's `@keyframes` and custom property names, so the same preset can appear several times in one stylesheet with different parameters. Every preset with `@keyframes` honors it except `Cross`. It is a `@wix/motion` animation option, not a `namedEffect` parameter; `@wix/interact` sets it for you, so do not add it to an Interact config.
 
 **Ongoing-specific preset parameter:**
 
@@ -100,6 +120,14 @@ Entrance presets use `from` — the side the element comes from — and `pivot` 
 Entrance movement lengths are named `travel` (`depth` is Z translation). Interact supports both a CSSUnitValue-style object (e.g., `travel: { value: 120, unit: 'px' }`, mapped to the internal type `UnitLengthPercentage`) and flat string values (e.g., `travel: '120px'`).
 
 Prefer the object notation. Be consistent within a configuration — use one format, not both.
+
+Length parameters (`travel`, `depth`) accept:
+
+- A number, in the preset's default unit (usually `px`).
+- A `{ value, unit }` object.
+- A CSS length string (`'2em'`, `'10vh'`) or `calc(...)` expression, passed through as is.
+
+Angle parameters (`from` on GlideIn and ExpandIn) accept a number in degrees, a side keyword (`'top'`, `'right'`, `'bottom'`, `'left'`), a CSS angle string (`'0.5turn'`) or a `calc(...)` expression. Any other value falls back to the preset's default, silently, so check names and units against the category reference.
 
 ### Coordinate System
 
@@ -148,9 +176,11 @@ Bounce, Breathe, Cross, Flash, Flip, Fold, Jello, Poke, Pulse, Rubber, Spin, Swi
 
 → [Full ongoing preset reference](./ongoing-presets.md)
 
-### Mouse (11 presets)
+### Mouse (12 presets)
 
-AiryMouse, BlobMouse, BlurMouse, BounceMouse, ScaleMouse, SkewMouse, SpinMouse, SwivelMouse, Tilt3DMouse, Track3DMouse, TrackMouse
+AiryMouse, BlobMouse, BlurMouse, BounceMouse, CustomMouse, ScaleMouse, SkewMouse, SpinMouse, SwivelMouse, Tilt3DMouse, Track3DMouse, TrackMouse
+
+`CustomMouse` has no visual of its own: it runs a pointer-driven `customEffect` callback. Keep it registered when you use `customEffect` with the `pointerMove` trigger, and do not pick it as a visual preset.
 
 → [Full mouse preset reference](./mouse-presets.md)
 
@@ -355,7 +385,28 @@ Keywords: clean, structured, organized, directional, purposeful, direct, simple,
 
 The presets provide animations; the host platform decides when/whether to apply them.
 
-Interact supports `conditions` in the config for handling reduced motion. Define a media condition for `(prefers-reduced-motion: reduce)` and use it to swap high-risk presets for safer alternatives (e.g., SpinIn → FadeIn, BounceIn → FadeIn). Conditions can be applied per-interaction or per-effect, and automatically re-evaluate when the user's preference changes.
+With `@wix/interact`, every effect follows a `reducedMotionPolicy` when the user prefers reduced motion (`(prefers-reduced-motion: reduce)`). Set it on an interaction, a sequence or an effect (the most specific wins), or per instance via `Interact.setup()` / `Interact.create()` — never at the config root:
+
+- `'collapse'` (default) — finite effects play with duration 0 and jump to their end state; looping (ongoing), scroll and mouse effects are dropped; sequence staggers collapse. Most presets need nothing more.
+- An effectId — swaps in that effect from the config's `effects` map (e.g. SpinIn → a `FadeIn` effect). It must be the same kind of effect (time, scroll/pointer-driven, or state); otherwise the effect collapses.
+- `'cancel'` — drops the effect.
+- `'ignore'` — keeps the full motion; use only for essential motion.
+
+```typescript
+{
+  effects: {
+    'spin-in': { namedEffect: { type: 'SpinIn' }, duration: 800 },
+    'fade-in': { namedEffect: { type: 'FadeIn' }, duration: 400 },
+  },
+  interactions: [
+    { key: 'card', trigger: 'viewEnter', effects: [{ effectId: 'spin-in', reducedMotionPolicy: 'fade-in' }] },
+  ],
+}
+```
+
+Do NOT duplicate interactions behind a `(prefers-reduced-motion: reduce)` media condition to swap presets — the policy does it. Media conditions remain for other gates (viewport size, `(hover: hover)`). A fallback gated manually behind such a condition needs `reducedMotionPolicy: 'ignore'`, or it collapses too.
+
+With `@wix/motion` alone there is no policy: check `prefers-reduced-motion` yourself and pass `{ reducedMotion: true }` as the `options` (4th) argument of `getWebAnimation()`, or `true` as the last argument of `getAnimation()`.
 
 If the host handles accessibility globally (e.g., disabling all animations on `(prefers-reduced-motion: reduce)`), presets don't need to address it separately.
 
@@ -381,15 +432,14 @@ If the host handles accessibility globally (e.g., disabling all animations on `(
 
 ### Reduced Motion Fallbacks
 
-| Original                          | Fallback                  |
-| --------------------------------- | ------------------------- |
-| BounceIn, SpinIn                  | FadeIn                    |
-| ArcIn, FlipIn, TurnIn             | FadeIn                    |
-| Spin, Bounce, Wiggle              | Stop or subtle Pulse      |
-| Flash                             | Reduce frequency (<3/sec) |
-| ParallaxScroll                    | Static position           |
-| ArcScroll, FlipScroll, SpinScroll | FadeScroll or disable     |
-| All mouse presets                 | Static state              |
+| Original                     | `reducedMotionPolicy`                                                        |
+| ---------------------------- | ---------------------------------------------------------------------------- |
+| BounceIn, SpinIn             | The effectId of a `FadeIn` effect                                            |
+| ArcIn, FlipIn, TurnIn        | The effectId of a `FadeIn` effect                                            |
+| Spin, Bounce, Wiggle         | Default `'collapse'` (looping effects are dropped)                           |
+| Flash                        | Default `'collapse'`; if kept with `'ignore'`, stay under 3 flashes a second |
+| ParallaxScroll, other scroll | Default `'collapse'` (scroll effects are dropped)                            |
+| All mouse presets            | Default `'collapse'` (pointer effects are dropped)                           |
 
 ### LLM Guidance Principles
 

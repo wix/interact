@@ -27,14 +27,25 @@ export function createTimeEffectHandler(
   }
 
   let initialPlay = true;
+  let isActive = false;
   const type = effect.triggerType || 'alternate';
 
   const handler = (event: Event) => {
-    if (selectorCondition && !element.matches(selectorCondition)) return;
-
     const isToggle = !enterLeave;
     const isEnter = enterLeave?.enter?.includes(event.type);
     const isLeave = enterLeave?.leave?.includes(event.type);
+    const wasActive = isActive;
+
+    if (isLeave) isActive = false;
+
+    if (selectorCondition && !element.matches(selectorCondition)) return;
+
+    // Pointer and focus can overlap: clicking a hovered element also focuses it. The first enter activates
+    // the effect and the first leave ends it, so the other input's enter or leave must not replay or reverse it.
+    // 'once' plays once per input method and has no leave, so it is exempt.
+    if (type !== 'once' && ((isEnter && wasActive) || (isLeave && !wasActive))) return;
+
+    if (isEnter) isActive = true;
 
     if (isEnter || isToggle) {
       if (type === 'alternate' || type === 'state') {
@@ -101,16 +112,18 @@ export function createTransitionHandler(
   enterLeave?: EventTriggerConfigEnterLeave,
 ): (event: Event) => void {
   const shouldSetStateOnElement = !!listContainer;
+  const listItem = `${listContainer} > ${listItemSelector || '*'}`;
   const action = stateAction ?? 'toggle';
   const isToggle = action === 'toggle';
 
   return (event: Event) => {
     if (selectorCondition && !element.matches(selectorCondition)) return;
 
+    // The item that holds the state: the element itself when it is a list item, else the item it sits in
     const item: HTMLElement | null | undefined = shouldSetStateOnElement
-      ? (element.closest(
-          `${listContainer} > ${listItemSelector || ''}:has(:scope)`,
-        ) as HTMLElement | null)
+      ? element.matches(listItem)
+        ? element
+        : (element.closest(`${listItem}:has(:scope)`) as HTMLElement | null)
       : undefined; // undefined when no listContainer so controller delegates to element.toggleEffect
     const isToggleMode = !enterLeave;
     const isEnter = enterLeave?.enter?.includes(event.type);

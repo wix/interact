@@ -37,12 +37,12 @@ documents only the lower-level `@wix/motion` primitive it is built on.
 
 ```typescript
 function getCSSAnimation(
-  target: string | null,
+  _target: string | null, // kept for compatibility — unused
   animationOptions: AnimationOptions,
   trigger?: TriggerVariant,
   sequenceOptions?: SequenceOptions, // opt in to the CSS stagger — see below
 ): Array<{
-  target: string;
+  part: string | undefined;
   animation: string;
   composition?: CompositeOperation;
   custom?: Record<string, string | number | undefined>;
@@ -58,9 +58,10 @@ function getCSSAnimation(
 > a historical documentation error — do not repeat it. Consumers `.map()`/`.forEach()` the array to
 > build the actual CSS text (see [Injecting the Output](#injecting-the-output)).
 
-Unlike `getWebAnimation`, `target` here is `string | null` **only** — an element `id`, never an
-`HTMLElement` — because this runs before the target necessarily exists in a live DOM (SSR has no
-`document`).
+The first argument is retained in the signature but **ignored** — pass `null` (or the id you used
+before). `getCSSAnimation` never touches the DOM (SSR has no `document`) and returns **no selector**:
+the caller decides which element each descriptor applies to (see
+[Injecting the Output](#injecting-the-output)).
 
 ## Return Shape: an Array of Descriptors
 
@@ -70,7 +71,7 @@ one per `part`.
 
 | Field               | Meaning                                                                                                                                                                                                                                                                                                                                                                                                  |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `target`            | `#<id>` or `#<id>[data-motion-part~="<part>"]` (see [`./custom-effects.md#data-motion-part-sub-targeting`](./custom-effects.md#data-motion-part-sub-targeting)); `''` if `target` was `null`.                                                                                                                                                                                                            |
+| `part`              | The name of the inner element this descriptor animates, or `undefined` for the target element itself (see [`./custom-effects.md#data-motion-part-sub-targeting`](./custom-effects.md#data-motion-part-sub-targeting)). Not a selector — build one, e.g. `` `${base} [data-motion-part~="${part}"]` ``.                                                                                                   |
 | `animation`         | The CSS `animation` shorthand: `<name> <duration> <delay> <easing> <fill> <iterations> <direction> <playState>`. `<delay>` becomes a `calc()` when `sequenceOptions` is passed (see [Sequence Stagger in CSS](#sequence-stagger-in-css)). **Paused by default** for time-based/pointer animations; **not** paused for `view-progress` (the timeline governs playback instead) — see `getAnimationAsCSS`. |
 | `composition?`      | The effect's `CompositeOperation` (`'replace' \| 'add' \| 'accumulate'`), if set — apply as `animation-composition` when building the rule; not embedded in the `animation` shorthand itself.                                                                                                                                                                                                            |
 | `custom?`           | CSS custom properties the effect needs on the target (e.g. `--motion-rotate`) — apply as inline declarations alongside `animation`.                                                                                                                                                                                                                                                                      |
@@ -95,7 +96,7 @@ calc((<delay + sequence.delay> + <easing(index / last)> * <offset> * var(--motio
 where `index / last` is spelled `var(--motion-<id>-index, 0) / var(--motion-<id>-last, 1)`.
 
 ```typescript
-getCSSAnimation('card', { namedEffect: { type: 'FadeIn' }, duration: 600 }, undefined, {
+getCSSAnimation(null, { namedEffect: { type: 'FadeIn' }, duration: 600 }, undefined, {
   sequenceId: 'cards',
   offset: 120,
   offsetEasing: 'quadIn',
@@ -146,8 +147,9 @@ through to the polyfill's `99.99ms` / `0.01ms` values, which is wrong for static
 
 ## Injecting the Output
 
-Build `@keyframes` from `name`/`keyframes`, and an animation rule targeting `target`, then
-concatenate into one `<style>` string:
+Build `@keyframes` from `name`/`keyframes`, and an animation rule per descriptor, then concatenate
+into one `<style>` string. You choose the base selector for the target element; a descriptor with a
+`part` applies to the target's descendant marked `data-motion-part~="<part>"`:
 
 ```typescript
 import { getCSSAnimation } from '@wix/motion';
@@ -168,13 +170,13 @@ function keyframesToCss(keyframes: Record<string, string | number | undefined>[]
 }
 
 function toCssText(
-  target: string,
+  baseSelector: string,
   animationOptions: Parameters<typeof getCSSAnimation>[1],
 ): string {
-  return getCSSAnimation(target, animationOptions)
+  return getCSSAnimation(null, animationOptions)
     .map(
       ({
-        target: selector,
+        part,
         animation,
         name,
         keyframes,
@@ -183,6 +185,7 @@ function toCssText(
         animationTimeline,
         animationRange,
       }) => {
+        const selector = part ? `${baseSelector} [data-motion-part~="${part}"]` : baseSelector;
         const customDecls = custom
           ? Object.entries(custom)
               .map(([prop, value]) => `${prop}: ${value};`)
@@ -202,13 +205,34 @@ ${selector} {
     .join('\n');
 }
 
-const css = toCssText('hero', { namedEffect: { type: 'FadeIn' }, duration: 800 });
-
-document.head.insertAdjacentHTML('beforeend', `<style>${css}</style>`);
+const css = toCssText('#hero', { namedEffect: { type: 'FadeIn' }, duration: 800 });
 ```
 
-On the server, write the same `css` string into the rendered HTML's `<head>` instead of calling
-`document.head.insertAdjacentHTML`.
+**SSR recipe** — register effects, generate on the server, embed, then play on the client:
+
+```typescript
+// server / build step
+import { registerEffects } from '@wix/motion';
+import { FadeIn } from '@wix/motion-presets';
+
+registerEffects({ FadeIn });
+const css = toCssText('#hero', { namedEffect: { type: 'FadeIn' }, duration: 800 });
+const html = `<head><style>${css}</style></head><body><h1 id="hero">Hello</h1></body>`;
+
+// client — registerEffects() again, then pick up the CSS animation already on the element
+import { getAnimation } from '@wix/motion';
+getAnimation('hero', { namedEffect: { type: 'FadeIn' }, duration: 800 })?.play();
+```
+
+The emitted `animation` is paused, so nothing moves until the client plays it. `getAnimation` finds
+the running CSS animation by the names the effect's `getNames()` returns (on the target, or on its
+declared `parts` instead when the effect has any) and wraps it; if none is found it falls back to a
+new WAAPI animation. In the browser alone, insert the same string with
+``document.head.insertAdjacentHTML('beforeend', `<style>${css}</style>`)``.
+
+A missing part element is skipped: `getElementCSSAnimation` only collects animations from part
+elements that exist, and a WAAPI animation for a missing part gets a `null` target and animates
+nothing.
 
 ## The `iterations` Idiom in CSS
 
@@ -237,7 +261,8 @@ rule logic.
 
 - **MUST** treat the return value of `getCSSAnimation` as an **array of descriptors** — never as a
   CSS string.
-- **MUST** pass `target` as a `string | null` (an id) — not an `HTMLElement` — this function has no
+- **MUST** build the selectors yourself: descriptors carry a `part` name (or `undefined` for the
+  target itself), never a `target` selector. The first argument is ignored; this function has no
   live-DOM requirement.
 - **Rule:** the `animation` shorthand is paused by default for time-based/pointer animations; the
   caller (or `@wix/interact`) is responsible for playing it once the trigger fires. `view-progress`

@@ -4,99 +4,44 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Click — nested hexagon rotation — @wix/interact</title>
-  <!-- Bootstrap paint colour, inline and before the stylesheets. Kept even though this file no
-       longer navigates on a mode switch: it still matters for the FIRST load inside an iframe. -->
+  <script type="module" src="../vx-tags.js?v=56"></script>
   <style>html { background: #111111; }</style>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&display=swap" rel="stylesheet" />
-  <!-- shared design system for visual-examples/ — units, dot field, type plates, colour -->
-  <link rel="stylesheet" href="../visual-example.css" />
+  <link rel="stylesheet" href="../visual-example.css?v=56" />
   <style>
-    /* Palette from Frames 521 / 529 / 530 / 531, sampled off the renders and matched back to the
-       docs tokens: the fill measures (255, 216, 130) = --doc-gold, the canvas (17, 17, 17) =
-       --doc-bg, and the lattice dots peak at (136, 116, 73), exactly --doc-gold at 50% over it.
-
-       ONE FILE, FOUR MODES. This was four separate documents, and the trigger-type tags were links
-       between them — which meant every switch was a cross-document navigation inside the iframe.
-       Between navigation commit and first paint the renderer produces no frame at all (measured
-       ~85ms warm, ~790ms cold), so each switch flickered. Now the tags are same-document hash links
-       and the mode is swapped in place: no teardown of the document, no blank frame, no flicker.
-       The four states stay individually linkable as #alternate / #repeat / #once / #state. */
     :root {
-      /* --vx-u0 (chrome) and the palette come from visual-example.css. This example scales its
-         OBJECT up on a wide frame: the hexagon is 48.244u square, so 1.45 lands it at ~70% of the
-         frame height — centred, with room left for the tag rows above it. On a square or taller
-         frame --vx-u equals --vx-u0 and nothing scales. */
       --vx-u: min(1vw, 1.45vh);
     }
 
-    /* The click source is the hexagon's own envelope, not the panel. A shape that turns 90° needs a
-       SQUARE envelope whose side is the longer axis of the shape — 237.843, the outer hexagon's
-       height. That is the box Figma reports for the group in every frame, and the proof that the
-       stack ends up a quarter turn round is that Frame 528 reports the same box transposed. The
-       object never travels, it only turns, so .vx-stage centres it and only the size is local. */
     .hx-stage {
-      width: calc(var(--vx-u) * 48.244); height: calc(var(--vx-u) * 48.244);   /* 237.843 @ 1:1 */
+      width: calc(var(--vx-u) * 48.244); height: calc(var(--vx-u) * 48.244);
       cursor: pointer;
     }
-    .hx-stage.is-spent { cursor: default; }   /* ONCE only — the click has been used up */
+    .hx-stage[aria-disabled="true"] { cursor: default; }
 
-    /* only the hexagon itself is clickable — the square envelope is not */
     .hx-svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 
-    /* Everything that turns — the three hexagons and the arrow — turns about the one point the
-       stack is built around, so the origin is stated once in viewBox units rather than left to each
-       shape's own box. The arrow needs this: it sits off to one side, so rotating it about its own
-       centre would spin it in place instead of carrying it round with the hexagons. */
     .hx-ring, .hx-arrow, .hx-turn {
       transform-box: view-box;
       transform-origin: 118.92145px 118.92145px;
       will-change: transform;
     }
 
-    /* Hit area is the same in every mode: the outer silhouette IS the click target, with no
-       pointer-events trickery, because a filled shape is hittable. */
     .hx-ring { pointer-events: none; }
-    .hx-ring--outer { pointer-events: auto; }   /* clicks land here, bubble to .hx-stage */
+    .hx-ring--outer { pointer-events: auto; }
     .hx-arrow { pointer-events: none; fill: none; }
 
-    /* ── The four modes ───────────────────────────────────────────────────────────────────────
-       The four Click frames are one construction with the FILLS swapped, and that is the whole
-       visual difference between the modes:
-
-         band            521 ALTERNATE   529 REPEAT   530 ONCE   531 STATE
-         outer↔middle    gold            canvas       canvas     canvas
-         middle↔inner    gold            canvas       canvas     GOLD
-         inside inner    gold            canvas       GOLD       canvas
-
-       fill and stroke are inherited in SVG, so wherever a mode wants one colour throughout it is
-       set on the root and each exception overrides it. Strokes are 1 unit of the stage's own
-       237.843 viewBox — 1 unit = 1 design px — and .vx-stroke keeps them 1 device px at any scale.
-
-       Every rule below is scoped by [data-mode], which the switcher sets on <body>. Only the AT-REST
-       paint lives here; where a mode also animates colour, that is in its keyframes. */
-
-    /* ALTERNATE — every hexagon carries the same gold fill with dark hairlines, so the middle and
-       inner sit on the outer's identical gold and what you see is one solid shape with two dark
-       lines across it. That is exactly Frame 521, and it lets ONE effect drive the whole stack's
-       colour while the three rotation effects stay per-ring. */
     [data-mode="alternate"] .hx-svg { fill: var(--vx-gold); stroke: var(--vx-bg); stroke-width: 1; }
 
-    /* REPEAT — the all-outline member of the set: nothing filled gold, three gold hairlines on the
-       dark, and the arrow gold to match. Every ring needs its own stroke here, because with all
-       three fills the same colour the strokes are the only thing separating them. */
     [data-mode="repeat"] .hx-ring  { fill: var(--vx-bg); stroke: var(--vx-gold); stroke-width: 1; }
     [data-mode="repeat"] .hx-arrow { stroke: var(--vx-gold); stroke-width: 1; }
 
-    /* ONCE — fills only the innermost hexagon gold, which is why the arrow inside it is drawn in the
-       canvas colour: it sits ON that gold fill, not on the dark. */
     [data-mode="once"] .hx-svg         { fill: var(--vx-bg); stroke: var(--vx-gold); stroke-width: 1; }
     [data-mode="once"] .hx-turn--inner { fill: var(--vx-gold); }
-    [data-mode="once"] .hx-arrow       { stroke: var(--vx-bg); }  /* dark in both states — it never joins the crossfade */
+    [data-mode="once"] .hx-arrow       { stroke: var(--vx-bg); }
 
-    /* STATE — the middle band is the gold one. The inner hexagon is opaque canvas: that is what
-       punches the hole through the middle's gold. */
     [data-mode="state"] .hx-ring--outer { fill: var(--vx-bg); stroke: var(--vx-gold); stroke-width: 1; }
     [data-mode="state"] .hx-ring--mid   { fill: var(--vx-gold); stroke: none; }
     [data-mode="state"] .hx-ring--inner { fill: var(--vx-bg); stroke: none; }
@@ -109,18 +54,10 @@
     <div class="vx-panel">
       <div class="vx-field"></div>
 
-      <!-- The stage is re-mounted from the template on every mode switch. That is deliberate: it
-           gives the <interact-element> a fresh controller (its disconnectedCallback is the
-           library's own teardown) and it drops any transform, colour or class the previous mode's
-           fill: 'both' effects were holding — no residue between modes. -->
       <div id="hxHost"></div>
 
-      <!-- Chrome last, so it paints over the stage. -->
       <span class="vx-tag vx-tag--left vx-row-1">CLICK</span>
 
-      <!-- Navigation for the set — now same-document hash links, so switching mode never reloads
-           the frame. The <nav> is a static, zero-height wrapper: the tags are absolutely positioned
-           against the panel, so wrapping them adds the landmark without touching layout. -->
       <nav aria-label="Click trigger type">
         <a class="vx-tag vx-tag--right vx-row-1" href="#alternate" data-mode-link="alternate">ALTERNATE</a>
         <a class="vx-tag vx-tag--right vx-row-2" href="#repeat"    data-mode-link="repeat">REPEAT</a>
@@ -135,35 +72,15 @@
     <interact-element data-interact-key="hx-spin">
       <div class="vx-stage hx-stage" tabindex="0" role="button">
         <svg class="hx-svg" viewBox="0 0 237.8429 237.8429" aria-hidden="true">
-          <!-- Beat 2 is the outer hexagon, the inner one and the arrow together: in Frame 527 the
-               outer and inner are pixel-identical to Frame 521 and only the middle has moved, so
-               those three belong together and the middle is the odd one out.
-
-               They are not adjacent in the drawing order though — the middle hairline is drawn
-               between them and must NOT move on beat 2. So beat 2 is two groups, one either side of
-               the middle, driven by the same keyframes. Wrapping also keeps the beat's transform off
-               the polygons themselves, so nothing has to share one `transform`. -->
           <g class="hx-turn hx-turn--outer">
-            <!-- outer: 204.248 × 237.843 -->
             <polygon class="vx-stroke hx-ring hx-ring--outer"
                      points="118.92145,0 221.04545,59.46073 221.04545,178.38218 118.92145,237.8429 16.79745,178.38218 16.79745,59.46073" />
           </g>
-          <!-- middle: 155.750 × 179.847 — beat 1, and the only thing that has moved in Frame 527.
-               Measured there at 168 × 155.5 across the tile's centre lines, which is this hexagon
-               transposed: already a full quarter turn round while the two either side have not
-               started. -->
           <polygon class="vx-stroke hx-ring hx-ring--mid"
                    points="118.92145,28.99805 196.79645,73.95975 196.79645,163.88315 118.92145,208.84485 41.04645,163.88315 41.04645,73.95975" />
           <g class="hx-turn hx-turn--inner">
-            <!-- inner: 99.459 × 112.851 -->
             <polygon class="vx-stroke hx-ring hx-ring--inner"
                      points="118.92145,62.49605 168.65070,90.70875 168.65070,147.13415 118.92145,175.34685 69.19220,147.13415 69.19220,90.70875" />
-            <!-- The arrow is the one shape that says how far the stack has turned — a hexagon
-                 repeats every 60°, so flat-top alone cannot tell 30° from 90°. It rests pointing UP
-                 (Frame 521) and ends pointing RIGHT (Frame 528), which fixes the gesture at 90°
-                 clockwise. Shaft 19.5 long, tip at the top; head barbs 8.57 at ±45°. Its offset
-                 from the centre is the designed one, which is why it rides in this group rather
-                 than being animated on its own. -->
             <g class="vx-stroke hx-arrow">
               <path d="M118.92145,92.76100 L118.92145,73.26100" />
               <path d="M112.86145,79.32100 L118.92145,73.26100 L124.98145,79.32100" />
@@ -174,41 +91,31 @@
     </interact-element>
   </template>
 
-  <!-- @wix/interact — `activate` in all four triggerType modes ---------------------------------
-       The animation is the storyboard's own quarter turn in every mode; only the trigger behaviour
-       and the paint change between them. `activate`, not `click`: it covers the pointer and the
-       keyboard together, which is what the role="button" / tabindex on the stage is there for. -->
   <script type="module">
     import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
 
-    const BEAT = 600;                                    // one ring's 90°, shared by all four modes
-    const SNAP = 'cubic-bezier(0.34, 1.56, 0.64, 1)';    // same snap as the repo's other rot90s
-    const HOLD = 'linear';                               // between two equal values easing is moot
-    const DIM  = '#584d33';                              // --doc-gold at 30% over the canvas
+    const BEAT = 600;
+    const SNAP = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
+    const HOLD = 'linear';
+    const DIM  = '#584d33';
 
-    /* Beat 2's two halves are separate elements — the middle ring is painted between them — so they
-       are separate effects on identical keyframes rather than one effect with a selector matching
-       both. A drawing-order necessity, not two different moves. */
     const TURNERS = [
-      ['hx-beat1',       '.hx-ring--mid',   false],
-      ['hx-beat2-outer', '.hx-turn--outer', true],
-      ['hx-beat2-inner', '.hx-turn--inner', true],
+      ['hx-beat1',       '.hx-ring--mid'],
+      ['hx-beat2-outer', '.hx-turn--outer'],
+      ['hx-beat2-inner', '.hx-turn--inner'],
     ];
 
     const build = (triggerType, effects, extraTargets = []) => ({
       interactions: [{
         key: 'hx-spin', trigger: 'activate',
-        effects: [
-          ...TURNERS.map(([id, selector]) => ({ effectId: id, selector, triggerType, fill: 'both' })),
-          ...extraTargets.map(([id, selector]) => ({ effectId: id, selector, triggerType, fill: 'both' })),
-        ],
+        effects: [...TURNERS, ...extraTargets].map(([effectId, selector]) => ({
+          effectId, selector, triggerType, fill: 'both',
+        })),
       }],
       effects,
     });
 
     const MODES = {
-      /* ALTERNATE — first click plays, every further click reverses. The paint is a single effect on
-         the SVG root: the whole stack crossfades gold→dark early in the turn, and reverses with it. */
       alternate: {
         label: 'click to turn them a quarter turn, click again to turn them back',
         build() {
@@ -238,20 +145,10 @@
         },
       },
 
-      /* REPEAT — restarts from the beginning on EVERY activation, mid-flight or long finished. In
-         the library that is literally progress(0) then play(). The second click and every one after
-         opens by snapping from the held 90° back to 0° — not a glitch to design around, it IS
-         "restart regardless of current state", and it is the one thing REPEAT does that no other
-         mode does.
-
-         The LEAD delay exists for that second click onwards: without it the snap back to 0° and the
-         new turn happen on one frame, which reads as a stutter rather than a restart. Half a beat of
-         stillness makes the restart legible. The trade, stated plainly: the library treats every
-         activation the same, so the first click waits it out too. */
       repeat: {
         label: 'click to play a quarter turn; click again to restart it from the beginning',
         build() {
-          const LEAD = BEAT / 2;                          // 300
+          const LEAD = BEAT / 2;
           const quarter = (name, late) => ({
             keyframeEffect: { name, keyframes: [
               { transform: 'rotate(0deg)' }, { transform: 'rotate(90deg)' } ] },
@@ -265,10 +162,6 @@
         },
       },
 
-      /* ONCE — the mode that gets used up, so the whole stack dims out as it lands: that is the one
-         thing ONCE has to say, that the click has been spent and nothing will answer again. The
-         colour change happens entirely in the second half of the same keyframes that rotate — Frame
-         535 proves the colours are still at rest when the middle has already finished turning. */
       once: {
         label: 'click once to turn them a quarter turn; the click is then spent',
         build() {
@@ -304,26 +197,29 @@
             'hx-arrow':       arrow('hx-arrow'),
           }, [['hx-stroke', '.hx-svg'], ['hx-arrow', '.hx-arrow']]);
         },
-        /* The stage goes visibly dead once spent. Guarded on isTrusted so a scripted click cannot
-           spend it. */
         after(stage) {
-          const spend = () => stage.classList.add('is-spent');
-          stage.addEventListener('click', (e) => { if (e.isTrusted) spend(); });
-          stage.addEventListener('keydown', (e) => {
-            if (e.isTrusted && (e.key === 'Enter' || e.key === ' ')) spend();
-          });
+          // Interact binds once per event type; share the disabled state across inputs.
+          const guard = (event) => {
+            const activates = event.type === 'click'
+              ? event.pointerType || event.detail > 0
+              : event.code === 'Enter' || event.code === 'Space';
+            if (!activates || stage.hasAttribute('aria-disabled')) {
+              event.stopImmediatePropagation();
+              return;
+            }
+            stage.setAttribute('aria-disabled', 'true');
+          };
+          stage.addEventListener('click', guard, true);
+          stage.addEventListener('keydown', guard, true);
         },
       },
 
-      /* STATE — a play/pause button over a continuous ratchet. The animation is one whole
-         revolution built as four quarter-turn steps with a rest between them, looping seamlessly,
-         so `state` toggles it running/held rather than ever finishing. */
       state: {
         label: 'click to start the ratchet turning; click again to pause it, and again to resume',
         build() {
-          const PAUSE = BEAT / 4;                         // 150 — punctuates the step, not a sit
-          const STEP  = BEAT * 2 + PAUSE;                 // 1350 — turn, follow, rest
-          const TURN  = STEP * 4;                         // 5400 — one revolution, seamless loop
+          const PAUSE = BEAT / 4;
+          const STEP  = BEAT * 2 + PAUSE;
+          const TURN  = STEP * 4;
           const ratchet = (name, late) => {
             const at = (ms) => ms / TURN;
             const frames = [];
@@ -355,44 +251,23 @@
     const links = [...document.querySelectorAll('[data-mode-link]')];
     const genStyle = document.head.appendChild(document.createElement('style'));
     let current = null;
-
-    /* ONCE binds its keyboard listener with { once: true }, so pressing any other key while the
-       stage is focused consumes it before Enter or Space ever arrives. This capture-phase guard
-       stops non-activation keys from reaching it. Installed once and gated on the mode. */
-    document.addEventListener('keydown', (e) => {
-      if (current !== 'once') return;
-      if (!(e.target instanceof Element) || !e.target.closest('.hx-stage')) return;
-      if (e.key !== 'Enter' && e.key !== ' ') e.stopImmediatePropagation();
-    }, true);
+    let instance;
 
     function applyMode(name, force) {
       if (!MODES[name]) return;
-      if (name === current && !force) return;   // force re-applies the same mode (Replay → back to at-rest)
+      if (name === current && !force) return;
       const mode = MODES[name];
 
-      // 1. Tear the previous mode down COMPLETELY, and drop anything its fill: 'both' effects
-      //    were holding. Interact.destroy() is load-bearing: remove(key) alone unbinds the
-      //    element but leaves the registry populated, so a second Interact.create() for the same
-      //    key does NOT replace the first. The symptoms were subtle and all downstream of that —
-      //    REPEAT animated back to 0 instead of cutting, ONCE never applied its dim/arrow-fade,
-      //    and STATE reversed instead of pausing: every mode inherited the FIRST mode's playback
-      //    semantics. Loading a mode directly by hash always looked right, which is exactly why
-      //    it survived the first round of testing.
-      //    Unmount BEFORE destroy(), so <interact-element>'s own disconnectedCallback can still
-      //    find its instance and unbind the element itself.
-      if (current) {
+      if (instance) {
         host.replaceChildren();
-        Interact.destroy();
-        document.getAnimations().forEach((a) => a.cancel());
+        instance.destroy();
       }
-      // 3. at-rest paint for the new mode, before anything is visible
+
       document.body.dataset.mode = name;
       current = name;
-      // 4. register the new interactions and their generated CSS...
       const config = mode.build();
-      genStyle.textContent = generate(config, /* useFirstChild: web / interact-element */ true);
-      Interact.create(config);
-      // 5. ...THEN mount the stage, so its controller connects to an already-registered key
+      genStyle.textContent = generate(config, true);
+      instance = Interact.create(config);
       host.appendChild(tpl.content.cloneNode(true));
 
       const stage = host.querySelector('.hx-stage');
@@ -415,8 +290,6 @@
     window.addEventListener('hashchange', () => applyMode(fromHash()));
     applyMode(fromHash());
 
-    /* Replay — the host chrome (docs-example-controls.js) posts this; rebuild the current mode
-       from scratch so the hexagon returns to its at-rest pose, ready for the next click. */
     window.addEventListener('message', (e) => {
       if (e && e.data && e.data.type === 'replay' && current) applyMode(current, true);
     });

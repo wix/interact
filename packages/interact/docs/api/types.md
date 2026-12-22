@@ -16,7 +16,9 @@ import type {
   InteractOptions,
   // ... other types
 } from '@wix/interact/web';
+```
 
+```typescript
 // From React entry point
 import type {
   InteractConfig,
@@ -28,7 +30,9 @@ import type {
   InteractOptions,
   // ... other types
 } from '@wix/interact/react';
+```
 
+```typescript
 // From base entry point (no framework-specific types)
 import type {
   InteractConfig,
@@ -43,11 +47,12 @@ import type {
 
 ### `InteractConfig`
 
-The main configuration object for defining interactions, effects, and conditions.
+The main configuration object for defining interactions, effects, sequences, and conditions.
 
 ```typescript
 type InteractConfig = {
-  effects: Record<string, Effect>;
+  effects?: Record<string, Effect>;
+  sequences?: Record<string, SequenceConfig>;
   conditions?: Record<string, Condition>;
   interactions: Interaction[];
 };
@@ -56,8 +61,11 @@ type InteractConfig = {
 **Properties:**
 
 - `interactions` - Array of interaction definitions (required)
-- `effects` - Map of reusable effect definitions by ID (required)
+- `effects` - Map of reusable effect definitions by ID (optional)
+- `sequences` - Map of reusable [sequence definitions](#sequenceconfig) by ID (optional)
 - `conditions` - Map of conditional logic definitions by ID (optional)
+
+The config root has no `reducedMotionPolicy`. Set it on interactions, sequences, or effects, or per instance (see [`ReducedMotionPolicy`](#reducedmotionpolicy)).
 
 **Example:**
 
@@ -106,30 +114,41 @@ const config: InteractConfig = {
 
 ### `Interaction`
 
-Defines a single interaction binding a trigger to effects.
+Defines a single interaction binding a trigger to effects and/or sequences.
 
 ```typescript
-type Interaction = {
+type InteractionTrigger = {
   key: string;
-  trigger: TriggerType;
-  selector?: string;
   listContainer?: string;
+  listItemSelector?: string;
+  trigger: TriggerType;
   params?: TriggerParams;
   conditions?: string[];
-  effects: ((Effect | EffectRef) & { interactionId?: string })[];
+  selector?: string;
+  reducedMotionPolicy?: ReducedMotionPolicy;
 } & PluginFields; // `$<name>` plugin fields, e.g. `$splitText`
+
+type Interaction = InteractionTrigger & {
+  effects?: ((Effect | EffectRef) & { interactionId?: string })[];
+  sequences?: (SequenceConfig | SequenceConfigRef)[];
+};
 ```
 
 **Properties:**
 
-- `key` - Unique identifier for the custom element that triggers the interaction
+- `key` - Unique identifier for the element that triggers the interaction
 - `trigger` - Type of trigger event
-- `selector` - Optional CSS selector to target elements. When `listContainer` is also specified, uses `querySelectorAll` within the container to find matching elements as list items. Without `listContainer`, uses `querySelectorAll` within the root element. For dynamically added list items, uses `querySelector` within each item.
+- `selector` - Optional CSS selector to target elements. When `listContainer` is also specified, uses `querySelectorAll` within the container to find matching elements as list items. Without `listContainer`, uses `querySelectorAll` within the root element. For dynamically added list items, uses `querySelector` within each item. An explicit `selector` that matches nothing does not fall back to the root element.
 - `listContainer` - Optional selector for list container when targeting list items
+- `listItemSelector` - Optional selector that filters which children of `listContainer` are list items
 - `params` - Optional parameters for the trigger
-- `conditions` - Optional array of condition IDs to evaluate
-- `$<name>` - Optional `$`-prefixed plugin fields (see [Plugin Types](#plugin-types)). Also available on effects.
+- `conditions` - Optional array of condition IDs to evaluate. Media conditions gate the whole interaction at runtime and, in [`generate()`](functions.md#generateconfig-options) output, are also merged onto the interaction's effects and sequences. Selector conditions are not merged onto its effects
+- `reducedMotionPolicy` - Optional default [`ReducedMotionPolicy`](#reducedmotionpolicy) for the interaction's effects and sequences
+- `$<name>` - Optional `$`-prefixed plugin fields (see [Plugin Types](#plugin-types)). Also available on effects, including sequence effects.
 - `effects` - Array of effects to apply when triggered
+- `sequences` - Array of [sequences](#sequenceconfig) (inline or by reference) to play when triggered
+
+An interaction can have `effects` only, `sequences` only, or both.
 
 **Example:**
 
@@ -138,11 +157,10 @@ const interaction: Interaction = {
   trigger: 'viewEnter',
   key: 'hero',
   params: {
-    type: 'once',
     threshold: 0.2,
     inset: '50px',
   },
-  conditions: ['reduced-motion-off'],
+  conditions: ['tablet-up'],
   effects: [
     { effectId: 'entrance-animation' },
     {
@@ -171,6 +189,7 @@ interface IInteractionController {
   connect(key?: string): void;
   disconnect(options?: { removeFromCache?: boolean }): void;
   update(): void;
+  resume(): void;
   toggleEffect(
     effectId: string,
     stateAction: StateAction,
@@ -196,6 +215,7 @@ interface IInteractionController {
 - `connect(key?)` - Connects the controller to the interaction system
 - `disconnect(options?)` - Disconnects and cleans up; `removeFromCache: true` removes from `Interact.controllerCache`
 - `update()` - Disconnects and reconnects (refreshes interactions)
+- `resume()` - Re-runs the add pass for what deferred or async plugins no longer hold back (called by `Interact.ready()`)
 - `toggleEffect()` - Toggles a CSS state effect on the element
 - `getActiveEffects()` - Returns array of currently active effect IDs
 - `renderStyle()` - Renders CSS rules to the controller's stylesheet
@@ -308,6 +328,7 @@ type InteractRef = (node: Element | null) => () => void;
 **Usage:**
 
 ```tsx
+import { useRef } from 'react';
 import { createInteractRef, InteractRef } from '@wix/interact/react';
 
 function MyComponent() {
@@ -331,7 +352,7 @@ function MyComponent() {
 
 ### `TriggerType`
 
-Union type of all supported trigger types.
+Union type of the eight implemented trigger types.
 
 ```typescript
 type TriggerType =
@@ -344,6 +365,8 @@ type TriggerType =
   | 'viewProgress'
   | 'pointerMove';
 ```
+
+> **Note:** The exported `TriggerType` also includes `'scrollState'` (with its `ScrollStateParams`), but that trigger has no runtime support yet and `@wix/interact-validate` rejects it. Don't use it in configs.
 
 ### Trigger Parameters
 
@@ -395,12 +418,13 @@ type PointerMoveParams = {
 
 **Properties:**
 
-- `hitArea` - `'self'` (default) or `'root'` (viewport)
+- `hitArea` - `'root'` (default, tracks the pointer across the viewport) or `'self'` (tracks the pointer within the source element only)
 - `axis` - `'x'` or `'y'` (default `'y'`) for scrub direction
 
 **Example:**
 
 ```typescript
+// Track the pointer only while it is over the source element
 const pointerParams: PointerMoveParams = {
   hitArea: 'self',
   axis: 'y',
@@ -433,13 +457,32 @@ const chainedAnimation: AnimationEndParams = {
 
 ### `Effect`
 
-Union type of all effect types.
+Union type of all effect types. The targeting and gating fields shared by every effect live in `EffectBase`.
 
 ```typescript
-type Effect = (TimeEffect | ScrubEffect | StateEffect) & {
+type EffectBase = {
+  key?: string;
+  listContainer?: string;
+  listItemSelector?: string;
   conditions?: string[];
-};
+  selector?: string;
+  effectId?: string;
+  reducedMotionPolicy?: ReducedMotionPolicy;
+} & PluginFields;
+
+type Effect = EffectBase & (TimeEffect | ScrubEffect | StateEffect);
 ```
+
+**`EffectBase` properties:**
+
+- `key` - Key of the target element (optional, defaults to the source key from the `Interaction`)
+- `selector` - CSS selector for targeting elements inside the keyed element (uses `querySelectorAll`) or inside each list item if combined with `listContainer` (optional, defaults to the keyed element, or its first child for `<interact-element>`)
+- `listContainer` - CSS selector for list container when targeting list items (optional)
+- `listItemSelector` - CSS selector that filters which children of `listContainer` are list items (optional)
+- `conditions` - Condition IDs that gate this effect (optional)
+- `effectId` - ID of the effect, or of the `effects` registry entry it extends (optional; unnamed inline effects get a generated ID)
+- `reducedMotionPolicy` - What this effect does under reduced motion; see [`ReducedMotionPolicy`](#reducedmotionpolicy) (optional)
+- `$<name>` - `$`-prefixed plugin fields (see [Plugin Types](#plugin-types))
 
 ### `TimeEffect`
 
@@ -447,9 +490,6 @@ Duration-based animations with easing and timing control.
 
 ```typescript
 type TimeEffect = {
-  key?: string;
-  selector?: string;
-  listContainer?: string;
   duration: number;
   easing?: string;
   iterations?: number;
@@ -457,8 +497,8 @@ type TimeEffect = {
   fill?: Fill;
   reversed?: boolean;
   delay?: number;
-  effectId?: string;
   triggerType?: TimeAnimationTriggerType;
+  composite?: CompositeOperation;
 } & EffectProperty;
 
 type Fill = 'none' | 'forwards' | 'backwards' | 'both';
@@ -466,9 +506,6 @@ type Fill = 'none' | 'forwards' | 'backwards' | 'both';
 
 **Properties:**
 
-- `key` - unique identifier for targeting a custom element (optional, defaults to source key from the `Interaction`)
-- `selector` - CSS selector for targeting elements inside the custom element (uses `querySelectorAll`) or each list item if combined with `listContainer` (optional, defaults to `firstElementChild`)
-- `listContainer` - CSS selector for list container when targeting list items (optional)
 - `duration` - Animation duration in milliseconds (required)
 - `easing` - Easing function name or custom cubic-bezier
 - `iterations` - Number of times to repeat (default: 1)
@@ -476,6 +513,7 @@ type Fill = 'none' | 'forwards' | 'backwards' | 'both';
 - `fill` - How to apply styles before/after animation
 - `reversed` - Whether to play animation in reverse
 - `delay` - Delay before animation starts in milliseconds
+- `composite` - How the animation combines with other animations on the same property (`'replace'`, `'add'` or `'accumulate'`)
 - `triggerType` - Controls play behavior for event triggers (`hover`, `click`, `activate`, `interest`, `viewEnter`):
   - `'alternate'` (default for hover/click) - Hover & viewEnter: play on enter, reverse on leave. Click: alternate play/reverse on successive clicks.
   - `'repeat'` - Restart from progress 0 on each event; on hover leave the animation is canceled; on viewEnter full exit, pause and reset.
@@ -518,7 +556,8 @@ const delayedEffect: TimeEffect = {
   delay: 500,
   easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
   namedEffect: {
-    type: 'slideInLeft',
+    type: 'SlideIn',
+    from: 'left',
   },
 };
 ```
@@ -529,14 +568,12 @@ Scroll-driven animations tied to scroll progress.
 
 ```typescript
 type ScrubEffect = {
-  key?: string;
-  selector?: string;
-  listContainer?: string;
   easing?: string;
   iterations?: number;
   alternate?: boolean;
   fill?: Fill;
   reversed?: boolean;
+  composite?: CompositeOperation;
   rangeStart?: RangeOffset;
   rangeEnd?: RangeOffset;
   centeredToTarget?: boolean;
@@ -547,11 +584,11 @@ type ScrubEffect = {
 
 **Scroll-specific Properties:**
 
-- `rangeStart` - Scroll position where animation starts
-- `rangeEnd` - Scroll position where animation ends
-- `centeredToTarget` - Whether to center scroll range on target element
-- `transitionDuration` - Smooth transition duration when entering/exiting scrub
-- `transitionEasing` - Easing for scrub transition
+- `rangeStart` - Scroll position where animation starts (`viewProgress`)
+- `rangeEnd` - Scroll position where animation ends (`viewProgress`)
+- `centeredToTarget` - Whether to center the pointer progress on the target element (`pointerMove`)
+- `transitionDuration` - Duration (ms) that smooths progress changes (`pointerMove` with `keyframeEffect` or `customEffect`; `namedEffect` presets apply their own transition)
+- `transitionEasing` - Easing of that smoothing (same scope as `transitionDuration`)
 
 **Examples:**
 
@@ -657,20 +694,13 @@ const complexTransition: StateEffect = {
 Reference to a reusable effect definition.
 
 ```typescript
-type EffectRef = {
-  key?: string;
-  selector?: string;
-  listContainer?: string;
-  effectId: string;
-  conditions?: string[];
-};
+type EffectRef = EffectBase & { effectId: string };
 ```
 
 **Properties:**
 
-- `key`, `selector`, `listContainer` - Same as in `Effect` for targeting elements
-- `effectId` - ID of the effect in the `effects` configuration object
-- `conditions` - Additional conditions for this effect usage
+- All [`EffectBase`](#effect) properties (`key`, `selector`, `listContainer`, `listItemSelector`, `conditions`, `reducedMotionPolicy`, `$<name>` plugin fields) - Override or add to the referenced effect for this usage
+- `effectId` - ID of the effect in the `effects` configuration object (required)
 
 **Example:**
 
@@ -790,6 +820,7 @@ type SequenceOptionsConfig = {
   sequenceId?: string;
   conditions?: string[];
   triggerType?: TimeAnimationTriggerType;
+  reducedMotionPolicy?: ReducedMotionPolicy;
 };
 ```
 
@@ -801,6 +832,7 @@ type SequenceOptionsConfig = {
 - `sequenceId` - Optional ID for referencing a reusable sequence from `InteractConfig.sequences`. Also names the `--motion-<sequenceId>-index` custom properties that carry the stagger in generated CSS. Defaults to `seq-<interactionIndex>-<sequenceIndex>`, derived from the config position so CSS generation and the runtime agree.
 - `conditions` - Optional array of condition IDs. When set, the sequence is only active when all conditions match.
 - `triggerType` - Controls play behavior for event trigger sequences (`hover`, `click`, `activate`, `interest`, `viewEnter`). Same values as `TimeEffect.triggerType`: `'once'` (default for viewEnter), `'alternate'` (default for hover/click), `'repeat'`, `'state'`.
+- `reducedMotionPolicy` - Default [`ReducedMotionPolicy`](#reducedmotionpolicy) for the sequence's effects. It also decides whether the stagger collapses under reduced motion. Plugin (`$<name>`) fields go on the sequence's effects, not on the sequence itself.
 
 ### `SequenceConfig`
 
@@ -847,13 +879,14 @@ type SequenceConfigRef = {
   offset?: number;
   offsetEasing?: string | ((p: number) => number);
   conditions?: string[];
+  reducedMotionPolicy?: ReducedMotionPolicy;
 };
 ```
 
 **Properties:**
 
 - `sequenceId` - ID of the sequence in `InteractConfig.sequences` (required)
-- `delay`, `offset`, `offsetEasing`, `conditions` - Override values that merge on top of the referenced sequence
+- `delay`, `offset`, `offsetEasing`, `conditions`, `reducedMotionPolicy` - Override values that merge on top of the referenced sequence
 
 **Example:**
 
@@ -865,31 +898,7 @@ const sequenceRef: SequenceConfigRef = {
 };
 ```
 
-### Updated `InteractConfig`
-
-The `InteractConfig` type includes an optional `sequences` map for reusable sequence definitions:
-
-```typescript
-type InteractConfig = {
-  effects: Record<string, Effect>;
-  sequences?: Record<string, SequenceConfig>;
-  conditions?: Record<string, Condition>;
-  interactions: Interaction[];
-};
-```
-
-### Updated `Interaction`
-
-Interactions can include a `sequences` array alongside or instead of `effects`:
-
-```typescript
-type Interaction = InteractionTrigger & {
-  effects?: ((Effect | EffectRef) & { interactionId?: string })[];
-  sequences?: (SequenceConfig | SequenceConfigRef)[];
-};
-```
-
-An interaction can have `effects` only, `sequences` only, or both.
+Reusable sequences live in [`InteractConfig.sequences`](#interactconfig), and interactions play them through their [`sequences`](#interaction) array.
 
 ## Reduced Motion Types
 
@@ -901,6 +910,8 @@ What an effect does when the user prefers reduced motion: `(prefers-reduced-moti
 type ReducedMotionPolicy = 'ignore' | 'cancel' | 'collapse' | (string & {}); // string = effectId
 ```
 
+This alias isn't exported from `@wix/interact`; refer to it as `NonNullable<Interaction['reducedMotionPolicy']>` when you need the type.
+
 Accepted on `Interaction`, `SequenceConfig` / `SequenceConfigRef` and effects, and per instance as an option of `Interact.create()` / `Interact.setup()` (it isn't a config field). The most specific level wins: inline effect → its `effects` registry entry → sequence → interaction → instance → `'collapse'`.
 
 - `'collapse'` (default) - Plays with duration 0, keeping everything else (delay, iterations, fill, keyframes), so it jumps to its end state. Transitions become 0ms and keep their delay. Effects with no end state (infinite iterations, `viewProgress` / `pointerMove`) are cancelled instead.
@@ -911,6 +922,8 @@ Accepted on `Interaction`, `SequenceConfig` / `SequenceConfigRef` and effects, a
 A sequence's stagger (`offset`) collapses to 0 under reduced motion, unless the sequence's own policy resolves to `'ignore'`. Its `delay` and its effects' delays are kept.
 
 `generate()` emits both outcomes under exclusive `prefers-reduced-motion` media queries, so the CSS and the runtime agree. `generate()` takes the instance's `reducedMotionPolicy` and `forceReducedMotion` as options, defaulting to the ones set by `Interact.setup()`.
+
+For the guide-level walkthrough see [Reduced Motion Policy](../guides/conditions-and-media-queries.md#reduced-motion-policy). The original design rationale is in the repository's [reduced-motion design note](https://github.com/wix/interact/blob/master/docs/reduced-motion-design.md).
 
 ## Condition Types
 
@@ -972,6 +985,7 @@ type InteractionParamsTypes = {
   animationEnd: AnimationEndParams;
   viewProgress: ViewEnterParams;
   pointerMove: PointerMoveParams;
+  scrollState: ScrollStateParams; // typed only; no runtime support yet
 };
 ```
 
@@ -982,7 +996,7 @@ type InteractionParamsTypes = {
 Union type of all trigger parameter types.
 
 ```typescript
-type TriggerParams = ViewEnterParams | PointerMoveParams | AnimationEndParams;
+type TriggerParams = ViewEnterParams | PointerMoveParams | AnimationEndParams | ScrollStateParams; // typed only; no runtime support yet
 ```
 
 ## Plugin Types

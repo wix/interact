@@ -36,7 +36,7 @@ Thank you for your interest in contributing to Interact! We welcome all kinds of
 
 ### Prerequisites
 
-- **Node.js** `>=18`
+- **Node.js** `>=20` (the repo pins `22.14.0` in `.nvmrc`; run `nvm use`)
 - **Yarn** `4.10.3` (managed via Corepack)
 
 ### Getting Started
@@ -75,8 +75,21 @@ yarn format
 # Start the demo app (hot-reload)
 yarn dev:demo
 
-# Serve the documentation site (static, reload to see edits)
+# Build and serve the documentation (reload to see edits)
 yarn dev:docs
+
+# Serve the landing site and examples gallery on http://localhost:3000
+yarn dev:website
+
+# Serve apps/website as-is on port 3000 (serve:public binds 0.0.0.0 for other devices)
+yarn serve
+yarn serve:public
+
+# Start the interactive playground
+yarn workspace @wix/interact-playground dev
+
+# Generate llms.txt and llms-full.txt from the rules files
+yarn generate:llms
 ```
 
 ### Working with Individual Workspaces
@@ -92,14 +105,23 @@ yarn workspace @wix/interact-demo dev
 
 ## Project Structure
 
-| Path                     | Description                                |
-| ------------------------ | ------------------------------------------ |
-| `packages/interact/src/` | Core interaction library (`@wix/interact`) |
-| `packages/motion/src/`   | Motion/animation toolkit (`@wix/motion`)   |
-| `apps/docs/`             | Documentation site (static HTML, no build) |
-| `apps/demo/src/`         | Demo app (`@wix/interact-demo`)            |
-| `packages/*/test/`       | Test suites (Vitest)                       |
-| `packages/*/docs/`       | Package-specific markdown documentation    |
+| Path                          | Description                                                  |
+| ----------------------------- | ------------------------------------------------------------ |
+| `packages/interact/`          | Declarative interaction library (`@wix/interact`)            |
+| `packages/motion/`            | Motion/animation toolkit (`@wix/motion`)                     |
+| `packages/motion-presets/`    | Ready-made animation presets (`@wix/motion-presets`)         |
+| `packages/interact-validate/` | Static `InteractConfig` validator (`@wix/interact-validate`) |
+| `packages/splittext/`         | Accessible text splitting (`@wix/splittext`)                 |
+| `packages/*/test/`            | Test suites (Vitest)                                         |
+| `packages/*/docs/`            | Package Markdown documentation (Interact and Motion)         |
+| `packages/*/rules/`           | Agent rules files                                            |
+| `apps/docs/`                  | Documentation site (Markdown and EJS)                        |
+| `apps/website/`               | Landing site and examples gallery (`@wix/interact-website`)  |
+| `apps/playground/`            | Interactive playground (`@wix/interact-playground`)          |
+| `apps/demo/`                  | Demo app (`@wix/interact-demo`)                              |
+| `skills/interactor/`          | The Interactor coding-agent skill                            |
+| `docs/`                       | Design notes (e.g. `reduced-motion-design.md`)               |
+| `scripts/`                    | Repo scripts (website build, `generate-llms.mjs`)            |
 
 ---
 
@@ -210,8 +232,9 @@ chore: upgrade Vite to v7.2
 
 ### Where Docs Live
 
-- **Package docs:** `packages/interact/docs/` and `packages/motion/docs/`
-- **Docs site:** `apps/docs/` — chapters in `chapters-v2/`, live examples in `visual-examples/`. See `apps/docs/README.md`
+- **Interact API reference** lives in [packages/interact/docs/api/](packages/interact/docs/api/). Edit signatures, options and defaults there once. The site builds the reference from those same files.
+- **Package docs** include additional offline patterns in `packages/interact/docs/` and Motion documentation in `packages/motion/docs/`.
+- **Tutorials and guides** live in `apps/docs/content/getting-started/` and `apps/docs/content/guides/`. Link to the package reference for method details. Register chapters in `apps/docs/navigation.yaml` and put live examples in `apps/docs/visual-examples/`. See the [authoring guide](apps/docs/README.md) for link, snippet and lint rules.
 
 ### Adding Examples
 
@@ -222,10 +245,11 @@ Good examples for an animation library:
 - Include comments explaining key parts
 - Consider providing a live demo link (CodeSandbox, JSBin)
 
-To preview documentation changes:
+To preview and check documentation changes:
 
 ```bash
 yarn dev:docs
+yarn test:docs
 ```
 
 ---
@@ -234,7 +258,7 @@ yarn dev:docs
 
 Animation libraries have a responsibility to respect user preferences:
 
-- Support `prefers-reduced-motion` where applicable.
+- `@wix/interact` handles `prefers-reduced-motion` through `reducedMotionPolicy` (collapse by default). New effects, triggers and presets must behave sensibly under every policy (`'collapse'`, `'ignore'`, `'cancel'`, or an effectId replacement) and in `generate()` output.
 - Document how users can disable or reduce animations.
 - Consider users with vestibular disorders when designing motion.
 

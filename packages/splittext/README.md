@@ -175,10 +175,15 @@ TypeScript option types ship from `@wix/splittext`. Static Zod schemas and valid
 import {
   SplitTextOptionsSchema,
   SplitTextPluginConfigSchema,
+  validateSplitTextOptions,
   validateSplitTextPluginConfig,
 } from '@wix/interact-validate/splittext';
 import { z } from 'zod';
 
+// Options passed to splitText() / useSplitText()
+const optionsResult = validateSplitTextOptions({ type: ['words', 'chars'], nested: 'flatten' });
+
+// A $splitText plugin field
 const pluginConfig = {
   container: '.title',
   type: 'chars',
@@ -239,7 +244,7 @@ Interact.use('splitText', splitTextPlugin, { defer: 'hydrated' });
 useEffect(() => Interact.ready('hydrated'), []);
 ```
 
-See [Deferring plugins](../interact/docs/guides/plugins.md#deferring-plugins) in the Interact docs.
+`lines` splits measure rendered text, so also wait for fonts: `defer: ['hydrated', 'fonts']`, then `document.fonts.ready.then(() => Interact.ready('fonts'))`. A `once` `viewEnter` entrance or a matching `animationEnd` that happens while the plugin is deferred plays once it is released; clicks and hovers in the meantime are ignored. See [Deferring plugins](https://github.com/wix/interact/blob/master/packages/interact/docs/guides/plugins.md#deferring-plugins) in the Interact docs.
 
 To type the `$splitText` config field, augment `InteractPluginConfigMap` from your app (the only place that imports both packages):
 
@@ -253,7 +258,7 @@ declare module '@wix/interact' {
 }
 ```
 
-See the `@wix/interact` [Plugins guide](../interact/docs/guides/plugins.md) for the full contract.
+See the `@wix/interact` [Plugins guide](https://github.com/wix/interact/blob/master/packages/interact/docs/guides/plugins.md) for the full contract.
 
 ## License
 

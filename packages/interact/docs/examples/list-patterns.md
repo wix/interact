@@ -1,6 +1,6 @@
 # List Patterns
 
-Comprehensive examples of list and grid animations using `@wix/interact`. All examples use `listContainer` for optimal performance and automatic mutation tracking.
+Comprehensive examples of list and grid animations using `@wix/interact`. Most examples use `listContainer` for automatic mutation tracking. [Repeated Components](#repeated-components) covers items that each have their own key.
 
 ## Table of Contents
 
@@ -9,10 +9,10 @@ Comprehensive examples of list and grid animations using `@wix/interact`. All ex
 - [Hover Interactions](#hover-interactions)
 - [Dynamic List Management](#dynamic-list-management)
 - [Infinite Scroll](#infinite-scroll)
-- [Filtering & Sorting](#filtering--sorting)
 - [Grid Layouts](#grid-layouts)
 - [Real-World Examples](#real-world-examples)
 - [Sequence-Based Staggering](#sequence-based-staggering)
+- [Repeated Components](#repeated-components)
 
 ## Entrance Animations
 
@@ -951,9 +951,81 @@ const config = {
 };
 ```
 
+## Repeated Components
+
+When a framework renders each item as its own element with its own key, use [templated keys](../api/element-selection.md#templated-keys-for-repeated-elements) (`card[0]`, `card[1]`, … matched by `card[]`) instead of `listContainer`.
+
+### 21. One Button Animates Every Card
+
+A single source outside the list targets every `card[]`. Cards rendered later get the effect too, and if the button carries an interaction-level plugin field, each card waits until the button's plugins are ready.
+
+```tsx
+const config = {
+  effects: {
+    'card-shake': {
+      keyframeEffect: {
+        name: 'card-shake',
+        keyframes: [
+          { transform: 'translateX(0)' },
+          { transform: 'translateX(-6px)' },
+          { transform: 'translateX(6px)' },
+          { transform: 'translateX(0)' },
+        ],
+      },
+      duration: 300,
+    },
+  },
+  interactions: [
+    {
+      key: 'shuffle',
+      trigger: 'click',
+      effects: [{ key: 'card[]', effectId: 'card-shake' }],
+    },
+  ],
+};
+
+function Cards({ items }) {
+  return (
+    <>
+      <Interaction tagName="button" interactKey="shuffle">
+        Shuffle
+      </Interaction>
+      {items.map((item, i) => (
+        <Interaction key={item.id} tagName="article" interactKey={`card[${i}]`}>
+          {item.title}
+        </Interaction>
+      ))}
+    </>
+  );
+}
+```
+
+### 22. Each Card Animates Its Own Badge
+
+With a templated interaction key, each card is its own source, and `[]` in the effect key resolves to that card's index. Clicking `card[2]` animates only `badge[2]`:
+
+```typescript
+{
+  key: 'card[]',
+  trigger: 'click',
+  effects: [
+    {
+      key: 'badge[]',
+      keyframeEffect: {
+        name: 'badge-pop',
+        keyframes: [{ transform: 'scale(1)' }, { transform: 'scale(1.3)' }, { transform: 'scale(1)' }],
+      },
+      duration: 250,
+    },
+  ],
+}
+```
+
+Late items and plugin readiness work the same as for `listContainer` items. See [Late Items and Plugins](../guides/lists-and-dynamic-content.md#late-items-and-plugins).
+
 ## See Also
 
 - [Sequences & Staggering Guide](../guides/sequences.md)
 - [Lists and Dynamic Content Guide](../guides/lists-and-dynamic-content.md)
 - [Element Selection](../api/element-selection.md)
-- [Performance Guide](../guides/performance.md)
+- [Motion performance guide](https://github.com/wix/interact/blob/master/packages/motion/docs/guides/performance.md)

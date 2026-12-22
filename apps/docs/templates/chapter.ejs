@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title><%= page.title %> — @wix/interact docs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
+  <% for (const name of ['tokens', 'nav-v2', 'chapter', 'chapter-v2', 'search', 'motion']) { %>
+    <link rel="stylesheet" href="../design-system/docs/docs-<%= name %>.css?v=<%= version %>" />
+  <% } %>
+</head>
+<body>
+  <div class="doc-shell">
+    <aside class="doc-sidebar"><div id="docsNav"><%- sidebar %></div></aside>
+    <div class="wrap<%= page.section === 'api' ? ' reference' : '' %><%= previous ? ' has-prev' : '' %>">
+      <div class="subnav">
+        <interact-element data-interact-key="docs-previous"><a class="nav-prev"<% if (previous) { %> href="<%= previous.href %>"<% } %>><span class="arw">←</span> Previous chapter</a></interact-element>
+        <div class="pillbar">
+          <div class="pill-track">
+            <a class="pill active" href="#overview">Overview</a>
+            <% for (const [id, label] of Object.entries(page.pills)) { %>
+              <a class="pill" href="#<%= id %>"><%= label %></a>
+            <% } %>
+          </div>
+        </div>
+        <a class="pill-next" href="<%= next.href %>"><%= nextLabel %> <span class="arw">→</span></a>
+      </div>
+      <%- article %>
+      <div class="footer-nav">
+        <div class="seealso">
+          <% for (const link of related) { %>
+            <a href="<%= link.href %>">↗ <%= link.text %></a>
+          <% } %>
+        </div>
+        <nav class="chapter-nav">
+          <interact-element data-interact-key="docs-footer-previous"><a class="chnav prev"<% if (previous) { %> href="<%= previous.href %>"<% } %>><span class="arw">←</span> Previous chapter</a></interact-element>
+          <interact-element data-interact-key="docs-footer-next"><a class="chnav next" href="<%= next.href %>"><%= nextLabel %> <span class="arw">→</span></a></interact-element>
+        </nav>
+      </div>
+      <footer class="pg">@wix/interact · <%= page.title %></footer>
+    </div>
+  </div>
+
+  <button type="button" class="search-open" aria-label="Search documentation" aria-haspopup="dialog" title="Search documentation (Ctrl or ⌘ + K)">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+      <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+    </svg>
+    <span>Search</span>
+  </button>
+  <dialog class="docs-search" aria-label="Search documentation">
+    <form method="dialog">
+      <input type="search" aria-label="Search chapters and API" placeholder="Search chapters and API" autofocus />
+      <button type="submit" aria-label="Close search">Esc</button>
+    </form>
+    <p role="status"></p>
+    <div class="search-results"></div>
+  </dialog>
+  <% for (const name of ['motion', 'search', 'highlights', 'chapter', 'touch-scroll', 'nav-v2', 'example-controls']) { %>
+    <script src="../design-system/docs/docs-<%= name %>.js?v=<%= version %>"></script>
+  <% } %>
+  <script>mountDocsNavV2(document.getElementById('docsNav'));</script>
+</body>
+</html>

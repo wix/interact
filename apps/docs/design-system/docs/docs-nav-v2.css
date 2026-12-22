@@ -1,270 +1,372 @@
-/* =========================================================================
-   @wix/interact — DOCUMENTATION navigation menu — V2 (candidate)
-   Differences from v1 (docs-nav.css):
-     • rail has NO background and NO border (floats on the page)
-     • icons are white and do NOT sit in a rounded chip
-     • the current section is marked by a sliding rectangle that behaves exactly
-       like the page sub-nav pill indicator (spring slide, .init guard, resize)
-     • the chapter panel is a floating rounded card, not a full-height rectangle
-   V1 is untouched — this is a parallel component we pick between later.
-   Load docs-tokens.css first. Mounted via mountDocsNavV2() in docs-nav-v2.js.
-   ========================================================================= */
+/* Documentation navigation. Load docs-tokens.css first. */
 
-.docs-nav-v2 { position: relative; display: inline-flex; align-items: stretch; height: 100%; font-family: var(--font-sans); }
+.docs-nav-v2 {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  height: 100%;
+  font-family: var(--font-sans);
+}
 
 /* ---- icon rail (persistent) — transparent, no stroke ---- */
 .docs-nav-v2 .docs-nav-rail {
-  position: relative; z-index: 2;          /* sits ABOVE the panel — panel floats out from behind */
-  flex: none; width: 116px; height: 100%;
-  background: none; border: none;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 21px; padding: 20px 0; overflow: visible;   /* 50% more room between each icon+label duo */
+  position: relative;
+  z-index: 2; /* sits ABOVE the panel — panel floats out from behind */
+  flex: none;
+  width: 116px;
+  height: 100%;
+  background: none;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 21px;
+  padding: 20px 0;
+  overflow: visible; /* 50% more room between each icon+label duo */
 }
 
-/* sliding rectangle — same behaviour as the sub-nav pill indicator (spring slide) */
 .docs-nav-v2 .rail-indicator {
-  position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; opacity: 0;
-  transition: transform .44s var(--doc-ease-spring),
-              width     .44s var(--doc-ease-spring),
-              height    .44s var(--doc-ease-spring),
-              opacity   .2s ease;
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
 }
-.docs-nav-v2 .rail-indicator.on   { opacity: 1; }
-.docs-nav-v2 .rail-indicator.init { transition: opacity .2s ease; }   /* no slide on first placement */
+/* Keep the measured position when moving from a rail item to the card. */
+.docs-nav-v2 :where(.rail-indicator) {
+  width: var(--rail-width);
+  height: var(--rail-height);
+  transform: var(--rail-position);
+}
 .docs-nav-v2 .rail-indicator-fill {
-  position: absolute; inset: 0; background: var(--doc-surface-raised);
-  border-radius: var(--doc-r-tab); will-change: transform;
+  position: absolute;
+  inset: 0;
+  background: var(--doc-surface-raised);
+  border-radius: var(--doc-r-tab);
 }
 
 .docs-nav-v2 .rail-item {
-  position: relative; z-index: 1;
-  display: flex; flex-direction: column; align-items: center; gap: 10.5px;   /* 50% more space between icon and its label (was 7px) */
-  width: 100px; padding: 9px 6px; border-radius: var(--doc-r-tab);
-  background: none; border: none; cursor: pointer;
-  color: #fff; font-family: inherit; text-decoration: none;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10.5px; /* 50% more space between icon and its label (was 7px) */
+  width: 100px;
+  padding: 9px 6px;
+  border-radius: var(--doc-r-tab);
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: #fff;
+  font-family: inherit;
+  text-decoration: none;
 }
 .docs-nav-v2 .rail-icon {
-  color: #fff; display: flex; align-items: center; justify-content: center;
-  transition: transform .34s var(--doc-ease-spring);   /* gooey pop */
-  will-change: transform;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
-.docs-nav-v2 .rail-icon svg { width: 19.8px; height: 19.8px; display: block; }   /* 10% smaller (was 22px) */
-.docs-nav-v2 .rail-item:hover .rail-icon,
-.docs-nav-v2 .rail-item:focus-visible .rail-icon { transform: scale(1.12); }
-.docs-nav-v2 .rail-item:active .rail-icon { transform: scale(0.92); transition-duration: .12s; }
+.docs-nav-v2 .rail-icon svg {
+  width: 19.8px;
+  height: 19.8px;
+  display: block;
+} /* 10% smaller (was 22px) */
+.docs-nav-v2 .rail-item:active {
+  --rail-press: calc(0.92 / 1.12);
+}
 .docs-nav-v2 .rail-label {
-  font-size: 10px; font-weight: 500; letter-spacing: .01em; line-height: 1.1;   /* smaller than the original 12px, but not so small it reads cramped next to the icon */
-  text-align: center; color: #fff; opacity: .85;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  line-height: 1.1; /* smaller than the original 12px, but not so small it reads cramped next to the icon */
+  text-align: center;
+  color: #fff;
+  opacity: 0.85;
 }
-/* current section — a persistent gold marker so you always know where you are,
-   even while the grey hover rectangle glides to another icon */
-.docs-nav-v2 .rail-item[aria-current="true"] .rail-icon,
-.docs-nav-v2 .rail-item[aria-current="true"] .rail-label { color: var(--doc-gold); }
-.docs-nav-v2 .rail-item[aria-current="true"] .rail-label { opacity: 1; font-weight: 600; }
-.docs-nav-v2 .rail-item:focus-visible { outline: none; }
-.docs-nav-v2 .rail-item:focus-visible .rail-icon { transform: scale(1.12); }
+.docs-nav-v2 .rail-item[aria-current='true'] .rail-icon,
+.docs-nav-v2 .rail-item[aria-current='true'] .rail-label {
+  color: var(--doc-gold);
+}
+.docs-nav-v2 .rail-item[aria-current='true'] .rail-label {
+  opacity: 1;
+  font-weight: 600;
+}
+.docs-nav-v2 .rail-item:focus-visible {
+  outline: 1px solid var(--doc-gold);
+  outline-offset: 2px;
+}
 
 /* ---- chapter panel — floating rounded card (overlay, hover-revealed) ---- */
 .docs-nav-v2 .docs-nav-panel {
-  position: absolute; left: 100%; top: 8px; margin-left: 10px;
-  width: 260px; max-height: calc(100% - 16px);
-  background: var(--doc-nav-panel-bg); border: 1px solid var(--doc-border);
+  position: absolute;
+  left: 100%;
+  margin-left: 10px;
+  width: 260px;
+  max-height: calc(100% - 16px);
+  background: var(--doc-nav-panel-bg);
+  border: 1px solid var(--doc-border);
   border-radius: var(--doc-r-card);
-  padding: 40px 20px 40px;          /* top / sides / bottom — unchanged from v1 */
-  overflow-y: auto; z-index: 1;
+  padding: 40px 20px 40px; /* top / sides / bottom — unchanged from v1 */
+  overflow-y: auto;
+  z-index: 1;
   box-shadow: 0 20px 55px rgba(0, 0, 0, 0.5);
-  opacity: 0; visibility: hidden;
-  transform: translateX(-14px) scaleX(.985); transform-origin: left center;
-  transition: opacity .26s var(--doc-ease-soft),
-              transform .38s var(--doc-ease-spring),   /* gooey slide-out with slight overshoot */
-              top .42s var(--doc-ease-spring),          /* glides vertically between sections */
-              visibility 0s linear .38s;
-  will-change: transform, opacity, top;
+  transform-origin: left center;
 }
-.docs-nav-v2.open .docs-nav-panel {
-  opacity: 1; visibility: visible; transform: none;
-  will-change: auto;                /* this panel IS its own scroller (overflow-y: auto above), so
-                                       leaving it promoted while open is the same iOS trap as the
-                                       mobile card — see the ⚠ in the .dnm-panel block. Harmless on
-                                       a mouse, which is why it never showed; a touchscreen laptop
-                                       or an iPad in the desktop layout would hit it. */
-  transition: opacity .26s var(--doc-ease-soft),
-              transform .38s var(--doc-ease-spring),
-              top .42s var(--doc-ease-spring),
-              visibility 0s;
+.docs-nav-v2 :where(.docs-nav-panel) {
+  top: var(--panel-top, 8px);
+}
+.docs-nav-v2:not(.open) .docs-nav-panel {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-14px) scaleX(0.985);
+}
+/* The first chapter must be focusable even if Tab arrives before the next paint. */
+.docs-nav-v2.open:focus-within .docs-nav-panel {
+  transition: none;
 }
 .docs-nav-v2 .panel-header {
-  font-size: 12px; letter-spacing: .02em; color: var(--doc-nav-muted); margin-bottom: 20px;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: var(--doc-nav-muted);
+  margin-bottom: 20px;
 }
-.docs-nav-v2 .panel-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 15px; }
+.docs-nav-v2 .panel-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
 .docs-nav-v2 .panel-link {
-  display: block; font-size: 12px; line-height: 1.5; color: #fff;   /* roomier leading for wrapped chapter names */
-  text-decoration: none; opacity: .85;
-  transition: color var(--doc-transition), opacity var(--doc-transition),
-              transform .3s var(--doc-ease-spring);
+  display: block;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #fff; /* roomier leading for wrapped chapter names */
+  text-decoration: none;
+  opacity: 0.85;
 }
-.docs-nav-v2 .panel-link:hover { opacity: 1; transform: translateX(3px); }
-.docs-nav-v2 .panel-link[aria-current="page"] { color: var(--doc-gold); opacity: 1; font-weight: 500; }
-
-/* header fades in, then each chapter link springs up in a staggered cascade */
-.docs-nav-v2 .panel-inner { animation: navHeadV2 .3s var(--doc-ease-soft) both; }
-@keyframes navHeadV2 { from { opacity: 0; } to { opacity: 1; } }
-.docs-nav-v2 .panel-list li {
-  animation: navLinkInV2 .42s var(--doc-ease-spring) both;
-  animation-delay: calc(var(--i, 0) * 32ms + 60ms);
+.docs-nav-v2 .panel-link:not([data-interact-key]):hover {
+  opacity: 1;
 }
-@keyframes navLinkInV2 {
-  from { opacity: 0; transform: translateX(-12px); }
-  to   { opacity: 1; transform: none; }
+.docs-nav-v2 .panel-link[aria-current='page'] {
+  color: var(--doc-gold);
+  opacity: 1;
+  font-weight: 500;
 }
 
-/* =========================================================================
-   MOBILE navigation (≤900px) — the desktop rail is too large for phones, so
-   it is replaced by a compact fixed top bar (a single button: menu icon +
-   the CURRENT chapter name). Pressing it opens a full menu with the SAME
-   spring reveal as the desktop panel, listing every section with all of its
-   chapter names as NON-clickable text (a read-only overview, not links).
-   Rendered by mountDocsNavV2() alongside .docs-nav-v2; hidden on desktop.
-   ========================================================================= */
-.docs-nav-mobile { display: none; }
+/* Mobile navigation */
+.docs-nav-mobile {
+  display: none;
+}
 
 @media (max-width: 900px) {
   /* desktop rail off, mobile bar on */
-  .docs-nav-v2 { display: none; }
-  .docs-nav-mobile { display: block; position: fixed; top: 0; left: 0; right: 0; z-index: 80; font-family: var(--font-sans); }
+  .docs-nav-v2 {
+    display: none;
+  }
+  .docs-nav-mobile {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 80;
+    font-family: var(--font-sans);
+  }
 
   /* --- top bar: one button = [menu icon] [current chapter] [chevron] --- */
   .dnm-toggle {
-    position: relative; z-index: 2; width: 100%; height: var(--doc-mnav-h);
-    display: flex; align-items: center; gap: 12px; padding: 0 18px;
-    background: var(--doc-bg); border: none; border-bottom: 1px solid var(--doc-border);
-    color: #fff; font-family: inherit; text-align: left; cursor: pointer;
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: var(--doc-mnav-h);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 18px;
+    background: var(--doc-bg);
+    border: none;
+    border-bottom: 1px solid var(--doc-border);
+    color: #fff;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
   }
-  .dnm-tico { flex: none; width: 22px; height: 22px; display: inline-flex; color: #fff; }
-  .dnm-tico svg { width: 22px; height: 22px; display: block; }
-  .dnm-tico .i-close { display: none; }
+  .dnm-tico {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    display: inline-flex;
+    color: #fff;
+  }
+  .dnm-tico svg {
+    width: 22px;
+    height: 22px;
+    display: block;
+  }
+  .dnm-tico .i-close {
+    display: none;
+  }
   .dnm-current {
-    flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    font-size: 14px; font-weight: 600; letter-spacing: .01em; color: #fff;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: #fff;
   }
-  .dnm-chev { flex: none; display: inline-flex; color: var(--doc-nav-muted); transition: transform .34s var(--doc-ease-spring); }
-  .dnm-chev svg { width: 18px; height: 18px; display: block; }
+  .dnm-chev {
+    flex: none;
+    display: inline-flex;
+    color: var(--doc-nav-muted);
+  }
+  .dnm-chev svg {
+    width: 18px;
+    height: 18px;
+    display: block;
+  }
 
   /* open: swap hamburger → close, flip chevron */
-  .docs-nav-mobile.open .dnm-tico .i-menu  { display: none; }
-  .docs-nav-mobile.open .dnm-tico .i-close { display: block; }
-  .docs-nav-mobile.open .dnm-chev { transform: rotate(180deg); }
+  .docs-nav-mobile.open .dnm-tico .i-menu {
+    display: none;
+  }
+  .docs-nav-mobile.open .dnm-tico .i-close {
+    display: block;
+  }
+  .docs-nav-mobile.open :where(.dnm-chev) {
+    transform: rotate(180deg);
+  }
+  .docs-nav-mobile:not(.open) span.dnm-chev {
+    transform: none;
+  }
 
   /* --- backdrop --- */
-  .dnm-scrim { position: fixed; inset: 0; z-index: 0;
-    background: rgba(0, 0, 0, .5); opacity: 0; transition: opacity .26s var(--doc-ease-soft); }
-  .docs-nav-mobile.open .dnm-scrim { opacity: 1; }
-
-  /* --- floating menu card: inset EQUALLY on all sides (below the bar), does not
-     cover the whole screen. Styled to match the desktop chapter panel exactly —
-     same bg / border / radius / shadow, and the same spring reveal. --- */
-  /* THE CARD ANIMATES; THE INSIDE SCROLLS. Not both on one element.
-     The designer, 20 Aug 2026: "the main nav on mobile is not scrollable."
-
-     It had overflow-y:auto here — on the same element that carries the reveal transform and
-     `will-change: transform`. In Chrome that scrolls (measured: 754 tall against 1706 of content,
-     and setting scrollTop sticks), which is exactly why this is easy to miss from a desktop. On
-     iOS, touch-scrolling a promoted, transformed, position:fixed box while the page behind it is
-     locked with `overflow: hidden` is the classic case that stops responding to a finger.
-
-     So the two jobs are split: this element is the animated card and only clips, while
-     .dnm-panel-inner is an ordinary scroll container with nothing animating on it. Flex column so
-     the inner child can take the remaining height and scroll inside it.
-
-     ⚠ AND `will-change` MUST BE DROPPED WHEN OPEN — splitting the scroller out is only half the
-     fix, which is why this broke twice. The designer, 23 Aug 2026: "the nav menu is not working again."
-     `will-change: transform` promotes the element to its own compositing layer and makes it a
-     containing block EXACTLY as a real transform does, so leaving it declared while the panel is
-     open left .dnm-panel-inner scrolling inside a promoted, fixed, transform-equivalent ancestor —
-     the very case the paragraph above names. The transform went and the promotion stayed.
-
-     So it is declared on the CLOSED state only, where the reveal is about to run and promotion is
-     what it is for, and reset to `auto` on .open, where the only thing that happens is scrolling.
-     will-change is a hint about what is ABOUT to animate; keeping it on something that has finished
-     animating and now needs to scroll is the anti-pattern. */
-  .dnm-panel {
-    position: fixed; z-index: 1; overflow: hidden;
-    display: flex; flex-direction: column;
-    top: calc(var(--doc-mnav-h) + var(--doc-space-4));
-    left: var(--doc-space-4); right: var(--doc-space-4); bottom: var(--doc-space-4);
-    background: var(--doc-nav-panel-bg); border: 1px solid var(--doc-border);
-    border-radius: var(--doc-r-card); box-shadow: 0 20px 55px rgba(0, 0, 0, .5);
-    opacity: 0; visibility: hidden; transform: translateY(-12px) scaleX(.985); transform-origin: top center;
-    transition: opacity .26s var(--doc-ease-soft),
-                transform .38s var(--doc-ease-spring),   /* gooey slide with slight overshoot — same as desktop */
-                visibility 0s linear .38s;
-    will-change: transform, opacity;
+  .dnm-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    background: rgba(0, 0, 0, 0.5);
   }
-  .docs-nav-mobile.open .dnm-panel {
-    opacity: 1; visibility: visible; transform: none;
-    will-change: auto;                  /* un-promote: see the ⚠ above — this is the line that lets
-                                           .dnm-panel-inner scroll under a finger on iOS */
-    transition: opacity .26s var(--doc-ease-soft),
-                transform .38s var(--doc-ease-spring),
-                visibility 0s;
+  .docs-nav-mobile:not(.open) .dnm-scrim[hidden] {
+    display: block;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  /* Keep the open card untransformed and its inner scroller unpromoted for iOS. */
+  .dnm-panel {
+    position: fixed;
+    z-index: 1;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    top: calc(var(--doc-mnav-h) + var(--doc-space-4));
+    left: var(--doc-space-4);
+    right: var(--doc-space-4);
+    bottom: var(--doc-space-4);
+    background: var(--doc-nav-panel-bg);
+    border: 1px solid var(--doc-border);
+    border-radius: var(--doc-r-card);
+    box-shadow: 0 20px 55px rgba(0, 0, 0, 0.5);
+    transform-origin: top center;
+  }
+  .docs-nav-mobile:not(.open) nav.dnm-panel {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-12px) scaleX(0.985);
   }
   .dnm-panel-inner {
     padding: 28px 24px 32px;
-    flex: 1 1 auto; min-height: 0;      /* min-height:0 is what lets a flex child shrink and scroll */
+    flex: 1 1 auto;
+    min-height: 0; /* min-height:0 is what lets a flex child shrink and scroll */
     overflow-y: auto;
-    -webkit-overflow-scrolling: touch;  /* momentum scrolling on iOS */
-    overscroll-behavior: contain;       /* a flick at the end must not scroll the page behind it */
-    touch-action: pan-y;                /* state explicitly that a finger here pans vertically */
+    -webkit-overflow-scrolling: touch; /* momentum scrolling on iOS */
+    overscroll-behavior: contain; /* a flick at the end must not scroll the page behind it */
+    touch-action: pan-y; /* state explicitly that a finger here pans vertically */
   }
 
   /* section = icon + label (styled like a rail item), then its chapter names */
-  .dnm-section { margin-top: 28px; }
-  .dnm-section:first-child { margin-top: 0; }
-  .dnm-shead { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
-  .dnm-sico { flex: none; width: 22px; height: 22px; display: inline-flex; color: #fff; }
-  .dnm-sico svg { width: 22px; height: 22px; display: block; }
-  .dnm-slabel { font-size: 13px; font-weight: 600; letter-spacing: .01em; color: #fff; }
-  .dnm-section[data-current="true"] .dnm-sico,
-  .dnm-section[data-current="true"] .dnm-slabel { color: var(--doc-gold); }
-
-  /* chapter names — styled like the desktop panel links, but read-only (NOT links) */
-  .dnm-list { list-style: none; margin: 0; padding: 0 0 0 34px; display: flex; flex-direction: column; gap: 14px; }
-  /* The chapter rows are LINKS. They were plain text — a read-only overview — which left the mobile
-     menu unable to reach any page at all; see renderMobileMenu() in docs-nav-v2.js. The <a> carries
-     the tap target rather than the <li>, so it fills the row and gets a comfortable 44px-ish height
-     without changing the list's rhythm. */
-  .dnm-item { font-size: 13px; line-height: 1.3; }
-  .dnm-link {
-    display: block; padding: 7px 0; color: #fff; opacity: .85;
-    text-decoration: none; -webkit-tap-highlight-color: transparent;
-    transition: opacity .16s ease-out, color .16s ease-out;
+  .dnm-section {
+    margin-top: 28px;
   }
-  .dnm-link:hover, .dnm-link:focus-visible { opacity: 1; color: var(--doc-gold); }
-  .dnm-link:focus-visible { outline: 1px solid var(--doc-gold); outline-offset: 2px; border-radius: 3px; }
-  .dnm-item[aria-current="page"] .dnm-link { color: var(--doc-gold); opacity: 1; font-weight: 500; }
+  .dnm-section:first-child {
+    margin-top: 0;
+  }
+  .dnm-shead {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .dnm-sico {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    display: inline-flex;
+    color: #fff;
+  }
+  .dnm-sico svg {
+    width: 22px;
+    height: 22px;
+    display: block;
+  }
+  .dnm-slabel {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: #fff;
+  }
+  .dnm-section[data-current='true'] .dnm-sico,
+  .dnm-section[data-current='true'] .dnm-slabel {
+    color: var(--doc-gold);
+  }
 
-  /* reveal choreography — reuse the desktop panel's own keyframes:
-     the section headers fade in, each chapter name springs up in a staggered cascade */
-  .docs-nav-mobile.open .dnm-section { animation: navHeadV2 .3s var(--doc-ease-soft) both; }
-  .docs-nav-mobile.open .dnm-item {
-    animation: navLinkInV2 .42s var(--doc-ease-spring) both;
-    animation-delay: calc(var(--i, 0) * 24ms + 90ms);
+  .dnm-list {
+    list-style: none;
+    margin: 0;
+    padding: 0 0 0 34px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .dnm-item {
+    font-size: 13px;
+    line-height: 1.3;
+  }
+  .dnm-link {
+    display: block;
+    padding: 7px 0;
+    color: #fff;
+    opacity: 0.85;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .dnm-link:not([data-interact-key]):is(:hover, :focus-visible) {
+    opacity: 1;
+    color: var(--doc-gold);
+  }
+  .dnm-link:focus-visible {
+    outline: 1px solid var(--doc-gold);
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
+  .dnm-item[aria-current='page'] .dnm-link {
+    color: var(--doc-gold);
+    opacity: 1;
+    font-weight: 500;
   }
 }
 
 /* lock the page behind the open mobile menu */
-html.dnm-lock, html.dnm-lock body { overflow: hidden; }
-
-/* ---- responsive + reduced motion ---- */
-@media (prefers-reduced-motion: reduce) {
-  .docs-nav-v2 .rail-indicator { transition: opacity .12s linear; }
-  .docs-nav-v2 .panel-inner, .docs-nav-v2 .panel-list li { animation: none; }
-  .docs-nav-v2.open .docs-nav-panel,
-  .docs-nav-v2 .docs-nav-panel { transition: opacity .12s linear, visibility 0s; transform: none; }
-  .docs-nav-v2 .rail-icon, .docs-nav-v2 .panel-link { transition: color var(--doc-transition); }
-  .docs-nav-v2 .rail-item:hover .rail-icon, .docs-nav-v2 .rail-item:focus-visible .rail-icon,
-  .docs-nav-v2 .rail-item:active .rail-icon, .docs-nav-v2 .panel-link:hover { transform: none; }
-  .dnm-panel, .docs-nav-mobile.open .dnm-panel { transition: opacity .12s linear, visibility 0s; transform: none; }
-  .docs-nav-mobile.open .dnm-section, .docs-nav-mobile.open .dnm-item { animation: none; }
-  .dnm-chev { transition: none; }
+html.dnm-lock,
+html.dnm-lock body {
+  overflow: hidden;
 }

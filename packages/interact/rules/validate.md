@@ -2,7 +2,7 @@
 
 Rules for using `@wix/interact-validate` — validate an `InteractConfig` before it reaches the runtime.
 
-`@wix/interact-validate` is a standalone, zod-powered validator for the `@wix/interact` `InteractConfig` shape. It runs **statically** (no DOM, no browser, no runtime), so it is safe in build tools, CI, and server-side code. It is a separate package from `@wix/interact` and declares `@wix/interact` as a peer dependency — its config types come from there, so the two never drift.
+`@wix/interact-validate` is a standalone, zod-powered validator for the `@wix/interact` `InteractConfig` shape. It runs **statically** (no DOM, no browser, no runtime), so it is safe in build tools, CI, and server-side code. It is a separate package from `@wix/interact` and declares `@wix/interact` as a peer dependency — its config types come from there, so the two never drift. At runtime it reads only `Interact`'s effects registry, to check `namedEffect` params against presets registered in the same process (see [Limitations](#limitations--what-is-not-checked)).
 
 ## Table of Contents
 
@@ -25,7 +25,7 @@ Rules for using `@wix/interact-validate` — validate an `InteractConfig` before
 
 - **In CI / at build time** — gate a build on a clean config.
 - **Before `Interact.create()` / `generate()`** — fail fast on a malformed config instead of debugging at runtime.
-- **After validation, for static site output** — run `generate(config, useFirstChild)` in the build step and embed the CSS in the HTML (`<style>` or linked `.css` in `<head>`, or `blocking="render"` at start of `<body>`). Validation alone does not produce styles.
+- **After validation, for static site output** — run `generate(config, { useFirstChild })` in the build step and embed the CSS in the HTML (`<style>` or linked `.css` in `<head>`, or `blocking="render"` at start of `<body>`). Validation alone does not produce styles.
 - **On LLM-generated configs** — run the validator on any config an agent produces and fix every `error` (ideally every `warning`) before emitting it.
 
 ---
@@ -54,9 +54,9 @@ if (!result.valid) {
 **Rules:**
 
 - `valid` is `true` when no remaining issue has severity `'error'`. **Warnings alone do not make `valid: false`.**
-- `errors` holds **all** surfaced issues — both `'error'` and `'warning'` severities. Filter on `severity` to separate them.
+- `errors` holds **all** surfaced issues — `'error'`, `'warning'` and `'info'` severities. Filter on `severity` to separate them.
 - Issues are sorted lexicographically by `path`.
-- Validation runs in two layers: a **structural** zod parse first (produces `SCHEMA_*` and numeric/threshold codes); if that succeeds, **referential + semantic** checks run (dangling references, unused definitions, duplicate keyframe names, media-query syntax, and the rule-derived semantic warnings — same-element re-trigger, hit-area shift, scroll-preset `range`, `animationEnd` graph cycles, element-selection coherence, `fill`/`inset` nudges, CSS property names that are neither camelCase nor kebab-case, sequence easings that cannot be compiled to CSS). If the structural parse fails, the semantic layer is skipped.
+- Validation runs in two layers: a **structural** zod parse first (produces `SCHEMA_*` and numeric/threshold codes); if that succeeds, **referential + semantic** checks run (dangling references, unused definitions, duplicate keyframe names, media-query syntax, and the rule-derived semantic warnings — same-element re-trigger, hit-area shift, `animationEnd` graph cycles, element-selection coherence, `fill`/`inset` nudges, CSS property names that are neither camelCase nor kebab-case, sequence easings that cannot be compiled to CSS, `namedEffect` params of registered presets, reduced-motion policies). If the structural parse fails, the semantic layer is skipped.
 
 ### assertValidInteractConfig
 
@@ -76,7 +76,7 @@ assertValidInteractConfig(config); // asserts: input is InteractConfig — throw
 type ValidateOptions = {
   strict?: boolean;
   max?: number;
-  severityOverrides?: Record<string, 'error' | 'warning' | 'off'>;
+  severityOverrides?: Record<string, 'error' | 'warning' | 'info' | 'off'>;
 };
 ```
 
@@ -122,7 +122,7 @@ try {
 
 ## Severity, strict, and overrides
 
-Severity is one of `'error' | 'warning' | 'info'`. There are exactly two levers:
+Severity is one of `'error' | 'warning' | 'info'`. Only `'error'` makes `valid` false; `'info'` marks hints. There are exactly two levers:
 
 1. **`strict: true`** — promotes all remaining issues to `'error'`, so any warning fails the config.
 2. **`severityOverrides`** — keyed by **rule category**, not by individual code. Only the following categories are registered and overridable:
@@ -137,7 +137,7 @@ Severity is one of `'error' | 'warning' | 'info'`. There are exactly two levers:
 | `ANIMATION_END_GRAPH`    | `ANIMATION_END_SELF_REFERENCE`, `ANIMATION_END_CYCLE`                                                                                                          | warning          |
 | `ELEMENT_SELECTION`      | `LIST_ITEM_SELECTOR_WITHOUT_CONTAINER`, `REDUNDANT_SELECTOR_WITH_LIST_ITEM`                                                                                    | warning          |
 | `STATE_EFFECT`           | `EMPTY_STYLE_PROPERTIES`, `STATE_REMOVE_WITHOUT_EFFECT_ID`                                                                                                     | warning          |
-| `RECOMMENDED_FILL`       | `RECOMMENDED_FILL_BOTH`                                                                                                                                        | info             |
+| `RECOMMENDED_FILL`       | `RECOMMENDED_FILL_BOTH`, `RECOMMENDED_FILL_BACKWARDS`                                                                                                          | info             |
 | `POINTER_AXIS`           | `POINTER_AXIS_IGNORED`                                                                                                                                         | warning          |
 | `CSS_PROPERTY_NAME`      | `INVALID_CSS_PROPERTY_NAME`                                                                                                                                    | warning          |
 | `VIEW_INSET`             | `INVALID_INSET`                                                                                                                                                | warning          |
@@ -146,7 +146,7 @@ Severity is one of `'error' | 'warning' | 'info'`. There are exactly two levers:
 | `PLUGIN_VALUES`          | `PLUGIN_INVALID_VALUE` (error), `PLUGIN_UNKNOWN_PROPERTY`, `PLUGIN_SCHEMA_UNSUPPORTED`, `PLUGIN_NOT_REGISTERED` (info)                                         | warning          |
 | `REDUCED_MOTION`         | `REDUCED_MOTION_SELF_REFERENCE`, `REDUCED_MOTION_SHADOWED_EFFECT_ID`, `REDUCED_MOTION_ANIMATION_END_SOURCE_MISMATCH`, `REDUCED_MOTION_COLLAPSE_CANCELS` (info) | warning          |
 
-For each category, set `'off'` to drop those issues entirely, `'warning'` / `'error'` to set their severity:
+For each category, set `'off'` to drop those issues entirely, `'info'` / `'warning'` / `'error'` to set their severity:
 
 ```ts
 validateInteractConfig(config, {
@@ -157,7 +157,7 @@ validateInteractConfig(config, {
 });
 ```
 
-**Important:** all other codes (every `SCHEMA_*`, numeric, effect-source, and referential code) are **not** in a rule category and therefore **cannot** be silenced or re-leveled via `severityOverrides`. They are always emitted at their built-in severity (and promoted by `strict`). Precedence: `'off'` is applied first (the issue is dropped), then any `'warning'`/`'error'` override, then `strict` (which forces everything that remains to `'error'`).
+**Important:** all other codes (every `SCHEMA_*`, numeric, effect-source, and referential code) are **not** in a rule category and therefore **cannot** be silenced or re-leveled via `severityOverrides`. They are always emitted at their built-in severity (and promoted by `strict`). Precedence: `'off'` is applied first (the issue is dropped), then any `'info'`/`'warning'`/`'error'` override, then `strict` (which forces everything that remains to `'error'`).
 
 ---
 
@@ -220,37 +220,37 @@ This is the authoritative list of every code the validator emits today. Codes no
 | `UNUSED_SEQUENCE`         | A `config.sequences` entry is defined but never referenced.                  | `UNUSED_DEFINITION`     |
 | `UNUSED_CONDITION`        | A `config.conditions` entry is defined but never referenced.                 | `UNUSED_DEFINITION`     |
 | `DUPLICATE_KEYFRAME_NAME` | A `keyframeEffect.name` is reused across effects in the same config.         | `UNIQUE_DEFINITION_IDS` |
-| `EFFECT_ID_NOT_FOUND`     | An effect's `effectId` references a key absent from `config.effects`.        | `ID_NOT_FOUND`          |
+| `EFFECT_ID_NOT_FOUND`     | An effect's `effectId` references a key absent from `config.effects`.        | —                       |
 
 ### Rule-derived semantic warnings (severity: warning)
 
 Statically-detectable authoring pitfalls lifted from the trigger rule files. Each belongs to its own rule category, so `severityOverrides` can silence (`'off'`) or escalate (`'error'`) it. `strict: true` promotes all of these to `error`.
 
-| Code                                           | What it flags                                                                                                                                                                  | Rule category            |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------ |
-| `SAME_ELEMENT_RETRIGGER`                       | `viewEnter` with `triggerType` `repeat`/`alternate`/`state` on the same source+target element (re-trigger loop).                                                               | `SAME_ELEMENT_RETRIGGER` |
-| `HIT_AREA_SHIFT`                               | `hover`/`click`/`interest`/`activate`/`pointerMove` `keyframeEffect` with a `translate`/`scale`/`matrix` transform on the same source+target element.                          | `HIT_AREA_SHIFT`         |
-| `ANIMATION_END_SELF_REFERENCE`                 | An `animationEnd` interaction waits for an effect it also produces → it can never start.                                                                                       | `ANIMATION_END_GRAPH`    |
-| `LIST_ITEM_SELECTOR_WITHOUT_CONTAINER`         | `listItemSelector` present without `listContainer` (inert) — on an interaction or an effect.                                                                                   | `ELEMENT_SELECTION`      |
-| `REDUNDANT_SELECTOR_WITH_LIST_ITEM`            | `selector` is ignored when both `listContainer` and `listItemSelector` are present.                                                                                            | `ELEMENT_SELECTION`      |
-| `EMPTY_STYLE_PROPERTIES`                       | A state effect's `transition.styleProperties` / `transitionProperties` is `[]` (toggles nothing).                                                                              | `STATE_EFFECT`           |
-| `STATE_REMOVE_WITHOUT_EFFECT_ID`               | `stateAction: 'remove'` with no `effectId` to pair with a matching `'add'`.                                                                                                    | `STATE_EFFECT`           |
-| `RECOMMENDED_FILL_BOTH`                        | A scrubbed (`viewProgress`/`pointerMove`) or toggling (`alternate`/`repeat`/`state`) effect omits `fill: 'both'`.                                                              | `RECOMMENDED_FILL`       |
-| `RECOMMENDED_FILL_BACKWARDS`                   | A `viewEnter` + `once` named/keyframe effect targeting another element or using a same-element delay omits `fill: 'backwards'` or `'both'`.                                    | `RECOMMENDED_FILL`       |
-| `POINTER_AXIS_IGNORED`                         | `pointerMove` `params.axis` on a `namedEffect`, function `customEffect`, or `x`/`y`-grouped value stops.                                                                       | `POINTER_AXIS`           |
-| `INVALID_CSS_PROPERTY_NAME`                    | A keyframe or state-effect property name is neither camelCase nor kebab-case (both casings are accepted; this one cannot be normalized).                                       | `CSS_PROPERTY_NAME`      |
-| `INVALID_INSET`                                | `viewEnter` `params.inset` is not 1–4 whitespace-separated CSS lengths/percentages.                                                                                            | `VIEW_INSET`             |
-| `FUNCTION_OFFSET_EASING`                       | A sequence's `offsetEasing` is a function, so `generate()` omits that sequence from the generated CSS.                                                                         | `OFFSET_EASING`          |
-| `NAMED_EFFECT_INVALID_PARAM`                   | A `namedEffect` param does not match its effect's registered `schema` (type, enum values, min/max, length/angle format).                                                       | `NAMED_EFFECT_PARAMS`    |
-| `NAMED_EFFECT_UNKNOWN_PARAM`                   | A `namedEffect` param is not declared in its effect's registered `schema` (e.g. a renamed param).                                                                              | `NAMED_EFFECT_PARAMS`    |
-| `PLUGIN_INVALID_VALUE` (error)                 | A `$<name>` plugin field does not match the JSON Schema of the plugin registered as `<name>` (`Interact.getPluginSchema()`). `hint` carries the field's schema `description`.  | `PLUGIN_VALUES`          |
-| `PLUGIN_UNKNOWN_PROPERTY`                      | A `$<name>` value has a property its plugin's schema does not declare (e.g. a misspelled option).                                                                              | `PLUGIN_VALUES`          |
-| `PLUGIN_SCHEMA_UNSUPPORTED`                    | The plugin's schema uses JSON Schema that `zod`'s `z.fromJSONSchema` cannot convert (e.g. `if`/`then`), so the value is not checked.                                           | `PLUGIN_VALUES`          |
-| `PLUGIN_NOT_REGISTERED` (info)                 | No plugin is registered as `<name>`, so the `$<name>` value is not checked. Register plugins with `Interact.use()` before validating.                                          | `PLUGIN_VALUES`          |
-| `REDUCED_MOTION_SELF_REFERENCE`                | An effect's `reducedMotionPolicy` names the effect itself, which is the same as `'ignore'`.                                                                                    | `REDUCED_MOTION`         |
-| `REDUCED_MOTION_SHADOWED_EFFECT_ID`            | A `config.effects` key is `ignore` / `cancel` / `collapse`, so `reducedMotionPolicy` can't name it.                                                                            | `REDUCED_MOTION`         |
-| `REDUCED_MOTION_ANIMATION_END_SOURCE_MISMATCH` | An `animationEnd` source effect gets a different `reducedMotionPolicy` where it plays than from its registry entry, which is all the `animationEnd` trigger sees.              | `REDUCED_MOTION`         |
-| `REDUCED_MOTION_COLLAPSE_CANCELS` (info)       | A collapsed effect has no end state (infinite iterations, or `viewProgress` / `pointerMove`), so reduced motion cancels it. Not reported when no `reducedMotionPolicy` is set. | `REDUCED_MOTION`         |
+| Code                                           | What it flags                                                                                                                                                                                 | Rule category            |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| `SAME_ELEMENT_RETRIGGER`                       | `viewEnter` with `triggerType` `repeat`/`alternate`/`state` on the same source+target element (re-trigger loop).                                                                              | `SAME_ELEMENT_RETRIGGER` |
+| `HIT_AREA_SHIFT`                               | `hover`/`click`/`interest`/`activate` (or `pointerMove` with an explicit `hitArea: 'self'`) `keyframeEffect` with a `translate`/`scale`/`matrix` transform on the same source+target element. | `HIT_AREA_SHIFT`         |
+| `ANIMATION_END_SELF_REFERENCE`                 | An `animationEnd` interaction waits for an effect it also produces → it can never start.                                                                                                      | `ANIMATION_END_GRAPH`    |
+| `LIST_ITEM_SELECTOR_WITHOUT_CONTAINER`         | `listItemSelector` present without `listContainer` (inert) — on an interaction or an effect.                                                                                                  | `ELEMENT_SELECTION`      |
+| `REDUNDANT_SELECTOR_WITH_LIST_ITEM`            | `selector` is ignored when both `listContainer` and `listItemSelector` are present.                                                                                                           | `ELEMENT_SELECTION`      |
+| `EMPTY_STYLE_PROPERTIES`                       | A state effect's `transition.styleProperties` / `transitionProperties` is `[]` (toggles nothing).                                                                                             | `STATE_EFFECT`           |
+| `STATE_REMOVE_WITHOUT_EFFECT_ID`               | `stateAction: 'remove'` with no `effectId` to pair with a matching `'add'`.                                                                                                                   | `STATE_EFFECT`           |
+| `RECOMMENDED_FILL_BOTH` (info)                 | A scrubbed (`viewProgress`/`pointerMove`) or toggling (`alternate`/`repeat`/`state`) effect omits `fill: 'both'`.                                                                             | `RECOMMENDED_FILL`       |
+| `RECOMMENDED_FILL_BACKWARDS` (info)            | A `viewEnter` + `once` named/keyframe effect omits `fill: 'backwards'` or `'both'`.                                                                                                           | `RECOMMENDED_FILL`       |
+| `POINTER_AXIS_IGNORED`                         | `pointerMove` `params.axis` on a `namedEffect`, function `customEffect`, or `x`/`y`-grouped value stops (axis only applies to `keyframeEffect` and flat `customEffect` value stops).          | `POINTER_AXIS`           |
+| `INVALID_CSS_PROPERTY_NAME`                    | A keyframe or state-effect property name is neither camelCase nor kebab-case (both casings are accepted; this one cannot be normalized).                                                      | `CSS_PROPERTY_NAME`      |
+| `INVALID_INSET`                                | `viewEnter` `params.inset` is not 1–4 whitespace-separated CSS lengths/percentages.                                                                                                           | `VIEW_INSET`             |
+| `FUNCTION_OFFSET_EASING`                       | A sequence's `offsetEasing` is a function, so `generate()` omits that sequence from the generated CSS.                                                                                        | `OFFSET_EASING`          |
+| `NAMED_EFFECT_INVALID_PARAM` (error)           | A `namedEffect` param does not match its effect's registered `schema` (type, enum values, min/max, length/angle format).                                                                      | `NAMED_EFFECT_PARAMS`    |
+| `NAMED_EFFECT_UNKNOWN_PARAM`                   | A `namedEffect` param is not declared in its effect's registered `schema` (e.g. a renamed param).                                                                                             | `NAMED_EFFECT_PARAMS`    |
+| `PLUGIN_INVALID_VALUE` (error)                 | A `$<name>` plugin field does not match the JSON Schema of the plugin registered as `<name>` (`Interact.getPluginSchema()`). `hint` carries the field's schema `description`.                 | `PLUGIN_VALUES`          |
+| `PLUGIN_UNKNOWN_PROPERTY`                      | A `$<name>` value has a property its plugin's schema does not declare (e.g. a misspelled option).                                                                                             | `PLUGIN_VALUES`          |
+| `PLUGIN_SCHEMA_UNSUPPORTED`                    | The plugin's schema uses JSON Schema that `zod`'s `z.fromJSONSchema` cannot convert (e.g. `if`/`then`), so the value is not checked.                                                          | `PLUGIN_VALUES`          |
+| `PLUGIN_NOT_REGISTERED` (info)                 | No plugin is registered as `<name>`, so the `$<name>` value is not checked. Register plugins with `Interact.use()` before validating.                                                         | `PLUGIN_VALUES`          |
+| `REDUCED_MOTION_SELF_REFERENCE`                | An effect's `reducedMotionPolicy` names the effect itself, which is the same as `'ignore'`.                                                                                                   | `REDUCED_MOTION`         |
+| `REDUCED_MOTION_SHADOWED_EFFECT_ID`            | A `config.effects` key is `ignore` / `cancel` / `collapse`, so `reducedMotionPolicy` can't name it.                                                                                           | `REDUCED_MOTION`         |
+| `REDUCED_MOTION_ANIMATION_END_SOURCE_MISMATCH` | An `animationEnd` source effect gets a different `reducedMotionPolicy` where it plays than from its registry entry, which is all the `animationEnd` trigger sees.                             | `REDUCED_MOTION`         |
+| `REDUCED_MOTION_COLLAPSE_CANCELS` (info)       | A collapsed effect has no end state (infinite iterations, or `viewProgress` / `pointerMove`), so reduced motion cancels it. Not reported when no `reducedMotionPolicy` is set.                | `REDUCED_MOTION`         |
 
 The instance's `reducedMotionPolicy` (an `Interact.setup()` / `Interact.create()` option) isn't part of the config, so the `REDUCED_MOTION_*` checks take it to be the default `'collapse'`.
 
@@ -305,7 +305,7 @@ const ExperienceSchema = z.object({
 - Register what the config uses **before** validating — `Interact.registerEffects()` for `namedEffect` types and `Interact.use()` for `$<name>` plugin fields — so their params and values are checked against the registered schemas. A `PLUGIN_NOT_REGISTERED` info means a plugin value went unchecked.
 - For a hard gate, use `assertValidInteractConfig(config)` or `validateInteractConfig(config, { strict: true })`.
 - For static/pre-rendered site output, prefer: validate → `registerEffects()` →
-  `generate(config, useFirstChild)` at build/generation time → embed CSS in
+  `generate(config, { useFirstChild })` at build/generation time → embed CSS in
   `<head>` (`<style>` or linked `.css`) or at the start of `<body>` with
   `blocking="render"`. If only part of the config is available then, validate and
   generate the static and runtime-dependent configs separately. If splitting is
@@ -317,16 +317,16 @@ const ExperienceSchema = z.object({
 
 ## Limitations — what is NOT checked
 
-The validator is **static**. It cannot see the DOM, the browser, or the preset registry, so the following are out of scope — keep applying the trigger rule files for these:
+The validator is **static**. It cannot see the DOM or the browser, so the following are out of scope — keep applying the trigger rule files for these:
 
 - **DOM-dependent issues** — element existence for a `key`/`selector`, `overflow: hidden` ancestors breaking `viewProgress`, `pointer-events: none` on a source, `:first-child` presence.
-- **Preset correctness** — never whether a `namedEffect.type` is a registered preset. Its options are checked only against the `schema` of an effect registered under that type.
-- **Plugin semantics** — a `$<name>` value is checked only against its registered plugin's schema (shape, types, enums, ranges), never against the DOM (e.g. whether a `container` selector matches) or rules that span fields the schema cannot express. See [scroll-presets and other preset rules](https://github.com/wix/interact/blob/master/packages/motion-presets/rules/presets/presets-main.md).
+- **Unregistered presets** — `namedEffect` params are checked (`NAMED_EFFECT_INVALID_PARAM` / `NAMED_EFFECT_UNKNOWN_PARAM`) only against presets registered on `Interact` in the same process. A `namedEffect.type` that isn't registered is not reported, and its params are not checked. **Register presets before validating** (`Interact.registerEffects(presets)`) to check their options — e.g. in the build or CI step, not in shipped browser code. See the [preset rules](https://github.com/wix/interact/blob/master/packages/motion-presets/rules/presets/presets-main.md).
+- **Plugin semantics** — a `$<name>` value is checked only against its registered plugin's schema (shape, types, enums, ranges), never against the DOM (e.g. whether a `container` selector matches) or rules that span fields the schema cannot express.
 - **Documented authoring pitfalls with no static signal**, which the trigger rule files cover instead:
   - `overflow: hidden` ancestors breaking `viewProgress` → [viewprogress.md](https://wix.github.io/interact/rules/viewprogress.md).
   - Whether a `keyframeEffect`/`namedEffect` actually changes size/position when it cannot be introspected (e.g. `namedEffect` options) — only inline `keyframeEffect` transforms are scanned for `HIT_AREA_SHIFT`.
   - Reduced-motion alternatives, perspective usage, and other authoring guidance with no static signal.
 
-> **Note:** Several pitfalls that previously had "no static signal" are now flagged as **warnings** (see the rule-derived semantic warnings above): same source+target on `viewEnter` with a non-`once` `triggerType` (`SAME_ELEMENT_RETRIGGER`), hit-area shift from inline `keyframeEffect` transforms on `hover`/`pointerMove` (`HIT_AREA_SHIFT`), and missing `fill: 'both'` (`RECOMMENDED_FILL_BOTH`). These are heuristic and conservative (they skip ambiguous cases to avoid false positives), so the trigger rule files remain the authoritative guidance.
+> **Note:** Several pitfalls that previously had "no static signal" are now flagged as **warnings** (see the rule-derived semantic warnings above): same source+target on `viewEnter` with a non-`once` `triggerType` (`SAME_ELEMENT_RETRIGGER`), hit-area shift from inline `keyframeEffect` transforms on `hover`/`click`/`interest`/`activate`, or `pointerMove` with `hitArea: 'self'` (`HIT_AREA_SHIFT`), and missing `fill: 'both'` (`RECOMMENDED_FILL_BOTH`, an `info` hint). These are heuristic and conservative (they skip ambiguous cases to avoid false positives), so the trigger rule files remain the authoritative guidance.
 
 For the full API, usage recipes, and the same catalogue in package form, see the [`@wix/interact-validate` README](https://github.com/wix/interact/blob/master/packages/interact-validate/README.md).

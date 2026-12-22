@@ -64,3 +64,6 @@ jobs:
 
       - name: Test
         run: yarn test
+
+      - name: Verify documentation
+        run: yarn test:docs

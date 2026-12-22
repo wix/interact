@@ -31,15 +31,15 @@ type ValidationError = {
   code: string;
   message: string;
   path: (string | number)[];
-  severity: 'error' | 'warning';
+  severity: 'error' | 'warning' | 'info'; // only 'error' makes valid: false; 'info' is a hint
 };
 ```
 
-**Options:** `strict` (promote warnings to errors), `max` (truncate issue list), `severityOverrides` (per rule category — see full docs).
+**Options:** `strict` (promote warnings and infos to errors), `max` (truncate issue list), `severityOverrides` (per rule category — see full docs).
 
-**Register before validating.** Validate checks against what is registered on `Interact`:
+**Register before validating.** Validate checks against what is registered on `Interact` **in the same process**, so in the scratch/dev script register what the config uses before validating:
 
-- `namedEffect` params → the `schema` of the effects registered with `Interact.registerEffects()`.
+- `namedEffect` params → the `schema` of the effects registered with `Interact.registerEffects()`. Unregistered `type` names are not reported and their params go unchecked.
 - `$<name>` plugin values → the JSON Schema of the plugin registered with `Interact.use(name, plugin)` (shipped plugins carry theirs: `splitTextPlugin`, `canvasPlugin`).
 
 ```js
@@ -77,17 +77,19 @@ const { valid, errors } = validateInteractConfig(config);
 
 ```js
 // validate-scratch.mjs — delete after use; never commit to user project
+import { Interact } from '@wix/interact';
+import { FadeIn } from '@wix/motion-presets'; // the presets the config uses
 import { validateInteractConfig } from '@wix/interact-validate';
+
+Interact.registerEffects({ FadeIn }); // so namedEffect params get checked
 
 const config = {
   /* paste the literal you authored */
 };
 const { valid, errors } = validateInteractConfig(config);
-if (!valid) {
-  for (const e of errors)
-    console.error(`[${e.severity}] ${e.code} at ${e.path.join('.')}: ${e.message}`);
-  process.exit(1);
-}
+for (const e of errors)
+  console.error(`[${e.severity}] ${e.code} at ${e.path.join('.')}: ${e.message}`);
+if (!valid) process.exit(1);
 ```
 
 ---
@@ -121,10 +123,10 @@ Only when scaffolding a new project or the user asks for CI — **not** the temp
 ```ts
 import { assertValidInteractConfig } from '@wix/interact-validate';
 
-Interact.registerEffects({ FadeIn }); // first: namedEffect params validate against registered schemas
+Interact.registerEffects({ FadeIn }); // first, so namedEffect params get checked
 Interact.use('splitText', splitTextPlugin); // and $<name> values against registered plugin schemas
 assertValidInteractConfig(config); // throws InteractValidationError
-const css = generate(config, false);
+const css = generate(config, { useFirstChild: false });
 Interact.create(config);
 ```
 
@@ -142,13 +144,14 @@ validation error.
 
 Keep applying the semantic checklist in SKILL.md and trigger/preset references for:
 
-- **Preset registry** — whether `namedEffect.type` is a registered preset or has valid options
+- **Unregistered presets** — a `namedEffect.type` that isn't registered in the validation process is not reported, and its params are not checked (registered presets' params **are** checked — register before validating)
 - **DOM / markup** — element existence for keys/selectors, matching `data-interact-key` / `interactKey`
 - **`registerEffects()` order** — unregistered presets log a warning, not a validation error
 - **FOUC / `generate()`** — CSS injection, `useFirstChild` parity (validator also emits `RECOMMENDED_FILL_BACKWARDS` when a `viewEnter` + `once` named/keyframe effect targeting another element or using a same-element delay omits `backwards`/`both`, and `FUNCTION_OFFSET_EASING` when a sequence's function easing keeps it out of the generated CSS)
 - **Plugin semantics** — `$<name>` values are shape-checked against the registered plugin's schema, but not whether a `container` selector matches anything in the DOM, whether `$canvas.effect` names a registered canvas effect, or rules spanning two fields (e.g. splitText's multi-type `nested`)
 - **`overflow: clip`** — ancestors with `overflow: hidden` break `viewProgress`
 - **Canvas scenes** — value stops (`customEffect: { name: number[] }`, `{ x, y }` groups) and `sceneId` are shape-checked, and `$canvas` values are checked against `canvasPlugin`'s schema once it is registered, but not: competing value effects in one interaction, a missing `CustomMouse` registration, kampos binding names, or `duration: Infinity` clocks. On canvas configs expect `SAME_ELEMENT_RETRIGGER` (warning) when a `viewEnter` clock has no separate target (fix it with `selector`), and `RECOMMENDED_FILL_BOTH` (info) when a value effect lacks `fill: 'both'` (fix it — values snap back without it). See `canvas.md`.
+- **Instance options** — whether `generate()` got the same `reducedMotionPolicy` / `forceReducedMotion` / `configIndex` as `Interact.setup()` / `Interact.create()`
 
 ---
 

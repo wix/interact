@@ -12,11 +12,11 @@ import { add, remove, generate } from '@wix/interact';
 
 ## Functions Overview
 
-| Function     | Purpose                                                                          | Parameters                                             | Returns  |
-| ------------ | -------------------------------------------------------------------------------- | ------------------------------------------------------ | -------- |
-| `add()`      | Add interactions to an element                                                   | `element`, `key?`                                      | `void`   |
-| `remove()`   | Remove interactions from an element                                              | `key`                                                  | `void`   |
-| `generate()` | Generate complete CSS for all animations, transitions, and scroll-driven effects | `config`, `useFirstChild?`, `plugins?`, `configIndex?` | `string` |
+| Function     | Purpose                                                                          | Parameters                                                                                                    | Returns  |
+| ------------ | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | -------- |
+| `add()`      | Add interactions to an element                                                   | `element`, `key?`                                                                                             | `void`   |
+| `remove()`   | Remove interactions from an element                                              | `key`                                                                                                         | `void`   |
+| `generate()` | Generate complete CSS for all animations, transitions, and scroll-driven effects | `config`, `options?` (`useFirstChild`, `plugins`, `configIndex`, `reducedMotionPolicy`, `forceReducedMotion`) | `string` |
 
 ---
 
@@ -53,10 +53,10 @@ function add(element: HTMLElement, key?: string): void;
 #### Basic Usage
 
 ```typescript
-import { Interact, add } from '@wix/interact';
+import { type InteractConfig, Interact, add } from '@wix/interact';
 
 // Create interaction configuration
-const config = {
+const config: InteractConfig = {
   interactions: [
     {
       trigger: 'viewEnter',
@@ -98,6 +98,7 @@ if (element) {
 #### With Regular HTML Elements (React approach)
 
 ```tsx
+import { useEffect, useRef } from 'react';
 import { add, remove } from '@wix/interact/react';
 
 function MyComponent() {
@@ -209,6 +210,8 @@ type GenerateOptions = {
   useFirstChild?: boolean;
   plugins?: InteractPluginStyles;
   configIndex?: number;
+  forceReducedMotion?: boolean;
+  reducedMotionPolicy?: ReducedMotionPolicy;
 };
 ```
 
@@ -219,8 +222,12 @@ type GenerateOptions = {
 **`options?: boolean | GenerateOptions`** - Either an options object or — for backwards compatibility — a bare boolean used as `useFirstChild` (`generate(config, false)` ≡ `generate(config, { useFirstChild: false })`).
 
 - **`useFirstChild?: boolean`** - When `true` (the default), generated selectors target the first child of each keyed element (e.g. `[data-interact-key="hero"] > :first-child`). This is the correct mode for `<interact-element>` custom elements. Pass `false` when the keyed element itself is the animation target (vanilla JS or React `<Interaction>`).
-- **`plugins?: InteractPluginStyles`** - Optional map of plugin name → SSR style generator. For every `$<name>` field in the config, the matching generator is called with the field's (opaque) value and a context, and its returned CSS data is appended to the output. Used to emit build-time styling on a plugin's behalf — e.g. hiding pre-split text for FOUC prevention. Like `create()`/`use()`, `generate()` never inspects the field value. See [Plugins → SSR styling](../guides/plugins.md#ssr-styling-foouc-prevention).
-- **`configIndex?: number`** - The config's index, starting at `0`, when the CSS of several configs is on the same page. Without it, every config's CSS uses the same custom-property and timeline names (`--anm-0`, `--trigger-0`, …), so a later config's CSS overrides an earlier one's animations, transitions and `timeline-scope`. With it, the names are suffixed by the index (`--anm-c1-0`, `--trigger-c1-0`, …) and each config's lists and `timeline-scope` include those of the configs before it, so the configs' animations play together, even on the same element. The ids of unnamed effects and sequences, which name their keyframes and states, are suffixed too (`eff-c1-0-0`), so pass the same `configIndex` to the config's [`Interact.create()`](./interact-class.md#interactcreateconfig). Give every config its own index and insert their CSS in index order.
+- **`plugins?: InteractPluginStyles`** - Optional map of plugin name → SSR style generator. For every `$<name>` field in the config, the matching generator is called with the field's (opaque) value and a context, and its returned CSS data is appended to the output. Used to emit build-time styling on a plugin's behalf — e.g. hiding pre-split text for FOUC prevention. Like `create()`/`use()`, `generate()` never inspects the field value. See [Plugins → SSR styling](../guides/plugins.md#ssr-styling-fouc-prevention).
+- **`configIndex?: number`** - The config's index, starting at `0`, when the CSS of several configs is on the same page. Without it, every config's CSS uses the same custom-property and timeline names (`--anm-0`, `--trigger-0`, …), so a later config's CSS overrides an earlier one's animations, transitions and `timeline-scope`. With it, the names are suffixed by the index (`--anm-c1-0`, `--trigger-c1-0`, …) and each config's lists and `timeline-scope` include those of the configs before it, so the configs' animations play together, even on the same element. The ids of unnamed effects and sequences, which name their keyframes and states, are suffixed too (`eff-c1-0-0`), so pass the same `configIndex` to the config's [`Interact.create()`](./interact-class.md#interactcreateconfig-options). Give every config its own index and insert their CSS in index order.
+- **`reducedMotionPolicy?: ReducedMotionPolicy`** - The default [`ReducedMotionPolicy`](./types.md#reducedmotionpolicy) of effects that don't set one on their interaction, sequence or effect. Defaults to `Interact.reducedMotionPolicy` (see [`Interact.setup()`](./interact-class.md#interactsetupoptions)), which is `'collapse'` unless changed.
+- **`forceReducedMotion?: boolean`** - Generates only the reduced-motion outcome of every effect, regardless of the user's `prefers-reduced-motion` setting. Defaults to `Interact.forceReducedMotion`.
+
+> **Keep the options in sync with the instance.** `configIndex`, `reducedMotionPolicy` and `forceReducedMotion` must be the same values the config's `Interact.create()` (or `Interact.setup()`) uses at runtime. Otherwise the CSS and the runtime disagree on names and on which reduced-motion outcome applies.
 
 ### Returns
 
@@ -231,13 +238,15 @@ type GenerateOptions = {
 The output covers every CSS-expressible aspect of the configuration:
 
 - **`@keyframes`** for every `namedEffect` and `keyframeEffect` across all interactions.
-- **Animation custom properties** (`--animation-*`, `--animation-composition-*`, `--animation-timeline-*`, `--animation-range-*`) that wire each effect to its target.
+- **Animation custom properties** (`--anm-*`, `--anm-cmps-*`, `--anm-tmln-*`, `--anm-rng-*`) that wire each effect to its target.
 - **`view-timeline` declarations** for `viewProgress` triggers, enabling native scroll-driven animations.
 - **Transition custom properties** for `StateEffect` CSS transitions.
 - **State selector rules** using `:state()`, `:--`, and `[data-interact-effect~=]` for state-driven style overrides.
 - **Coordinated-list aggregation rules** that combine animation/transition properties from multiple interactions targeting the same element, using CSS custom properties so they compose rather than override.
 - **FOUC-prevention initial rules** for `viewEnter` + `triggerType: 'once'` effects where source and target are the same element — these hide the target with `visibility: hidden` and neutral transform values until the animation starts (gated by `:not([data-interact-enter])`).
-- **Condition-gated rules** — `@media` wrappers for media-type conditions, and selector-based conditions appended to the element selector.
+- **Part animation rules** — named effects that declare `parts` (such as the background-scroll presets) get their part animations written onto the target's `[data-motion-part~="<part>"]` descendants rather than the target itself.
+- **Reduced-motion variants** — every effect's normal and reduced-motion outcomes, under exclusive `(prefers-reduced-motion: no-preference)` and `(prefers-reduced-motion: reduce)` media queries (with `forceReducedMotion`, only the reduced outcome, without a media query; when the policy resolves to `'ignore'`, only the normal outcome, without a media query).
+- **Condition-gated rules** — `@media` wrappers for media-type conditions, and selector-based conditions appended to the element selector. An interaction's media conditions are merged onto its effects and sequences; its selector conditions are not. Container conditions are merged too, but `generate()` doesn't emit `@container` rules for them.
 
 ### Benefits
 
@@ -263,29 +272,44 @@ For any entrance animation, use `fill: 'backwards'` (or `'both'` when the final 
 
 For `triggerType: 'repeat'`/`'alternate'`/`'state'`, manually apply the starting keyframe as inline styles on the target element and use `fill: 'both'`.
 
-**Generated FOUC CSS with `useFirstChild: false`:**
+**Generated FOUC CSS with `useFirstChild: false`** (excerpt):
 
 ```css
-[data-interact-key='hero']:not([data-interact-enter]) {
-  visibility: hidden;
-  transform: none !important;
-  translate: none !important;
-  scale: none !important;
-  rotate: none !important;
+@media (prefers-reduced-motion: no-preference) {
+  [data-interact-key='hero']:not([data-interact-enter]) {
+    visibility: hidden;
+    clip-path: none !important;
+    transform: none !important;
+    translate: none !important;
+    scale: none !important;
+    rotate: none !important;
+  }
 }
 ```
 
-**Generated FOUC CSS with `useFirstChild: true`:**
+With the default `'collapse'` policy, the same initial rule is repeated under `(prefers-reduced-motion: reduce)`, since the collapsed entrance still starts hidden and jumps to its end state.
+
+**Generated FOUC CSS with `useFirstChild: true`** — the same rules, with the selector targeting the first child:
 
 ```css
 [data-interact-key='hero'] > :first-child:not([data-interact-enter]) {
-  visibility: hidden;
-  transform: none;
-  translate: none;
-  scale: none;
-  rotate: none;
+  /* same declarations as above */
 }
 ```
+
+### Part animations
+
+Named effects can declare `parts`: named descendants that each get their own animation. `generate()` writes those animations onto the target's `[data-motion-part~="<part>"]` descendants. For example, the experimental `BgParallax` background-scroll preset animates its `MEDIA_WRAPPER` part (excerpt):
+
+```css
+[data-interact-key='bg'] [data-motion-part~='MEDIA_WRAPPER'] {
+  --anm-0: motion-bgParallax auto linear 1;
+  --anm-tmln-0: --trigger-0;
+  /* ... */
+}
+```
+
+The markup must carry the matching attribute, e.g. `<div data-motion-part="MEDIA_WRAPPER">`. An effect without parts is written onto the target itself.
 
 ### Scroll-driven CSS (viewProgress)
 
@@ -298,9 +322,9 @@ A named view timeline is visible only to its source element and its descendants,
 #### Entrance animation (viewEnter)
 
 ```typescript
-import { Interact, generate } from '@wix/interact';
+import { type InteractConfig, Interact, generate } from '@wix/interact';
 
-const config = {
+const config: InteractConfig = {
   interactions: [
     {
       key: 'hero',
@@ -323,7 +347,7 @@ const config = {
   effects: {},
 };
 
-const css = generate(config, false);
+const css = generate(config, { useFirstChild: false });
 
 const styleElement = document.createElement('style');
 styleElement.textContent = css;
@@ -335,9 +359,9 @@ Interact.create(config);
 #### Scroll-driven animation (viewProgress)
 
 ```typescript
-import { generate } from '@wix/interact';
+import { type InteractConfig, generate } from '@wix/interact';
 
-const config = {
+const config: InteractConfig = {
   interactions: [
     {
       key: 'parallax-section',
@@ -358,7 +382,7 @@ const config = {
   effects: {},
 };
 
-const css = generate(config, false);
+const css = generate(config, { useFirstChild: false });
 // Produces @keyframes, view-timeline, animation-timeline, and animation-range CSS
 ```
 
@@ -414,7 +438,7 @@ const config = {
 };
 
 // generate() processes ALL interactions — viewEnter, hover, AND viewProgress
-const css = generate(config, false);
+const css = generate(config, { useFirstChild: false });
 ```
 
 #### Server-Side Rendering (SSR)
@@ -445,12 +469,30 @@ const html = `
 `;
 ```
 
+#### Several configs, matching runtime options
+
+When a page has more than one config, give each its own `configIndex`, insert their CSS in index order, and pass every option that affects naming or reduced motion to both `generate()` and `Interact.create()`:
+
+```typescript
+const pageOptions = { reducedMotionPolicy: 'collapse' } as const;
+
+// build time
+const css = [
+  generate(headerConfig, { useFirstChild: false, configIndex: 0, ...pageOptions }),
+  generate(pageConfig, { useFirstChild: false, configIndex: 1, ...pageOptions }),
+].join('\n');
+
+// runtime
+Interact.create(headerConfig, { configIndex: 0, ...pageOptions });
+Interact.create(pageConfig, { configIndex: 1, ...pageOptions });
+```
+
 ### HTML Setup
 
 Elements must have `data-interact-key` matching the interaction key in your config.
 
-- **Custom elements (`<interact-element>`)**: use `generate(config, true)` (the default) so selectors target the first child.
-- **Vanilla JS / React**: use `generate(config, false)` so selectors target the keyed element directly.
+- **Custom elements (`<interact-element>`)**: use `generate(config)` (`useFirstChild` defaults to `true`) so selectors target the first child.
+- **Vanilla JS / React**: use `generate(config, { useFirstChild: false })` so selectors target the keyed element directly.
 - **FOUC prevention**: for `viewEnter` + `triggerType: 'once'`, inject `generate()` output into `<head>` before the page paints.
 
 ---

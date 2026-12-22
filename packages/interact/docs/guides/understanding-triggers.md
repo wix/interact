@@ -1,23 +1,27 @@
 # Understanding Triggers
 
-Triggers are the heart of `@wix/interact` - they define when an interaction should start. This guide covers all 9 trigger types and how to use them effectively.
+Triggers are the heart of `@wix/interact` - they define when an interaction should start. This guide covers the eight trigger types and how to use them effectively.
 
 ## Overview of Trigger Types
 
-| Trigger        | Description                                         | Use Cases                         |
-| -------------- | --------------------------------------------------- | --------------------------------- |
-| `hover`        | Mouse enter/leave events                            | Button highlights, image overlays |
-| `click`        | Mouse click events                                  | Toggles, state changes, menus     |
-| `interest`     | Accessibility-friendly hover (focus events)         |
-| `activate`     | Accessibility-friendly click (keyboard Enter/Space) |
-| `viewEnter`    | Element enters viewport                             | Entrance animations, lazy loading |
-| `animationEnd` | Previous animation completes                        | Animation sequences, chaining     |
-| `viewProgress` | Scroll progress through element                     | Parallax, progress bars           |
-| `pointerMove`  | Mouse movement over element                         | Interactive cards, 3D effects     |
+| Trigger        | Description                                        | Use Cases                         |
+| -------------- | -------------------------------------------------- | --------------------------------- |
+| `hover`        | Mouse enter/leave events (plus focus by default)   | Button highlights, image overlays |
+| `click`        | Click events (plus Enter/Space by default)         | Toggles, state changes, menus     |
+| `interest`     | Hover plus focus events, always                    | Tooltips, previews                |
+| `activate`     | Click plus keyboard Enter/Space, always            | Toggles, disclosure widgets       |
+| `viewEnter`    | Element enters viewport                            | Entrance animations, lazy loading |
+| `animationEnd` | Previous animation completes                       | Animation sequences, chaining     |
+| `viewProgress` | Scroll progress through element                    | Parallax, progress bars           |
+| `pointerMove`  | Pointer movement across the viewport or an element | Interactive cards, 3D effects     |
+
+> **Accessible by default:** `Interact.allowA11yTriggers` defaults to `true`, so `click` behaves like `activate` (also responds to Enter/Space) and `hover` behaves like `interest` (also responds to focus). `Interact.setup({ allowA11yTriggers: false })` restricts `click` and `hover` to pointer events; `activate` and `interest` keep their keyboard and focus behavior either way.
+>
+> The exported `TriggerType` also lists `scrollState`, which has no runtime support yet. Don't use it in configs.
 
 ## 1. Hover Trigger
 
-The `hover` trigger responds to mouse enter and leave events.
+The `hover` trigger responds to mouse enter and leave events. With the default `allowA11yTriggers: true` it also responds to focus, exactly like [`interest`](#3-interest-trigger).
 
 ### Basic Usage
 
@@ -95,7 +99,7 @@ Set `triggerType` on each time-based effect (defaults shown below):
 
 ## 2. Click Trigger
 
-The `click` trigger responds to mouse click events and supports multiple behavior modes.
+The `click` trigger responds to click events and supports multiple behavior modes. With the default `allowA11yTriggers: true` it also responds to Enter/Space, exactly like [`activate`](#4-activate-trigger).
 
 ### Basic Usage
 
@@ -185,7 +189,7 @@ Configure these via `triggerType` on each time-based effect.
 
 ## 3. Interest Trigger
 
-The `interest` trigger is an accessibility-friendly version of `hover` that responds to both mouse hover and keyboard focus events. This makes interactions accessible to keyboard users and screen reader users.
+The `interest` trigger is an accessibility-friendly version of `hover` that responds to both mouse hover and keyboard focus events. This makes interactions accessible to keyboard users and screen reader users. Unlike `hover`, it keeps responding to focus even when `allowA11yTriggers` is turned off.
 
 ### Basic Usage
 
@@ -212,10 +216,11 @@ The `interest` trigger is an accessibility-friendly version of `hover` that resp
 - **Mouse users**: Triggers on `mouseenter` and `mouseleave` events (same as `hover`)
 - **Keyboard users**: Triggers on `focusin` and `focusout` events
 - Automatically sets `tabIndex={0}` on the element to make it keyboard-focusable
+- **When hover and focus overlap** (for example, clicking a hovered element also focuses it): the first enter starts the effect and the first leave ends it, whichever input it comes from. With `triggerType: 'once'`, the effect plays once per input method instead
 
 ## 4. Activate Trigger
 
-The `activate` trigger is an accessibility-friendly version of `click` that responds to both mouse clicks and keyboard activation (Enter/Space keys). This makes click interactions accessible to keyboard users.
+The `activate` trigger is an accessibility-friendly version of `click` that responds to both mouse clicks and keyboard activation (Enter/Space keys). This makes click interactions accessible to keyboard users. Unlike `click`, it keeps responding to the keyboard even when `allowA11yTriggers` is turned off.
 
 ### Basic Usage
 
@@ -243,7 +248,7 @@ The `activate` trigger is an accessibility-friendly version of `click` that resp
 
 - **Mouse users**: Triggers on `click` events (same as `click`)
 - **Keyboard users**: Triggers on `keydown` events for Enter and Space keys
-- Automatically sets `tabIndex={0}` on the element to make it keyboard-focusable
+- The source must be focusable to receive key events. Interact does not add `tabindex` for `activate`, so use a `<button>` or another focusable element, or set `tabindex="0"` yourself
 
 ## 5. ViewEnter Trigger
 
@@ -258,7 +263,7 @@ The `viewEnter` trigger uses Intersection Observer to detect when elements enter
     effects: [
         {
             key: 'section-title',
-            namedEffect: 'FadeIn',
+            namedEffect: { type: 'FadeIn' }, // registered from @wix/motion-presets
             duration: 800
         }
     ]
@@ -435,7 +440,7 @@ The `viewProgress` trigger creates scroll-driven animations as elements move thr
 
 ## 7. PointerMove Trigger
 
-The `pointerMove` trigger creates mouse-following effects and 3D interactions.
+The `pointerMove` trigger creates mouse-following effects and 3D interactions. By default it tracks the pointer across the whole viewport (`hitArea: 'root'`); set `hitArea: 'self'` to track it only while it is over the source element.
 
 ### Basic Usage
 
@@ -465,7 +470,7 @@ The `pointerMove` trigger creates mouse-following effects and 3D interactions.
     key: 'card-section',
     trigger: 'pointerMove',
     params: {
-        hitArea: 'self',  // 'self' | 'root'
+        hitArea: 'self',  // 'root' (default, viewport) | 'self' (source element)
         axis: 'y'         // 'x' | 'y' – scrub axis (default 'y')
     },
     effects: [
@@ -646,7 +651,7 @@ You can combine multiple triggers on the same element for complex interactions:
     },
     // Click action
     {
-      key: '#interactive-card',
+      key: 'interactive-card',
       trigger: 'click',
       effects: [
         {
@@ -684,12 +689,11 @@ You can combine multiple triggers on the same element for complex interactions:
 
 ### Accessibility
 
-1. **Respect `prefers-reduced-motion`** media query
-2. **Use `activate` instead of `click`** for keyboard accessibility
-3. **Use `interest` instead of `hover`** for keyboard accessibility
+1. **Rely on the [Reduced Motion Policy](./conditions-and-media-queries.md#reduced-motion-policy)** - effects collapse to their end state by default when the user prefers reduced motion; set `reducedMotionPolicy` to swap or cancel high-motion effects instead of duplicating interactions behind media conditions
+2. **Keep `allowA11yTriggers` on** (the default) so `click` and `hover` also respond to keyboard and focus
+3. **Use `activate` and `interest`** when an interaction must stay keyboard-accessible even if `allowA11yTriggers` is turned off
 4. **Ensure click targets are accessible** via keyboard
 5. **Don't rely solely on motion** for important information
-6. **Enable accessibility triggers globally** using `Interact.setup({ allowA11yTriggers: true })` to make `click` and `hover` triggers keyboard-accessible
 
 ## Troubleshooting
 
@@ -721,6 +725,14 @@ You can combine multiple triggers on the same element for complex interactions:
 - Adjust `threshold` and `inset` parameters
 - Test on different screen sizes
 - Consider content loading delays
+
+**Animation stops or resets when an element is removed or re-rendered:**
+
+- When an element's controller disconnects (for example `remove()`, an unmounting React component, or `instance.destroy()`), Interact cancels the animations its event triggers started. Keep the element connected for as long as its animation should run, and re-add it to replay.
+
+**Nothing happens with an explicit `selector`:**
+
+- An explicit `selector` (or `listContainer`) that matches nothing does not fall back to the root element. Check that the selector matches inside the keyed element when Interact connects it.
 
 ## Next Steps
 

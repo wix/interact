@@ -310,3 +310,5 @@ The validator has no knowledge of any plugin: it validates a `$<name>` value aga
 
 - A value that does not match the schema is an error (`PLUGIN_INVALID_VALUE`); a property the schema does not declare is a warning (`PLUGIN_UNKNOWN_PROPERTY`).
 - A `$<name>` field with no registered plugin is reported as info (`PLUGIN_NOT_REGISTERED`), and a registered plugin without a schema is not checked.
+
+To check `$splitText` payloads on their own, outside a config, use the `@wix/interact-validate/splittext` subpath: `validateSplitTextPluginConfig()` validates a `$splitText` value and `validateSplitTextOptions()` validates standalone `SplitText` options (each has an `assertValid…` counterpart).

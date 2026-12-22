@@ -8,7 +8,8 @@ elements get bound.
 Shared rules that apply to **every** recipe:
 
 - `Interact.registerEffects(presets)` runs **before** `generate()` / `create()`.
-- `generate(config, useFirstChild)`: `true` for **web**, `false` for **vanilla/React**.
+- `generate(config, { useFirstChild })`: `true` for **web**, `false` for **vanilla/React** (a bare boolean is the legacy form used in some snippets below).
+- `generate()` gets the same `reducedMotionPolicy` / `forceReducedMotion` / `configIndex` as the instance — see [Instance options and `generate()` parity](#instance-options-and-generate-parity).
 - When a config uses `$`-prefixed plugin fields, register the runtime plugin with
   `Interact.use()` **before** `create()` and pass the matching SSR style generator
   in `generate()`'s `plugins` option — see [Plugins (`$` fields)](#plugins--fields)
@@ -32,7 +33,9 @@ it with one of:
 
 If some interactions depend on runtime-only data, split them into a separate
 config: pre-generate the static config, then generate and inject the
-runtime-dependent config in the browser before its `Interact.create()` call. If
+runtime-dependent config in the browser before its `Interact.create()` call, giving
+the two configs different `configIndex` values (see
+[Instance options and `generate()` parity](#instance-options-and-generate-parity)). If
 splitting is impractical, generating the complete CSS at runtime is an acceptable
 fallback; apply it before revealing initially hidden content.
 
@@ -134,6 +137,16 @@ a Node scratch script can pre-generate the CSS before deploy.
     </script>
   </body>
 </html>
+```
+
+`esm.sh` resolves `@wix/motion-presets`' dependency on `@wix/motion` for you. To load
+the presets from a plain CDN instead, use the self-contained `/browser` entry
+(`@wix/motion` inlined):
+
+```js
+const presets =
+  await import('https://cdn.jsdelivr.net/npm/@wix/motion-presets@1/dist/browser/motion-presets.js');
+Interact.registerEffects(presets);
 ```
 
 > **Validation — shipped page must never import validate.** Static config → agent validates in a scratch script before writing the file. Dynamic config built in-page → agent may _temporarily_ add an `https://esm.sh/@wix/interact-validate` import + `assertValidInteractConfig(config)` call, run validation, then **must remove both** before finishing (verify with the grep in `references/validate.md`).
@@ -315,6 +328,49 @@ already in the `<style>` block above.
 **React:** register `Interact.use()` at module scope (before `create()` in
 `useEffect`). Plugin cleanups run automatically when `instance.destroy()` is
 called on unmount. Pass the matching generator in `generate()` at build/SSR time.
+When the markup is server-rendered and hydrated, defer DOM-changing plugins until
+hydration is done — `Interact.use('splitText', splitTextPlugin, { defer: 'hydrated' })`
+plus `useEffect(() => Interact.ready('hydrated'), [])` in the client root; see
+`references/plugins.md`.
+
+---
+
+## Instance options and `generate()` parity
+
+The generated CSS has to agree with the runtime instance. Whatever the instance
+gets — from `Interact.setup()` (every instance) or `Interact.create(config, options)`
+(this instance) — pass the same values to `generate()`:
+
+```ts
+// Generation/build
+Interact.registerEffects({ FadeIn });
+const css = generate(config, {
+  useFirstChild: true,
+  reducedMotionPolicy: 'ignore', // only if the instance uses it too
+});
+
+// Runtime
+Interact.create(config, { reducedMotionPolicy: 'ignore' });
+```
+
+- **Reduced motion:** the default policy is `'collapse'` and needs no option on either
+  side. Only when you change it (e.g. the opt-out `Interact.setup({ reducedMotionPolicy: 'ignore' })`)
+  or force it (`forceReducedMotion: true`) does `generate()` need the same values —
+  it defaults to `Interact.setup()`'s, so a build script that never calls `setup()`
+  must pass them explicitly. Per-effect policies live in the config and need nothing extra.
+- **Several configs on one page** (e.g. a static config plus a runtime-dependent one,
+  or independent widgets): give each its own `configIndex` (`0`, `1`, …), pass it to
+  both `generate()` and `Interact.create(config, { configIndex })`, and insert the
+  stylesheets in index order. Without it, the configs' generated custom properties,
+  timeline names and fallback ids collide.
+
+```ts
+const staticCSS = generate(staticConfig, { useFirstChild: true, configIndex: 0 });
+const runtimeCSS = generate(runtimeConfig, { useFirstChild: true, configIndex: 1 });
+
+Interact.create(staticConfig, { configIndex: 0 });
+Interact.create(runtimeConfig, { configIndex: 1 });
+```
 
 ---
 

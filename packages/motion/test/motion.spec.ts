@@ -393,6 +393,14 @@ describe('motion.ts', () => {
           expect(animation).toContain('* 1ms');
         });
 
+        test('should escape a sequence id that is not a valid CSS identifier', () => {
+          const animation = staggered({ sequenceId: 'copy-lines@mobile', offset: 100 });
+
+          expect(animation).toContain('var(--motion-copy-lines\\@mobile-index, 0)');
+          expect(animation).toContain('var(--motion-copy-lines\\@mobile-last, 1)');
+          expect(animation).not.toContain('--motion-copy-lines@mobile');
+        });
+
         test('should fold the effect delay and the sequence delay into the calc() base', () => {
           const animation = staggered(
             { sequenceId: 'seq-0-0', offset: 100, delay: 50 },

@@ -261,17 +261,6 @@ const entryRange = {
 };
 
 const config = {
-  conditions: {
-    'full-motion': {
-      type: 'media',
-      predicate: '(prefers-reduced-motion: no-preference)',
-    },
-    'reduced-motion': {
-      type: 'media',
-      predicate: '(prefers-reduced-motion: reduce)',
-    },
-  },
-
   effects: {
     'enter-from-left': {
       keyframeEffect: {
@@ -356,33 +345,25 @@ const config = {
     {
       key: 'trigger-1',
       trigger: 'viewProgress',
-      effects: [
-        { key: 'card-1', effectId: 'enter-from-left', conditions: ['full-motion'] },
-        { key: 'card-1', effectId: 'fade-center', conditions: ['reduced-motion'] },
-      ],
+      effects: [{ key: 'card-1', effectId: 'enter-from-left', reducedMotionPolicy: 'fade-center' }],
     },
     {
       key: 'trigger-2',
       trigger: 'viewProgress',
       effects: [
-        { key: 'card-2', effectId: 'enter-from-right', conditions: ['full-motion'] },
-        { key: 'card-2', effectId: 'fade-center', conditions: ['reduced-motion'] },
+        { key: 'card-2', effectId: 'enter-from-right', reducedMotionPolicy: 'fade-center' },
       ],
     },
     {
       key: 'trigger-3',
       trigger: 'viewProgress',
-      effects: [
-        { key: 'card-3', effectId: 'enter-from-left', conditions: ['full-motion'] },
-        { key: 'card-3', effectId: 'fade-center', conditions: ['reduced-motion'] },
-      ],
+      effects: [{ key: 'card-3', effectId: 'enter-from-left', reducedMotionPolicy: 'fade-center' }],
     },
     {
       key: 'trigger-4',
       trigger: 'viewProgress',
       effects: [
-        { key: 'card-4', effectId: 'enter-from-right', conditions: ['full-motion'] },
-        { key: 'card-4', effectId: 'fade-center', conditions: ['reduced-motion'] },
+        { key: 'card-4', effectId: 'enter-from-right', reducedMotionPolicy: 'fade-center' },
       ],
     },
   ],
