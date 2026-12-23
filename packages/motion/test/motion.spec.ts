@@ -794,57 +794,6 @@ describe('motion.ts', () => {
         (AnimationGroup as Mock).mockRestore();
       });
 
-      test('should play a view-progress animation with CSS ranges when the browser rejects viewport units in its ranges', async () => {
-        const cssAnimation = Object.assign(new EventTarget(), { play: vi.fn() });
-        vi.stubGlobal(
-          'CSSStyleSheet',
-          vi.fn(function () {
-            return { replaceSync: vi.fn() };
-          }),
-        );
-        (document as any).adoptedStyleSheets ??= [];
-        (HTMLElement.prototype as any).getAnimations = () => [cssAnimation];
-        // Like WebKit: a viewport unit in a range throws
-        (globalThis as any).Animation = vi.fn(function (keyframeEffect: any, timeline: any) {
-          const animation = { play: vi.fn(), effect: keyframeEffect, timeline };
-          Object.defineProperty(animation, 'rangeStart', {
-            set(value: string) {
-              if (/\dvh/.test(value)) {
-                throw new TypeError('Type error');
-              }
-            },
-          });
-          return animation;
-        }) as any;
-
-        const { AnimationGroup } = await import('../src/AnimationGroup');
-        (AnimationGroup as Mock).mockImplementation(function (animations: any) {
-          mockAnimationGroup.animations = animations;
-          return mockAnimationGroup;
-        });
-
-        getWebAnimation(
-          mockElement,
-          {
-            namedEffect: { type: 'FadeScroll', id: 'fade', range: 'in', opacity: 0 },
-            startOffset: { offset: { value: 0, unit: 'percentage' } },
-            endOffset: { offset: { value: 0, unit: 'percentage' } },
-            endOffsetAdd: '100vh',
-          } as AnimationOptions,
-          { element: mockElement, trigger: 'view-progress' },
-        );
-
-        const host = document.querySelector('[data-motion-view-progress]') as HTMLElement;
-        expect(mockAnimationGroup.animations[0]).toBe(cssAnimation);
-        expect(cssAnimation.play).toHaveBeenCalled();
-        expect(host.style.getPropertyValue('animation-range-end')).toBe('cover calc(0% + 100vh)');
-
-        cssAnimation.dispatchEvent(new Event('cancel'));
-        delete (HTMLElement.prototype as any).getAnimations;
-        (AnimationGroup as Mock).mockRestore();
-        vi.unstubAllGlobals();
-      });
-
       test('should not set animation ranges for view-progress when the part element is missing', async () => {
         mockElement.matches = vi.fn(() => false);
         mockElement.querySelector = vi.fn(() => null);

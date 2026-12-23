@@ -3,55 +3,23 @@ type RangedAnimation = Animation & { rangeStart: string; rangeEnd: string };
 const KEYFRAMES = 'motion-view-progress';
 const HOST_ATTRIBUTE = 'data-motion-view-progress';
 
-const hosts = new Map<Animation, HTMLElement>();
+const hosts = new WeakMap<Animation, HTMLElement>();
 const documentsWithSheet = new WeakSet<Document>();
-const detachObservers = new Map<Document, MutationObserver>();
+let rejectsViewportUnits: boolean | undefined;
 
 function rangesRejectViewportUnits(target: Element, timeline: AnimationTimeline) {
-  const probe = new Animation(new KeyframeEffect(target, []), timeline) as RangedAnimation;
+  if (rejectsViewportUnits === undefined) {
+    const probe = new Animation(new KeyframeEffect(target, []), timeline) as RangedAnimation;
 
-  try {
-    probe.rangeStart = 'cover 1vh';
-    return false;
-  } catch {
-    return true;
-  }
-}
-
-function releaseHost(animation: Animation) {
-  const host = hosts.get(animation);
-
-  if (!host) {
-    return;
-  }
-
-  host.remove();
-  hosts.delete(animation);
-
-  const doc = host.ownerDocument;
-  if (![...hosts.values()].some((other) => other.ownerDocument === doc)) {
-    detachObservers.get(doc)?.disconnect();
-    detachObservers.delete(doc);
-  }
-}
-
-function cancelDetachedHosts() {
-  hosts.forEach((_, animation) => {
-    if (!(animation.effect as KeyframeEffect | null)?.target?.isConnected) {
-      animation.cancel();
-      releaseHost(animation);
+    try {
+      probe.rangeStart = 'cover 1vh';
+      rejectsViewportUnits = false;
+    } catch {
+      rejectsViewportUnits = true;
     }
-  });
-}
-
-function observeDetachedTargets(doc: Document) {
-  if (detachObservers.has(doc)) {
-    return;
   }
 
-  const observer = new (doc.defaultView || window).MutationObserver(cancelDetachedHosts);
-  observer.observe(doc, { childList: true, subtree: true });
-  detachObservers.set(doc, observer);
+  return rejectsViewportUnits;
 }
 
 function adoptHostSheet(doc: Document) {
@@ -85,9 +53,8 @@ export function createViewProgressAnimation(effect: KeyframeEffect, timeline: An
   const [animation] = host.getAnimations();
   animation.effect = effect;
   animation.timeline = timeline;
-  animation.addEventListener('cancel', () => releaseHost(animation), { once: true });
+  animation.addEventListener('cancel', () => host.remove(), { once: true });
   hosts.set(animation, host);
-  observeDetachedTargets(doc);
 
   return animation;
 }

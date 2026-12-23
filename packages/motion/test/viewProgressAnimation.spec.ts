@@ -1,8 +1,18 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import {
-  createViewProgressAnimation,
-  setViewProgressRanges,
-} from '../src/api/viewProgressAnimation';
+import type { AnimationOptions } from '../src/types';
+
+let createViewProgressAnimation: typeof import('../src/api/viewProgressAnimation').createViewProgressAnimation;
+let setViewProgressRanges: typeof import('../src/api/viewProgressAnimation').setViewProgressRanges;
+
+vi.mock('fastdom', () => ({
+  default: { measure: (fn: () => void) => fn(), mutate: (fn: () => void) => fn() },
+}));
+
+vi.mock('../src/AnimationGroup', () => ({
+  AnimationGroup: vi.fn(function (animations: Animation[]) {
+    return { animations };
+  }),
+}));
 
 const timeline = {} as AnimationTimeline;
 const sheets: string[] = [];
@@ -11,7 +21,7 @@ function stubBrowser({ rejectsViewportUnits }: { rejectsViewportUnits: boolean }
   vi.stubGlobal(
     'KeyframeEffect',
     vi.fn(function (target: Element) {
-      return { target };
+      return { target, setKeyframes: vi.fn(), updateTiming: vi.fn() };
     }),
   );
   vi.stubGlobal(
@@ -46,6 +56,7 @@ function stubBrowser({ rejectsViewportUnits }: { rejectsViewportUnits: boolean }
       effect: null,
       timeline: null,
       cancel: vi.fn(),
+      play: vi.fn(),
     });
     return [this.cssAnimation];
   };
@@ -57,7 +68,10 @@ describe('view-progress animations', () => {
   let target: HTMLElement;
   let effect: KeyframeEffect;
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    vi.resetModules();
+    ({ createViewProgressAnimation, setViewProgressRanges } =
+      await import('../src/api/viewProgressAnimation'));
     (document as any).adoptedStyleSheets ??= [];
     target = document.createElement('div');
     document.body.appendChild(target);
@@ -123,16 +137,40 @@ describe('view-progress animations', () => {
     expect(hosts()).toHaveLength(0);
   });
 
-  test('cancel and remove the CSS host of an animation whose target left the document', async () => {
+  test('probe the browser once', () => {
     stubBrowser({ rejectsViewportUnits: true });
 
-    const animation = createViewProgressAnimation(new KeyframeEffect(target, []), timeline);
-    expect(hosts()).toHaveLength(1);
+    createViewProgressAnimation(new KeyframeEffect(target, []), timeline);
+    createViewProgressAnimation(new KeyframeEffect(target, []), timeline);
 
-    target.remove();
-    await new Promise((resolve) => setTimeout(resolve));
+    expect(Animation).toHaveBeenCalledTimes(1);
+    expect(hosts()).toHaveLength(2);
+  });
 
-    expect(animation.cancel).toHaveBeenCalled();
-    expect(hosts()).toHaveLength(0);
+  test('are played with their ranges in CSS by getWebAnimation when the browser rejects viewport units in ranges', async () => {
+    stubBrowser({ rejectsViewportUnits: true });
+    vi.stubGlobal(
+      'ViewTimeline',
+      vi.fn(function () {
+        return timeline;
+      }),
+    );
+    const { getWebAnimation } = await import('../src/motion');
+
+    const group = getWebAnimation(
+      target,
+      {
+        keyframeEffect: { name: 'fade', keyframes: [{ opacity: 0 }, { opacity: 1 }] },
+        startOffset: { name: 'cover', offset: { value: 0, unit: 'percentage' } },
+        endOffset: { name: 'cover', offset: { value: 0, unit: 'percentage' } },
+        endOffsetAdd: '100vh',
+      } as AnimationOptions,
+      { element: target, trigger: 'view-progress' },
+    ) as unknown as { animations: Animation[] };
+
+    const [host] = hosts() as NodeListOf<HTMLElement & { cssAnimation: Animation }>;
+    expect(group.animations[0]).toBe(host.cssAnimation);
+    expect(host.cssAnimation.play).toHaveBeenCalled();
+    expect(host.style.getPropertyValue('animation-range-end')).toBe('cover calc(0% + 100vh)');
   });
 });
