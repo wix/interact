@@ -1,5 +1,5 @@
 import type { Action, ComponentDraft, PlaygroundConfig, PlaygroundState } from '../types';
-import { cards, images } from '../library/card-grid/targets';
+import { cards, imageZoom, images } from '../library/card-grid/targets';
 import { getComponent } from '../library';
 import { isRegistryPath, nodeKind, ownerInteraction, type Selection } from '../model/entities';
 import {
@@ -61,19 +61,7 @@ function addCardHover(draft: ComponentDraft): ComponentDraft {
           effects: [{ ...images, effectId: id }],
         },
       ],
-      effects: {
-        ...effects,
-        [id]: {
-          triggerType: 'alternate',
-          duration: 450,
-          easing: 'ease-out',
-          fill: 'both',
-          keyframeEffect: {
-            name: 'ImageZoom',
-            keyframes: [{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }],
-          },
-        },
-      },
+      effects: { ...effects, [id]: structuredClone(imageZoom) },
     },
     selection: { path: ['interactions', interactions.length, 'effects', 0] },
   };
@@ -81,10 +69,8 @@ function addCardHover(draft: ComponentDraft): ComponentDraft {
 
 /** A fresh draft of an example: a copy of its starter, with the first interaction selected. */
 export function createComponentDraft(componentId: string): ComponentDraft {
-  const draft: ComponentDraft = { config: EMPTY_CONFIG, selection: null };
-  if (componentId === 'card-grid') return addCardHover(draft);
   const starter = getComponent(componentId)?.starter;
-  if (!starter) return draft;
+  if (!starter) return { config: EMPTY_CONFIG, selection: null };
   const config = normalizeConfig(structuredClone(starter));
   return { config, selection: config.interactions.length ? { path: ['interactions', 0] } : null };
 }

@@ -1,7 +1,7 @@
 import type { ComponentDefinition } from '../types';
 import { media, photos, type Photo } from '../media';
 import css from './card-grid.css?inline';
-import { cards, images, titles } from './targets';
+import { cards, imageZoom, images, titles } from './targets';
 
 function gridItem(id: string, image: Photo, alt: string, title: string, text: string): string {
   return `
@@ -21,6 +21,10 @@ export const cardGrid: ComponentDefinition = {
   description: 'Responsive grid of collection pieces with photos and captions',
   gesture: 'Hover a piece and only its photo zooms.',
   tryLabel: 'Try image zoom',
+  starter: {
+    effects: { zoom: imageZoom },
+    interactions: [{ ...cards, trigger: 'hover', effects: [{ ...images, effectId: 'zoom' }] }],
+  },
   keys: [
     { key: 'card-grid', label: 'Grid (root)' },
     { ...cards, key: 'card-grid-item', label: 'Grid Item', isList: true, parentKey: cards.key },

@@ -53,6 +53,7 @@ const STILL_CSS = /* css */ `
     transform-origin: 0 0;
     transform: scale(var(--scale, 0.5));
   }
+  .canvas.start { align-items: flex-start; padding-block-start: 40px; }
   .canvas > * { width: 100%; }
 `;
 
@@ -377,8 +378,10 @@ export class PgGallery extends BaseComponent {
       host.inert = true;
       const root = host.attachShadow({ mode: 'open' });
       root.adoptedStyleSheets = sheetsFor(definition);
-      root.innerHTML = `<div class="canvas" style="width:${definition.previewWidth ?? 720}px">${stillMarkup(definition.html)}</div>`;
+      const { width = 720, align = 'center', prepare } = definition.thumbnail ?? {};
+      root.innerHTML = `<div class="canvas ${align}" style="width:${width}px">${stillMarkup(definition.html)}</div>`;
       root.querySelectorAll('img').forEach((img) => (img.loading = 'lazy'));
+      prepare?.(root.querySelector<HTMLElement>('.canvas')!);
       frame.append(host);
       this.resizeObserver.observe(frame);
     }

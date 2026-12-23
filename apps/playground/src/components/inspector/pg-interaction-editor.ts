@@ -4,6 +4,7 @@ import type { TriggerType } from '@wix/interact';
 import { createBinding, renderNodeIssues, sectionStyles, type SubEditor } from './binding';
 import { mountForm } from './form';
 import { conditionSpecs, targetSpecs, targetValues, writeElement } from './pg-effect-editor';
+import { addressOf, renderMatchNote } from './match-note';
 import { effectItems, renderNodeList, sequenceItems, sharedEffectOptions } from './node-list';
 import { store } from '../../store/PlaygroundStore';
 import { changeTrigger, duplicate, insert, remove, setField } from '../../store/actions';
@@ -64,7 +65,7 @@ export class PgInteractionEditor extends BaseComponent {
           </div>
           <div class="issues" hidden></div>
         </div>
-        ${section('source', 'Trigger element', '<div class="form source"></div>')}
+        ${section('source', 'Trigger element', '<div class="form source"></div><div class="match-note" role="status" hidden></div>')}
         ${section(
           'trigger',
           'Trigger',
@@ -124,6 +125,11 @@ export class PgInteractionEditor extends BaseComponent {
         else store.dispatch(setField([...path, ...key], value));
       },
     });
+    renderMatchNote(
+      root.querySelector('.source + .match-note')!,
+      state.activeComponentId,
+      addressOf(values),
+    );
 
     mountForm(
       root.querySelector('.trigger')!,

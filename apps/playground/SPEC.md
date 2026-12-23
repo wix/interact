@@ -14,10 +14,12 @@ Back returns to the gallery. Try → Customize replaces the entry.
 - **Gallery** (`pg-gallery`): the Interact header, then **Resume** (after the editor was
   opened this session), **Start blank** (the current example with an empty config, an
   undoable edit) and **Import JSON**. Trigger filters come from each example's starter.
-  Tiles show an inert still of the scene, laid out at `previewWidth` and scaled. Stills
-  drop the `interact-element` wrappers, because keyed elements bind to the running
-  instance. Examples with a starter offer **Try** and lead the grid; every tile offers
-  **Customize**. Returning to the gallery restores the filter, scroll position and focus
+  Tiles show an inert still of the scene, laid out at `thumbnail.width` and scaled;
+  `thumbnail.align` shows the top of a tall scene and `thumbnail.prepare` puts the still in
+  its best state (the header's menu open). Stills drop the `interact-element` wrappers,
+  because keyed elements bind to the running instance. Every example has a starter, so every
+  tile offers **Try** and **Customize**; an example without one would open blank, offer
+  Customize only and sort last. Returning to the gallery restores the filter, scroll position and focus
   on the control that left it.
 - **Only the editor runs Interact.** While the gallery shows, `setPreviewSuspended()`
   tears the preview down; the stage stays mounted but hidden, so scene setup survives.
@@ -27,7 +29,31 @@ Back returns to the gallery. Try → Customize replaces the entry.
   interactions. Opening an example
   replays it. Editing shortcuts work only in Customize.
 - A starter (`ComponentDefinition.starter`) is the config an example opens with. Drafts
-  start from a copy. The portfolio grid's hover remains built in `reducer.ts`.
+  start from a copy. Starters are plain JSON (no functions, no `Infinity`), so Copy JSON
+  exports exactly what runs. The stage's **Add hover zoom** shortcut on the portfolio grid
+  reuses the grid starter's `imageZoom` effect.
+
+### The eight starters
+
+| Example          | Gesture              | Config                                                                             |
+| ---------------- | -------------------- | ---------------------------------------------------------------------------------- |
+| Product card     | hover the card       | shared `photo-zoom` on the photo inside its frame, inline lift on the button       |
+| Editorial list   | rows enter view      | `viewEnter` sequence over the `.card-list` items, 120 ms apart                     |
+| Portfolio grid   | hover a piece        | per-item `zoom` on that item's image                                               |
+| Campaign hero    | headline enters view | `$splitText` words with a sequence on `.split-w`                                   |
+| Captioned figure | scroll the stage     | `viewProgress`: photo drift over `cover`, caption on its own `entry`–`cover` range |
+| Site header      | open the menu        | `click` sequence (`alternate`) unfolding the panel, then its links                 |
+| Navigation       | hover or Tab         | `interest` on items, drawing each item's own underline                             |
+| Carousel         | swipe or arrows      | `viewEnter` (`repeat`) on slides inside the track: caption rises, photo settles    |
+
+Scene behaviour never depends on the config. The header's `setup()` owns the disclosure
+(`aria-expanded`, `data-open`, `inert`, Escape); Interact only adds motion, so Start blank
+still has a working menu. Interact's keyboard handling prevents Space's default on the
+button, which suppresses its click, so `setup()` toggles on a prevented Space itself.
+Interact ignores clicks without a click count, so Replay and Escape dispatch clicks with
+`detail: 1`. The panel stays visible for 0.55 s after closing so the reverse motion shows.
+The navigation's current page keeps a separate static rule, because the underline effect's
+fill draws every underline from `scaleX(0)`.
 
 ### The hero flow
 
@@ -88,7 +114,17 @@ key. Use `address()` to translate a choice into config fields; don't assume its
 display ID is a runtime key. `resolveElements()` resolves the key, selector,
 list container and item selector. `targetsForSource()` pairs a list source with
 the corresponding item instead of animating all matching descendants at once.
-Every declared choice must resolve against its template, including `carousel-title`.
+Every declared choice must resolve against its template, including `carousel-title`, and
+every starter source and target must resolve too (list sources and list targets pair item
+for item). `ComponentDefinition.innerScroller` names a list container that scrolls inside
+the scene: view triggers on its items fire as the scene scrolls itself, so the stage adds no
+scroll space for them.
+
+The inspector reports what a source or target address matches in the example
+(`matchReport()`, against the template as written). It counts matches and offers
+**Highlight**, which outlines them in Pick mode. An address that matches nothing gets a
+warning and stays exactly as written; SplitText part selectors are left to the running
+preview. Shared effect definitions have no target to resolve until used.
 
 `@wix/splittext` adds its base rules to the document, which does not reach the stage's
 shadow root. `scene.css` repeats them, so split parts are inline blocks that take

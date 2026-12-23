@@ -8,7 +8,7 @@ export const heroSection: ComponentDefinition = {
   description: 'Layered background and foreground photos with headline and call to action',
   gesture: 'The headline rises in word by word as the hero scrolls into view.',
   tryLabel: 'Try word reveal',
-  previewWidth: 760,
+  thumbnail: { width: 760 },
   starter: {
     effects: {
       'word-rise': {

@@ -1,16 +1,48 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { splitTextPlugin } from '@wix/splittext/plugin';
-import { components, getComponent, keyElement, resolveElements } from './library';
+import type { InteractConfig } from '@wix/interact';
+import {
+  components,
+  getComponent,
+  isMultiple,
+  keyElement,
+  resolveElements,
+  type ElementAddress,
+} from './library';
 import { createComponentDraft, hasStarter } from './store/reducer';
 import { validateConfig, hasErrors } from './model/validation';
 import { retargetSplitParts } from './model/splitText';
+import { toPlainConfig } from './model/operations';
 import { parseRoute, routeHash } from './router';
 import { ensurePresetsRegistered } from './interact/preset-registry';
 
 afterEach(() => {
   document.body.innerHTML = '';
 });
+
+type Address = ElementAddress & { listItemSelector?: string };
+
+/** Every interaction source with each effect target it drives, through sequences too. */
+function starterAddresses(config: InteractConfig) {
+  const pick = ({ key, listContainer, listItemSelector, selector }: Address): Address => ({
+    key,
+    listContainer,
+    listItemSelector,
+    selector,
+  });
+  return config.interactions.flatMap((interaction, i) => {
+    const source = pick(interaction);
+    const sequences = (interaction.sequences ?? []).flatMap((s) =>
+      'effects' in s ? s.effects : (config.sequences?.[s.sequenceId]?.effects ?? []),
+    );
+    const effects = [...(interaction.effects ?? []), ...sequences];
+    return effects.map((effect, j) => {
+      const target = effect.key ? pick(effect) : { ...pick(effect), key: interaction.key };
+      return { source, target, where: `interaction ${i} effect ${j}` };
+    });
+  });
+}
 
 describe('example starters', () => {
   ensurePresetsRegistered();
@@ -31,11 +63,41 @@ describe('example starters', () => {
     expect(draft.selection).toEqual({ path: ['interactions', 0] });
   });
 
-  it('offers Try only where a working config exists', () => {
-    expect(hasStarter('hero-section')).toBe(true);
-    expect(hasStarter('card-grid')).toBe(true);
-    expect(hasStarter('figure')).toBe(false);
+  it('gives every example a working config, a gesture hint and a Try label', () => {
+    for (const component of components) {
+      expect(hasStarter(component.id), component.id).toBe(true);
+      expect(component.gesture, component.id).toBeTruthy();
+      expect(component.tryLabel, component.id).toBeTruthy();
+    }
   });
+
+  it('keeps starters plain JSON, so Copy JSON exports exactly what runs', () => {
+    for (const component of components) {
+      const starter = component.starter!;
+      expect(JSON.parse(JSON.stringify(starter)), component.id).toEqual(starter);
+      const exported = toPlainConfig(createComponentDraft(component.id).config);
+      expect(exported, component.id).toEqual(starter);
+    }
+  });
+
+  it.each(components.map((c) => [c.id, c] as const))(
+    '%s starter resolves every source and target on its scene',
+    (_id, component) => {
+      const scope = document.createElement('div');
+      scope.innerHTML = component.html;
+      document.body.append(scope);
+      for (const { source, target, where } of starterAddresses(component.starter!)) {
+        const sources = resolveElements(scope, source);
+        expect(sources.length, `${where} source`).toBeGreaterThan(0);
+        // SplitText creates its part spans when the preview runs.
+        if (target.selector?.includes('.split-')) continue;
+        const targets = resolveElements(scope, target);
+        expect(targets.length, `${where} target`).toBeGreaterThan(0);
+        if (isMultiple(source) && target.listContainer && source.listContainer)
+          expect(targets.length, `${where} pairs items`).toBe(sources.length);
+      }
+    },
+  );
 
   it('hero word reveal splits the headline and targets one span per word', () => {
     const hero = getComponent('hero-section')!;

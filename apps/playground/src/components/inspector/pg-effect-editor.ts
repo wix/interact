@@ -18,6 +18,7 @@ import { convertEffect } from '../../model/operations';
 import { getAt, pathKey, type ConfigPath } from '../../model/paths';
 import { compatibleCategories, presetCatalog } from '../../interact/preset-registry';
 import type { SubEditor } from './binding';
+import { addressOf, renderMatchNote } from './match-note';
 
 type Source = 'namedEffect' | 'keyframeEffect' | 'customEffect';
 
@@ -159,7 +160,7 @@ export class PgEffectEditor extends BaseComponent {
           missing
             ? ''
             : `
-        <div class="section"><div class="section-title">Target</div><div class="form target"></div></div>
+        <div class="section"><div class="section-title">Target</div><div class="form target"></div><div class="match-note" role="status" hidden></div></div>
         <div class="section">
           <div class="section-title">Animation</div>
           <div class="segmented kinds" role="group" aria-label="Effect kind"></div>
@@ -229,6 +230,14 @@ export class PgEffectEditor extends BaseComponent {
         else store.dispatch(setField([...ctx.node.path, ...key], value));
       },
     });
+    // A shared definition's target is set where it is used, so only usages can be resolved.
+    const owner = ctx.node.path[0] === 'interactions' ? Number(ctx.node.path[1]) : null;
+    const ownerKey = owner != null ? state.config.interactions[owner]?.key : undefined;
+    renderMatchNote(
+      this.shadowRoot!.querySelector('.match-note')!,
+      state.activeComponentId,
+      owner != null ? addressOf(ctx.node.local, ownerKey) : null,
+    );
   }
 
   private renderKinds(binding: EditorBinding): void {

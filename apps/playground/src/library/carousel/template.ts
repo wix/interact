@@ -118,6 +118,58 @@ export const carousel: ComponentDefinition = {
   id: 'carousel',
   name: 'Carousel',
   description: 'Horizontal, swipeable carousel with arrows, dots and captions',
+  gesture: 'Swipe or use the arrows: each caption rises as its slide snaps in.',
+  tryLabel: 'Try slide captions',
+  innerScroller: '.carousel-track',
+  starter: {
+    effects: {
+      'caption-rise': {
+        triggerType: 'repeat',
+        duration: 650,
+        delay: 120,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        fill: 'both',
+        keyframeEffect: {
+          name: 'caption-rise',
+          keyframes: [
+            { opacity: 0, transform: 'translateY(24px)' },
+            { opacity: 1, transform: 'none' },
+          ],
+        },
+      },
+    },
+    interactions: [
+      {
+        key: 'carousel',
+        listContainer: slides.listContainer,
+        listItemSelector: slides.listItemSelector,
+        // Slides enter view inside the track, so this fires as the carousel scrolls sideways.
+        trigger: 'viewEnter',
+        params: { threshold: 0.6 },
+        effects: [
+          {
+            key: 'carousel',
+            listContainer: slides.listContainer,
+            selector: '.carousel-caption',
+            effectId: 'caption-rise',
+          },
+          {
+            key: 'carousel',
+            listContainer: slides.listContainer,
+            selector: '.carousel-slide-media',
+            triggerType: 'repeat',
+            duration: 1200,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            fill: 'both',
+            keyframeEffect: {
+              name: 'image-settle',
+              keyframes: [{ transform: 'scale(1.12)' }, { transform: 'scale(1)' }],
+            },
+          },
+        ],
+      },
+    ],
+  },
   keys: [
     { key: 'carousel', label: 'Carousel (root)' },
     { ...slides, key: 'carousel-slide', label: 'Slide' },

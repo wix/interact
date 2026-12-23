@@ -10,6 +10,19 @@ export interface ComponentKey {
   selector?: string;
 }
 
+/** How the gallery draws an example's still. */
+export interface Thumbnail {
+  /** Width in px the still is laid out at before it is scaled to the tile. Default 720. */
+  width?: number;
+  /** Which part of a scene taller than the tile shows. Default 'center'. */
+  align?: 'start' | 'center';
+  /**
+   * Puts the still's markup in the state that shows the example best, e.g. a disclosure open.
+   * Runs on an inert copy that never runs Interact.
+   */
+  prepare?: (root: HTMLElement) => void;
+}
+
 export interface ComponentDefinition {
   id: string;
   name: string;
@@ -18,16 +31,21 @@ export interface ComponentDefinition {
   html: string;
   css: string;
   /**
-   * The working config the example opens with. Drafts start from a copy, so editing never
-   * changes it. Without one the example opens blank.
+   * The working config the example opens with: plain JSON, no functions or `Infinity`, so it
+   * copies, validates and exports as is. Drafts start from a copy, so editing never changes it.
+   * Without one the example opens blank.
    */
   starter?: InteractConfig;
   /** Gallery hint for the gesture that plays the starter, e.g. "Scroll the headline into view". */
   gesture?: string;
   /** Gallery label of the button that runs the starter, e.g. "Try word reveal". */
   tryLabel?: string;
-  /** Width in px the gallery still is laid out at before it is scaled to the tile. Default 720. */
-  previewWidth?: number;
+  thumbnail?: Thumbnail;
+  /**
+   * A list container that scrolls inside the scene, such as a carousel track. View triggers on
+   * its items fire as the scene scrolls itself, so they get no extra stage scroll space.
+   */
+  innerScroller?: string;
   /** Wires behaviour the markup needs (e.g. carousel buttons) and returns its cleanup. */
   setup?: (root: HTMLElement) => () => void;
 }

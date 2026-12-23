@@ -152,6 +152,26 @@ export const sectionStyles = /* css */ `
   .callout.warning { border-color: var(--pg-color-warning); }
   .callout.info { border-color: var(--pg-color-accent); }
   .callout ul { margin: var(--pg-space-1) 0 0; padding-inline-start: var(--pg-space-4); }
+  .match-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--pg-space-2);
+    margin-top: var(--pg-space-2);
+    font-size: var(--pg-font-size-xs);
+    line-height: 1.45;
+    color: var(--pg-color-text-muted);
+  }
+  .match-note.warning, .match-note.info {
+    display: block;
+    padding: var(--pg-space-2);
+    border-radius: var(--pg-radius-sm);
+    background: var(--pg-color-bg-tertiary);
+    border-inline-start: 3px solid var(--pg-color-warning);
+    color: var(--pg-color-text-secondary);
+  }
+  .match-note.info { border-color: var(--pg-color-accent); }
+  .match-note code { font-family: var(--pg-font-mono); word-break: break-all; }
   .badge {
     display: inline-block;
     font-size: 10px;

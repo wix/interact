@@ -10,14 +10,21 @@ import {
 import { pauseInteract, refreshPreview, resumeInteract } from '../../interact/InteractManager';
 import { patch, select, setBottomPanel, setRuntime } from '../../store/actions';
 import { nodeKind, ownerInteraction, resolveNode, type Obj } from '../../model/entities';
+import { HIGHLIGHT_EVENT, type HighlightDetail } from '../inspector/match-note';
 
 const SCROLL_TRIGGERS = ['viewEnter', 'viewProgress'];
 
-/** Scroll triggers need a tall stage: the selected interaction's trigger decides, or any when none is selected. */
+/**
+ * Scroll triggers need a tall stage: the selected interaction's trigger decides, or any when none
+ * is selected. Items of a list that scrolls inside the scene (a carousel track) need none.
+ */
 function scrollMode(state: PlaygroundState): boolean {
+  const scroller = getComponent(state.activeComponentId)?.innerScroller;
+  const needsRoom = (i: PlaygroundState['config']['interactions'][number] | undefined) =>
+    !!i && SCROLL_TRIGGERS.includes(i.trigger) && !(scroller && i.listContainer === scroller);
   const owner = ownerInteraction(state.selection);
-  if (owner != null) return SCROLL_TRIGGERS.includes(state.config.interactions[owner]?.trigger);
-  return state.config.interactions.some((i) => SCROLL_TRIGGERS.includes(i.trigger));
+  if (owner != null) return needsRoom(state.config.interactions[owner]);
+  return state.config.interactions.some(needsRoom);
 }
 
 function selectedEffectPath(state: PlaygroundState) {
@@ -293,11 +300,28 @@ export class PgStage extends BaseComponent {
   connectedCallback(): void {
     super.connectedCallback();
     document.addEventListener('fullscreenchange', this.onFullscreenChange);
+    document.addEventListener(HIGHLIGHT_EVENT, this.onHighlightAddress);
   }
+
+  /** Outlines what an inspector address matches, in Pick mode, whether or not it is a library choice. */
+  private onHighlightAddress = (event: Event): void => {
+    const ref = (event as CustomEvent<HighlightDetail>).detail;
+    const key: ComponentKey = this.keys.find((k) => matchesKey(k, ref)) ?? {
+      key: '',
+      label: 'Custom',
+      parentKey: ref.key,
+      listContainer: ref.listContainer,
+      listItemSelector: ref.listItemSelector,
+      selector: ref.selector,
+    };
+    if (!this.picking) this._setPicking(true);
+    this._highlight(key);
+  };
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
     document.removeEventListener('fullscreenchange', this.onFullscreenChange);
+    document.removeEventListener(HIGHLIGHT_EVENT, this.onHighlightAddress);
     this._sizeObserver?.disconnect();
     this._sceneCleanup?.();
   }
@@ -562,7 +586,8 @@ export class PgStage extends BaseComponent {
     const interaction = config.interactions[ownerInteraction(state.selection) ?? 0];
     if (!interaction) return;
     if (SCROLL_TRIGGERS.includes(interaction.trigger)) {
-      this._replayScroll();
+      // Without scroll space the rebuilt preview replays whatever is in view on its own.
+      if (this.classList.contains('scroll-mode')) this._replayScroll();
       return;
     }
     if (!['hover', 'interest', 'click', 'activate'].includes(interaction.trigger)) return;
@@ -572,7 +597,8 @@ export class PgStage extends BaseComponent {
     const source = sources[this.pickedIndex] ?? sources[0];
     if (!source) return;
     if (interaction.trigger === 'click' || interaction.trigger === 'activate') {
-      source.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      // Interact skips clicks without a click count as keyboard-made; it handles keys itself.
+      source.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
       return;
     }
     source.dispatchEvent(new MouseEvent('mouseenter'));

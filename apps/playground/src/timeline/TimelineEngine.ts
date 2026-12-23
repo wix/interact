@@ -155,6 +155,7 @@ function addressOf(node: Obj, fallbackKey?: string): ElementAddress {
   return {
     key: (node.key as string | undefined) || fallbackKey,
     listContainer: node.listContainer as string | undefined,
+    listItemSelector: node.listItemSelector as string | undefined,
     selector: node.selector as string | undefined,
   };
 }
