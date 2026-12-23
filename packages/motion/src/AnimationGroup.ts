@@ -14,14 +14,16 @@ export class AnimationGroup {
   options?: AnimationGroupOptions;
   ready: Promise<void>;
   isCSS: boolean;
-  longestAnimation: Animation;
 
   constructor(animations: Animation[], options?: AnimationGroupOptions) {
     this.animations = animations;
     this.options = options;
     this.ready = options?.measured || Promise.resolve();
     this.isCSS = animations[0] instanceof CSSAnimation;
-    this.longestAnimation = this._getAnimationWithLongestEndTime();
+  }
+
+  get longestAnimation() {
+    return this._getAnimationWithLongestEndTime();
   }
 
   _getAnimationWithLongestEndTime() {

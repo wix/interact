@@ -23,6 +23,7 @@ import {
   getEffectsData,
   isNotAScrubTrigger,
 } from './common';
+import { setViewProgressRanges } from './viewProgressAnimation';
 
 function getWebAnimationEffect(
   preset: AnimationEffectAPI<any> | WebAnimationEffectFactory<any> | null,
@@ -127,7 +128,9 @@ function getWebAnimation(
   }
 
   // generate an Animation object for each data object
-  const animations = data.map(({ effect, options: effectOptions, id, part }) => {
+  const animations: Animation[] = [];
+
+  data.forEach(({ effect, options: effectOptions, id, part }, index) => {
     const effectTarget = part ? getElementMotionPart(element, part) : element;
 
     const keyframeEffect = new KeyframeEffect(effectTarget || null, [], effectOptions);
@@ -155,6 +158,12 @@ function getWebAnimation(
           ) as Animation)
         : new Animation(keyframeEffect, timingOptions.timeline);
 
+    if (id) {
+      animation.id = id;
+    }
+
+    animations[index] = animation;
+
     // if this is a ScrubAnimation with view-progress trigger and the browser supports the ViewTimeline API
     if (isViewProgress) {
       if (timeline) {
@@ -163,13 +172,10 @@ function getWebAnimation(
           // An effect with a missing target throws on a CSS-text range, and there is nothing to animate anyway.
           if (effectTarget) {
             const { start, end } = getRanges(effect as AnimationDataForScrub);
-            // @ts-expect-error
-            animation.rangeStart = start;
-            // @ts-expect-error
-            animation.rangeEnd = end;
+            animations[index] = setViewProgressRanges(animation, start, end);
           }
 
-          animation.play();
+          animations[index].play();
         });
       } else {
         const { startOffset, endOffset } = animationOptions as ScrubAnimationOptions;
@@ -194,12 +200,6 @@ function getWebAnimation(
         });
       }
     }
-
-    if (id) {
-      animation.id = id;
-    }
-
-    return animation;
   });
 
   // layers of the same effect always cover the ones below them, which the browser would remove once they finish

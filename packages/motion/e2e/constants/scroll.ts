@@ -5,6 +5,8 @@ export const SCROLL_IDS = {
   scrubCard1: 'scrub-card-1',
   scrubCard2: 'scrub-card-2',
   scrubCard3: 'scrub-card-3',
+  viewportRangeTarget: 'viewport-range-target',
+  percentageRangeTarget: 'percentage-range-target',
 } as const;
 
 export const SCROLL_TEST_IDS = {
