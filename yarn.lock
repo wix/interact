@@ -1321,7 +1321,7 @@ __metadata:
   dependencies:
     "@wix/interact": "npm:^2.8.10"
     "@wix/interact-validate": "npm:^0.3.0"
-    "@wix/motion-presets": "npm:^1.1.0"
+    "@wix/motion-presets": "npm:^1.1.1"
     "@wix/splittext": "npm:^0.2.1"
     jsdom: "npm:^24.0.0"
     typescript: "npm:^5.9.3"
@@ -1389,7 +1389,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@wix/motion-presets@npm:^1.1.0, @wix/motion-presets@workspace:packages/motion-presets":
+"@wix/motion-presets@npm:^1.1.1, @wix/motion-presets@workspace:packages/motion-presets":
   version: 0.0.0-use.local
   resolution: "@wix/motion-presets@workspace:packages/motion-presets"
   dependencies:
