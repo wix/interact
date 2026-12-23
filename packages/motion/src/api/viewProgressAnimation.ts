@@ -3,24 +3,7 @@ type RangedAnimation = Animation & { rangeStart: string; rangeEnd: string };
 const KEYFRAMES = 'motion-view-progress';
 const HOST_ATTRIBUTE = 'data-motion-view-progress';
 
-const hosts = new WeakMap<Animation, HTMLElement>();
 const documentsWithSheet = new WeakSet<Document>();
-let rejectsViewportUnits: boolean | undefined;
-
-function rangesRejectViewportUnits(target: Element, timeline: AnimationTimeline) {
-  if (rejectsViewportUnits === undefined) {
-    const probe = new Animation(new KeyframeEffect(target, []), timeline) as RangedAnimation;
-
-    try {
-      probe.rangeStart = 'cover 1vh';
-      rejectsViewportUnits = false;
-    } catch {
-      rejectsViewportUnits = true;
-    }
-  }
-
-  return rejectsViewportUnits;
-}
 
 function adoptHostSheet(doc: Document) {
   if (documentsWithSheet.has(doc)) {
@@ -35,42 +18,37 @@ function adoptHostSheet(doc: Document) {
   documentsWithSheet.add(doc);
 }
 
-export function createViewProgressAnimation(effect: KeyframeEffect, timeline: AnimationTimeline) {
-  const target = effect.target!;
-
-  if (!rangesRejectViewportUnits(target, timeline)) {
-    return new Animation(effect, timeline);
-  }
-
-  const doc = target.ownerDocument;
+function createCSSRangedAnimation(animation: Animation, start: string, end: string) {
+  const effect = animation.effect as KeyframeEffect;
+  const doc = effect.target!.ownerDocument;
   adoptHostSheet(doc);
 
   const host = doc.createElement('div');
   host.setAttribute(HOST_ATTRIBUTE, '');
   host.setAttribute('aria-hidden', 'true');
+  host.style.setProperty('animation-range-start', start);
+  host.style.setProperty('animation-range-end', end);
   (doc.body || doc.documentElement).appendChild(host);
 
-  const [animation] = host.getAnimations();
-  animation.effect = effect;
-  animation.timeline = timeline;
-  animation.addEventListener('cancel', () => host.remove(), { once: true });
-  hosts.set(animation, host);
+  const [cssAnimation] = host.getAnimations();
+  cssAnimation.id = animation.id;
+  cssAnimation.timeline = animation.timeline;
+  cssAnimation.effect = effect;
+  cssAnimation.addEventListener('cancel', () => host.remove(), { once: true });
+  if (animation.replaceState === 'persisted') {
+    cssAnimation.persist();
+  }
+  animation.cancel();
 
-  return animation;
+  return cssAnimation;
 }
 
 export function setViewProgressRanges(animation: Animation, start: string, end: string) {
-  const host = hosts.get(animation);
-
-  if (host) {
-    host.style.setProperty('animation-range-start', start);
-    host.style.setProperty('animation-range-end', end);
-  } else {
+  try {
     (animation as RangedAnimation).rangeStart = start;
     (animation as RangedAnimation).rangeEnd = end;
+    return animation;
+  } catch {
+    return createCSSRangedAnimation(animation, start, end);
   }
-}
-
-export function isHostedViewProgressAnimation(animation: Animation) {
-  return hosts.has(animation);
 }
