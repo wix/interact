@@ -104,7 +104,7 @@ describe('css resolvers', () => {
         );
         expect(result?.conditions).toEqual(['condition']);
       });
-      it('should cascade interaction-level media and container conditions (but not selector)', () => {
+      it('should cascade interaction-level media conditions (but not container or selector)', () => {
         const result = resolveEffectForCSS(
           { conditions: ['effectCond'] },
           {
@@ -122,7 +122,7 @@ describe('css resolvers', () => {
             },
           },
         );
-        expect(result?.conditions).toEqual(['effectCond', 'mediaCond', 'containerCond']);
+        expect(result?.conditions).toEqual(['effectCond', 'mediaCond']);
       });
     });
 
@@ -418,21 +418,22 @@ describe('css resolvers', () => {
         );
         expect(result?.conditions).toEqual(['condition']);
       });
-      it('should cascade interaction-level container conditions to sequence and its effects', () => {
+      it("shouldn't cascade interaction-level container conditions to sequence and its effects", () => {
         const result = resolveSequenceForCSS(
           { effects: [{ effectId: 'e1' }] },
-          { ...BASE_INTERACTION, conditions: ['containerCond', 'selectorCond'] },
+          { ...BASE_INTERACTION, conditions: ['mediaCond', 'containerCond', 'selectorCond'] },
           {
             interactions: [],
             effects: {},
             conditions: {
-              containerCond: { type: 'container', predicate: 'sidebar (min-width: 350px)' },
+              mediaCond: { type: 'media', predicate: '(min-width: 768px)' },
+              containerCond: { type: 'container', predicate: '(min-width: 350px)' },
               selectorCond: { type: 'selector', predicate: '.active' },
             },
           },
         );
-        expect(result?.conditions).toEqual(['containerCond']);
-        expect(result?.effects[0].conditions).toEqual(['containerCond']);
+        expect(result?.conditions).toEqual(['mediaCond']);
+        expect(result?.effects[0].conditions).toEqual(['mediaCond']);
       });
     });
 

@@ -17,13 +17,13 @@ import {
   getElementMotionPart,
   measure,
   mutate,
+  mutateAfterMeasure,
   getRanges,
   getNamedEffect,
   getEffectsData,
   isNotAScrubTrigger,
 } from './common';
 import { createViewProgressAnimation, setViewProgressRanges } from './viewProgressAnimation';
-import fastdom from 'fastdom';
 
 function getWebAnimationEffect(
   preset: AnimationEffectAPI<any> | WebAnimationEffectFactory<any> | null,
@@ -134,7 +134,7 @@ function getWebAnimation(
     const keyframeEffect = new KeyframeEffect(effectTarget || null, [], effectOptions);
 
     // set the keyframes for the KeyframeEffect after measurements and mutations
-    fastdom.mutate(() => {
+    mutateAfterMeasure(() => {
       if ('timing' in effect) {
         keyframeEffect.updateTiming(effect.timing as OptionalEffectTiming);
       }
@@ -162,7 +162,7 @@ function getWebAnimation(
     if (isViewProgress) {
       if (timeline) {
         // set the ranges for the animation after measurements and mutations
-        fastdom.mutate(() => {
+        mutateAfterMeasure(() => {
           // An effect with a missing target throws on a CSS-text range, and there is nothing to animate anyway.
           if (effectTarget) {
             const { start, end } = getRanges(effect as AnimationDataForScrub);
@@ -175,7 +175,7 @@ function getWebAnimation(
         const { startOffset, endOffset } = animationOptions as ScrubAnimationOptions;
 
         // set the ranges for the animation after measurements and mutations
-        fastdom.mutate(() => {
+        mutateAfterMeasure(() => {
           const startOffsetToWrite = (effect as AnimationDataForScrub).startOffset || startOffset;
           const endOffsetToWrite = (effect as AnimationDataForScrub).endOffset || endOffset;
 
@@ -212,7 +212,7 @@ function getWebAnimation(
     ...animationOptions,
     trigger: { ...(trigger || ({} as Partial<TriggerVariant>)) },
     // make sure the group is ready after all animation targets are measured and mutated
-    measured: new Promise((resolve) => fastdom.mutate(resolve)),
+    measured: new Promise((resolve) => mutateAfterMeasure(resolve)),
   });
 }
 
