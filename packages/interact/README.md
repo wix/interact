@@ -505,7 +505,7 @@ Creates an instance and returns it. Options:
 | `reducedMotionPolicy` | `Interact.reducedMotionPolicy` | Must match the instance's.                                                                                        |
 | `forceReducedMotion`  | `Interact.forceReducedMotion`  | Must match the instance's.                                                                                        |
 
-An interaction's `media` and `container` conditions also apply to its effects' and sequences' generated CSS; `selector` conditions do not. When several configs share a page, insert their stylesheets in `configIndex` order. See [Several configs on one page](https://wix.github.io/interact/docs/chapters-v2/html-integration.html#config-index).
+An interaction's `media` conditions also apply to its effects' and sequences' generated CSS; `selector` conditions do not. When several configs share a page, insert their stylesheets in `configIndex` order. See [Several configs on one page](https://wix.github.io/interact/docs/chapters-v2/html-integration.html#config-index).
 
 ### Plugins
 
@@ -561,6 +561,7 @@ AI agents can discover @wix/interact documentation through:
 - [`rules/validate.md`](https://wix.github.io/interact/rules/validate.md) — validating a config with [`@wix/interact-validate`](https://github.com/wix/interact/blob/master/packages/interact-validate/README.md)
 - [`rules/viewenter.md`](https://wix.github.io/interact/rules/viewenter.md) — viewport entrance triggers (scroll-triggered animations)
 - [`rules/viewprogress.md`](https://wix.github.io/interact/rules/viewprogress.md) — scroll-driven animations
+- [`rules/scrollstate.md`](https://wix.github.io/interact/rules/scrollstate.md) — enter/leave at a scroll position (scroll-state triggers)
 - [`rules/click.md`](https://wix.github.io/interact/rules/click.md) — click and activate triggers
 - [`rules/hover.md`](https://wix.github.io/interact/rules/hover.md) — hover and interest triggers
 - [`rules/pointermove.md`](https://wix.github.io/interact/rules/pointermove.md) — pointer-driven animations
