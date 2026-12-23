@@ -542,6 +542,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## @wix/motion
 
+### [2.2.6] - 2026-12-23
+
+#### Fixed
+
+- `getWebAnimation()` writes a preset's keyframes, view-progress ranges and styles only after its measures ran, so an effect created inside a fastdom write (e.g. ImageParallax on a page background) gets its measured range instead of throwing `Animation range must be a name <length-percent> pair` in Chrome or using a wrong range (#464)
+- View-progress ranges with a viewport, font or container unit (e.g. `vh`, `svh`, `em`), which newer WebKit (Safari 27.3) rejects in `Animation.rangeStart`/`rangeEnd`, play again: the animation moves to a CSS animation on a hidden host element with the ranges in `animation-range`, and is cancelled with its group. Ranges the browser accepts, such as percentages and pixels, stay on the WAAPI animation (#465)
+
+#### Changed
+
+- `AnimationGroup.longestAnimation` is computed when read, so it follows an animation replaced after the group was created (#465)
+
 ### [2.2.5] - 2026-12-21
 
 #### Added
