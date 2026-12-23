@@ -746,6 +746,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## @wix/motion-presets
 
+### [1.1.1] - 2026-12-23
+
+#### Fixed
+
+- `Cross` clamps its keyframe offsets when the target sits outside its parent in the direction it moves, so `setKeyframes()` no longer throws `Offsets must be monotonically non-decreasing`. A `position: fixed` target crosses the viewport (#463)
+- `ImageParallax` with `isPage` ends its range at `0px` instead of a unitless `0` until the site height is measured, so the range is a valid length (#464)
+- Updated `@wix/motion` to 2.2.6 (#464, #465)
+
 ### [1.1.0] - 2026-11-02
 
 #### Changed
