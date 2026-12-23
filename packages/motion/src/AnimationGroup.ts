@@ -1,4 +1,5 @@
 import { AnimationGroupOptions, RangeOffset } from './types';
+import { isHostedViewProgressAnimation } from './api/viewProgressAnimation';
 
 /**
  * @class AnimationGroup
@@ -20,7 +21,8 @@ export class AnimationGroup {
     this.animations = animations;
     this.options = options;
     this.ready = options?.measured || Promise.resolve();
-    this.isCSS = animations[0] instanceof CSSAnimation;
+    this.isCSS =
+      animations[0] instanceof CSSAnimation && !isHostedViewProgressAnimation(animations[0]);
     this.longestAnimation = this._getAnimationWithLongestEndTime();
   }
 

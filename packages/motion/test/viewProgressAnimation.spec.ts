@@ -21,7 +21,12 @@ function stubBrowser({ rejectsViewportUnits }: { rejectsViewportUnits: boolean }
   vi.stubGlobal(
     'KeyframeEffect',
     vi.fn(function (target: Element) {
-      return { target, setKeyframes: vi.fn(), updateTiming: vi.fn() };
+      return {
+        target,
+        setKeyframes: vi.fn(),
+        updateTiming: vi.fn(),
+        getComputedTiming: () => ({ endTime: 0 }),
+      };
     }),
   );
   vi.stubGlobal(
@@ -48,15 +53,17 @@ function stubBrowser({ rejectsViewportUnits }: { rejectsViewportUnits: boolean }
       return { replaceSync: (text: string) => sheets.push(text) };
     }),
   );
+  vi.stubGlobal('CSSAnimation', class extends EventTarget {});
   (HTMLElement.prototype as any).getAnimations = function () {
     if (!this.hasAttribute('data-motion-view-progress')) {
       return [];
     }
-    this.cssAnimation ??= Object.assign(new EventTarget(), {
+    this.cssAnimation ??= Object.assign(new CSSAnimation(), {
       effect: null,
       timeline: null,
       cancel: vi.fn(),
       play: vi.fn(),
+      finished: Promise.resolve(),
     });
     return [this.cssAnimation];
   };
@@ -172,5 +179,21 @@ describe('view-progress animations', () => {
     expect(group.animations[0]).toBe(host.cssAnimation);
     expect(host.cssAnimation.play).toHaveBeenCalled();
     expect(host.style.getPropertyValue('animation-range-end')).toBe('cover calc(0% + 100vh)');
+  });
+
+  test('make groups that fire their lifecycle events on the target, like native ones', async () => {
+    stubBrowser({ rejectsViewportUnits: true });
+    const { AnimationGroup } =
+      await vi.importActual<typeof import('../src/AnimationGroup')>('../src/AnimationGroup');
+    const ended = vi.fn();
+    target.addEventListener('animationend', ended);
+
+    const group = new AnimationGroup([
+      createViewProgressAnimation(new KeyframeEffect(target, []), timeline),
+    ]);
+    await group.onFinish(() => {});
+
+    expect(group.isCSS).toBe(false);
+    expect(ended).toHaveBeenCalled();
   });
 });

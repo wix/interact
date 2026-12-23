@@ -70,3 +70,7 @@ export function setViewProgressRanges(animation: Animation, start: string, end: 
     (animation as RangedAnimation).rangeEnd = end;
   }
 }
+
+export function isHostedViewProgressAnimation(animation: Animation) {
+  return hosts.has(animation);
+}
