@@ -20,6 +20,7 @@ import {
   duplicateNode,
   normalizeConfig,
   removeNode,
+  toPlainConfig,
   renameEntry,
   shareNode,
 } from '../model/operations';
@@ -73,6 +74,35 @@ export function createComponentDraft(componentId: string): ComponentDraft {
   if (!starter) return { config: EMPTY_CONFIG, selection: null };
   const config = normalizeConfig(structuredClone(starter));
   return { config, selection: config.interactions.length ? { path: ['interactions', 0] } : null };
+}
+
+const starterJson = new Map<string, string>();
+
+/** Exported JSON with object keys sorted, so re-adding a field in another order still matches. */
+function canonicalJson(config: PlaygroundConfig): string {
+  return JSON.stringify(toPlainConfig(config), (_key, value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : value,
+  );
+}
+
+/** Whether a config differs from the example's starter, compared as exported JSON. */
+export function differsFromStarter(componentId: string, config: PlaygroundConfig): boolean {
+  let starter = starterJson.get(componentId);
+  if (starter === undefined) {
+    starter = canonicalJson(createComponentDraft(componentId).config);
+    starterJson.set(componentId, starter);
+  }
+  return canonicalJson(config) !== starter;
+}
+
+/** Examples whose draft this session no longer matches their starter. */
+export function editedExamples(state: PlaygroundState): string[] {
+  const configs: Record<string, PlaygroundConfig> = {};
+  for (const [id, draft] of Object.entries(state.drafts)) configs[id] = draft.config;
+  configs[state.activeComponentId] = state.config;
+  return Object.keys(configs).filter((id) => differsFromStarter(id, configs[id]));
 }
 
 /** Whether an example opens with a working config rather than a blank one. */
@@ -239,6 +269,19 @@ export function reduce(state: PlaygroundState, action: Action): PlaygroundState 
 
     case 'RESET_CONFIG':
       return { ...withConfig(state, EMPTY_CONFIG, null), jsonDraft: null };
+
+    case 'RESET_TO_STARTER': {
+      if (!differsFromStarter(state.activeComponentId, config)) return state;
+      const starter = createComponentDraft(state.activeComponentId);
+      return { ...withConfig(state, starter.config, starter.selection), jsonDraft: null };
+    }
+
+    case 'ADD_CONDITION': {
+      const { id, condition, usagePath, applied } = action.payload;
+      if (config.conditions?.[id]) return state;
+      const next = setAt(config, ['conditions', id], condition);
+      return withConfig(state, setAt(next, usagePath, [...applied, id]));
+    }
 
     case 'ADD_CARD_HOVER': {
       const next = addCardHover({ config, selection });

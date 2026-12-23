@@ -1,6 +1,7 @@
 import { BaseComponent } from '../base/BaseComponent';
 import type { PlaygroundState } from '../../types';
-import { setBottomPanel, resetConfig, undo, redo } from '../../store/actions';
+import { setBottomPanel, resetConfig, resetToStarter, undo, redo } from '../../store/actions';
+import { differsFromStarter } from '../../store/reducer';
 import { toPlainConfig } from '../../model/operations';
 import { hasErrors } from '../../model/validation';
 import { importConfigFile } from '../../utils/files';
@@ -72,7 +73,8 @@ export class PgToolbar extends BaseComponent {
           <button class="pg-button pg-button--secondary edit-only" id="import-btn">Import</button>
           <button class="pg-button pg-button--secondary edit-only" id="export-btn">Export</button>
           <button class="pg-button pg-button--secondary edit-only" id="timeline-toggle">Timeline</button>
-          <button class="pg-button pg-button--secondary edit-only" id="clear-btn" title="Remove every interaction from this example">Clear</button>
+          <button class="pg-button pg-button--secondary edit-only" id="reset-btn" title="Restore this example’s original config. Undo brings your edits back.">Reset example</button>
+          <button class="pg-button pg-button--secondary edit-only" id="clear-btn" title="Remove every interaction from this example. Undo brings them back.">Clear</button>
         </div>
       </div>
     `;
@@ -87,8 +89,15 @@ export class PgToolbar extends BaseComponent {
       this.store.dispatch(setBottomPanel(current === 'timeline' ? 'none' : 'timeline'));
     });
 
+    // Both disable themselves once applied, so focus moves to Undo, which reverses them.
+    const focusUndo = () => this.shadowRoot!.getElementById('undo-btn')!.focus();
+    this.shadowRoot!.getElementById('reset-btn')!.addEventListener('click', () => {
+      this.store.dispatch(resetToStarter());
+      focusUndo();
+    });
     this.shadowRoot!.getElementById('clear-btn')!.addEventListener('click', () => {
       this.store.dispatch(resetConfig());
+      focusUndo();
     });
     this.shadowRoot!.getElementById('undo-btn')!.onclick = () => this.store.dispatch(undo());
     this.shadowRoot!.getElementById('redo-btn')!.onclick = () => this.store.dispatch(redo());
@@ -114,6 +123,15 @@ export class PgToolbar extends BaseComponent {
     const redoBtn = this.shadowRoot?.getElementById('redo-btn') as HTMLButtonElement | null;
     if (undoBtn) undoBtn.disabled = !state.history.canUndo;
     if (redoBtn) redoBtn.disabled = !state.history.canRedo;
+    const resetBtn = this.shadowRoot?.getElementById('reset-btn') as HTMLButtonElement | null;
+    if (resetBtn) resetBtn.disabled = !differsFromStarter(state.activeComponentId, state.config);
+    const clearBtn = this.shadowRoot?.getElementById('clear-btn') as HTMLButtonElement | null;
+    if (clearBtn)
+      clearBtn.disabled =
+        !state.config.interactions.length &&
+        !Object.keys(state.config.effects ?? {}).length &&
+        !Object.keys(state.config.sequences ?? {}).length &&
+        !Object.keys(state.config.conditions ?? {}).length;
     const timelineBtn = this.shadowRoot?.getElementById('timeline-toggle');
     timelineBtn?.setAttribute('aria-expanded', String(panel === 'timeline'));
   }

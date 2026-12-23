@@ -20,13 +20,12 @@ Back returns to the gallery. Try → Customize replaces the entry.
   because keyed elements bind to the running instance. Every example has a starter, so every
   tile offers **Try** and **Customize**; an example without one would open blank, offer
   Customize only and sort last. Returning to the gallery restores the filter, scroll position and focus
-  on the control that left it.
+  on the control that left it. A tile whose draft no longer matches its starter shows
+  **Edited**, and its Try button reads **Try your edit**, because Try plays the draft.
 - **Only the editor runs Interact.** While the gallery shows, `setPreviewSuspended()`
   tears the preview down; the stage stays mounted but hidden, so scene setup survives.
 - **Try** shows the scene alone with the code dock. **Customize** reveals the interaction
-  list, settings and Timeline, and moves focus to the settings. The interaction editor's
-  sections expand and collapse; their open state survives re-renders and is shared across
-  interactions. Opening an example
+  list, settings and Timeline, and moves focus to the settings. Opening an example
   replays it. Editing shortcuts work only in Customize.
 - A starter (`ComponentDefinition.starter`) is the config an example opens with. Drafts
   start from a copy. Starters are plain JSON (no functions, no `Infinity`), so Copy JSON
@@ -59,7 +58,8 @@ fill draws every underline from `scaleX(0)`.
 
 1. In the gallery, choose **Try word reveal** on the campaign hero. The headline rises in
    word by word as the hero scrolls into view.
-2. **Customize** opens the settings with focus on SplitText's **Split into** choice. Check
+2. **Customize** opens the interaction's **Target** group with focus on SplitText's
+   **Split into** choice. Check
    **chars** and uncheck **words**. Changing the split also moves this interaction's part
    targets (`.split-w` → `.split-c`) in effects and inline sequences, in the same undo
    step. Shared sequences and effect definitions are left alone.
@@ -153,8 +153,39 @@ Inspector sub-editors receive a binding to the selected node.
   History holds up to 100 undo entries. Consecutive changes to the same field
   within 800 ms coalesce. A new edit clears redo. Switching scenes is not an edit.
   Reloading the page starts a new session.
+- Resetting is explicit and undoable, and only touches the active example. **Reset
+  example** (`RESET_TO_STARTER`) restores its starter and selects the first interaction;
+  it is disabled while the draft matches the starter, compared as exported JSON
+  (`differsFromStarter()`). **Clear** and the gallery's **Start blank** (`RESET_CONFIG`)
+  empty the config. Both move focus to Undo. The stage's **Reset** only resets the preview.
+- **+ New condition** in a node's Conditions group defines a media condition and applies it
+  to that node in one undo step (`ADD_CONDITION`).
 
 ## Inspector contract
+
+Interaction, effect and sequence settings share five collapsible groups, in this order.
+A node shows the groups that apply to it; a sequence has no Target.
+
+- **Trigger**: on an interaction, the trigger (**When**), the trigger element and the
+  trigger's parameters, plus scroll-preview settings for scroll triggers. On an effect or
+  sequence, which interaction fires it (with **Edit trigger**) and **Plays**
+  (`triggerType`). Shared definitions say they run on each usage's trigger. Effects inside a
+  sequence and state effects have no Plays.
+- **Target**: an effect's element. On an interaction, a reminder that effects default to the
+  trigger element. Both hold SplitText and other `$` plugin fields, since SplitText makes the
+  part targets.
+- **Motion**: an interaction's effects and sequences; an effect's kind, preset, keyframes
+  or transition, then timing or progress settings; a sequence's stagger and effects.
+- **Conditions**: the conditions that must all match, and **+ New condition**.
+- **Accessibility**: the reduced-motion policy and where it is inherited from. Hover and
+  click interactions note that Interact also runs them on focus and on Enter/Space unless
+  the page sets `allowA11yTriggers: false` (Interest and Activate always do). Pointer-move
+  interactions note that they have no keyboard equivalent.
+
+Trigger, Target and Motion start open; Conditions and Accessibility start closed. Each
+group's heading summarizes its state (trigger name, preset, applied conditions, effective
+reduced-motion policy), so closed groups stay discoverable. Open state survives re-renders
+and is shared by every node.
 
 Source and target controls accept library choices or free-form `key`, `selector`,
 `listContainer` and `listItemSelector`. Conditions reference named definitions;
@@ -256,7 +287,8 @@ use `VITE_BASE=/interact/playground/` for both commands to match the
 For development, `yarn workspace @wix/interact-playground dev` defaults to
 `http://localhost:4175/`.
 
-Vitest covers inspector fields and preset schemas, config round trips, invalid
+Vitest covers inspector fields and preset schemas (`coverage.test.ts` checks that every
+serializable interaction, effect, sequence and SplitText field has a control), config round trips, invalid
 drafts, scene addresses, timeline resolution, starters, split retargeting and routes.
 In a browser, also check:
 

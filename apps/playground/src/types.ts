@@ -1,4 +1,4 @@
-import type { InteractConfig, Effect, TriggerType } from '@wix/interact';
+import type { Condition, InteractConfig, Effect, TriggerType } from '@wix/interact';
 import type { EditScope, Registry, Selection } from './model/entities';
 import type { ConfigPath } from './model/paths';
 import type { Issue } from './model/validation';
@@ -70,6 +70,11 @@ export type Action =
   | { type: 'SET_CONFIG'; payload: InteractConfig }
   | { type: 'SET_JSON_DRAFT'; payload: JsonDraft | null }
   | { type: 'RESET_CONFIG' }
+  | { type: 'RESET_TO_STARTER' }
+  | {
+      type: 'ADD_CONDITION';
+      payload: { id: string; condition: Condition; usagePath: ConfigPath; applied: string[] };
+    }
   | { type: 'ADD_CARD_HOVER' }
   | { type: 'RESTORE'; payload: ComponentDraft }
   | { type: 'UNDO' }

@@ -191,7 +191,7 @@ function build(host: HTMLElement, m: Mounted): void {
       if (spec.type === 'note') return `<div class="form-note">${spec.html}</div>`;
       const id = fieldId(m, index);
       const labelFor = spec.type === 'checklist' ? '' : `for="${id}"`;
-      return `<div class="field ${spec.wide ? 'wide' : ''}" data-index="${index}">
+      return `<div class="field ${spec.wide ? 'wide' : ''}" data-index="${index}" data-key="${esc(pathKey(keyPath(spec.key)))}">
         <div class="field-label">
           <label ${labelFor} id="${id}-label">${esc(spec.label)}</label>
           <span class="marker" hidden></span>

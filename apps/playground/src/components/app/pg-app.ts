@@ -1,6 +1,7 @@
 import { BaseComponent } from '../base/BaseComponent';
 import type { PlaygroundState, Action } from '../../types';
 import { redo, remove, resetConfig, selectComponent, undo } from '../../store/actions';
+import { editedExamples } from '../../store/reducer';
 import { setPreviewSuspended } from '../../interact/InteractManager';
 import { importConfigFile } from '../../utils/files';
 import type { PgGallery } from '../gallery/pg-gallery';
@@ -232,6 +233,7 @@ export class PgApp extends BaseComponent {
       if (this.stage?.isFullscreen) this.stage.toggleFullscreen();
       setPreviewSuspended(true);
       this.gallery?.setResume(this.visitedEditor ? this.store.getState().activeComponentId : null);
+      this.gallery?.setEdited(editedExamples(this.store.getState()));
       if (previous.view === 'editor') this.gallery?.restore();
       return;
     }

@@ -1,4 +1,4 @@
-import type { InteractConfig, TriggerType } from '@wix/interact';
+import type { Condition, InteractConfig, TriggerType } from '@wix/interact';
 import type { Action, BottomPanel, JsonDraft, RuntimeOptions, ScrollPreviewState } from '../types';
 import type { EditScope, Registry, Selection } from '../model/entities';
 import type { ConfigPath } from '../model/paths';
@@ -68,7 +68,11 @@ export const setJsonDraft = (draft: JsonDraft | null): Action => ({
   payload: draft,
 });
 
+/** Clears every interaction from the active example. */
 export const resetConfig = (): Action => ({ type: 'RESET_CONFIG' });
+
+/** Restores the active example's starter config, as one undoable step. */
+export const resetToStarter = (): Action => ({ type: 'RESET_TO_STARTER' });
 
 export const undo = (): Action => ({ type: 'UNDO' });
 
@@ -88,3 +92,11 @@ export const setScrollPreview = (preview: Partial<ScrollPreviewState>): Action =
   type: 'SET_SCROLL_PREVIEW',
   payload: preview,
 });
+
+/** Defines a condition and applies it at `usagePath` (a node's `conditions` list), as one step. */
+export const addCondition = (
+  id: string,
+  condition: Condition,
+  usagePath: ConfigPath,
+  applied: string[],
+): Action => ({ type: 'ADD_CONDITION', payload: { id, condition, usagePath, applied } });

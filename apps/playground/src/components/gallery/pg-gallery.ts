@@ -236,6 +236,8 @@ export class PgGallery extends BaseComponent {
         color: var(--pg-color-accent);
       }
       .tag.blank { color: var(--pg-color-text-muted); }
+      .tags { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--pg-space-2); }
+      .tag.edited { color: var(--pg-color-text-secondary); }
       h2 { font-size: 20px; font-weight: 500; letter-spacing: -0.01em; }
       .gesture { color: var(--pg-color-text-muted); font-size: 14px; line-height: 1.5; flex: 1; }
       .actions { display: flex; flex-wrap: wrap; gap: var(--pg-space-2); margin-block-start: var(--pg-space-2); }
@@ -277,6 +279,24 @@ export class PgGallery extends BaseComponent {
     button.hidden = !definition;
     button.dataset.id = definition?.id ?? '';
     button.querySelector('span')!.textContent = definition?.name ?? '';
+  }
+
+  /**
+   * Marks examples whose draft differs from their starter. Their Try plays the draft, so its
+   * label stops naming the starter's effect.
+   */
+  setEdited(ids: readonly string[]): void {
+    for (const { definition, live } of this.tiles) {
+      const tile = this.shadowRoot!.querySelector<HTMLElement>(
+        `.tile[data-id="${CSS.escape(definition.id)}"]`,
+      );
+      if (!tile) continue;
+      const edited = ids.includes(definition.id);
+      tile.querySelector<HTMLElement>('.tag.edited')!.hidden = !edited;
+      const tryButton = tile.querySelector<HTMLElement>('[data-act="try"]');
+      if (tryButton && live)
+        tryButton.textContent = edited ? 'Try your edit' : (definition.tryLabel ?? 'Try it');
+    }
   }
 
   /** Restores the scroll position and returns focus to the control that left the gallery. */
@@ -350,7 +370,7 @@ export class PgGallery extends BaseComponent {
       <li class="tile" data-id="${id}" data-categories="${categories.join(' ')}">
         <div class="frame" aria-hidden="true"></div>
         <div class="info">
-          ${tag}
+          <div class="tags">${tag}<span class="tag edited" hidden>Edited</span></div>
           <h2 id="tile-${id}">${esc(definition.name)}</h2>
           <p class="gesture">${esc(hint)}</p>
           <div class="actions">

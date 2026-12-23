@@ -1,7 +1,7 @@
 # Gallery playground — open choices and gaps
 
-Step 1 of the gallery playground plan (gallery, focused editor and the hero word-reveal flow)
-is built. This file records the decisions to revisit and the known gaps. Remove entries as they
+Steps 1–3 of the gallery playground plan (gallery and focused editor, the eight working
+examples, and the full visual editor behind Customize) are built. This file records the decisions to revisit and the known gaps. Remove entries as they
 are settled; the behaviour itself is described in [SPEC.md](SPEC.md).
 
 ## Choices to revisit
@@ -22,14 +22,37 @@ are settled; the behaviour itself is described in [SPEC.md](SPEC.md).
 - **The header panel's 0.55 s close delay is fixed CSS.** A longer closing motion is cut off
   when the panel hides. Tying the delay to the config would mean reading the config in scene
   CSS.
-- **Try plays the edited draft, not the original starter.** After switching the hero to
-  characters, "Try word reveal" plays a character reveal. Either reset to the starter on
-  Try, or use a generic label once a draft differs from its starter.
+- **Try plays the edited draft, not the original starter.** Settled in step 3: an edited
+  tile is marked **Edited** and its Try reads **Try your edit**. **Reset example** in the
+  editor brings the starter back, as an undoable step. Revisit if Try should always show
+  the starter.
 - **Start blank clears whichever example is active.** On first load that is the portfolio
   grid. The clear is undoable, but it may surprise people. Consider asking which example
   to start from.
 - **Some editor controls were removed.** The Outline/Inspector toggle buttons and the phone
   drawers are gone, replaced by the stacked phone layout and Full screen.
+
+## Step 3 choices
+
+- **Most of step 3 was already in place** from the playground revival (#462): path-based
+  edits, per-example drafts and undo, shared vs. override scope, rename/delete/duplicate,
+  every trigger's parameters, all effect fields, preset schemas and SplitText options. Step 3
+  regrouped the inspector, made reset explicit and added tests that pin field coverage.
+- **No master fixes to port.** The branch starts at master's head, which already has the
+  SlideIn picker fix (#456).
+- **SplitText lives under Target**, because it creates the `.split-*` parts that effects
+  target. Other `$` plugin fields sit with it. Unknown plugins keep their JSON and say which
+  `Interact.use()` call they need.
+- **Plays moved from timing to Trigger.** It describes how an effect answers its trigger, not
+  how long it runs.
+- **Hover and click get a note, not a switch.** `Interact.allowA11yTriggers` defaults to
+  `true`, which runs hover as interest and click as activate, so they already reach keyboard
+  users. The note names the option, because a page can turn it off and the config alone
+  doesn't show it.
+- **Left out of the trigger list on purpose:** `scrollState` (a placeholder handler in
+  Interact) and `params.eventConfig` (internal; not in `TriggerParams`).
+- **New conditions start as `(min-width: 768px)`** named `desktop`, the same default as the
+  outline's **+ New**. Their predicate is edited from the outline.
 
 ## Known gaps and untested parts
 

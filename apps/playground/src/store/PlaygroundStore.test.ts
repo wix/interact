@@ -3,6 +3,7 @@ import { editContext, fieldPath } from '../model/editing';
 import { toPlainConfig } from '../model/operations';
 import { hasErrors, parseConfigText } from '../model/validation';
 import { PlaygroundStore } from './PlaygroundStore';
+import { editedExamples } from './reducer';
 import {
   detach,
   duplicate,
@@ -11,6 +12,7 @@ import {
   redo,
   remove,
   rename,
+  resetToStarter,
   selectComponent,
   setConfig,
   setField,
@@ -155,5 +157,39 @@ describe('draft isolation', () => {
     expect(toPlainConfig(store.getState().config)).toEqual(inline);
     store.dispatch(redo());
     expect(store.getState().config).toEqual(edited);
+  });
+});
+
+describe('reset to starter', () => {
+  it('restores the active example’s starter as one undoable step, and only when it differs', () => {
+    const store = new PlaygroundStore();
+    const starter = toPlainConfig(store.getState().config);
+    expect(editedExamples(store.getState())).toEqual([]);
+
+    store.dispatch(setField(['interactions', 0, 'trigger'], 'click'));
+    store.dispatch(selectComponent('hero-section'));
+    store.dispatch(setConfig({ interactions: [] }));
+    expect(editedExamples(store.getState()).sort()).toEqual(['card-grid', 'hero-section']);
+
+    store.dispatch(selectComponent('card-grid'));
+    store.dispatch(resetToStarter());
+    expect(toPlainConfig(store.getState().config)).toEqual(starter);
+    expect(store.getState().selection).toEqual({ path: ['interactions', 0] });
+    expect(editedExamples(store.getState())).toEqual(['hero-section']);
+
+    const before = store.getState();
+    store.dispatch(resetToStarter());
+    expect(store.getState()).toBe(before);
+
+    store.dispatch(undo());
+    expect(store.getState().config.interactions[0].trigger).toBe('click');
+  });
+
+  it('ignores key order, so removing a field and setting it back is not an edit', () => {
+    const store = new PlaygroundStore();
+    const trigger = store.getState().config.interactions[0].trigger;
+    store.dispatch(setField(['interactions', 0, 'trigger'], undefined));
+    store.dispatch(setField(['interactions', 0, 'trigger'], trigger));
+    expect(editedExamples(store.getState())).toEqual([]);
   });
 });

@@ -3,13 +3,24 @@ import type { PlaygroundState } from '../../types';
 import { createBinding, renderNodeIssues, sectionStyles, type EditorBinding } from './binding';
 import { mountForm, type FieldSpec } from './form';
 import { headerSignature, renderNodeHeader } from './node-header';
+import {
+  groupSection,
+  policyMeta,
+  rememberGroups,
+  renderConditions,
+  renderTriggerSummary,
+  setGroupMeta,
+} from './groups';
+import { playsSpec } from './pg-time-effect-editor';
 import { address, getComponent, matchesKey } from '../../library';
 import { store } from '../../store/PlaygroundStore';
 import { patch, setField } from '../../store/actions';
 import { editContext } from '../../model/editing';
 import {
   EFFECT_KIND_LABELS,
+  effectLabel,
   nodeKind,
+  parentSequencePath,
   uniqueId,
   type EffectKind,
   type Obj,
@@ -98,29 +109,6 @@ export function writeElement(state: PlaygroundState, path: ConfigPath, choice: u
   );
 }
 
-export function conditionSpecs(state: PlaygroundState): FieldSpec[] {
-  const ids = Object.keys(state.config.conditions ?? {});
-  if (!ids.length)
-    return [
-      {
-        type: 'note',
-        html: 'No conditions yet. Add media, container or selector conditions under Conditions in the outline.',
-      },
-    ];
-  return [
-    {
-      type: 'checklist',
-      key: 'conditions',
-      label: 'Only when all of these match',
-      options: ids.map((id) => {
-        const condition = state.config.conditions![id];
-        return { value: id, label: `${id} (${condition?.type ?? '?'})` };
-      }),
-      wide: true,
-    },
-  ];
-}
-
 export class PgEffectEditor extends BaseComponent {
   private skeleton = '';
   private header = '';
@@ -160,10 +148,16 @@ export class PgEffectEditor extends BaseComponent {
           missing
             ? ''
             : `
-        <div class="section"><div class="section-title">Target</div><div class="form target"></div><div class="match-note" role="status" hidden></div></div>
-        <div class="section">
-          <div class="section-title">Animation</div>
-          <div class="segmented kinds" role="group" aria-label="Effect kind"></div>
+        ${groupSection('trigger', '<div class="trigger-summary"></div><div class="form plays"></div>')}
+        ${groupSection(
+          'target',
+          `<div class="form target"></div><div class="match-note" role="status" hidden></div>
+          <div class="subhead">Text splitting and plugins</div>
+          <pg-plugin-editor></pg-plugin-editor>`,
+        )}
+        ${groupSection(
+          'motion',
+          `<div class="segmented kinds" role="group" aria-label="Effect kind"></div>
           <div class="help kind-help"></div>
           ${
             kind === 'state'
@@ -177,16 +171,18 @@ export class PgEffectEditor extends BaseComponent {
                    </div>`
                 : ''
           }
-        </div>
-        ${
-          kind === 'time' || kind === 'scrub'
-            ? `<div class="section"><div class="section-title">Timing</div>${kind === 'time' ? '<pg-time-effect-editor></pg-time-effect-editor>' : '<pg-scrub-effect-editor></pg-scrub-effect-editor>'}</div>`
-            : ''
-        }
-        <div class="section"><div class="section-title">Conditions</div><div class="form conditions"></div></div>
-        <div class="section"><div class="section-title">Reduced motion</div><pg-policy-editor></pg-policy-editor></div>
-        <div class="section"><div class="section-title">Plugins</div><pg-plugin-editor></pg-plugin-editor></div>`
+          ${
+            kind === 'time'
+              ? '<div class="subhead">Timing</div><pg-time-effect-editor></pg-time-effect-editor>'
+              : kind === 'scrub'
+                ? '<div class="subhead">Progress and playback</div><pg-scrub-effect-editor></pg-scrub-effect-editor>'
+                : ''
+          }`,
+        )}
+        ${groupSection('conditions', '<div class="conditions"></div>')}
+        ${groupSection('accessibility', '<pg-policy-editor></pg-policy-editor>')}`
         }`;
+      rememberGroups(root);
       root.querySelector('.kinds')?.addEventListener('click', (event) => this.onKind(event));
       root.querySelector('.sources')?.addEventListener('click', (event) => this.onSource(event));
     }
@@ -199,8 +195,10 @@ export class PgEffectEditor extends BaseComponent {
     renderNodeIssues(root.querySelector('.issues')!, state.issues, ctx.issueBases);
     if (missing) return;
 
+    this.renderTrigger(binding);
     this.renderTarget(binding);
     this.renderKinds(binding);
+    setGroupMeta(root, 'motion', effectLabel(values, kind ? EFFECT_KIND_LABELS[kind] : 'Not set'));
     root
       .querySelectorAll<SubEditor>(
         'pg-transition-effect-editor, pg-keyframe-editor, pg-named-effect-picker, pg-time-effect-editor, pg-scrub-effect-editor, pg-policy-editor, pg-plugin-editor',
@@ -208,13 +206,35 @@ export class PgEffectEditor extends BaseComponent {
       .forEach((editor) => {
         editor.binding = binding;
       });
-    mountForm(root.querySelector('.conditions')!, conditionSpecs(state), binding.form());
+    setGroupMeta(root, 'conditions', renderConditions(root.querySelector('.conditions')!, binding));
+    setGroupMeta(root, 'accessibility', policyMeta(state, ctx));
   }
 
   private binding(): EditorBinding | null {
     const state = this.store.getState();
     const ctx = state.selection && editContext(state.config, state.selection);
     return ctx ? createBinding(state, ctx) : null;
+  }
+
+  /** What fires the effect, and for time effects outside sequences how each firing plays it. */
+  private renderTrigger(binding: EditorBinding): void {
+    const { state, ctx } = binding;
+    const root = this.shadowRoot!;
+    const label = renderTriggerSummary(root.querySelector('.trigger-summary')!, state, ctx);
+    setGroupMeta(root, 'trigger', label);
+    const inSequence = !!parentSequencePath(ctx.node.path);
+    const specs: FieldSpec[] =
+      ctx.kind !== 'time'
+        ? []
+        : inSequence
+          ? [
+              {
+                type: 'note',
+                html: 'Plays with its sequence; set how under the sequence’s Trigger.',
+              },
+            ]
+          : [playsSpec(ctx.trigger?.value)];
+    mountForm(root.querySelector('.plays')!, specs, binding.form());
   }
 
   private renderTarget(binding: EditorBinding): void {

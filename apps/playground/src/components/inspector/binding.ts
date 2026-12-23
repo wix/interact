@@ -7,6 +7,7 @@ import { pathKey, setAt, startsWith, type ConfigPath } from '../../model/paths';
 import { esc } from '../../utils/dom';
 import type { Issue } from '../../model/validation';
 import { formStyles, type FieldMarker, type FormContext } from './form';
+import { groupStyles } from './groups';
 
 /** What an inspector sub-editor needs to show and change the selected node. */
 export interface EditorBinding {
@@ -244,6 +245,7 @@ export const sectionStyles = /* css */ `
   .issue-list code { font-family: var(--pg-font-mono); color: var(--pg-color-text-muted); }
   .issue-list .hint { color: var(--pg-color-text-muted); }
   ${formStyles}
+  ${groupStyles}
 `;
 
 /** Issues of the node (and its shared definition), with their location relative to it. */
