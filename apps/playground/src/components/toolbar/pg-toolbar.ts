@@ -1,57 +1,57 @@
 import { BaseComponent } from '../base/BaseComponent';
 import type { PlaygroundState } from '../../types';
-import {
-  setBottomPanel,
-  resetConfig,
-  setConfig,
-  setJsonDraft,
-  undo,
-  redo,
-} from '../../store/actions';
+import { setBottomPanel, resetConfig, undo, redo } from '../../store/actions';
 import { toPlainConfig } from '../../model/operations';
-import { hasErrors, parseConfigText } from '../../model/validation';
+import { hasErrors } from '../../model/validation';
+import { importConfigFile } from '../../utils/files';
 
 export class PgToolbar extends BaseComponent {
   protected get componentStyles(): string {
     return /* css */ `
       :host {
+        display: block;
+        background: var(--pg-color-bg-primary);
+        border-bottom: var(--pg-border-width) solid var(--pg-color-border);
+      }
+      /* Padding sits inside: the page's reset zeroes padding on the host element. */
+      .toolbar {
         display: flex;
         align-items: center;
         gap: var(--pg-space-3);
-        padding: 0 var(--pg-panel-padding);
-        background: var(--pg-color-bg-secondary);
-        border-bottom: var(--pg-border-width) solid var(--pg-color-border);
+        min-height: var(--pg-toolbar-height);
+        padding: var(--pg-space-2) var(--pg-panel-padding);
       }
+      :host([data-mode='try']) .edit-only,
+      :host(:not([data-mode='try'])) .try-only { display: none; }
 
-      .title {
-        font-size: var(--pg-font-size-lg);
-        font-weight: var(--pg-font-weight-bold);
+      .back {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 30px;
+        padding: 0 12px 0 10px;
+        border-radius: var(--pg-radius-pill);
+        border: var(--pg-border-width) solid var(--pg-color-hairline);
+        background: transparent;
         color: var(--pg-color-text-primary);
-        margin-right: auto;
+        font-size: var(--pg-font-size-md);
       }
-
-      .title span {
-        color: var(--pg-color-accent);
-      }
+      .back:hover { background: var(--pg-color-bg-hover); }
+      .back svg { width: 14px; height: 14px; }
 
       .actions {
         display: flex;
+        flex-wrap: wrap;
         gap: var(--pg-space-2);
         margin-left: auto;
       }
+      .actions .pg-button { border-radius: var(--pg-radius-pill); padding-inline: 12px; height: 30px; }
+      .customize { font-weight: var(--pg-font-weight-bold); }
 
-      .pg-button--active {
-        background: var(--pg-color-accent-muted);
-        border-color: var(--pg-color-accent);
-      }
-      @media (max-width: 1050px) {
-        .title { display: none; }
-      }
       @media (max-width: 900px) {
-        :host { flex-wrap: wrap; gap: 6px; padding: 6px 8px; justify-content: space-between; }
-        .actions { width: 100%; gap: 4px; }
-        button.pg-button { padding-inline: 6px; }
-        .actions button { flex: 1; }
+        .toolbar { flex-wrap: wrap; gap: 6px; padding: 6px 8px; }
+        .actions { width: 100%; gap: 4px; margin-left: 0; }
+        .actions .pg-button { flex: 1; padding-inline: 6px; }
       }
     `;
   }
@@ -59,32 +59,28 @@ export class PgToolbar extends BaseComponent {
   protected render(state: PlaygroundState): void {
     if (this.shadowRoot!.querySelector('.toolbar')) return;
     this.shadowRoot!.innerHTML = `
-      <div class="toolbar" style="display:contents">
-        <button class="pg-button pg-button--secondary" id="outline">Outline</button>
-        <div class="title"><span>Interact</span> Studio</div>
+      <div class="toolbar">
+        <button class="back" id="gallery" type="button">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>
+          Examples
+        </button>
         <slot name="component-selector"></slot>
-        <button class="pg-button pg-button--secondary" id="inspector">Inspector</button>
         <div class="actions">
-          <button class="pg-button pg-button--secondary" id="undo-btn" aria-keyshortcuts="Control+Z Meta+Z">Undo</button>
-          <button class="pg-button pg-button--secondary" id="redo-btn" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z">Redo</button>
-          <button class="pg-button pg-button--secondary" id="import-btn">Import</button>
-          <button class="pg-button pg-button--secondary" id="export-btn">Export</button>
-          <button class="pg-button pg-button--secondary" id="json-toggle">JSON</button>
-          <button class="pg-button pg-button--secondary" id="timeline-toggle">Timeline</button>
-          <button class="pg-button pg-button--secondary" id="clear-btn">Clear</button>
+          <button class="pg-button customize try-only" id="customize">Customize</button>
+          <button class="pg-button pg-button--secondary edit-only" id="undo-btn" aria-keyshortcuts="Control+Z Meta+Z">Undo</button>
+          <button class="pg-button pg-button--secondary edit-only" id="redo-btn" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z">Redo</button>
+          <button class="pg-button pg-button--secondary edit-only" id="import-btn">Import</button>
+          <button class="pg-button pg-button--secondary edit-only" id="export-btn">Export</button>
+          <button class="pg-button pg-button--secondary edit-only" id="timeline-toggle">Timeline</button>
+          <button class="pg-button pg-button--secondary edit-only" id="clear-btn" title="Remove every interaction from this example">Clear</button>
         </div>
       </div>
     `;
 
-    for (const id of ['outline', 'inspector']) {
-      this.shadowRoot!.getElementById(id)!.onclick = () => {
-        this.dispatchEvent(new CustomEvent('toggle-panel', { detail: id, bubbles: true }));
-      };
-    }
-    this.shadowRoot!.getElementById('json-toggle')!.addEventListener('click', () => {
-      const current = this.store.getState().bottomPanel;
-      this.store.dispatch(setBottomPanel(current === 'json' ? 'none' : 'json'));
-    });
+    const navigate = (to: 'gallery' | 'edit') =>
+      this.dispatchEvent(new CustomEvent('navigate', { detail: to, bubbles: true }));
+    this.shadowRoot!.getElementById('gallery')!.onclick = () => navigate('gallery');
+    this.shadowRoot!.getElementById('customize')!.onclick = () => navigate('edit');
 
     this.shadowRoot!.getElementById('timeline-toggle')!.addEventListener('click', () => {
       const current = this.store.getState().bottomPanel;
@@ -118,12 +114,8 @@ export class PgToolbar extends BaseComponent {
     const redoBtn = this.shadowRoot?.getElementById('redo-btn') as HTMLButtonElement | null;
     if (undoBtn) undoBtn.disabled = !state.history.canUndo;
     if (redoBtn) redoBtn.disabled = !state.history.canRedo;
-    const jsonBtn = this.shadowRoot?.getElementById('json-toggle');
     const timelineBtn = this.shadowRoot?.getElementById('timeline-toggle');
-    jsonBtn?.setAttribute('aria-expanded', String(panel === 'json'));
     timelineBtn?.setAttribute('aria-expanded', String(panel === 'timeline'));
-    jsonBtn?.classList.toggle('pg-button--active', panel === 'json');
-    timelineBtn?.classList.toggle('pg-button--active', panel === 'timeline');
   }
 
   private _exportConfig(): void {
@@ -144,19 +136,7 @@ export class PgToolbar extends BaseComponent {
   }
 
   private _importConfig(): void {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = '.json,application/json';
-    input.addEventListener('change', () => {
-      const file = input.files?.[0];
-      if (!file) return;
-      file.text().then((text) => {
-        const { config, issues } = parseConfigText(text);
-        this.store.dispatch(config ? setConfig(config) : setJsonDraft({ text, issues }));
-        if (!config) this.store.dispatch(setBottomPanel('json'));
-      });
-    });
-    input.click();
+    void importConfigFile(this.store);
   }
 }
 

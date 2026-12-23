@@ -17,6 +17,18 @@ import {
   type EffectKind,
 } from '../../model/entities';
 import { esc } from '../../utils/dom';
+import type { PgPluginEditor } from './pg-plugin-editor';
+
+/** Which settings sections are expanded, kept while the editor rebuilds and across interactions. */
+const openSections: Record<string, boolean> = { conditions: false, policy: false };
+
+function section(id: string, title: string, body: string, className = ''): string {
+  const open = openSections[id] ?? true;
+  return `<details class="section ${className}" data-section="${id}"${open ? ' open' : ''}>
+    <summary class="section-title">${title}</summary>
+    ${body}
+  </details>`;
+}
 
 export class PgInteractionEditor extends BaseComponent {
   private index: number | null = null;
@@ -52,28 +64,40 @@ export class PgInteractionEditor extends BaseComponent {
           </div>
           <div class="issues" hidden></div>
         </div>
-        <div class="section"><div class="section-title">Trigger element</div><div class="form source"></div></div>
-        <div class="section">
-          <div class="section-title">Trigger</div>
-          <div class="form trigger"></div>
-          <pg-trigger-editor style="margin-top: var(--pg-space-3)"></pg-trigger-editor>
-        </div>
-        <div class="section">
-          <div class="section-title">Effects</div>
-          <div class="effects"></div>
-          <div class="add-row effect-add"></div>
-        </div>
-        <div class="section sequences-section">
-          <div class="section-title">Sequences</div>
-          <div class="sequences-note"></div>
+        ${section('source', 'Trigger element', '<div class="form source"></div>')}
+        ${section(
+          'trigger',
+          'Trigger',
+          `<div class="form trigger"></div>
+          <pg-trigger-editor style="margin-top: var(--pg-space-3)"></pg-trigger-editor>`,
+        )}
+        ${section(
+          'effects',
+          'Effects',
+          '<div class="effects"></div><div class="add-row effect-add"></div>',
+        )}
+        ${section(
+          'sequences',
+          'Sequences',
+          `<div class="sequences-note"></div>
           <div class="sequences"></div>
-          <div class="add-row sequence-add"></div>
-        </div>
-        <div class="section"><div class="section-title">Conditions</div><div class="form conditions"></div></div>
-        <div class="section"><div class="section-title">Reduced motion</div><pg-policy-editor></pg-policy-editor></div>
-        <div class="section"><div class="section-title">Plugins</div><pg-plugin-editor></pg-plugin-editor></div>`;
+          <div class="add-row sequence-add"></div>`,
+          'sequences-section',
+        )}
+        ${section('conditions', 'Conditions', '<div class="form conditions"></div>')}
+        ${section('policy', 'Reduced motion', '<pg-policy-editor></pg-policy-editor>')}
+        ${section('plugins', 'Plugins', '<pg-plugin-editor></pg-plugin-editor>')}`;
       if (!this.bound) {
         this.bound = true;
+        // `toggle` does not bubble; capture it to remember which sections are open.
+        root.addEventListener(
+          'toggle',
+          (event) => {
+            const details = event.target as HTMLDetailsElement;
+            if (details.dataset.section) openSections[details.dataset.section] = details.open;
+          },
+          true,
+        );
         root.addEventListener('click', (event) => this.onClick(event));
         root.addEventListener('change', (event) => this.onAddChange(event));
       }
@@ -168,6 +192,15 @@ export class PgInteractionEditor extends BaseComponent {
 
   private get path() {
     return ['interactions', this.index!] as const;
+  }
+
+  /** Opens Plugins and moves focus to SplitText's “Split into” choice, if the interaction splits text. */
+  revealSplitText(): boolean {
+    const plugins = this.shadowRoot!.querySelector<HTMLDetailsElement>('[data-section="plugins"]');
+    const editor = plugins?.querySelector<PgPluginEditor>('pg-plugin-editor');
+    if (!plugins || !editor) return false;
+    plugins.open = true;
+    return editor.focusSplitType();
   }
 
   private onClick(event: Event): void {

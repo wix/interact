@@ -19,6 +19,8 @@ export const cardGrid: ComponentDefinition = {
   id: 'card-grid',
   name: 'Portfolio grid',
   description: 'Responsive grid of collection pieces with photos and captions',
+  gesture: 'Hover a piece and only its photo zooms.',
+  tryLabel: 'Try image zoom',
   keys: [
     { key: 'card-grid', label: 'Grid (root)' },
     { ...cards, key: 'card-grid-item', label: 'Grid Item', isList: true, parentKey: cards.key },

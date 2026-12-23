@@ -51,6 +51,8 @@ let appliedSignature: string | null = null;
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 let stageElement: StageElement | null = null;
 let paused = false;
+/** The editor is out of view (the gallery shows), so nothing runs regardless of `paused`. */
+let suspended = false;
 
 export function setStageElement(el: HTMLElement): void {
   stageElement = el;
@@ -69,6 +71,17 @@ export function pauseInteract(): void {
 export function resumeInteract(): void {
   paused = false;
   apply(true);
+}
+
+/**
+ * Stops the preview while the editor is out of view and rebuilds it on return. Separate from
+ * `pauseInteract()`, which picking and the timeline toggle while the editor is visible.
+ */
+export function setPreviewSuspended(value: boolean): void {
+  if (suspended === value) return;
+  suspended = value;
+  if (value) teardown();
+  else apply(true);
 }
 
 /** Rebuilds the preview now, even when the config has not changed. */
@@ -137,7 +150,7 @@ function previewInput() {
 }
 
 function apply(force = false): void {
-  if (paused) return;
+  if (paused || suspended) return;
   const { config, options, signature } = previewInput();
   if (!force && signature === appliedSignature) return;
 
@@ -147,7 +160,10 @@ function apply(force = false): void {
 
   ensurePresetsRegistered();
   ensureSetup();
-  injectGeneratedCSS(generate(config, { useFirstChild: true, plugins: pluginStyles, ...options }));
+  // generate() writes ids into inline sequences, which would no longer validate; give it a copy.
+  injectGeneratedCSS(
+    generate(structuredClone(config), { useFirstChild: true, plugins: pluginStyles, ...options }),
+  );
   currentInstance = Interact.create(config, options);
   reconnectShadowElements();
 }
@@ -166,7 +182,7 @@ export function initInteractManager(): void {
       state.runtime !== previous.runtime ||
       state.activeComponentId !== previous.activeComponentId;
     previous = state;
-    if (relevant && !paused) debouncedApply();
+    if (relevant && !paused && !suspended) debouncedApply();
   });
 
   debouncedApply();

@@ -4,33 +4,75 @@ The playground edits one `InteractConfig` at a time against a real component. It
 locally in the browser. The portable result is JSON, not a project file: the receiving
 page supplies the markup, presets, plugin registrations and runtime options.
 
-## First interaction
+## Gallery and editor
 
-1. Open the portfolio grid in **Play**. Hover one card. Only that card's image
-   zooms, then reverses on pointer exit.
-2. Switch to **Pick**. Choose an image on the stage or use the **Pick element**
-   select with the keyboard. Check the key, selector and number of matches.
-3. **Apply hover** selects the existing grid interaction or creates it if missing.
-   Change the duration in the inspector. **Replay** previews the change; **Reset**
-   resets the preview without clearing the config.
-4. Return to **Play** for real pointer input. Open **JSON** and choose **Copy JSON**.
-   The image target belongs to a list, not a hard-coded card index.
+The playground opens on a gallery of the library's scenes and edits one of them at a time.
+`src/router.ts` maps the address to a view: `#/try/<id>` and `#/edit/<id>` open an
+example; anything else shows the gallery. Opening an example adds a history entry, so
+Back returns to the gallery. Try → Customize replaces the entry.
+
+- **Gallery** (`pg-gallery`): the Interact header, then **Resume** (after the editor was
+  opened this session), **Start blank** (the current example with an empty config, an
+  undoable edit) and **Import JSON**. Trigger filters come from each example's starter.
+  Tiles show an inert still of the scene, laid out at `previewWidth` and scaled. Stills
+  drop the `interact-element` wrappers, because keyed elements bind to the running
+  instance. Examples with a starter offer **Try** and lead the grid; every tile offers
+  **Customize**. Returning to the gallery restores the filter, scroll position and focus
+  on the control that left it.
+- **Only the editor runs Interact.** While the gallery shows, `setPreviewSuspended()`
+  tears the preview down; the stage stays mounted but hidden, so scene setup survives.
+- **Try** shows the scene alone with the code dock. **Customize** reveals the interaction
+  list, settings and Timeline, and moves focus to the settings. The interaction editor's
+  sections expand and collapse; their open state survives re-renders and is shared across
+  interactions. Opening an example
+  replays it. Editing shortcuts work only in Customize.
+- A starter (`ComponentDefinition.starter`) is the config an example opens with. Drafts
+  start from a copy. The portfolio grid's hover remains built in `reducer.ts`.
+
+### The hero flow
+
+1. In the gallery, choose **Try word reveal** on the campaign hero. The headline rises in
+   word by word as the hero scrolls into view.
+2. **Customize** opens the settings with focus on SplitText's **Split into** choice. Check
+   **chars** and uncheck **words**. Changing the split also moves this interaction's part
+   targets (`.split-w` → `.split-c`) in effects and inline sequences, in the same undo
+   step. Shared sequences and effect definitions are left alone.
+3. **Replay** reveals the headline character by character. **Code** opens the JSON;
+   **Copy JSON** copies the plain config.
 
 ## Workspace and input
 
-`pg-app` lays out a collapsible outline, stage, contextual inspector and resizable
-bottom dock. JSON and Timeline share the dock; only one can be active. At viewport
-widths up to 900px, the side panels act as mutually exclusive drawers. Escape closes
-an open drawer.
+In the editor, `pg-app` places the stage beside a resizable column with the interaction
+list above the inspector, and a resizable dock under the stage. JSON and Timeline share
+the dock; only one can be active. The stage carries the docs' **Full screen · Code ·
+Replay** controls outside the scene. Full screen uses the element Fullscreen API, or a
+fixed overlay where it is missing (Escape closes it), and returns focus to its button.
+Code leaves full screen and toggles the JSON dock. The controls sit in a row below the
+scene viewport, never over the scene.
 
-- The outline selects config nodes. Keyboard activation must work without a canvas
-  click, and keyboard focus must remain visible. Pick offers **Set source** and
-  **Set target** for the current selection. Play removes picking overlays.
+At viewport widths up to 900px, the editor is one scrolling column: toolbar, stage pinned
+to the top, dock, interaction list and inspector. `scroll-padding-top` keeps a focused
+field below the pinned stage, and opening the dock scrolls it into view. The stage tools
+become one horizontally scrolling row.
+
+- In Pick mode, choose an element on the stage or with the **Pick element** select, then
+  **Set source** or **Set target** for the current selection. Play removes picking
+  overlays; **Reset** resets the preview without clearing the config.
+- The interaction list selects config nodes. Keyboard activation must work without a
+  canvas click, and keyboard focus must remain visible.
 - Outside text fields, selects and editable content, Cmd/Ctrl+Z undoes,
   Cmd/Ctrl+Shift+Z or Cmd/Ctrl+Y redoes, and Delete or Backspace removes the
   selected node. Inside a field, native editing shortcuts take precedence.
 - Form updates should preserve the active input and stage scroll position when
   tuning values. Changing a selection alone must not restart live animations.
+
+## Theme
+
+`src/styles/theme.css` copies values from the website and docs tokens; it does not import
+either site. The page is `#111` with warm charcoal panels and fine warm borders. Primary
+actions are near-white; gold (`--pg-color-accent`) marks active, pressed, focused and
+selected controls. Inter sets the interface, JetBrains Mono code and Geist the controls
+drawn over the preview. `index.html` loads the three families.
 
 ## Scenes and addresses
 
@@ -47,6 +89,10 @@ display ID is a runtime key. `resolveElements()` resolves the key, selector,
 list container and item selector. `targetsForSource()` pairs a list source with
 the corresponding item instead of animating all matching descendants at once.
 Every declared choice must resolve against its template, including `carousel-title`.
+
+`@wix/splittext` adds its base rules to the document, which does not reach the stage's
+shadow root. `scene.css` repeats them, so split parts are inline blocks that take
+transforms and the hidden copy of the original text stays hidden.
 
 ## Editing model
 
@@ -175,11 +221,13 @@ For development, `yarn workspace @wix/interact-playground dev` defaults to
 `http://localhost:4175/`.
 
 Vitest covers inspector fields and preset schemas, config round trips, invalid
-drafts, scene addresses and timeline resolution. In a browser, also check:
+drafts, scene addresses, timeline resolution, starters, split retargeting and routes.
+In a browser, also check:
 
-1. Complete the first interaction using keyboard selection. Check focus indicators.
-2. At phone width with touch enabled, alternate outline and inspector drawers.
-   Close them and swipe the carousel.
+1. Complete the hero flow with the keyboard alone. Check focus indicators, that Back
+   returns focus to the tile, and that leaving full screen focuses its button.
+2. At phone width with touch enabled, edit a field below the pinned stage and check it
+   stays visible. Swipe the carousel.
 3. Compare the grid hover with reduced motion off and forced `cancel`, then
    restore normal playback.
 4. Add a view-progress effect. Scroll through its range and compare with Timeline

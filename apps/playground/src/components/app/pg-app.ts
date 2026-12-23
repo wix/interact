@@ -1,19 +1,23 @@
 import { BaseComponent } from '../base/BaseComponent';
 import type { PlaygroundState, Action } from '../../types';
-import { redo, remove, setBottomPanel, undo } from '../../store/actions';
+import { redo, remove, resetConfig, selectComponent, undo } from '../../store/actions';
+import { setPreviewSuspended } from '../../interact/InteractManager';
+import { importConfigFile } from '../../utils/files';
+import type { PgGallery } from '../gallery/pg-gallery';
+import type { PgStage } from '../stage/pg-stage';
+import type { PgInteractionEditor } from '../inspector/pg-interaction-editor';
+import { parseRoute, routeHash, type EditorMode, type Route } from '../../router';
 
-const SIDEBAR_MIN = 180;
-const SIDEBAR_MAX = 400;
-const INSPECTOR_MIN = 240;
-const INSPECTOR_MAX = 500;
+const INSPECTOR_MIN = 280;
+const INSPECTOR_MAX = 560;
 const JSON_PANEL_MIN = 80;
 const JSON_PANEL_MAX = 500;
 
 export class PgApp extends BaseComponent {
-  private readonly compact = matchMedia('(max-width: 900px)');
-  private drawer: string | null = null;
-  private collapsed = new Set<string>();
+  private route: Route = { view: 'gallery' };
+  private visitedEditor = false;
   private _keyHandler: ((e: KeyboardEvent) => void) | null = null;
+  private onHashChange = () => this.applyRoute(parseRoute(location.hash));
 
   protected get componentStyles(): string {
     return /* css */ `
@@ -24,52 +28,45 @@ export class PgApp extends BaseComponent {
       }
 
       .app-grid {
-        display: grid;
-        --left: min(var(--pg-sidebar-width), 26vw);
-        --right: min(var(--pg-inspector-width), 36vw);
+        --right: clamp(${INSPECTOR_MIN}px, var(--pg-inspector-width), 40vw);
         --dock: min(var(--pg-json-panel-height), 45dvh);
-        grid-template-columns: var(--left) minmax(0, 1fr) var(--right);
-        grid-template-rows: minmax(var(--pg-toolbar-height), auto) minmax(0, 1fr) auto;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) var(--right);
+        grid-template-rows: auto minmax(0, auto) minmax(0, 1fr) auto;
         grid-template-areas:
-          'toolbar  toolbar   toolbar'
-          'sidebar  stage     inspector'
-          'json     json      json';
+          'toolbar toolbar'
+          'stage   outline'
+          'stage   inspector'
+          'dock    inspector';
         height: 100%;
         position: relative;
       }
 
+      ::slotted(pg-gallery) { display: none; }
       ::slotted(pg-toolbar) { grid-area: toolbar; }
-      ::slotted(pg-sidebar) { grid-area: sidebar; }
       ::slotted(pg-stage) { grid-area: stage; }
+      ::slotted(pg-sidebar) {
+        grid-area: outline;
+        max-height: 36dvh;
+        border-inline-start: var(--pg-border-width) solid var(--pg-color-border);
+        border-block-end: var(--pg-border-width) solid var(--pg-color-border);
+      }
       ::slotted(pg-inspector) { grid-area: inspector; }
-      ::slotted(pg-json-panel) { grid-area: json; }
-      ::slotted(pg-timeline-panel) { grid-area: json; }
+      ::slotted(pg-json-panel), ::slotted(pg-timeline-panel) { grid-area: dock; }
       ::slotted(*) { min-width: 0; min-height: 0; }
       ::slotted(.open) { height: var(--dock); }
-      .no-outline { --left: 0px; }
-      .no-inspector { --right: 0px; }
-      .no-outline ::slotted(pg-sidebar), .no-outline #resize-left,
-      .no-inspector ::slotted(pg-inspector), .no-inspector #resize-right { display: none; }
 
-      #dismiss { display: none; }
-      @media (max-width: 900px) {
-        .app-grid:not(.no-outline.no-inspector) #dismiss {
-          display: block;
-          grid-area: stage;
-          z-index: 1;
-          background: #0006;
-        }
-        .app-grid { --left: 0px; --right: 0px; }
-        .app-grid .resize-handle--col { display: none; }
-        ::slotted(pg-sidebar), ::slotted(pg-inspector) {
-          grid-area: stage;
-          width: min(90vw, 350px);
-          z-index: var(--pg-z-panel);
-          box-shadow: var(--pg-shadow-lg);
-          justify-self: start;
-        }
-        ::slotted(pg-inspector) { justify-self: end; }
-      }
+      /* Gallery: the editor stays mounted (its scene keeps its setup) but out of view. */
+      :host(.gallery-view) .app-grid { grid-template: 'gallery' minmax(0, 1fr) / minmax(0, 1fr); }
+      :host(.gallery-view) ::slotted(*) { display: none; }
+      :host(.gallery-view) ::slotted(pg-gallery) { display: block; grid-area: gallery; }
+      :host(.gallery-view) .resize-handle { display: none; }
+
+      /* Try: the scene alone, with the code dock available. */
+      :host(.try-mode) .app-grid { --right: 0px; }
+      :host(.try-mode) ::slotted(pg-sidebar),
+      :host(.try-mode) ::slotted(pg-inspector),
+      :host(.try-mode) #resize-right { display: none; }
 
       .resize-handle {
         touch-action: none;
@@ -78,42 +75,51 @@ export class PgApp extends BaseComponent {
         background: transparent;
         transition: background var(--pg-transition-fast);
       }
-
       .resize-handle:hover,
-      .resize-handle.active {
-        background: var(--pg-color-accent-muted);
-      }
-
+      .resize-handle.active { background: var(--pg-color-accent-muted); }
       .resize-handle--col {
-        grid-row: stage;
-        top: 0;
+        top: var(--pg-toolbar-height);
         bottom: 0;
         width: 6px;
+        right: calc(var(--right) - 3px);
         cursor: col-resize;
       }
-
-      .resize-handle--left {
-        left: calc(var(--left) - 3px);
-      }
-
-      .resize-handle--right {
-        right: calc(var(--right) - 3px);
-      }
-
       .resize-handle--row {
         left: 0;
-        right: 0;
+        right: var(--right);
         height: 6px;
-        cursor: row-resize;
-      }
-
-      .resize-handle--bottom {
         bottom: calc(var(--dock) - 3px);
+        cursor: row-resize;
         display: none;
       }
+      .resize-handle--row.visible { display: block; }
 
-      .resize-handle--bottom.visible {
-        display: block;
+      /* Narrow: one column that scrolls, with the scene pinned on top. Focused fields scroll
+         into view below it rather than behind it. */
+      @media (max-width: 900px) {
+        :host(:not(.gallery-view)) {
+          --stage-h: min(48dvh, 420px);
+          overflow-y: auto;
+          scroll-padding-top: calc(var(--stage-h) + 8px);
+        }
+        :host(:not(.gallery-view)) .app-grid {
+          height: auto;
+          min-height: 100%;
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-rows: auto var(--stage-h) auto auto auto;
+          grid-template-areas: 'toolbar' 'stage' 'dock' 'outline' 'inspector';
+        }
+        :host(.try-mode) .app-grid { grid-template-rows: auto minmax(var(--stage-h), 1fr) auto auto auto; }
+        ::slotted(pg-stage) {
+          position: sticky;
+          top: 0;
+          z-index: var(--pg-z-panel);
+          border-block-end: var(--pg-border-width) solid var(--pg-color-border);
+        }
+        :host(.try-mode) ::slotted(pg-stage) { position: static; }
+        ::slotted(pg-sidebar) { max-height: none; border-inline-start: none; }
+        ::slotted(pg-inspector) { border-inline-start: none; overflow: visible; }
+        .resize-handle { display: none !important; }
       }
     `;
   }
@@ -122,13 +128,33 @@ export class PgApp extends BaseComponent {
     super.connectedCallback();
     this._keyHandler = (e: KeyboardEvent) => this._handleKeydown(e);
     document.addEventListener('keydown', this._keyHandler);
-    this.compact.addEventListener('change', this.closeDrawer);
-    queueMicrotask(this.syncPanels);
+    window.addEventListener('hashchange', this.onHashChange);
+    this.addEventListener('open-example', (event) => {
+      const { id, mode } = (event as CustomEvent<{ id: string; mode: EditorMode }>).detail;
+      this.navigate({ view: 'editor', id, mode });
+    });
+    this.addEventListener('start-blank', () => {
+      const id = this.store.getState().activeComponentId;
+      this.navigate({ view: 'editor', id, mode: 'edit' });
+      this.store.dispatch(resetConfig());
+    });
+    this.addEventListener('import-json', () => {
+      const id = this.store.getState().activeComponentId;
+      void importConfigFile(this.store).then((loaded) => {
+        if (loaded) this.navigate({ view: 'editor', id, mode: 'edit' });
+      });
+    });
+    this.addEventListener('navigate', (event) => {
+      const to = (event as CustomEvent<'gallery' | 'edit'>).detail;
+      const id = this.store.getState().activeComponentId;
+      this.navigate(to === 'gallery' ? { view: 'gallery' } : { view: 'editor', id, mode: 'edit' });
+    });
+    queueMicrotask(this.onHashChange);
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.compact.removeEventListener('change', this.closeDrawer);
+    window.removeEventListener('hashchange', this.onHashChange);
     if (this._keyHandler) {
       document.removeEventListener('keydown', this._keyHandler);
       this._keyHandler = null;
@@ -140,106 +166,134 @@ export class PgApp extends BaseComponent {
     this.shadowRoot!.innerHTML = `
       <div class="app-grid">
         <slot></slot>
-        <div id="dismiss"></div>
-        <div class="resize-handle resize-handle--col resize-handle--left" id="resize-left"></div>
-        <div class="resize-handle resize-handle--col resize-handle--right" id="resize-right"></div>
-        <div class="resize-handle resize-handle--row resize-handle--bottom" id="resize-bottom"></div>
+        <div class="resize-handle resize-handle--col" id="resize-right"></div>
+        <div class="resize-handle resize-handle--row" id="resize-bottom"></div>
       </div>
     `;
-
-    this._initColResize('resize-left', '--pg-sidebar-width', SIDEBAR_MIN, SIDEBAR_MAX, false);
-    this._initColResize('resize-right', '--pg-inspector-width', INSPECTOR_MIN, INSPECTOR_MAX, true);
+    this._initColResize('resize-right', '--pg-inspector-width', INSPECTOR_MIN, INSPECTOR_MAX);
     this._initRowResize('resize-bottom', '--pg-json-panel-height', JSON_PANEL_MIN, JSON_PANEL_MAX);
-    this.addEventListener('toggle-panel', (event) => {
-      const id = (event as CustomEvent<string>).detail;
-      if (this.compact.matches) {
-        if (this.store.getState().bottomPanel !== 'none')
-          this.store.dispatch(setBottomPanel('none'));
-        this.drawer = this.drawer === id ? null : id;
-      } else if (!this.collapsed.delete(id)) {
-        this.collapsed.add(id);
-      }
-      this.syncPanels();
-      if (this.drawer) {
-        const panel = this.querySelector<HTMLElement>(
-          this.drawer === 'outline' ? 'pg-sidebar' : 'pg-inspector',
-        )!;
-        panel.tabIndex = -1;
-        panel.focus({ preventScroll: true });
-      }
-    });
-    this.shadowRoot!.getElementById('dismiss')!.onclick = this.closeDrawer;
-
     this._updateBottomHandle(state.bottomPanel);
   }
 
   protected onStateChange(state: PlaygroundState, action: Action): void {
-    if (['SET_BOTTOM_PANEL', 'SELECT_COMPONENT', 'UNDO'].includes(action.type)) {
-      this._updateBottomHandle(state.bottomPanel);
-      this.closeDrawer();
+    this._updateBottomHandle(state.bottomPanel);
+    // In the single narrow column the dock may be scrolled away; bring the opened panel into view.
+    if (
+      action.type === 'SET_BOTTOM_PANEL' &&
+      state.bottomPanel !== 'none' &&
+      matchMedia('(max-width: 900px)').matches
+    ) {
+      requestAnimationFrame(() =>
+        this.querySelector('.open')?.scrollIntoView({ block: 'nearest' }),
+      );
+    }
+    // Switching examples in the editor keeps the address in step, without a history entry.
+    if (
+      action.type === 'SELECT_COMPONENT' &&
+      this.route.view === 'editor' &&
+      this.route.id !== state.activeComponentId
+    ) {
+      this.route = { ...this.route, id: state.activeComponentId };
+      history.replaceState(null, '', routeHash(this.route));
+      // After the stage has mounted the new scene, which it does on this same change.
+      requestAnimationFrame(() => this.stage?.replay());
     }
   }
 
-  private closeDrawer = () => {
-    if (this.drawer) {
-      this.querySelector('pg-toolbar')?.shadowRoot?.getElementById(this.drawer)?.focus();
-    }
-    this.drawer = null;
-    this.syncPanels();
-  };
+  private get stage(): PgStage | null {
+    return this.querySelector('pg-stage');
+  }
 
-  private syncPanels = () => {
-    const grid = this.shadowRoot!.querySelector('.app-grid')!;
-    for (const id of ['outline', 'inspector']) {
-      const open = this.compact.matches ? this.drawer === id : !this.collapsed.has(id);
-      grid.classList.toggle(`no-${id}`, !open);
-      this.querySelector('pg-toolbar')
-        ?.shadowRoot?.getElementById(id)
-        ?.setAttribute('aria-expanded', String(open));
+  private get gallery(): PgGallery | null {
+    return this.querySelector('pg-gallery');
+  }
+
+  /**
+   * Opening an example or the gallery adds a history entry, so Back returns to the gallery.
+   * Moving from Try to Edit replaces it: both show the same example.
+   */
+  private navigate(route: Route): void {
+    const hash = routeHash(route);
+    const sameExample =
+      route.view === 'editor' && this.route.view === 'editor' && route.id === this.route.id;
+    if (sameExample) history.replaceState(null, '', hash);
+    else if (location.hash !== hash) history.pushState(null, '', hash);
+    this.applyRoute(route);
+  }
+
+  private applyRoute(route: Route): void {
+    const previous = this.route;
+    this.route = route;
+    const toGallery = route.view === 'gallery';
+    this.classList.toggle('gallery-view', toGallery);
+    this.classList.toggle('try-mode', route.view === 'editor' && route.mode === 'try');
+
+    if (route.view === 'gallery') {
+      if (this.stage?.isFullscreen) this.stage.toggleFullscreen();
+      setPreviewSuspended(true);
+      this.gallery?.setResume(this.visitedEditor ? this.store.getState().activeComponentId : null);
+      if (previous.view === 'editor') this.gallery?.restore();
+      return;
     }
-    this.querySelector<HTMLElement>('pg-stage')!.inert = !!this.drawer;
-  };
+
+    this.visitedEditor = true;
+    const stage = this.stage;
+    const toolbar = this.querySelector<HTMLElement>('pg-toolbar');
+    if (stage) stage.dataset.mode = route.mode;
+    if (toolbar) toolbar.dataset.mode = route.mode;
+    const switched = this.store.getState().activeComponentId !== route.id;
+    if (switched) this.store.dispatch(selectComponent(route.id));
+    setPreviewSuspended(false);
+
+    if (previous.view === 'gallery' || switched) {
+      // Play the example as soon as it opens: a word reveal, a scroll entry, a hover.
+      requestAnimationFrame(() => stage?.replay());
+    }
+    if (route.mode === 'edit' && previous.view === 'editor' && previous.mode === 'try') {
+      this.focusSettings();
+    } else if (previous.view !== 'editor') {
+      const target = route.mode === 'try' ? '#customize' : '#gallery';
+      toolbar?.shadowRoot?.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
+    }
+  }
+
+  /**
+   * Moves focus to the settings just revealed by Customize: the text split when the example
+   * splits text (the hero's next step is words → characters), otherwise the inspector.
+   */
+  private focusSettings(): void {
+    requestAnimationFrame(() => {
+      const editor = this.querySelector<PgInteractionEditor>('pg-interaction-editor');
+      if (editor?.revealSplitText()) return;
+      const inspector = this.querySelector<HTMLElement>('pg-inspector');
+      if (!inspector) return;
+      inspector.tabIndex = -1;
+      inspector.focus({ preventScroll: true });
+    });
+  }
 
   private _updateBottomHandle(panel: string): void {
-    const handle = this.shadowRoot?.getElementById('resize-bottom');
-    if (handle) {
-      handle.classList.toggle('visible', panel !== 'none');
-    }
+    this.shadowRoot?.getElementById('resize-bottom')?.classList.toggle('visible', panel !== 'none');
   }
 
-  private _initColResize(
-    handleId: string,
-    cssVar: string,
-    min: number,
-    max: number,
-    invert: boolean,
-  ): void {
+  private _initColResize(handleId: string, cssVar: string, min: number, max: number): void {
     const handle = this.shadowRoot!.getElementById(handleId)!;
-
     handle.addEventListener('pointerdown', (e: PointerEvent) => {
       e.preventDefault();
       handle.setPointerCapture(e.pointerId);
       handle.classList.add('active');
-
       const startX = e.clientX;
-      const startWidth = parseInt(
-        getComputedStyle(document.documentElement).getPropertyValue(cssVar),
-        10,
-      );
-
+      const startWidth = this.querySelector<HTMLElement>('pg-inspector')!.offsetWidth;
       const onMove = (me: PointerEvent) => {
-        const delta = me.clientX - startX;
-        const newWidth = Math.max(min, Math.min(max, startWidth + (invert ? -delta : delta)));
-        document.documentElement.style.setProperty(cssVar, `${newWidth}px`);
+        const width = Math.max(min, Math.min(max, startWidth - (me.clientX - startX)));
+        document.documentElement.style.setProperty(cssVar, `${width}px`);
       };
-
       const onUp = () => {
         handle.classList.remove('active');
         handle.removeEventListener('pointermove', onMove);
         handle.removeEventListener('pointerup', onUp);
         handle.removeEventListener('pointercancel', onUp);
       };
-
       handle.addEventListener('pointermove', onMove);
       handle.addEventListener('pointerup', onUp);
       handle.addEventListener('pointercancel', onUp);
@@ -248,28 +302,22 @@ export class PgApp extends BaseComponent {
 
   private _initRowResize(handleId: string, cssVar: string, min: number, max: number): void {
     const handle = this.shadowRoot!.getElementById(handleId)!;
-
     handle.addEventListener('pointerdown', (e: PointerEvent) => {
       e.preventDefault();
       handle.setPointerCapture(e.pointerId);
       handle.classList.add('active');
-
       const startY = e.clientY;
       const startHeight = this.querySelector<HTMLElement>('.open')!.offsetHeight;
-
       const onMove = (me: PointerEvent) => {
-        const delta = startY - me.clientY; // dragging up = taller
-        const newHeight = Math.max(min, Math.min(max, startHeight + delta));
-        document.documentElement.style.setProperty(cssVar, `${newHeight}px`);
+        const height = Math.max(min, Math.min(max, startHeight + startY - me.clientY));
+        document.documentElement.style.setProperty(cssVar, `${height}px`);
       };
-
       const onUp = () => {
         handle.classList.remove('active');
         handle.removeEventListener('pointermove', onMove);
         handle.removeEventListener('pointerup', onUp);
         handle.removeEventListener('pointercancel', onUp);
       };
-
       handle.addEventListener('pointermove', onMove);
       handle.addEventListener('pointerup', onUp);
       handle.addEventListener('pointercancel', onUp);
@@ -282,10 +330,8 @@ export class PgApp extends BaseComponent {
   }
 
   private _handleKeydown(e: KeyboardEvent): void {
-    if (e.key === 'Escape' && this.drawer) {
-      this.closeDrawer();
-      return;
-    }
+    // Editing shortcuts belong to the editor; the gallery and Try have nothing to edit.
+    if (this.route.view !== 'editor' || this.route.mode !== 'edit') return;
     // Walk composedPath to detect inputs inside nested shadow DOMs
     for (const node of e.composedPath()) {
       if (node instanceof HTMLElement && this._isInputElement(node)) {

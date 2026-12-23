@@ -1,5 +1,6 @@
 import type { Action, ComponentDraft, PlaygroundConfig, PlaygroundState } from '../types';
 import { cards, images } from '../library/card-grid/targets';
+import { getComponent } from '../library';
 import { isRegistryPath, nodeKind, ownerInteraction, type Selection } from '../model/entities';
 import {
   getAt,
@@ -78,9 +79,19 @@ function addCardHover(draft: ComponentDraft): ComponentDraft {
   };
 }
 
+/** A fresh draft of an example: a copy of its starter, with the first interaction selected. */
 export function createComponentDraft(componentId: string): ComponentDraft {
   const draft: ComponentDraft = { config: EMPTY_CONFIG, selection: null };
-  return componentId === 'card-grid' ? addCardHover(draft) : draft;
+  if (componentId === 'card-grid') return addCardHover(draft);
+  const starter = getComponent(componentId)?.starter;
+  if (!starter) return draft;
+  const config = normalizeConfig(structuredClone(starter));
+  return { config, selection: config.interactions.length ? { path: ['interactions', 0] } : null };
+}
+
+/** Whether an example opens with a working config rather than a blank one. */
+export function hasStarter(componentId: string): boolean {
+  return createComponentDraft(componentId).config.interactions.length > 0;
 }
 
 export function createInitialState(componentId = 'card-grid'): PlaygroundState {
