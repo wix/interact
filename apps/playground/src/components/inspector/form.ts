@@ -397,7 +397,8 @@ function bind(host: HTMLElement): void {
 
 /**
  * Renders fields into `host`. When called again with the same fields, values, markers and issues
- * are updated in place, so focus, selection and open pickers survive store updates.
+ * are updated in place, so focus, selection and open pickers survive store updates. When the
+ * fields change (e.g. their help text), the form is rebuilt and the focused control keeps focus.
  */
 export function mountForm(host: HTMLElement, specs: FieldSpec[], ctx: FormContext): void {
   const signature = signatureOf(specs, ctx.disabled);
@@ -409,11 +410,46 @@ export function mountForm(host: HTMLElement, specs: FieldSpec[], ctx: FormContex
   }
   m.specs = specs;
   m.ctx = ctx;
+  let focus: FocusedControl | null = null;
   if (m.signature !== signature) {
     m.signature = signature;
+    focus = focusedControl(host);
     build(host, m);
   }
   update(host, m);
+  // After update(), which leaves a focused control's value alone.
+  if (focus) restoreFocus(host, focus);
+}
+
+interface FocusedControl {
+  key: string;
+  /** A checklist box's value, or `unit` for a length's unit select. */
+  part?: string;
+}
+
+/** The field control that has focus, so a rebuild (e.g. new help text) can give it back. */
+function focusedControl(host: HTMLElement): FocusedControl | null {
+  const active = (host.getRootNode() as ShadowRoot | Document).activeElement as HTMLInputElement;
+  const field = active && host.contains(active) ? active.closest<HTMLElement>('.field') : null;
+  if (!field?.dataset.key) return null;
+  if (active.type === 'checkbox') return { key: field.dataset.key, part: active.value };
+  return { key: field.dataset.key, part: active.id.endsWith('-unit') ? 'unit' : undefined };
+}
+
+function restoreFocus(host: HTMLElement, { key, part }: FocusedControl): void {
+  const field = [...host.querySelectorAll<HTMLElement>('.field')].find(
+    (f) => f.dataset.key === key,
+  );
+  const controls = [
+    ...(field?.querySelectorAll<HTMLInputElement>('input, select, textarea') ?? []),
+  ];
+  const control =
+    part === 'unit'
+      ? controls.find((c) => c.id.endsWith('-unit'))
+      : part
+        ? controls.find((c) => c.type === 'checkbox' && c.value === part)
+        : controls[0];
+  control?.focus({ preventScroll: true });
 }
 
 /** Field and form styles shared by inspector editors. */

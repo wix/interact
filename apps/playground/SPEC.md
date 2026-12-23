@@ -93,7 +93,9 @@ become one horizontally scrolling row.
   Cmd/Ctrl+Shift+Z or Cmd/Ctrl+Y redoes, and Delete or Backspace removes the
   selected node. Inside a field, native editing shortcuts take precedence.
 - Form updates should preserve the active input and stage scroll position when
-  tuning values. Changing a selection alone must not restart live animations.
+  tuning values. When a change rebuilds a form (checking a second SplitText level changes its
+  help text), focus returns to the same control, so Tab carries on from there. Changing a
+  selection alone must not restart live animations.
 
 ## Theme
 
@@ -319,22 +321,56 @@ use `VITE_BASE=/interact/playground/` for both commands to match the
 For development, `yarn workspace @wix/interact-playground dev` defaults to
 `http://localhost:4175/`.
 
-Vitest covers inspector fields and preset schemas (`coverage.test.ts` checks that every
-serializable interaction, effect, sequence and SplitText field has a control), config round trips
-(including an import without `effects` and with an unknown plugin), invalid drafts, per-example
-previews, scene addresses, timeline resolution (split targets, sequences, notes), starters, the
-header's still state, issue links, split retargeting and routes.
+Vitest covers:
+
+- **Every built-in field.** `src/test/everyField.ts` is one valid config that sets every
+  serializable field: all eight triggers and their parameters, timed, scrub and state effects in
+  both transition formats, per-frame keyframe metadata, shared effects and sequences used with
+  overrides, all three condition types, policies at every level including a replacement
+  effect, SplitText with every serializable option, and an unknown plugin. Falsy values are
+  deliberate. `round-trip.test.ts` checks that it exports unchanged, that each of its nodes
+  shows a control for every field it sets, and that changing one control through the DOM, in
+  each editor that rewrites a whole object (keyframes, transitions, SplitText, preset and
+  trigger parameters, overrides), changes that field alone and undoes cleanly.
+- **Blank and imported configs.** Starting blank and pressing the inspector's buttons builds an
+  interaction, shared effect, sequence, condition and split that show the same groups, fields
+  and sub-editors as the same structure imported.
+- **Field coverage per type** (`coverage.test.ts`) and preset schemas in all five categories
+  (`inspector.test.ts`).
+- **Examples.** Every starter validates, stays plain JSON and resolves each source and target on
+  its scene; every declared target resolves; all eight examples keep their edits and undo
+  history while the others are opened and edited.
+- **Config round trips**: reference overrides across reorder, rename and detach, nested
+  sequences, unknown plugins, and an import without `effects`.
+- **Invalid input**: rejected JSON text, invalid drafts and per-example last working previews,
+  and **Import JSON** (`files.test.ts`): a valid file is one undoable edit; broken JSON, a config
+  without interactions, an invalid effect or an interaction without motion opens in the JSON
+  panel and leaves the config alone.
+- Timeline resolution (split targets, sequences, notes), the header's still state, issue links,
+  split retargeting, focus kept through a form rebuild, and routes.
+
 In a browser, also check:
 
-1. Complete the hero flow with the keyboard alone. Check focus indicators, that Back
-   returns focus to the tile, and that leaving full screen focuses its button.
-2. At phone width with touch enabled, edit a field below the pinned stage and check it
-   stays visible. Swipe the carousel.
-3. Compare the grid hover with reduced motion off and forced `cancel`, then
-   restore normal playback.
-4. Add a view-progress effect. Scroll through its range and compare with Timeline
+1. Open `/playground/` and `/playground/#/edit/hero-section` on fresh pages: no failed request
+   or console error, the gallery's eight stills load their images under the prefix, and Inter,
+   JetBrains Mono and Geist load.
+2. Complete the hero flow with the keyboard alone, through **Copy JSON**: the clipboard holds a
+   plain config split into `chars` with only `.split-c` targets. Check focus indicators, that
+   Back returns focus to the tile and marks it **Edited**, and that leaving full screen focuses
+   its button. Without the Fullscreen API, Escape closes the overlay and does the same.
+3. Edit two examples, go back to the gallery and reopen them: the edits remain. **Import JSON**
+   from the gallery with a valid file (it opens the editor and copies back unchanged) and from
+   the editor with an invalid one (the JSON panel shows its text; the config is unchanged).
+4. At phone width with touch enabled, edit a field below the pinned stage and check it
+   stays visible. Swipe the carousel and tap its arrows.
+5. Compare the grid hover with reduced motion off, forced `collapse` (and the OS setting) and
+   forced `cancel`, then restore normal playback.
+6. Add a view-progress effect. Scroll through its range and compare with Timeline
    at 0%, 50% and 100%. Check view entry on replay.
-5. Split a heading into words, inspect the generated spans and remove the plugin.
+7. Split a heading into words, inspect the generated spans and remove the plugin.
    Verify the original text returns without duplicate wrappers.
-6. Scrub a timed track, switch to JSON and hover the card again. Confirm live
+8. Scrub a timed track, switch to JSON and hover the card again. Confirm live
    input works and no paused animation holds the previous style.
+9. Compare the gallery and editor with the website and docs style guides
+   (`apps/docs/design-system/styleguide.html`, and `/design-system/docs/docs-styleguide.html`
+   from `yarn dev:docs`).

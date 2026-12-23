@@ -1,9 +1,17 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { InteractConfig } from '@wix/interact';
 import { store } from '../../store/PlaygroundStore';
-import { select, selectComponent, setConfig } from '../../store/actions';
-import type { ConfigPath } from '../../model/paths';
+import { select, selectComponent } from '../../store/actions';
+import {
+  change,
+  deepAll,
+  fieldKeys,
+  groups,
+  importInspector,
+  mount,
+  open,
+  unmountAll,
+} from '../../test/dom';
 import type { PgInteractionEditor } from './pg-interaction-editor';
 
 // jsdom doesn't implement constructable stylesheet replacement or scrolling.
@@ -12,57 +20,10 @@ vi.hoisted(() => {
   Element.prototype.scrollIntoView ??= () => {};
 });
 
-beforeAll(async () => {
-  await import('./pg-interaction-editor');
-  await import('./pg-effect-editor');
-  await import('./pg-sequence-editor');
-  await import('./pg-trigger-editor');
-  await import('./pg-time-effect-editor');
-  await import('./pg-scrub-effect-editor');
-  await import('./pg-transition-effect-editor');
-  await import('./pg-named-effect-picker');
-  await import('./pg-keyframe-editor');
-  await import('./pg-plugin-editor');
-  await import('./pg-policy-editor');
-});
-
-const mounted: HTMLElement[] = [];
-afterEach(() => mounted.splice(0).forEach((el) => el.remove()));
+beforeAll(importInspector);
+afterEach(unmountAll);
 
 const conditions = { wide: { type: 'media' as const, predicate: '(min-width: 800px)' } };
-
-function open(tag: string, config: unknown, path: ConfigPath, via?: ConfigPath) {
-  store.dispatch(setConfig(config as InteractConfig));
-  store.dispatch(select({ path, via }));
-  const el = document.body.appendChild(document.createElement(`pg-${tag}`));
-  mounted.push(el);
-  return el;
-}
-
-/** Every element under `root`, through nested shadow roots. */
-function deepAll(root: ParentNode, selector: string): Element[] {
-  const found = [...root.querySelectorAll(selector)];
-  for (const el of root.querySelectorAll('*'))
-    if (el.shadowRoot) found.push(...deepAll(el.shadowRoot, selector));
-  return found;
-}
-
-/** Top-level config keys that a field in this form writes, relative to its own base. */
-function fieldKeys(root: ParentNode, within = ''): Set<string> {
-  const scope = within ? deepAll(root, within) : [root];
-  const keys = scope.flatMap((el) =>
-    deepAll(el instanceof Element && el.shadowRoot ? el.shadowRoot : el, '[data-key]').map(
-      (field) => (field as HTMLElement).dataset.key!.split('.')[0],
-    ),
-  );
-  return new Set(keys);
-}
-
-function groups(el: HTMLElement): string[] {
-  return [...el.shadowRoot!.querySelectorAll<HTMLElement>('details[data-section]')].map(
-    (d) => d.dataset.section!,
-  );
-}
 
 const TARGET = ['key', 'selector', 'listContainer', 'listItemSelector'];
 const PLAYBACK = ['easing', 'iterations', 'fill', 'alternate', 'reversed', 'composite'];
@@ -307,10 +268,7 @@ describe('inspector groups', () => {
     store.dispatch(selectComponent('hero-section'));
     store.dispatch({ type: 'RESET_TO_STARTER' });
     store.dispatch(select({ path: ['interactions', 0] }));
-    const el = document.body.appendChild(
-      document.createElement('pg-interaction-editor'),
-    ) as PgInteractionEditor;
-    mounted.push(el);
+    const el = mount('interaction-editor') as PgInteractionEditor;
     const target = el.shadowRoot!.querySelector<HTMLDetailsElement>('[data-section="target"]')!;
     target.open = false;
     expect(el.revealSplitText()).toBe(true);
@@ -319,6 +277,16 @@ describe('inspector groups', () => {
     const focused = plugin.shadowRoot!.activeElement as HTMLInputElement;
     expect(focused?.type).toBe('checkbox');
     expect(focused.value).toBe('chars');
+
+    // Checking chars makes a multi-level split, which changes the form's help text and rebuilds
+    // it: keyboard focus must stay on the box so Tab can go on to “words”.
+    change(focused, true);
+    expect(store.getState().config.interactions[0].$splitText).toMatchObject({
+      type: ['chars', 'words'],
+    });
+    const after = plugin.shadowRoot!.activeElement as HTMLInputElement;
+    expect([after?.value, after?.checked]).toEqual(['chars', true]);
+    expect(after).not.toBe(focused);
     store.dispatch(selectComponent('card-grid'));
   });
 });

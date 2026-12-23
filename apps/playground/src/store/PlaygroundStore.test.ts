@@ -3,7 +3,8 @@ import { editContext, fieldPath } from '../model/editing';
 import { toPlainConfig } from '../model/operations';
 import { hasErrors, parseConfigText } from '../model/validation';
 import { PlaygroundStore } from './PlaygroundStore';
-import { editedExamples } from './reducer';
+import { createComponentDraft, editedExamples } from './reducer';
+import { components } from '../library';
 import {
   detach,
   duplicate,
@@ -168,6 +169,31 @@ describe('draft isolation', () => {
     expect(toPlainConfig(store.getState().config)).toEqual(inline);
     store.dispatch(redo());
     expect(store.getState().config).toEqual(edited);
+  });
+});
+
+describe('every example', () => {
+  it('keeps its edits and undo history while the others are opened and edited', () => {
+    const store = new PlaygroundStore();
+    const ids = components.map((c) => c.id);
+    expect(ids).toHaveLength(8);
+    // Gallery → Customize → edit → Back, for each example in turn.
+    for (const id of ids) {
+      store.dispatch(selectComponent(id));
+      store.dispatch(setField(['interactions', 0, 'conditions'], [`edited-${id}`]));
+    }
+    expect(editedExamples(store.getState()).sort()).toEqual([...ids].sort());
+    for (const id of [...ids].reverse()) {
+      store.dispatch(selectComponent(id));
+      expect(store.getState().config.interactions[0].conditions, id).toEqual([`edited-${id}`]);
+      expect(store.canUndo, id).toBe(true);
+      store.dispatch(undo());
+      expect(toPlainConfig(store.getState().config), id).toEqual(
+        toPlainConfig(createComponentDraft(id).config),
+      );
+      store.dispatch(redo());
+    }
+    expect(editedExamples(store.getState())).toHaveLength(8);
   });
 });
 
