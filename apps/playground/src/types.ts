@@ -31,6 +31,8 @@ export interface JsonDraft {
 export interface ComponentDraft {
   config: PlaygroundConfig;
   selection: Selection | null;
+  /** The example's last config without errors, kept while another example is open. */
+  previewConfig?: PlaygroundConfig;
 }
 
 export interface PlaygroundState {

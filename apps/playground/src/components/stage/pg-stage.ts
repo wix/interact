@@ -7,7 +7,12 @@ import {
   resolveElements,
   type ComponentKey,
 } from '../../library';
-import { pauseInteract, refreshPreview, resumeInteract } from '../../interact/InteractManager';
+import {
+  isPreviewPaused,
+  pauseInteract,
+  refreshPreview,
+  resumeInteract,
+} from '../../interact/InteractManager';
 import { patch, select, setBottomPanel, setRuntime } from '../../store/actions';
 import { nodeKind, ownerInteraction, resolveNode, type Obj } from '../../model/entities';
 import { HIGHLIGHT_EVENT, type HighlightDetail } from '../inspector/match-note';
@@ -385,10 +390,9 @@ export class PgStage extends BaseComponent {
     if (this._activeComponentId !== state.activeComponentId) {
       this._renderComponent(state.activeComponentId);
     }
+    // Selecting a node leaves the preview running; in Pick it moves the highlight (last branch).
     if (state.bottomPanel === 'timeline') {
       this._setPicking(false);
-    } else if (action.type === 'SELECT') {
-      this._setPicking(true);
     } else if (!this.picking && action.type === 'SET_BOTTOM_PANEL') {
       this._setPicking(false);
     } else if (
@@ -677,6 +681,8 @@ export class PgStage extends BaseComponent {
     if (!definition) return;
     content.innerHTML = definition.html;
     this._sceneCleanup = definition.setup?.(content);
+    // Timeline and Pick show the scene without Interact, in the state that shows it best.
+    if (isPreviewPaused()) definition.still?.(content);
   }
 
   /**

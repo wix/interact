@@ -62,15 +62,25 @@ export function getStageElement(): HTMLElement | null {
   return stageElement;
 }
 
-/** Stops the live preview, e.g. while picking elements or scrubbing the timeline. */
+/**
+ * Stops the live preview, e.g. while picking elements or scrubbing the timeline. The scene is
+ * remounted in its still state (`ComponentDefinition.still`), such as the header's menu open.
+ */
 export function pauseInteract(): void {
   paused = true;
-  teardown();
+  teardown(true);
 }
 
+/** Remounts the scene, dropping its still state, and rebuilds the preview. */
 export function resumeInteract(): void {
   paused = false;
+  teardown(true);
   apply(true);
+}
+
+/** Whether Pick or Timeline has stopped the preview while the editor is visible. */
+export function isPreviewPaused(): boolean {
+  return paused;
 }
 
 /**
@@ -121,16 +131,17 @@ function injectGeneratedCSS(css: string): void {
 /**
  * Removes everything the last preview put on the stage. Destroying the instance reverts plugins
  * such as SplitText, but states, `data-interact-*` attributes and inline styles written by
- * effects stay on the elements, so the scene is re-rendered from its template.
+ * effects stay on the elements, so the scene is re-rendered from its template. `remount`
+ * re-renders it even when no preview ran, to enter or leave the paused still state.
  */
-function teardown(): void {
+function teardown(remount = false): void {
   if (debounceTimer) clearTimeout(debounceTimer);
   const applied = !!currentInstance || !!generatedSheet;
   currentInstance?.destroy();
   currentInstance = null;
   cancelStaleAnimations();
   removeGeneratedCSS();
-  if (applied) stageElement?.resetScene?.();
+  if (applied || remount) stageElement?.resetScene?.();
   appliedSignature = null;
 }
 

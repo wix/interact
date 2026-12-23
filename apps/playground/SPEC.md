@@ -15,8 +15,8 @@ Back returns to the gallery. Try → Customize replaces the entry.
   opened this session), **Start blank** (the current example with an empty config, an
   undoable edit) and **Import JSON**. Trigger filters come from each example's starter.
   Tiles show an inert still of the scene, laid out at `thumbnail.width` and scaled;
-  `thumbnail.align` shows the top of a tall scene and `thumbnail.prepare` puts the still in
-  its best state (the header's menu open). Stills drop the `interact-element` wrappers,
+  `thumbnail.align` shows the top of a tall scene and `ComponentDefinition.still` puts the
+  still in its best state (the header's menu open). Stills drop the `interact-element` wrappers,
   because keyed elements bind to the running instance. Every example has a starter, so every
   tile offers **Try** and **Customize**; an example without one would open blank, offer
   Customize only and sort last. Returning to the gallery restores the filter, scroll position and focus
@@ -81,9 +81,12 @@ to the top, dock, interaction list and inspector. `scroll-padding-top` keeps a f
 field below the pinned stage, and opening the dock scrolls it into view. The stage tools
 become one horizontally scrolling row.
 
-- In Pick mode, choose an element on the stage or with the **Pick element** select, then
-  **Set source** or **Set target** for the current selection. Play removes picking
-  overlays; **Reset** resets the preview without clearing the config.
+- **Pick** (or an inspector **Highlight**) enters Pick mode, which pauses the preview. Choose an
+  element on the stage or with the **Pick element** select, then **Set source** or **Set
+  target** for the current selection; selecting another node moves the highlight. Play
+  removes picking overlays; **Reset** resets the preview without clearing the config.
+- Selecting a node in the interaction list, the timeline or an issue link does not enter
+  Pick: the preview keeps running and field edits rebuild it.
 - The interaction list selects config nodes. Keyboard activation must work without a
   canvas click, and keyboard focus must remain visible.
 - Outside text fields, selects and editable content, Cmd/Ctrl+Z undoes,
@@ -234,8 +237,14 @@ block preview updates; warnings and informational messages do not.
   panel for correction or discard. It must not replace the inspector's config,
   enter undo history or reach the runtime. Invalid imports open JSON.
 - Invalid inspector edits remain editable. The stage and timeline use
-  `previewConfig` until errors are fixed. Check errors before copying: Copy JSON
+  `previewConfig` until errors are fixed. Each example keeps its own last working
+  preview while another one is open. Check errors before copying: Copy JSON
   serializes the editable config, not rejected text or the last preview.
+- Errors and warnings in the config link to their fields from the JSON panel, the
+  inspector's issue summary and each node's issue list. A link switches Try to
+  Customize, selects the node, opens the group that holds the field and focuses it
+  (`goToIssue()`). Issues in rejected JSON text name JSON paths instead, because
+  that text is not the config.
 - Export downloads `interact-config.json` and asks before exporting inspector
   errors. `toPlainConfig()` strips runtime interaction IDs and empty registries.
   No scene, draft, selection, history, stage dimensions or instance options are
@@ -250,23 +259,46 @@ Changes to the working config, runtime options or scene trigger a debounced
 rebuild. Teardown destroys the instance, cancels stale animations, removes
 generated styles and restores scene markup.
 
+Pick and Timeline pause the preview. While it is paused, the stage mounts the scene and then
+runs `ComponentDefinition.still`, which puts it in the state that shows it best: the
+header's menu opens, so Timeline animates a visible panel and its links can be picked.
+Resuming remounts the scene without it.
+
 **Reduced motion** forces the preview setting. The instance default starts at
 `collapse`; `ignore` and `cancel` are also available. Interactions, sequences
 and effects can inherit, set a policy or reference a replacement effect. The most
 specific setting wins. These policies do not belong on the config root.
 
 **Stage width** changes the scene's container, not the browser viewport. Media
-conditions still use the browser window. Scroll triggers provide real scroll
+conditions still use the browser window; the condition editor and the Conditions group
+say so. Interact evaluates `container` conditions neither at runtime nor in `generate()`,
+so motion that uses one runs at every size; validation warns (`CONTAINER_CONDITION`)
+wherever one is applied. Scroll triggers provide real scroll
 space within the stage, with configurable height multiplier, sticky edge and
 offset. Scroll the stage itself to test entry, exit and progress.
 
 Opening Timeline pauses live Interact. `TimelineEngine` resolves the selected
 interaction, list items, sequences and local overrides against the stage. Timed
 tracks use a time ruler; scrub tracks use 0–100% progress. This is a simulation,
-not a recording of live input. Unmatched targets, two-dimensional mouse presets
-and effects requiring live measurements can be labeled live-only with a reason.
-Closing Timeline or switching to JSON cancels simulated animations and restores
-live input.
+not a recording of live input.
+
+- **SplitText.** The paused scene has its original text, so before resolving targets the
+  engine runs `splitTextPlugin` as Interact would: an interaction's `$splitText` on its
+  source element, an effect's on its target element, each value once per element. Every
+  rebuild reverts the last split first, so changing words to characters with Timeline open
+  re-splits without nesting; closing Timeline reverts it (`dispose()`).
+- **Sequences** stagger every element an effect targets, as Motion does. Interact builds a
+  sequence only when every effect finds its elements, so one unmatched effect marks the
+  whole sequence live-only.
+- **Live-only** tracks give a reason: unmatched targets, two-dimensional mouse presets,
+  effects requiring live measurements, custom code.
+- **Notes** say what one forward pass leaves out (`playbackNote()`): `alternate` (the
+  default for hover, click, interest and activate) reverses on leaving or the next click,
+  `state` pauses and resumes, `repeat` replays, and `animationEnd` starts when another
+  effect ends.
+
+Closing Timeline or switching to JSON cancels simulated animations, restores the split text
+and live input.
 
 ## Acceptance checks
 
@@ -288,8 +320,10 @@ For development, `yarn workspace @wix/interact-playground dev` defaults to
 `http://localhost:4175/`.
 
 Vitest covers inspector fields and preset schemas (`coverage.test.ts` checks that every
-serializable interaction, effect, sequence and SplitText field has a control), config round trips, invalid
-drafts, scene addresses, timeline resolution, starters, split retargeting and routes.
+serializable interaction, effect, sequence and SplitText field has a control), config round trips
+(including an import without `effects` and with an unknown plugin), invalid drafts, per-example
+previews, scene addresses, timeline resolution (split targets, sequences, notes), starters, the
+header's still state, issue links, split retargeting and routes.
 In a browser, also check:
 
 1. Complete the hero flow with the keyboard alone. Check focus indicators, that Back

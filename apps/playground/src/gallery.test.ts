@@ -99,6 +99,24 @@ describe('example starters', () => {
     },
   );
 
+  it('header still opens the menu over setup, so paused Timeline and Pick reach its links', () => {
+    const header = getComponent('header')!;
+    const root = document.body.appendChild(document.createElement('div'));
+    root.innerHTML = header.html;
+    const cleanup = header.setup!(root);
+    const button = root.querySelector('.header-menu')!;
+    const panel = root.querySelector<HTMLElement>('.header-panel')!;
+    expect([button.getAttribute('aria-expanded'), panel.inert]).toEqual(['false', true]);
+    header.still!(root);
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(panel.hasAttribute('data-open')).toBe(true);
+    expect(panel.inert).toBe(false);
+    // The disclosure reads its state from aria-expanded, so Escape closes the opened still.
+    root.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect([button.getAttribute('aria-expanded'), panel.inert]).toEqual(['false', true]);
+    cleanup();
+  });
+
   it('hero word reveal splits the headline and targets one span per word', () => {
     const hero = getComponent('hero-section')!;
     const scope = document.createElement('div');

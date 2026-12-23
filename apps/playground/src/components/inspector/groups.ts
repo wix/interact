@@ -159,7 +159,7 @@ function conditionSpecs(state: PlaygroundState): FieldSpec[] {
         };
       }),
       wide: true,
-      help: 'Edit a condition’s type and predicate under Conditions in the outline.',
+      help: 'Edit a condition’s type and predicate under Conditions in the outline. Media conditions test the browser window, not the Stage width.',
     },
   ];
 }

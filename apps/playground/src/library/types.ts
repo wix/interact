@@ -16,11 +16,6 @@ export interface Thumbnail {
   width?: number;
   /** Which part of a scene taller than the tile shows. Default 'center'. */
   align?: 'start' | 'center';
-  /**
-   * Puts the still's markup in the state that shows the example best, e.g. a disclosure open.
-   * Runs on an inert copy that never runs Interact.
-   */
-  prepare?: (root: HTMLElement) => void;
 }
 
 export interface ComponentDefinition {
@@ -48,4 +43,10 @@ export interface ComponentDefinition {
   innerScroller?: string;
   /** Wires behaviour the markup needs (e.g. carousel buttons) and returns its cleanup. */
   setup?: (root: HTMLElement) => () => void;
+  /**
+   * Puts the scene in the state that shows the example best, e.g. a disclosure open, wherever
+   * Interact doesn't run: the gallery still, and the stage while Timeline or Pick pauses the
+   * preview. Runs after `setup`; the stage remounts the scene when the preview resumes.
+   */
+  still?: (root: HTMLElement) => void;
 }

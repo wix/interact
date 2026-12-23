@@ -146,6 +146,17 @@ describe('draft isolation', () => {
     expect(store.getState().previewConfig).toBe(store.getState().config);
   });
 
+  it('keeps each example’s last working preview while another example is open', () => {
+    const store = load(inline);
+    const working = store.getState().previewConfig;
+    store.dispatch(setField([...first, 'duration'], -5));
+    expect(hasErrors(store.getState().issues)).toBe(true);
+    store.dispatch(selectComponent('card'));
+    store.dispatch(selectComponent('card-grid'));
+    expect(hasErrors(store.getState().issues)).toBe(true);
+    expect(store.getState().previewConfig).toBe(working);
+  });
+
   it('restores each component’s edits and undo stack independently', () => {
     const store = load(inline);
     store.dispatch(setField([...first, 'duration'], 800));
@@ -191,5 +202,49 @@ describe('reset to starter', () => {
     store.dispatch(setField(['interactions', 0, 'trigger'], undefined));
     store.dispatch(setField(['interactions', 0, 'trigger'], trigger));
     expect(editedExamples(store.getState())).toEqual([]);
+  });
+});
+
+describe('export', () => {
+  it('exports an import without an effects map as it came, after an unrelated edit', () => {
+    const input = {
+      interactions: [
+        {
+          key: 'card',
+          trigger: 'hover',
+          $tracking: { event: 'card-hover' },
+          effects: [
+            { duration: 300, keyframeEffect: { name: 'k', keyframes: [{ opacity: 0.5 }] } },
+          ],
+        },
+      ],
+    };
+    const store = load(input);
+    store.dispatch(setField(['interactions', 0, 'effects', 0, 'duration'], 450));
+    const plain = toPlainConfig(store.getState().config) as Record<string, unknown>;
+    expect(Object.keys(plain)).toEqual(['interactions']);
+    expect(plain.interactions).toEqual([
+      {
+        ...input.interactions[0],
+        effects: [{ ...input.interactions[0].effects[0], duration: 450 }],
+      },
+    ]);
+  });
+});
+
+describe('container conditions', () => {
+  it('warns that Interact does not evaluate a used container condition', () => {
+    const store = load({
+      conditions: {
+        wide: { type: 'container', predicate: '(min-width: 400px)' },
+        idle: { type: 'container', predicate: '(min-width: 1px)' },
+      },
+      interactions: [{ ...inline.interactions[0], conditions: ['wide'] }],
+    });
+    const warnings = store.getState().issues.filter((i) => i.code === 'CONTAINER_CONDITION');
+    expect(warnings).toEqual([
+      expect.objectContaining({ path: ['conditions', 'wide', 'type'], severity: 'warning' }),
+    ]);
+    expect(store.getState().previewConfig).toBe(store.getState().config);
   });
 });

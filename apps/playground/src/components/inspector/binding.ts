@@ -8,6 +8,7 @@ import { esc } from '../../utils/dom';
 import type { Issue } from '../../model/validation';
 import { formStyles, type FieldMarker, type FormContext } from './form';
 import { groupStyles } from './groups';
+import { focusIssueField } from './issue-focus';
 
 /** What an inspector sub-editor needs to show and change the selected node. */
 export interface EditorBinding {
@@ -279,22 +280,6 @@ export function renderNodeIssues(
     const root = host.getRootNode();
     if (link && root instanceof ShadowRoot) focusIssueField(root, link.dataset.issue!);
   };
-}
-
-/** Focuses the field showing the issue at `key`, searching nested editors' shadow roots. */
-function focusIssueField(root: ShadowRoot, key: string): boolean {
-  for (const issue of root.querySelectorAll<HTMLElement>('.field-issues [data-issue]')) {
-    if (issue.dataset.issue !== key) continue;
-    const field = issue.closest('.field');
-    const control = field?.querySelector<HTMLElement>('input, select, textarea');
-    field?.scrollIntoView({ block: 'center' });
-    control?.focus({ preventScroll: true });
-    return true;
-  }
-  for (const element of root.querySelectorAll('*')) {
-    if (element.shadowRoot && focusIssueField(element.shadowRoot, key)) return true;
-  }
-  return false;
 }
 
 /** A controlled inspector part: the owning editor passes a binding instead of it reading the store. */

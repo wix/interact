@@ -171,7 +171,10 @@ export function reduce(state: PlaygroundState, action: Action): PlaygroundState 
   switch (action.type) {
     case 'SELECT_COMPONENT': {
       if (action.payload === state.activeComponentId) return state;
-      const drafts = { ...state.drafts, [state.activeComponentId]: { config, selection } };
+      const drafts = {
+        ...state.drafts,
+        [state.activeComponentId]: { config, selection, previewConfig: state.previewConfig },
+      };
       const next = drafts[action.payload] ?? createComponentDraft(action.payload);
       const issues = validateConfig(next.config);
       return {
@@ -179,7 +182,7 @@ export function reduce(state: PlaygroundState, action: Action): PlaygroundState 
         drafts,
         activeComponentId: action.payload,
         config: next.config,
-        previewConfig: hasErrors(issues) ? EMPTY_CONFIG : next.config,
+        previewConfig: hasErrors(issues) ? (next.previewConfig ?? EMPTY_CONFIG) : next.config,
         issues,
         selection: repairSelection(next.config, next.selection),
         jsonDraft: null,

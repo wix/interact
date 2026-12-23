@@ -1,7 +1,8 @@
 # Gallery playground — open choices and gaps
 
-Steps 1–3 of the gallery playground plan (gallery and focused editor, the eight working
-examples, and the full visual editor behind Customize) are built. This file records the decisions to revisit and the known gaps. Remove entries as they
+Steps 1–4 of the gallery playground plan (gallery and focused editor, the eight working
+examples, the full visual editor behind Customize, and consistent preview, code and export)
+are built. This file records the decisions to revisit and the known gaps. Remove entries as they
 are settled; the behaviour itself is described in [SPEC.md](SPEC.md).
 
 ## Choices to revisit
@@ -11,8 +12,9 @@ are settled; the behaviour itself is described in [SPEC.md](SPEC.md).
   would interfere. Try opens the editor in a scene-only mode and replays the example; the
   gallery shows inert stills. This also keeps "one live example at a time" true.
 - **Live stills stand in for thumbnails.** The plan's thumbnail field became
-  `ComponentDefinition.thumbnail` (layout width, alignment and a `prepare` hook for the still),
-  not a separate image, so tiles never drift from the scenes they open.
+  `ComponentDefinition.thumbnail` (layout width and alignment), not a separate image, so tiles
+  never drift from the scenes they open. The hook that opens the header's menu in the still
+  became `ComponentDefinition.still` in step 4, because Timeline and Pick need it too.
 - **The carousel uses `viewEnter` on its slides.** IntersectionObserver clips by the track,
   so slides "enter" as the track scrolls sideways. `innerScroller` keeps the stage from adding
   vertical scroll space. Interest on slides was the fallback; it would hide captions until
@@ -54,15 +56,33 @@ are settled; the behaviour itself is described in [SPEC.md](SPEC.md).
 - **New conditions start as `(min-width: 768px)`** named `desktop`, the same default as the
   outline's **+ New**. Their predicate is edited from the outline.
 
+## Step 4 choices
+
+- **Most of step 4 was already in place** from the revival: one `validateConfig()` for import,
+  JSON edits and the inspector; separate `config` and `previewConfig`; Copy and Export through
+  `toPlainConfig()`; matching `generate()` and `Interact.create()` options; SplitText
+  registered; live-only timeline tracks. Step 4 filled the gaps around them.
+- **The timeline splits text itself** with `splitTextPlugin`, rather than keeping Interact's
+  split alive while paused: teardown must restore the scene, and the timeline must follow
+  split edits made while it is open.
+- **Pick and Timeline show the scene's still state**, the same hook as the gallery tile, rather
+  than replaying the trigger. Resuming remounts the scene, so the live menu starts closed.
+- **Container conditions get a warning, not an emulation.** Interact's runtime reads only
+  `media` and `selector` conditions and `generate()` emits no `@container` rule, so a container
+  condition never limits motion. Checked against `packages/interact/src` (`getMediaQuery`,
+  `getFullPredicateByType`): `getContainerPredicates` exists but nothing calls it. Revisit
+  when Interact supports them.
+- **Selecting a node no longer enters Pick.** Since the revival, every outline click switched
+  the stage to Pick, which paused the preview: edits made after selecting didn't show until
+  Play, and the header's menu opened on every click once Pick showed the still state. Pick
+  now starts only from the **Pick** button or an inspector **Highlight**; in Pick, selecting
+  moves the highlight as before. Revisit if selection should outline its element without
+  pausing.
+- **Timeline labels inline effects "Effect N"**, while the outline shows their keyframe names
+  (the header's `panel-unfold`, `link-rise`). Left as it was.
+
 ## Known gaps and untested parts
 
-- **Timeline shows nothing for the hero.** Opening Timeline pauses Interact, and teardown
-  re-mounts the scene without the split, so `.split-w` and `.split-c` match no elements.
-  Belongs to step 4 (timeline resolution of plugin-generated targets).
-- **Timeline and Pick show the header menu closed.** Both pause Interact, which remounts the
-  scene, and `setup()` starts the menu closed. Timeline then animates a hidden panel, and Pick
-  stops the Menu button's click, so menu links can't be picked on the stage (the Element select
-  still reaches them). Belongs with the step 4 timeline work.
 - **Leaving full screen with Escape is untested.** Headless Chromium does not exit native
   full screen on Escape. Leaving with the button was tested and returns focus to it.
 - **The carousel's previous slide keeps its caption** while it still peeks into the track:

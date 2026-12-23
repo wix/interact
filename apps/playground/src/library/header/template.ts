@@ -65,7 +65,8 @@ export const header: ComponentDefinition = {
   description: 'Announcement bar, logo, tagline, account actions and a menu',
   gesture: 'Open the menu: the panel unfolds and its links follow one by one.',
   tryLabel: 'Try menu reveal',
-  thumbnail: { align: 'start', prepare: openStill },
+  thumbnail: { align: 'start' },
+  still: openStill,
   starter: {
     interactions: [
       {
@@ -192,8 +193,13 @@ export const header: ComponentDefinition = {
   `,
 };
 
-/** Shows the menu open in the gallery still. */
+/**
+ * Shows the menu open where Interact doesn't run: in the gallery still, and on the stage under
+ * Timeline (which animates the panel) and Pick (which stops the Menu button's click).
+ */
 function openStill(root: HTMLElement): void {
+  const panel = root.querySelector<HTMLElement>('.header-panel');
   root.querySelector('.header-menu')?.setAttribute('aria-expanded', 'true');
-  root.querySelector('.header-panel')?.toggleAttribute('data-open', true);
+  panel?.toggleAttribute('data-open', true);
+  if (panel) panel.inert = false;
 }

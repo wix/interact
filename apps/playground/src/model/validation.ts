@@ -173,6 +173,28 @@ function presetIssues(config: InteractConfig): Issue[] {
 }
 
 /**
+ * `container` is a valid condition type, but neither Interact's runtime nor `generate()` reads it
+ * (only `media` and `selector` conditions limit motion), so a used one silently does nothing.
+ */
+function conditionIssues(config: InteractConfig): Issue[] {
+  const used = new Set<string>();
+  forEachNode(config, ({ node }) => {
+    if (Array.isArray(node.conditions))
+      for (const id of node.conditions) if (typeof id === 'string') used.add(id);
+  });
+  return Object.entries(config.conditions ?? {})
+    .filter(([id, condition]) => condition?.type === 'container' && used.has(id))
+    .map(([id]) => ({
+      path: ['conditions', id, 'type'],
+      message:
+        'Interact does not evaluate container conditions yet, so motion that uses this one runs at every size.',
+      severity: 'warning' as const,
+      code: 'CONTAINER_CONDITION',
+      hint: 'Use a media condition for viewport sizes, or a selector condition set by app code.',
+    }));
+}
+
+/**
  * One validation for every way a config changes: file import, JSON drafts and GUI edits.
  * Paths match config locations, so issues can be shown next to their fields.
  */
@@ -208,7 +230,8 @@ export function validateConfig(input: unknown): Issue[] {
       issues.push(...diagnoseEffect(config, error.path, issue));
     else issues.push(issue);
   }
-  if (result.valid) issues.push(...pluginIssues(config), ...presetIssues(config));
+  if (result.valid)
+    issues.push(...pluginIssues(config), ...presetIssues(config), ...conditionIssues(config));
 
   const seen = new Set<string>();
   return issues

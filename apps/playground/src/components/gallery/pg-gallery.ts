@@ -398,10 +398,10 @@ export class PgGallery extends BaseComponent {
       host.inert = true;
       const root = host.attachShadow({ mode: 'open' });
       root.adoptedStyleSheets = sheetsFor(definition);
-      const { width = 720, align = 'center', prepare } = definition.thumbnail ?? {};
+      const { width = 720, align = 'center' } = definition.thumbnail ?? {};
       root.innerHTML = `<div class="canvas ${align}" style="width:${width}px">${stillMarkup(definition.html)}</div>`;
       root.querySelectorAll('img').forEach((img) => (img.loading = 'lazy'));
-      prepare?.(root.querySelector<HTMLElement>('.canvas')!);
+      definition.still?.(root.querySelector<HTMLElement>('.canvas')!);
       frame.append(host);
       this.resizeObserver.observe(frame);
     }

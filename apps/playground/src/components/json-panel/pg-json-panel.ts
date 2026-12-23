@@ -2,7 +2,8 @@ import { BaseComponent } from '../base/BaseComponent';
 import type { PlaygroundState, Action } from '../../types';
 import { setConfig, setJsonDraft } from '../../store/actions';
 import { toPlainConfig } from '../../model/operations';
-import { parseConfigText, type Issue } from '../../model/validation';
+import { describePath, parseConfigText, type Issue } from '../../model/validation';
+import { goToIssue, nodeOf } from '../inspector/issue-focus';
 import { esc } from '../../utils/dom';
 import { JSON_HIGHLIGHT_NAMES, tokenizeJson, type JsonHighlightKind } from './json-highlighter';
 
@@ -16,6 +17,8 @@ export class PgJsonPanel extends BaseComponent {
   private _editor: HTMLDivElement | null = null;
   private _draft = '';
   private _lastValidText = '';
+  /** The config issues the status lists as links, by their `data-issue` index. */
+  private _linkedIssues: Issue[] = [];
 
   protected get componentStyles(): string {
     return /* css */ `
@@ -84,6 +87,16 @@ export class PgJsonPanel extends BaseComponent {
       .status .warning { color: var(--pg-color-warning); }
       .status ul { margin: 0; padding-inline-start: var(--pg-space-4); width: 100%; max-height: 72px; overflow: auto; }
       .status button { text-transform: none; }
+      .status .issue-link {
+        background: none;
+        border: none;
+        padding: 0;
+        color: var(--pg-color-accent);
+        font: inherit;
+        cursor: pointer;
+        text-align: start;
+      }
+      .status .issue-link:hover { text-decoration: underline; }
       .header-actions { display: flex; gap: var(--pg-space-2); }
 
       ::highlight(${JSON_HIGHLIGHT_NAMES.key}) {
@@ -150,6 +163,11 @@ export class PgJsonPanel extends BaseComponent {
           copy.textContent = 'Copy JSON';
         }, 1800);
       };
+      this.shadowRoot!.querySelector<HTMLElement>('.status')!.addEventListener('click', (event) => {
+        const link = (event.target as HTMLElement).closest<HTMLElement>('.issue-link');
+        const issue = link && this._linkedIssues[Number(link.dataset.issue)];
+        if (issue) goToIssue(issue, this);
+      });
       this._editor!.addEventListener('input', () => this._handleInput());
       this._editor!.addEventListener('blur', () => this._handleBlur());
     }
@@ -183,26 +201,35 @@ export class PgJsonPanel extends BaseComponent {
     if (!status || !discard) return;
     const draft = state.jsonDraft;
     discard.hidden = !draft;
-    const list = (issues: readonly Issue[]) =>
-      `<ul>${issues
+    // Issues in rejected text name JSON paths; issues in the config link to their fields.
+    const list = (issues: readonly Issue[], linked: boolean) => {
+      this._linkedIssues = linked ? issues.slice(0, 20) : [];
+      return `<ul>${issues
         .slice(0, 20)
-        .map(
-          (i) =>
-            `<li class="${i.severity}">${i.path.length ? `<code>${esc(i.path.join('.'))}</code> ` : ''}${esc(i.message)}</li>`,
-        )
+        .map((i, n) => {
+          const location =
+            linked && nodeOf(i.path)
+              ? `<button type="button" class="issue-link" data-issue="${n}">${esc(describePath(state.config, i.path))}</button> `
+              : i.path.length
+                ? `<code>${esc(i.path.join('.'))}</code> `
+                : '';
+          return `<li class="${i.severity}">${location}${esc(i.message)}</li>`;
+        })
         .join('')}</ul>`;
+    };
     if (draft) {
       status.innerHTML = `<span class="error">This JSON can't be used yet.</span>
-        <span>The inspector and preview keep the last config until the JSON is valid.</span>${list(draft.issues)}`;
+        <span>The inspector and preview keep the last config until the JSON is valid.</span>${list(draft.issues, false)}`;
       return;
     }
     const errors = state.issues.filter((i) => i.severity === 'error');
     const warnings = state.issues.filter((i) => i.severity === 'warning');
+    const linkedList = (issues: readonly Issue[]) => list(issues, true);
     status.innerHTML = errors.length
       ? `<span class="error">${errors.length} error${errors.length === 1 ? '' : 's'}.</span>
-         <span>The preview runs the last config without errors.</span>${list(errors)}`
+         <span>The preview runs the last config without errors.</span>${linkedList(errors)}`
       : warnings.length
-        ? `<span class="warning">${warnings.length} warning${warnings.length === 1 ? '' : 's'}.</span>${list(warnings)}`
+        ? `<span class="warning">${warnings.length} warning${warnings.length === 1 ? '' : 's'}.</span>${linkedList(warnings)}`
         : '';
   }
 
