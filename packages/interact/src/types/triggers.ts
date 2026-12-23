@@ -2,11 +2,19 @@ import type { LengthPercentage, RangeOffset } from '@wix/motion';
 
 export type { LengthPercentage, RangeOffset };
 
-export type PointerMoveAxis = 'x' | 'y';
+export type Axis = 'x' | 'y';
+export type PointerMoveAxis = Axis;
+export type ScrollStateAxis = Axis;
 
 export type ScrollDirection = 'end' | 'start';
-export type ScrollStateAxis = 'y' | 'x';
-export type ScrollStateScroller = 'root' | 'self' | 'nearest';
+/**
+ * A scroller given by a selector of its element from the document (`scrollerSelector`), by the name of a container
+ * the page already sets on it (`containerName`), or both.
+ */
+export type ScrollStateScrollerContainer =
+  | { scrollerSelector: string; containerName?: string }
+  | { scrollerSelector?: string; containerName: string };
+export type ScrollStateScroller = 'root' | 'self' | 'nearest' | ScrollStateScrollerContainer;
 
 export type TriggerType =
   | 'hover'

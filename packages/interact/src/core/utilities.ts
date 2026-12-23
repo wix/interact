@@ -1,5 +1,8 @@
 import type { Interaction, ElementIdentifier, TimeAnimationTriggerType } from '../types';
 
+// Internal metadata carried through effect resolution, never part of the serialized config.
+export const STATE_GATE = Symbol('scrollStateGate');
+
 export function _processKeysForInterpolation(key: string) {
   return [...key.matchAll(/\[([^\]]+)]/g)].map(([_, _instanceKey]) => _instanceKey);
 }

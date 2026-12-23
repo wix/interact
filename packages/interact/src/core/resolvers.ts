@@ -94,14 +94,13 @@ export function resolveEffectForCSS(
     return null;
   }
 
-  const interactionCSSConditions = interactionConditions.filter((condition: string) => {
-    const type = configConditions[condition]?.type;
-    return type === 'media' || type === 'container';
-  });
+  const interactionMediaConditions = interactionConditions.filter(
+    (condition: string) => configConditions[condition]?.type === 'media',
+  );
 
   conditions = [
     ...new Set(
-      [...(conditions || []), ...interactionCSSConditions].filter(
+      [...(conditions || []), ...interactionMediaConditions].filter(
         (condition: string) => configConditions[condition],
       ),
     ),
@@ -182,14 +181,13 @@ export function resolveSequenceForCSS(
     triggerType = TIME_TRIGGER_TO_DEFAULT_TYPE.get(trigger)!;
   }
 
-  const interactionCSSConditions = interactionConditions.filter((condition: string) => {
-    const type = configConditions[condition]?.type;
-    return type === 'media' || type === 'container';
-  });
+  const interactionMediaConditions = interactionConditions.filter(
+    (condition: string) => configConditions[condition]?.type === 'media',
+  );
 
   conditions = [
     ...new Set(
-      [...(conditions || []), ...interactionCSSConditions].filter(
+      [...(conditions || []), ...interactionMediaConditions].filter(
         (condition: string) => configConditions[condition],
       ),
     ),
