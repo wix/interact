@@ -1,6 +1,5 @@
 import type { AnimationEffectAPI, AnimationOptions, TimeAnimationOptions } from '../types';
-import { getElement, getNamedEffect, measure, mutate } from './common';
-import fastdom from 'fastdom';
+import { getElement, getNamedEffect, measure, mutate, mutateAfterMeasure } from './common';
 
 function prepareAnimation(
   target: HTMLElement | string | null,
@@ -17,7 +16,7 @@ function prepareAnimation(
   }
 
   if (callback) {
-    fastdom.mutate(callback);
+    mutateAfterMeasure(callback);
   }
 }
 
