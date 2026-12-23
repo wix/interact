@@ -45,15 +45,17 @@ export type ListPropertyName =
   | 'animation-timeline'
   | 'animation-range'
   | 'animation-trigger'
-  | 'view-timeline';
+  | 'view-timeline'
+  | 'timeline-trigger';
 
 export type CSSRuleData = {
+  // without a key, childSelector selects the element from the document
   key?: string;
-  selector?: string;
   childSelector?: string;
   declarations: { name: string; value: string | number; important?: boolean }[];
   media?: string;
-  containers?: string[];
+  // a query by container name, with '' for the nearest container
+  containers?: Record<string, string>;
   supports?: string;
   states?: string[];
   selectorCondition?: string;

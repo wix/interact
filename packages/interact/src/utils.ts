@@ -169,21 +169,47 @@ export function getFullPredicateByType(
   return conditionContent && `(${conditionContent})`;
 }
 
-export function getContainerPredicates(
+// a query of a named container, e.g. `sidebar (min-width: 300px)`
+const NAMED_CONTAINER_QUERY =
+  /^\s*(?!(?:none|and|not|or)\s)(-?[_a-zA-Z][\w-]*)\s+((?:\(|not\s|[\w-]+\()[\s\S]*?)\s*$/;
+
+/**
+ * ANDs the query with the container's other queries. A prelude can only AND the queries of a single container name,
+ * so CSSRuleToString nests the queries of different names.
+ */
+export function withContainerQuery(
+  containers: Record<string, string>,
+  name: string,
+  query: string,
+): Record<string, string> {
+  const existing = containers[name];
+  return { ...containers, [name]: existing ? `(${existing}) and (${query})` : query };
+}
+
+/**
+ * The container queries of the conditions by container name: the unnamed ones query the nearest container together,
+ * and the named ones query their container together.
+ */
+export function getContainerQueries(
   conditionNames: string[] | undefined,
   conditions: Record<string, Condition>,
-): string[] {
-  return (conditionNames || [])
-    .filter((conditionName) => {
-      return (
-        conditions[conditionName]?.type === 'container' &&
-        conditions[conditionName].predicate?.trim()
-      );
-    })
-    .map((conditionName) => {
-      const predicate = conditions[conditionName].predicate.trim();
-      return predicate.includes('(') ? predicate : `(${predicate})`;
-    });
+): Record<string, string> {
+  const unnamed: string[] = [];
+  let named: Record<string, string> = {};
+
+  for (const conditionName of conditionNames || []) {
+    const condition = conditions[conditionName];
+    if (condition?.type !== 'container' || !condition.predicate) continue;
+
+    const [, name, query] = condition.predicate.match(NAMED_CONTAINER_QUERY) || [];
+    if (name) {
+      named = withContainerQuery(named, name, query);
+    } else {
+      unnamed.push(condition.predicate);
+    }
+  }
+
+  return unnamed.length ? { '': `(${unnamed.join(') and (')})`, ...named } : named;
 }
 
 export function getMediaQuery(

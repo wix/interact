@@ -14,8 +14,8 @@ import {
   ReducedMotionPolicy,
   InteractPluginOptions,
 } from '../types';
-import { getElementHash, getInterpolatedKey } from './utilities';
-import { getFallbackId, getKeyframeSlots, getSlotKey } from './css';
+import { getElementHash, getInterpolatedKey, STATE_GATE } from './utilities';
+import { getFallbackId, getRuntimeSlots, getSlotKey } from './css';
 import { withReducedMotionConditions } from './reducedMotion';
 import TRIGGER_TO_HANDLER_MODULE_MAP from '../handlers';
 import {
@@ -33,6 +33,8 @@ type InteractInitOptions = {
   // override Interact's for this instance
   forceReducedMotion?: boolean;
   reducedMotionPolicy?: ReducedMotionPolicy;
+  // defaults to whether the page has a `<style data-interact-style="<configIndex>">`
+  hasGeneratedCSS?: boolean;
 };
 
 function _convertToKeyTemplate(key: string) {
@@ -55,6 +57,8 @@ export class Interact {
     [listContainer: string]: { [interactionId: string]: boolean };
   };
   controllers: Set<IInteractionController>;
+  // whether the page has generate()'s CSS of the instance's config
+  hasGeneratedCSS: boolean = false;
   static forceReducedMotion: boolean = false;
   static reducedMotionPolicy: ReducedMotionPolicy = 'collapse';
   static allowA11yTriggers: boolean = true;
@@ -82,6 +86,9 @@ export class Interact {
 
     const useCustomElement = options?.useCustomElement ?? !!Interact.defineInteractElement;
 
+    this.hasGeneratedCSS =
+      options?.hasGeneratedCSS ??
+      !!document.querySelector(`style[data-interact-style="${options?.configIndex ?? 0}"]`);
     this.dataCache = parseConfig(config, useCustomElement, {
       configIndex: options?.configIndex,
       forceReducedMotion: options?.forceReducedMotion ?? Interact.forceReducedMotion,
@@ -482,7 +489,9 @@ function parseConfig(
   const { configIndex } = options;
   const { effects: effectMap = {}, sequences: sequenceMap = {}, conditions = {} } = config;
   const interactions: InteractCache['interactions'] = {};
-  const slots = config.interactions ? getKeyframeSlots(config, options) : new Map<string, string>();
+  const { keyframes: slots, stateGates } = config.interactions
+    ? getRuntimeSlots(config, options)
+    : { keyframes: new Map<string, string>(), stateGates: new Map() };
 
   config.interactions?.forEach((interaction_, interactionIndex) => {
     const source = interaction_.key;
@@ -559,7 +568,14 @@ function parseConfig(
           configIndex,
         );
       }
-      const suffix = slots.get(getSlotKey(interactionIndex, configEffectIndex));
+      const slotKey = getSlotKey(interactionIndex, configEffectIndex);
+      const gate = stateGates.get(slotKey);
+      if (gate) {
+        const gated = { ...effect, [STATE_GATE]: gate.name };
+        effects[effectIndex] = gated;
+        effect = gated;
+      }
+      const suffix = slots.get(slotKey);
       if (suffix) {
         (effect as { suffix?: string }).suffix = suffix;
       }

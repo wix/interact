@@ -24,7 +24,7 @@ import {
   generateId,
   isTransitionEffect,
 } from '../utils';
-import { getInterpolatedKey } from './utilities';
+import { getInterpolatedKey, STATE_GATE } from './utilities';
 import {
   REDUCED_MOTION_REDUCE,
   getReducedMotionPolicy,
@@ -1378,7 +1378,12 @@ function addInteraction<T extends TriggerType>(
       return;
     }
 
-    targetController.renderStyle(createTransitionCSS(args));
+    const gate = (effect as { [STATE_GATE]?: string })[STATE_GATE];
+    const hasGeneratedCSS = !!sourceKey && Interact.getInstance(sourceKey)?.hasGeneratedCSS;
+    // the generated state selectors already carry their gate, conditions and transition slots
+    if (!gate || !hasGeneratedCSS) {
+      targetController.renderStyle(createTransitionCSS(args));
+    }
   }
 
   let sourceAnimationOptions;
