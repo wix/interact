@@ -119,6 +119,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## @wix/interact
 
+### [2.8.10] - 2026-12-23
+
+#### Added
+
+- `generate()` renders `scrollState` interactions in static CSS where CSS can express them: state and time effects on the root scroller, or on a scroller given by `scrollerSelector` / `containerName`, through threshold animations, `timeline-trigger`s and container queries. Configurations CSS can't express are left to the runtime, whose `scrollState` handler is not implemented yet (#441)
+- `ScrollStateScroller` accepts a scroller element given by `scrollerSelector`, `containerName` or both (`ScrollStateScrollerContainer`). `Axis` is exported, and `PointerMoveAxis` and `ScrollStateAxis` are aliases of it (#441)
+- `Interact.create()` option `hasGeneratedCSS`, and the `data-interact-style="<configIndex>"` marker on the generated stylesheet, tell the runtime that the generated CSS is on the page (#441)
+
+#### Fixed
+
+- Updated `@wix/motion` to 2.2.6: view-progress ranges with viewport units play again in Safari 27.3, and preset ranges, keyframes and styles are written only after the preset measured (#464, #465)
+
 ### [2.8.9] - 2026-12-21
 
 #### Added
