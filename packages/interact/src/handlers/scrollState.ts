@@ -14,7 +14,6 @@ import type {
 } from '../types';
 import { isTransitionEffect } from '../utils';
 import {
-  getScrollStateName,
   getScrollStateOffsetCss,
   getScrollStateRangeCss,
   usesScrollStateThreshold,
@@ -140,11 +139,6 @@ function getContainerQueryFeatures(): ContainerQueryFeatures {
   return containerQueryFeatures;
 }
 
-function isScrollStateCSSGenerated(configIndex?: number): boolean {
-  const marker = getScrollStateName('--intrct-scrl-gen', undefined, configIndex);
-  return window.getComputedStyle(document.documentElement).getPropertyValue(marker).trim() === '1';
-}
-
 // ----- scrollers -----
 
 // the document's scroller, like fizban's
@@ -159,73 +153,94 @@ function normalizeScroller(element: Element | Window | null): Scroller {
     : (element as HTMLElement);
 }
 
+// the element's nearest ancestor (not itself) of a container name, the one a named container query finds
+function getNamedAncestor(element: HTMLElement, containerName: string): HTMLElement | null {
+  for (let ancestor = element.parentElement; ancestor; ancestor = ancestor.parentElement) {
+    const names = window.getComputedStyle(ancestor).getPropertyValue('container-name').split(/\s+/);
+    if (names.includes(containerName)) {
+      return ancestor;
+    }
+  }
+
+  return null;
+}
+
 /**
  * The element a scrollState interaction's scroller is: a keyword resolves like fizban's (so `'nearest'` counts
  * `overflow: hidden`), a selector to the source's closest match or else the first match in the document, and a
- * container name alone to the source's nearest ancestor of that name, the one a named container query finds.
+ * container name alone to the source's nearest ancestor of that name.
  */
 function resolveScroller(scroller: ScrollStateScroller = 'root', source: HTMLElement): Scroller {
   if (typeof scroller === 'string') {
     return normalizeScroller(resolveScrollSource(scroller, source));
   }
 
-  if (scroller.selector) {
+  if (scroller.scrollerSelector) {
     return normalizeScroller(
-      source.closest(scroller.selector) || document.querySelector(scroller.selector),
+      source.closest(scroller.scrollerSelector) ||
+        document.querySelector(scroller.scrollerSelector),
     );
   }
 
-  for (let element = source.parentElement; element; element = element.parentElement) {
-    const names = window.getComputedStyle(element).getPropertyValue('container-name').split(/\s+/);
-    if (names.includes(scroller.containerName!)) {
-      return normalizeScroller(element);
-    }
-  }
-
-  return window;
+  return normalizeScroller(getNamedAncestor(source, scroller.containerName!));
 }
 
 /**
- * Whether the effect's scroll-state is applied by the CSS generate() wrote for it (see `isScrollStateEffectInCSS`),
- * so the runtime would play it twice: the CSS is on the page and the browser supports what it uses. A state effect
- * also has to be inside its scroller, since container queries only reach an element's ancestors.
+ * The container a state effect's generated query reaches from its target: the root, else the target's nearest
+ * ancestor of the scroller's container, by the name the page gives it or else by the selector generate() names it
+ * by. Container queries only reach an element's ancestors, so the target must be strictly inside it.
+ */
+function getQueryContainer(scroller: ScrollStateScroller, target: HTMLElement): HTMLElement | null {
+  if (scroller === 'root') {
+    return target === document.documentElement ? null : document.documentElement;
+  }
+
+  if (typeof scroller !== 'object') {
+    return null;
+  }
+
+  return scroller.containerName
+    ? getNamedAncestor(target, scroller.containerName)
+    : (target.parentElement?.closest(scroller.scrollerSelector!) as HTMLElement | null) || null;
+}
+
+/**
+ * Whether the browser applies the effect's scroll-state by the CSS generate() wrote for it, given that the CSS is on
+ * the page and wires the effect (see `isScrollStateEffectInCSS`), so attaching it would play it twice:
+ * - a time effect needs timeline triggers
+ * - a state effect needs the queries it uses, and to be strictly inside the container they reach. Of effects whose
+ *   states can leak into each other, a gated state is only driven by CSS where its target can query the winner on
+ *   its wrapper, which the probe generate() writes on the target tells (set only where scroll timelines and style
+ *   queries are supported). It's read from the target, so whether generate() put the gate on the wrapper isn't
+ *   inferred from the runtime's options.
  */
 export function canUseNativeScrollStateCSS(
-  source: HTMLElement,
   target: HTMLElement,
   params: ScrollStateParams,
   isStateEffect: boolean,
-  configIndex?: number,
+  gate?: string,
 ): boolean {
   if (!isStateEffect) {
-    return supports(SCROLL_TRIGGER_SUPPORTS) && isScrollStateCSSGenerated(configIndex);
+    return supports(SCROLL_TRIGGER_SUPPORTS);
   }
 
-  const usesThreshold = usesScrollStateThreshold(params);
-
-  if (
-    !supports(usesThreshold ? SCROLL_TIMELINE_SUPPORTS : '(container-type: scroll-state)') ||
-    !isScrollStateCSSGenerated(configIndex) ||
-    (usesThreshold && !getContainerQueryFeatures().style) ||
-    (params.direction && !getContainerQueryFeatures().scrolled)
-  ) {
+  if (gate && window.getComputedStyle(target).getPropertyValue(`${gate}-css`).trim() !== '1') {
     return false;
   }
 
-  const { scroller = 'root' } = params;
-
-  // a scroller object resolves to an ancestor of the source (or the window) when no selector or a closest match does
-  if (
-    scroller === 'root' ||
-    (typeof scroller === 'object' &&
-      source.contains(target) &&
-      (!scroller.selector || source.closest(scroller.selector)))
-  ) {
-    return true;
+  if (usesScrollStateThreshold(params)) {
+    if (!gate && (!supports(SCROLL_TIMELINE_SUPPORTS) || !getContainerQueryFeatures().style)) {
+      return false;
+    }
+  } else if (!supports('(container-type: scroll-state)')) {
+    return false;
   }
 
-  const resolved = resolveScroller(scroller, source);
-  return resolved === window || (resolved as HTMLElement).contains(target);
+  if (params.direction && !getContainerQueryFeatures().scrolled) {
+    return false;
+  }
+
+  return !!getQueryContainer(params.scroller || 'root', target);
 }
 
 // ----- watchers -----
@@ -243,6 +258,9 @@ function setActive(watcher: ScrollStateWatcher, active: boolean) {
 /**
  * Watches the scroll-state of `scroller`, calling `listener` with an enter event when it becomes active (right away
  * when it already is) and a leave event when it stops being active. Returns the unsubscribe.
+ *
+ * A watcher is released a microtask after its last listener, so one that's re-subscribed in the same task (e.g. an
+ * effect re-attached when its controller updates on a media change) keeps its state and its sentinel or scene.
  */
 function subscribe(
   scroller: Scroller,
@@ -285,11 +303,18 @@ function subscribe(
       return;
     }
 
-    scrollerWatchers!.delete(key);
-    if (!scrollerWatchers!.size) {
-      watchers.delete(scroller);
-    }
-    current.detach();
+    queueMicrotask(() => {
+      const map = watchers.get(scroller);
+      if (current.listeners.size || map?.get(key) !== current) {
+        return;
+      }
+
+      map.delete(key);
+      if (!map.size) {
+        watchers.delete(scroller);
+      }
+      current.detach();
+    });
   };
 }
 
@@ -445,7 +470,14 @@ function attachScroll(watcher: ScrollStateWatcher): () => void {
 
   const current = group;
   current.watchers.add(watcher);
-  scheduleScroll(scroller, axis, current);
+
+  // the first watcher starts it right away, so its state is known once it's subscribed (e.g. active on load), and
+  // later ones recreate it once per batch, still before the page renders
+  if (current.scroll || current.scheduled) {
+    scheduleScroll(scroller, axis, current);
+  } else {
+    startScroll(scroller, axis, current);
+  }
 
   return () => {
     current.watchers.delete(watcher);
@@ -549,7 +581,10 @@ function addScrollStateHandler(
   }
 
   const once = !isTransition && (effect as TimeEffect).triggerType === 'once';
+  // a toggled state is the effect's own, so it's removed with it, e.g. before another effect replaces it
+  const ownsState = isTransition && ((effect as StateEffect).stateAction ?? 'toggle') === 'toggle';
   let done = false;
+  let entered = false;
   let unsubscribe: (() => void) | undefined;
 
   const listener = (event: TriggerEvent) => {
@@ -557,6 +592,7 @@ function addScrollStateHandler(
       return;
     }
 
+    entered = event.type === SCROLL_STATE_ENTER;
     handler(event);
 
     if (once && event.type === SCROLL_STATE_ENTER) {
@@ -575,6 +611,10 @@ function addScrollStateHandler(
   const cleanup = () => {
     unsubscribe!();
     effectCleanup?.();
+
+    if (ownsState && entered) {
+      handler(LEAVE_EVENT);
+    }
   };
 
   const handlerObj = { source, target, cleanup };

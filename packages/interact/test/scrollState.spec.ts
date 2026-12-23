@@ -1,6 +1,8 @@
 import type { MockInstance } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Interact, add } from '../src/index';
+import { InteractionController } from '../src/core/InteractionController';
+import { createMediaQueryList, withNoReducedMotionPreference } from './matchMedia';
 import type { InteractConfig, ScrollStateParams, Effect } from '../src/types';
 import scrollStateHandler, { canUseNativeScrollStateCSS } from '../src/handlers/scrollState';
 import { generate, isScrollStateEffectInCSS } from '../src/core/css';
@@ -123,6 +125,7 @@ beforeEach(() => {
 afterEach(() => {
   computedStyleSpy?.mockRestore();
   computedStyleSpy = undefined;
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   Interact.destroy();
   document.body.innerHTML = '';
@@ -217,28 +220,36 @@ describe('scrollState runtime - fizban fallback', () => {
     const second = createElement();
     const horizontal = createElement();
 
+    // the first watcher of a scroller and axis starts its controller right away
     addHandler(first, timeEffect, { offset: 100 });
+    expect(scrolls).toHaveLength(1);
+    expect(scrolls[0].start).toHaveBeenCalled();
+
     addHandler(second, timeEffect, { offset: 200 });
     addHandler(horizontal, timeEffect, { offset: 100, axis: 'x' });
-    await flush();
-
     expect(scrolls).toHaveLength(2);
-    const [vertical, inline] = scrolls;
-    expect(vertical.config.scenes.map(({ start }: any) => start)).toEqual([100, 200]);
+    const [initial, inline] = scrolls;
     expect(inline.config).toMatchObject({ horizontal: true });
+
+    // later watchers recreate it once per batch
+    await flush();
+    expect(initial.destroy).toHaveBeenCalled();
+    expect(scrolls).toHaveLength(3);
+    const vertical = lastScroll();
+    expect(vertical.config.scenes.map(({ start }: any) => start)).toEqual([100, 200]);
 
     scrollStateHandler.remove(first);
     await flush();
 
     expect(vertical.destroy).toHaveBeenCalled();
-    expect(scrolls).toHaveLength(3);
+    expect(scrolls).toHaveLength(4);
     expect(lastScroll().config.scenes.map(({ start }: any) => start)).toEqual([200]);
 
     scrollStateHandler.remove(second);
     scrollStateHandler.remove(horizontal);
     await flush();
 
-    expect(scrolls).toHaveLength(3);
+    expect(scrolls).toHaveLength(4);
     expect(lastScroll().destroy).toHaveBeenCalled();
     expect(inline.destroy).toHaveBeenCalled();
   });
@@ -314,7 +325,7 @@ describe('scrollState runtime - fizban fallback', () => {
 
     addHandler(source, timeEffect, { scroller: 'self' });
     addHandler(source, timeEffect, { scroller: 'nearest' });
-    addHandler(source, timeEffect, { scroller: { selector: '.scroller' } });
+    addHandler(source, timeEffect, { scroller: { scrollerSelector: '.scroller' } });
     addHandler(source, timeEffect, { scroller: { containerName: 'sidebar' } });
     addHandler(source, timeEffect, { scroller: { containerName: 'missing' } });
     await flush();
@@ -379,7 +390,7 @@ describe('scrollState runtime - sentinel', () => {
 
     const controller = addHandler(source, stateEffect, {
       offset: 80,
-      scroller: { selector: '.scroller' },
+      scroller: { scrollerSelector: '.scroller' },
     });
     await flush();
 
@@ -412,9 +423,35 @@ describe('scrollState runtime - sentinel', () => {
     expect(controller.toggleEffect).toHaveBeenLastCalledWith('highlight', 'remove', undefined);
 
     scrollStateHandler.remove(source);
+    // released once no effect re-subscribed in the same task
+    expect(scroller.hasAttribute('data-interact-scroll-state')).toBe(true);
+    await flush();
 
     expect(scroller.hasAttribute('data-interact-scroll-state')).toBe(false);
     expect(sheetText()).not.toContain(name);
+  });
+
+  it('keeps a watcher re-subscribed in the same task, entering it right away', async () => {
+    const source = createElement();
+    const params = { offset: 80 };
+
+    const first = addHandler(source, stateEffect, params);
+    const name = sheetText().match(/@keyframes (intrct-scrl-s\d+)/)![1];
+    dispatchPhase(document.documentElement, 'animationstart', name);
+    expect(first.toggleEffect).toHaveBeenLastCalledWith('highlight', 'add', undefined);
+
+    // e.g. a controller update on a media change: the effect is removed and attached again
+    scrollStateHandler.remove(source);
+    const second = addHandler(source, stateEffect, params);
+    expect(second.toggleEffect).toHaveBeenLastCalledWith('highlight', 'add', undefined);
+    await flush();
+
+    expect(sheetText()).toContain(`@keyframes ${name} `);
+    expect(sheetText().match(/@keyframes/g)).toHaveLength(1);
+    dispatchPhase(document.documentElement, 'animationend', name);
+    expect(second.toggleEffect).toHaveBeenLastCalledWith('highlight', 'remove', undefined);
+
+    scrollStateHandler.remove(source);
   });
 
   it('runs the root sentinels on :root with the root scroll timeline', async () => {
@@ -438,7 +475,7 @@ describe('scrollState runtime - sentinel', () => {
     const source = createElement();
     stubComputedStyle((element, property) =>
       element === document.documentElement && property === 'animation-name'
-        ? 'intrct-scrl-0, intrct-scrl-s99'
+        ? 'intrct-scrll-0, intrct-scrl-s99'
         : undefined,
     );
 
@@ -464,107 +501,302 @@ describe('scrollState runtime - sentinel', () => {
 });
 
 describe('scrollState runtime - native CSS skip guard', () => {
-  function stubMarker(marker = '--intrct-scrl-gen') {
+  // jsdom evaluates no container queries: report the style and scroll-state query probes as matched
+  function stubContainerQueries(
+    values?: (element: Element, property: string) => string | undefined,
+  ) {
     stubComputedStyle((element, property) => {
-      if (element === document.documentElement && property === marker) {
-        return '1';
-      }
       if (element.parentElement?.hasAttribute('data-interact-probe')) {
         return property.startsWith('--intrct-probe-') ? '1' : undefined;
       }
-      return undefined;
+      return values?.(element, property);
     });
   }
 
-  function createConfig(params: ScrollStateParams, effect: object = timeEffect): InteractConfig {
+  function createConfig(params: ScrollStateParams, effects: object[]): InteractConfig {
     return {
-      interactions: [
-        {
-          trigger: 'scrollState',
-          key: 'box',
-          params,
-          effects: [{ key: 'box', ...effect } as Effect],
-        },
-      ],
+      interactions: [{ trigger: 'scrollState', key: 'box', params, effects: effects as Effect[] }],
     };
   }
 
-  async function addBox() {
-    const element = createElement();
-    element.dataset.interactKey = 'box';
-    add(element, 'box');
-    await flush();
+  function addElement(key: string, parent: HTMLElement = document.body) {
+    const element = createElement(parent);
+    add(element, key);
     return element;
   }
 
-  it('skips a time effect whose trigger generate() wrote, where triggers are supported', async () => {
-    stubSupports([SCROLL_TRIGGER_SUPPORTS]);
-    stubMarker();
-    Interact.create(createConfig({ offset: 100 }));
+  describe('time effects', () => {
+    it('skips a time effect whose trigger generate() wrote, given the CSS and trigger support', () => {
+      stubSupports([SCROLL_TRIGGER_SUPPORTS]);
+      Interact.create(createConfig({ offset: 100 }, [timeEffect]), { hasGeneratedCSS: true });
 
-    await addBox();
+      addElement('box');
 
-    expect(animations).toHaveLength(0);
-    expect(scrolls).toHaveLength(0);
+      expect(animations).toHaveLength(0);
+      expect(scrolls).toHaveLength(0);
+    });
+
+    it.each([
+      ['without the generated CSS', [SCROLL_TRIGGER_SUPPORTS], false],
+      ['without trigger support', [], true],
+    ])('attaches a time effect %s', (_, supported, hasGeneratedCSS) => {
+      stubSupports(supported);
+      Interact.create(createConfig({ offset: 100 }, [timeEffect]), { hasGeneratedCSS });
+
+      addElement('box');
+
+      expect(animations).toHaveLength(1);
+      expect(scrolls).toHaveLength(1);
+    });
+
+    it("detects the generated CSS by its config's style element", () => {
+      stubSupports([SCROLL_TRIGGER_SUPPORTS]);
+      document.head.innerHTML = '<style data-interact-style="2"></style>';
+      Interact.create(createConfig({ offset: 100 }, [timeEffect]), { configIndex: 2 });
+
+      addElement('box');
+
+      expect(animations).toHaveLength(0);
+      document.head.innerHTML = '';
+    });
+
+    it('always attaches a time effect with a direction or a custom effect', async () => {
+      stubSupports([SCROLL_TRIGGER_SUPPORTS]);
+      const customEffect = { effectId: 'custom', customEffect: () => {}, duration: 300 };
+      Interact.create(
+        {
+          interactions: [
+            {
+              trigger: 'scrollState',
+              key: 'box',
+              params: { offset: 100, direction: 'end' },
+              effects: [timeEffect as Effect],
+            },
+            {
+              trigger: 'scrollState',
+              key: 'custom',
+              params: {},
+              effects: [customEffect as Effect],
+            },
+          ],
+        },
+        { hasGeneratedCSS: true },
+      );
+
+      addElement('box');
+      addElement('custom');
+
+      expect(animations).toHaveLength(2);
+      await flush();
+      expect(lastScroll().config.scenes).toHaveLength(2);
+    });
+
+    it('attaches a sequence with the generated CSS, which only holds its animations paused', () => {
+      stubSupports([SCROLL_TRIGGER_SUPPORTS]);
+      const sequence = {
+        play: vi.fn(),
+        reverse: vi.fn(),
+        pause: vi.fn(),
+        cancel: vi.fn(),
+        progress: vi.fn(),
+        onFinish: vi.fn(),
+        onAbort: vi.fn(),
+        playState: 'idle',
+      };
+      const getSequence = vi.spyOn(Interact, 'getSequence').mockReturnValue(sequence as any);
+      Interact.create(
+        {
+          interactions: [
+            {
+              trigger: 'scrollState',
+              key: 'box',
+              params: { offset: 100 },
+              sequences: [{ offset: 100, effects: [{ key: 'box', ...timeEffect } as Effect] }],
+            },
+          ],
+        },
+        { hasGeneratedCSS: true },
+      );
+
+      addElement('box');
+
+      expect(getSequence).toHaveBeenCalled();
+      expect(scrolls).toHaveLength(1);
+      tick(lastScroll(), 0, 1, 1);
+      expect(sequence.play).toHaveBeenCalledTimes(1);
+      tick(lastScroll(), 0, 0, -1);
+      expect(sequence.reverse).toHaveBeenCalledTimes(1);
+    });
+
+    it('decides by the time rules for a time effect beside gated states', () => {
+      stubSupports([SCROLL_TRIGGER_SUPPORTS]);
+      // the probe reads 0, which only gates the states
+      expect(canUseNativeScrollStateCSS(createElement(), {}, false, '--intrct-stt-0')).toBe(true);
+    });
   });
 
-  it('attaches a time effect when the generated CSS is missing or unsupported', async () => {
-    stubSupports([]);
-    stubMarker();
-    Interact.create(createConfig({ offset: 100 }));
+  describe('state effects', () => {
+    it('needs the generated query to reach the target from a container strictly around it', () => {
+      stubSupports([SCROLL_TIMELINE_SUPPORTS]);
+      stubContainerQueries((element, property) =>
+        element.id === 'named' && property === 'container-name' ? 'sidebar' : undefined,
+      );
+      const scroller = createElement();
+      scroller.className = 'scroller';
+      const inside = createElement(scroller);
+      const outside = createElement();
+      const named = createElement();
+      named.id = 'named';
+      const insideNamed = createElement(named);
+      const bySelector = { offset: 40, scroller: { scrollerSelector: '.scroller' } };
+      const byName = {
+        offset: 40,
+        scroller: { scrollerSelector: '.scroller', containerName: 'sidebar' },
+      };
 
-    await addBox();
+      expect(canUseNativeScrollStateCSS(inside, bySelector, true)).toBe(true);
+      expect(canUseNativeScrollStateCSS(outside, bySelector, true)).toBe(false);
+      // a container query doesn't reach the container itself
+      expect(canUseNativeScrollStateCSS(scroller, bySelector, true)).toBe(false);
+      expect(
+        canUseNativeScrollStateCSS(
+          inside,
+          { offset: 40, scroller: { scrollerSelector: '.missing' } },
+          true,
+        ),
+      ).toBe(false);
+      // a container the page names is found by its name
+      expect(canUseNativeScrollStateCSS(insideNamed, byName, true)).toBe(true);
+      expect(canUseNativeScrollStateCSS(inside, byName, true)).toBe(false);
+      expect(canUseNativeScrollStateCSS(outside, { offset: 40 }, true)).toBe(true);
+      expect(canUseNativeScrollStateCSS(document.documentElement, { offset: 40 }, true)).toBe(
+        false,
+      );
+    });
 
-    expect(animations).toHaveLength(1);
-    expect(scrolls).toHaveLength(1);
+    it('needs scroll timelines and style queries for a threshold', () => {
+      const target = createElement();
+
+      stubContainerQueries();
+      expect(canUseNativeScrollStateCSS(target, { offset: 40 }, true)).toBe(false);
+
+      computedStyleSpy?.mockRestore();
+      scrollStateHandler.reset();
+      stubSupports([SCROLL_TIMELINE_SUPPORTS]);
+      expect(canUseNativeScrollStateCSS(target, { offset: 40 }, true)).toBe(false);
+    });
+
+    it('needs scroll-state queries without a threshold, and the scrolled query for a direction', () => {
+      const target = createElement();
+      const params: ScrollStateParams = { direction: 'end' };
+
+      stubContainerQueries();
+      stubSupports([SCROLL_TIMELINE_SUPPORTS]);
+      expect(canUseNativeScrollStateCSS(target, params, true)).toBe(false);
+
+      scrollStateHandler.reset();
+      stubSupports(['(container-type: scroll-state)']);
+      expect(canUseNativeScrollStateCSS(target, params, true)).toBe(true);
+
+      computedStyleSpy?.mockRestore();
+      scrollStateHandler.reset();
+      expect(canUseNativeScrollStateCSS(target, params, true)).toBe(false);
+    });
+
+    it("drives a gated state natively only where the target's probe is set", () => {
+      const scroller = createElement();
+      scroller.className = 'scroller';
+      const target = createElement(scroller);
+      const params = { offset: 40, scroller: { scrollerSelector: '.scroller' } };
+      const gate = '--intrct-stt-0';
+
+      // the probe is set only where scroll timelines and style queries are supported
+      expect(canUseNativeScrollStateCSS(target, params, true, gate)).toBe(false);
+      target.style.setProperty(`${gate}-css`, '1');
+      expect(canUseNativeScrollStateCSS(target, params, true, gate)).toBe(true);
+      expect(canUseNativeScrollStateCSS(target, { ...params, direction: 'end' }, true, gate)).toBe(
+        false,
+      );
+    });
+
+    it('skips effects that cover each other by the ordinary checks, without a gate', () => {
+      stubSupports([SCROLL_TIMELINE_SUPPORTS]);
+      stubContainerQueries();
+      const config = createConfig({ offset: 40, scroller: { scrollerSelector: '.scroller' } }, [
+        stateEffect,
+        {
+          ...stateEffect,
+          effectId: 'dim',
+          conditions: ['desktop'],
+          transition: { duration: 200, styleProperties: [{ name: 'opacity', value: '0.5' }] },
+        },
+      ]);
+      config.conditions = { desktop: { type: 'media', predicate: 'min-width: 900px' } };
+      expect(generate(config)).not.toContain('--intrct-stt');
+
+      vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+        createMediaQueryList(
+          query,
+          withNoReducedMotionPreference((q) => q.includes('900px'))(query),
+        ),
+      );
+      Interact.create(config, { hasGeneratedCSS: true });
+      const render = vi
+        .spyOn(InteractionController.prototype, 'renderStyle')
+        .mockImplementation(() => {});
+      const scroller = createElement();
+      scroller.className = 'scroller';
+      const box = addElement('box', scroller);
+
+      expect(render).not.toHaveBeenCalled();
+      expect(scrolls).toHaveLength(0);
+      expect(box.dataset.interactEffect).toBeUndefined();
+    });
+
+    it('skips a target CSS drives beside one it reaches outside its scroller', () => {
+      stubSupports([SCROLL_TIMELINE_SUPPORTS]);
+      stubContainerQueries();
+      const params = { offset: 40, scroller: { scrollerSelector: '.scroller' } };
+      Interact.create(
+        createConfig(params, [
+          { ...stateEffect, key: 'inside' },
+          { ...stateEffect, effectId: 'outline', key: 'outside' },
+        ]),
+        { hasGeneratedCSS: true },
+      );
+      const render = vi
+        .spyOn(InteractionController.prototype, 'renderStyle')
+        .mockImplementation(() => {});
+      const scroller = createElement();
+      scroller.className = 'scroller';
+      const inside = addElement('inside', scroller);
+      addElement('outside');
+      const box = addElement('box', scroller);
+
+      expect(render).toHaveBeenCalledTimes(1);
+      expect(render.mock.contexts[0]).toBe(Interact.getController('outside'));
+      expect(scrolls).toHaveLength(1);
+      expect(scrolls[0].config.root).toBe(scroller);
+      expect(inside.dataset.interactEffect).toBeUndefined();
+      expect(box.dataset.interactEffect).toBeUndefined();
+    });
   });
 
-  it('reads the marker of the instance config', async () => {
-    stubSupports([SCROLL_TRIGGER_SUPPORTS]);
-    stubMarker('--intrct-scrl-gen-c2');
-    Interact.create(createConfig({ offset: 100 }), { configIndex: 2 });
-
-    await addBox();
-
-    expect(animations).toHaveLength(0);
-  });
-
-  it('always attaches a time effect with a direction', async () => {
-    stubSupports([SCROLL_TRIGGER_SUPPORTS]);
-    stubMarker();
-    Interact.create(createConfig({ offset: 100, direction: 'end' }));
-
-    await addBox();
-
-    expect(animations).toHaveLength(1);
-    expect(scrolls).toHaveLength(1);
-  });
-
-  it('skips a state effect only when it is inside its scroller', () => {
-    stubSupports([SCROLL_TIMELINE_SUPPORTS]);
-    stubMarker();
-    const scroller = createElement();
-    scroller.className = 'scroller';
-    const inside = createElement(scroller);
-    const outside = createElement();
-    const params = { offset: 40, scroller: { selector: '.scroller' } };
-
-    expect(canUseNativeScrollStateCSS(inside, inside, params, true)).toBe(true);
-    expect(canUseNativeScrollStateCSS(inside, outside, params, true)).toBe(false);
-    expect(canUseNativeScrollStateCSS(inside, outside, { offset: 40 }, true)).toBe(true);
-  });
-
-  it('needs scroll-state queries for a state effect without a threshold', () => {
-    stubMarker();
+  it('removes a toggled state it applied once it stops watching', async () => {
     const source = createElement();
-    const params: ScrollStateParams = { direction: 'end' };
+    const controller = addHandler(source, stateEffect, { offset: 10 });
+    tick(lastScroll(), 0, 1);
+    expect(controller.toggleEffect).toHaveBeenLastCalledWith('highlight', 'add', undefined);
 
-    stubSupports([SCROLL_TIMELINE_SUPPORTS]);
-    expect(canUseNativeScrollStateCSS(source, source, params, true)).toBe(false);
+    scrollStateHandler.remove(source);
+    expect(controller.toggleEffect).toHaveBeenLastCalledWith('highlight', 'remove', undefined);
 
-    scrollStateHandler.reset();
-    stubSupports(['(container-type: scroll-state)']);
-    expect(canUseNativeScrollStateCSS(source, source, params, true)).toBe(true);
+    const added = createElement();
+    const addController = addHandler(added, { ...stateEffect, stateAction: 'add' }, { offset: 10 });
+    await flush();
+    tick(lastScroll(), 0, 1);
+    scrollStateHandler.remove(added);
+    expect(addController.toggleEffect).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -573,7 +805,7 @@ describe('scrollState runtime - agreement with generate()', () => {
     'root',
     'self',
     'nearest',
-    { selector: '.scroller' },
+    { scrollerSelector: '.scroller' },
     { containerName: 'sidebar' },
   ];
   const cases = scrollers.flatMap((scroller) =>
@@ -599,7 +831,7 @@ describe('scrollState runtime - agreement with generate()', () => {
     const css = generateFor(params, timeEffect);
 
     expect(isScrollStateEffectInCSS(timeEffect as Effect, params)).toBe(
-      /--anm-trggr-0: --intrct-trgr/.test(css),
+      /--anm-trggr-0: --intrct-trggr/.test(css),
     );
   });
 
