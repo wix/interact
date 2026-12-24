@@ -109,9 +109,13 @@ function addHandler(
   effect: object,
   params: ScrollStateParams = {},
   target: HTMLElement = source,
+  selectorCondition?: string,
 ) {
   const targetController = { toggleEffect: vi.fn() } as any;
-  scrollStateHandler.add(source, target, effect as Effect, params, { targetController });
+  scrollStateHandler.add(source, target, effect as Effect, params, {
+    targetController,
+    selectorCondition,
+  });
   return targetController;
 }
 
@@ -315,6 +319,59 @@ describe('scrollState runtime - fizban fallback', () => {
     scrollStateHandler.remove(source);
   });
 
+  it('consumes once only on an enter that matches the target selector', async () => {
+    const source = createElement();
+    const target = createElement();
+    addHandler(
+      source,
+      { ...timeEffect, triggerType: 'once' },
+      { scroller: 'self' },
+      target,
+      '.enabled',
+    );
+    const scroll = lastScroll();
+    const [animation] = animations;
+
+    tick(scroll, 0, 1);
+    await flush();
+    expect(animation.play).not.toHaveBeenCalled();
+    expect(scroll.destroy).not.toHaveBeenCalled();
+
+    target.className = 'enabled';
+    tick(scroll, 0, 0);
+    tick(scroll, 0, 1);
+    await flush();
+    expect(animation.play).toHaveBeenCalledOnce();
+    expect(scroll.destroy).toHaveBeenCalledOnce();
+    scrollStateHandler.remove(source);
+  });
+
+  it.each(['leave', 'cleanup'])(
+    'clears an accepted toggle on %s after a selector change',
+    (end) => {
+      const source = createElement();
+      const target = createElement();
+      const controller = addHandler(source, stateEffect, { scroller: 'self' }, target, '.enabled');
+      const scroll = lastScroll();
+
+      tick(scroll, 0, 1);
+      target.className = 'enabled';
+      tick(scroll, 0, 0);
+      expect(controller.toggleEffect).not.toHaveBeenCalled();
+
+      tick(scroll, 0, 1);
+      target.className = '';
+      if (end === 'leave') tick(scroll, 0, 0);
+      else scrollStateHandler.remove(target);
+
+      expect(controller.toggleEffect.mock.calls).toEqual([
+        ['highlight', 'add', undefined],
+        ['highlight', 'remove', undefined],
+      ]);
+      scrollStateHandler.remove(source);
+    },
+  );
+
   it('resolves self, nearest, selector and container name scrollers', async () => {
     const scroller = createElement();
     scroller.className = 'scroller';
@@ -471,6 +528,24 @@ describe('scrollState runtime - sentinel', () => {
     scrollStateHandler.remove(second);
   });
 
+  it.each(['self', 'nearest'] as const)(
+    'uses fizban for a %s scroller inside a shadow root',
+    (scroller) => {
+      const shadow = createElement().attachShadow({ mode: 'open' });
+      const host = shadow.appendChild(document.createElement('div'));
+      const source = scroller === 'self' ? host : createElement(host);
+
+      const controller = addHandler(source, stateEffect, { scroller });
+
+      expect(lastScroll().config.root).toBe(host);
+      expect(host.hasAttribute('data-interact-scroll-state')).toBe(false);
+      expect(sheetText()).toBe('');
+      tick(lastScroll(), 0, 1);
+      expect(controller.toggleEffect).toHaveBeenCalledWith('highlight', 'add', undefined);
+      scrollStateHandler.remove(source);
+    },
+  );
+
   it('falls back to fizban when the scroller already runs animations', async () => {
     const source = createElement();
     stubComputedStyle((element, property) =>
@@ -524,6 +599,31 @@ describe('scrollState runtime - native CSS skip guard', () => {
     add(element, key);
     return element;
   }
+
+  it.each([timeEffect, stateEffect])(
+    'attaches templated $effectId targets omitted by generate()',
+    (effect) => {
+      stubSupports([SCROLL_TRIGGER_SUPPORTS, SCROLL_TIMELINE_SUPPORTS]);
+      stubContainerQueries();
+      const config = createConfig({}, [{ ...effect, key: 'card[]' }]);
+      expect(generate(config)).toBe('');
+      const render = vi
+        .spyOn(InteractionController.prototype, 'renderStyle')
+        .mockImplementation(() => {});
+      Interact.create(config, { hasGeneratedCSS: true });
+      addElement('box');
+      const card = addElement('card[0]');
+
+      expect(scrolls).toHaveLength(1);
+      tick(lastScroll(), 0, 1);
+      if ('transition' in effect) {
+        expect(render).toHaveBeenCalledOnce();
+        expect(card.dataset.interactEffect).toBe(effect.effectId);
+      } else {
+        expect(animations[0].play).toHaveBeenCalledOnce();
+      }
+    },
+  );
 
   describe('time effects', () => {
     it('skips a time effect whose trigger generate() wrote, given the CSS and trigger support', () => {

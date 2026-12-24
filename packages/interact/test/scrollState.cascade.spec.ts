@@ -137,6 +137,20 @@ describe('scrollState cascade fallback', () => {
     expect(header.dataset.interactEffect).toBe('');
   });
 
+  it('safely drains a scroll frame queued before the last watcher is removed', async () => {
+    const { main, header } = setup(false, '0');
+    const frame = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1);
+    main.dispatchEvent(new Event('scroll'));
+    expect(frame).toHaveBeenCalledOnce();
+
+    remove('header');
+    // The last unsubscribe releases its watcher, then the group rebuild tears down fizban.
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(() => frame.mock.calls[0][0](0)).not.toThrow();
+    expect(header.dataset.interactEffect).toBe('');
+  });
+
   it('switches the active state to the new winner while past the offset', () => {
     let desktop = false;
     const listeners = new Set<() => void>();

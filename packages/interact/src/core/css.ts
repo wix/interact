@@ -24,6 +24,7 @@ import {
   getContainerQueries,
   withContainerQuery,
   getSelectorCondition,
+  isTemplatedKey,
   isTransitionEffect,
 } from '../utils';
 import { Interact, getSelector } from './Interact';
@@ -382,6 +383,11 @@ function getScrollStateCSS(
  * trigger on its CSS animations, and a toggled state effect with styles by a container query.
  */
 export function isScrollStateEffectInCSS(effect: Effect, params: ScrollStateParams): boolean {
+  // resolveEffectForCSS omits template targets even when the runtime has resolved a concrete item.
+  if (effect.key && isTemplatedKey(effect.key)) {
+    return false;
+  }
+
   const support = getScrollStateCSSSupport(params);
   // an entrance's `initial` is only for viewEnter (see shouldUseInitial), so it isn't checked
   const { namedEffect, keyframeEffect } = effect as ResolvedEffect;

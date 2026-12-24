@@ -70,7 +70,7 @@ type Sentinel = {
 
 type ScrollGroup = {
   watchers: Set<ScrollStateWatcher>;
-  scroll?: { start: () => void; destroy: () => void };
+  destroyScroll?: () => void;
   scheduled: boolean;
 };
 
@@ -329,6 +329,8 @@ function attachWatcher(watcher: ScrollStateWatcher): () => void {
     !watcher.direction &&
     supports(SCROLL_TIMELINE_SUPPORTS) &&
     'adoptedStyleSheets' in document &&
+    // The document's sentinel sheet can't style a scroller inside a shadow root.
+    host.getRootNode() === document &&
     !hasForeignAnimations(host)
   ) {
     return attachSentinel(watcher, host);
@@ -473,7 +475,7 @@ function attachScroll(watcher: ScrollStateWatcher): () => void {
 
   // the first watcher starts it right away, so its state is known once it's subscribed (e.g. active on load), and
   // later ones recreate it once per batch, still before the page renders
-  if (current.scroll || current.scheduled) {
+  if (current.destroyScroll || current.scheduled) {
     scheduleScroll(scroller, axis, current);
   } else {
     startScroll(scroller, axis, current);
@@ -497,8 +499,8 @@ function scheduleScroll(scroller: Scroller, axis: ScrollStateAxis, group: Scroll
 
 function startScroll(scroller: Scroller, axis: ScrollStateAxis, group: ScrollGroup) {
   group.scheduled = false;
-  group.scroll?.destroy();
-  group.scroll = undefined;
+  group.destroyScroll?.();
+  group.destroyScroll = undefined;
 
   if (!group.watchers.size) {
     const axisGroups = scrollGroups.get(scroller)!;
@@ -539,7 +541,12 @@ function startScroll(scroller: Scroller, axis: ScrollStateAxis, group: ScrollGro
     observeViewportEntry: false,
     transitionActive: false,
   });
-  group.scroll = scroll;
+  group.destroyScroll = () => {
+    scroll.destroy();
+    // fizban 0.8.0 removes the listener but a queued frame still calls tick() on the
+    // destroyed controller. Ignore that last tick on this retired instance only.
+    scroll.tick = () => {};
+  };
   scroll.start();
 }
 
@@ -561,14 +568,14 @@ function addScrollStateHandler(
       target,
       targetController!,
       effect as StateEffect & EffectBase & { effectId: string },
-      selectorCondition,
+      undefined,
       ENTER_LEAVE,
     );
   } else {
     const timeEffectHandler = createTimeEffectHandler(
       target,
       effect as TimeEffect & EffectBase,
-      selectorCondition,
+      undefined,
       ENTER_LEAVE,
       animation,
     );
@@ -592,10 +599,19 @@ function addScrollStateHandler(
       return;
     }
 
-    entered = event.type === SCROLL_STATE_ENTER;
+    // Gate the enter here, not in the shared handlers: a rejected enter must not consume
+    // `once`, and an accepted one needs its leave even if the selector no longer matches.
+    const isEnter = event.type === SCROLL_STATE_ENTER;
+    if (isEnter) {
+      if (selectorCondition && !target.matches(selectorCondition)) return;
+    } else if (!entered) {
+      return;
+    }
+
+    entered = isEnter;
     handler(event);
 
-    if (once && event.type === SCROLL_STATE_ENTER) {
+    if (once && isEnter) {
       done = true;
       unsubscribe?.();
     }
