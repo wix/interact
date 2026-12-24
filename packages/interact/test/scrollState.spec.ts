@@ -38,7 +38,8 @@ vi.mock('@wix/motion', async () => {
 vi.mock('fizban', () => ({
   Scroll: vi.fn(function (this: any, config: any) {
     this.config = config;
-    this.start = vi.fn();
+    this.progress = { p: 0, prevP: 0, vp: 0 };
+    this.start = vi.fn(() => this.resetProgress?.());
     this.destroy = vi.fn();
     scrolls.push(this);
   }),
@@ -156,7 +157,7 @@ describe('scrollState runtime - fizban fallback', () => {
       observeViewportResize: false,
       observeContentResize: true,
       velocityActive: true,
-      clampToScrollRange: true,
+      clampToScrollRange: false,
       observeViewportEntry: false,
       transitionActive: false,
     });
@@ -167,6 +168,98 @@ describe('scrollState runtime - fizban fallback', () => {
     });
 
     scrollStateHandler.registerOptionsGetter(() => ({}));
+    scrollStateHandler.remove(source);
+  });
+
+  it('takes only the position options from the shared scroll defaults', async () => {
+    const contentRoot = createElement();
+    const measure = vi.fn();
+    scrollStateHandler.registerOptionsGetter(
+      () => ({ contentRoot, measure, velocityMax: 100 }) as any,
+    );
+    const source = createElement();
+
+    addHandler(source, timeEffect, { scroller: 'self' });
+    await flush();
+
+    const { config } = lastScroll();
+    expect(config.contentRoot).toBeUndefined();
+    expect(config.measure).not.toBe(measure);
+    expect(config.velocityMax).toBe(100);
+    scrollStateHandler.registerOptionsGetter(() => ({}));
+    scrollStateHandler.remove(source);
+  });
+
+  function stubScrollMetrics(element: HTMLElement, metrics: Record<string, number>) {
+    Object.entries(metrics).forEach(([name, value]) => {
+      Object.defineProperty(element, name, { value, configurable: true, writable: true });
+    });
+  }
+
+  it("reads an RTL scroller's inline position from its start, clamped to its range", async () => {
+    const source = createElement();
+    stubComputedStyle((element, property) =>
+      element === source && property === 'direction' ? 'rtl' : undefined,
+    );
+    stubScrollMetrics(source, { scrollLeft: -200, scrollWidth: 1100, clientWidth: 100 });
+
+    const controller = addHandler(source, stateEffect, { scroller: 'self', axis: 'x', offset: 50 });
+    const scroll = lastScroll();
+
+    // seeded from the logical position on start, with no velocity
+    expect(scroll.progress).toEqual({ p: 200, prevP: 200, vp: 0 });
+
+    source.scrollLeft = -1200;
+    scroll.config.measure();
+    expect(scroll.progress.p).toBe(1000);
+    tick(scroll, 0, 1, 1);
+    expect(controller.toggleEffect).toHaveBeenCalledWith('highlight', 'add', undefined);
+
+    // an LTR scroller's elastic overscroll before its start stays at its start
+    source.scrollLeft = 5;
+    scroll.config.measure();
+    expect(scroll.progress.p).toBe(0);
+    scrollStateHandler.remove(source);
+  });
+
+  it('clamps to the live range of an element scroller whose content grew', async () => {
+    const source = createElement();
+    stubScrollMetrics(source, { scrollTop: 0, scrollHeight: 100, clientHeight: 100 });
+
+    addHandler(source, timeEffect, { scroller: 'self', offset: 200 });
+    const scroll = lastScroll();
+    expect(scroll.config.clampToScrollRange).toBe(false);
+
+    stubScrollMetrics(source, { scrollTop: 300, scrollHeight: 1000 });
+    scroll.config.measure();
+    expect(scroll.progress.p).toBe(300);
+
+    // a pixel offset doesn't depend on the range, so the controller is kept
+    await flush();
+    expect(scrolls).toHaveLength(1);
+    scrollStateHandler.remove(source);
+  });
+
+  it('recreates the controller for a percentage offset once the scroll range changed', async () => {
+    const source = createElement();
+    stubScrollMetrics(source, { scrollTop: 0, scrollHeight: 100, clientHeight: 100 });
+
+    addHandler(source, timeEffect, {
+      scroller: 'self',
+      offset: { value: 50, unit: 'percentage' },
+    });
+    const first = lastScroll();
+
+    first.config.measure();
+    await flush();
+    expect(scrolls).toHaveLength(1);
+
+    stubScrollMetrics(source, { scrollHeight: 1000 });
+    first.config.measure();
+    await flush();
+    expect(first.destroy).toHaveBeenCalledOnce();
+    expect(scrolls).toHaveLength(2);
+    expect(lastScroll().config.scenes[0].start).toEqual({ value: 50, unit: 'percentage' });
     scrollStateHandler.remove(source);
   });
 
@@ -384,7 +477,6 @@ describe('scrollState runtime - fizban fallback', () => {
     addHandler(source, timeEffect, { scroller: 'nearest' });
     addHandler(source, timeEffect, { scroller: { scrollerSelector: '.scroller' } });
     addHandler(source, timeEffect, { scroller: { containerName: 'sidebar' } });
-    addHandler(source, timeEffect, { scroller: { containerName: 'missing' } });
     await flush();
 
     // the selector and the container name resolve to the same scroller, so they share its watcher
@@ -392,12 +484,26 @@ describe('scrollState runtime - fizban fallback', () => {
       source,
       source.parentElement,
       scroller,
-      document.documentElement,
     ]);
     expect(scrolls[2].config.scenes).toHaveLength(1);
 
     scrollStateHandler.remove(source);
   });
+
+  it.each([{ containerName: 'missing' }, { scrollerSelector: '.missing' }])(
+    'attaches nothing when the scroller %o is not on the page',
+    async (scroller) => {
+      const source = createElement();
+      const controller = addHandler(source, stateEffect, { scroller });
+      addHandler(source, timeEffect, { scroller });
+      await flush();
+
+      expect(scrolls).toHaveLength(0);
+      expect(animations).toHaveLength(0);
+      expect(controller.toggleEffect).not.toHaveBeenCalled();
+      scrollStateHandler.remove(source);
+    },
+  );
 
   it('stops watching once its elements are removed', async () => {
     const source = createElement();
@@ -612,6 +718,34 @@ describe('scrollState runtime - native CSS skip guard', () => {
         .mockImplementation(() => {});
       Interact.create(config, { hasGeneratedCSS: true });
       addElement('box');
+      const card = addElement('card[0]');
+
+      expect(scrolls).toHaveLength(1);
+      tick(lastScroll(), 0, 1);
+      if ('transition' in effect) {
+        expect(render).toHaveBeenCalledOnce();
+        expect(card.dataset.interactEffect).toBe(effect.effectId);
+      } else {
+        expect(animations[0].play).toHaveBeenCalledOnce();
+      }
+    },
+  );
+
+  it.each([timeEffect, stateEffect])(
+    'attaches $effectId on a templated interaction key omitted by generate()',
+    (effect) => {
+      stubSupports([SCROLL_TRIGGER_SUPPORTS, SCROLL_TIMELINE_SUPPORTS]);
+      stubContainerQueries();
+      const config: InteractConfig = {
+        interactions: [
+          { trigger: 'scrollState', key: 'card[]', effects: [{ ...effect } as Effect] },
+        ],
+      };
+      expect(generate(config)).toBe('');
+      const render = vi
+        .spyOn(InteractionController.prototype, 'renderStyle')
+        .mockImplementation(() => {});
+      Interact.create(config, { hasGeneratedCSS: true });
       const card = addElement('card[0]');
 
       expect(scrolls).toHaveLength(1);

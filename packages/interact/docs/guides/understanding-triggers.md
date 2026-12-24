@@ -635,7 +635,7 @@ The `scrollState` trigger enters once a scroller's scroll position passes `offse
 - `offset` - Scroll offset past which the trigger is active (default `0`). A number is pixels; a percentage is of the scroll range.
 - `direction` - `'end'` (scrolling down/right) or `'start'` (scrolling up/left)
 - `axis` - `'y'` (default) or `'x'`
-- `scroller` - `'root'` (default, the page), `'self'` (the source element), `'nearest'` (the source's nearest scroll container, including `overflow: hidden` ancestors), or an object describing a scroller element: `{ scrollerSelector }` (a CSS selector matching it), `{ containerName }` (a `container-name` the page already sets on it, which must be the source's nearest scroll container when there's no `scrollerSelector`), or both. If the page scrolls inside an element instead of the document, prefer `{ scrollerSelector }` over `'nearest'` — it's rendered in static CSS.
+- `scroller` - `'root'` (default, the page), `'self'` (the source element), `'nearest'` (the source's nearest scroll container, including `overflow: hidden` ancestors), or an object describing a scroller element: `{ scrollerSelector }` (a CSS selector matching it), `{ containerName }` (a `container-name` the page already sets on it, which must be the source's nearest scroll container when there's no `scrollerSelector`), or both. If the page scrolls inside an element instead of the document, prefer `{ scrollerSelector }` over `'nearest'` — it's rendered in static CSS. A scroller element that isn't on the page when the effect is attached at runtime leaves the effect unattached, rather than following the page's scroll.
 
 ```typescript
 {

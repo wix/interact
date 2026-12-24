@@ -168,21 +168,22 @@ function getNamedAncestor(element: HTMLElement, containerName: string): HTMLElem
 /**
  * The element a scrollState interaction's scroller is: a keyword resolves like fizban's (so `'nearest'` counts
  * `overflow: hidden`), a selector to the source's closest match or else the first match in the document, and a
- * container name alone to the source's nearest ancestor of that name.
+ * container name alone to the source's nearest ancestor of that name. A selector or container name that matches
+ * nothing resolves to `null`, like the CSS it generates, which applies to no scroller (not the page's).
  */
-function resolveScroller(scroller: ScrollStateScroller = 'root', source: HTMLElement): Scroller {
+function resolveScroller(
+  scroller: ScrollStateScroller = 'root',
+  source: HTMLElement,
+): Scroller | null {
   if (typeof scroller === 'string') {
     return normalizeScroller(resolveScrollSource(scroller, source));
   }
 
-  if (scroller.scrollerSelector) {
-    return normalizeScroller(
-      source.closest(scroller.scrollerSelector) ||
-        document.querySelector(scroller.scrollerSelector),
-    );
-  }
+  const element = scroller.scrollerSelector
+    ? source.closest(scroller.scrollerSelector) || document.querySelector(scroller.scrollerSelector)
+    : getNamedAncestor(source, scroller.containerName!);
 
-  return normalizeScroller(getNamedAncestor(source, scroller.containerName!));
+  return element && normalizeScroller(element);
 }
 
 /**
@@ -527,20 +528,72 @@ function startScroll(scroller: Scroller, axis: ScrollStateAxis, group: ScrollGro
     },
   }));
 
-  // the trigger needs the direction from the velocity, clamped so an elastic overscroll doesn't flip it, and the
-  // position unsmoothed so crossing the offset isn't delayed
+  const host = getSentinelHost(scroller);
+  const horizontal = axis === 'x';
+  const metrics =
+    scroller === window ? document.scrollingElement || document.documentElement : host;
+  // the logical position, like the CSS tiers' `inline` axis: an RTL scroller's `scrollLeft` runs from 0 to negative
+  const sign =
+    horizontal && window.getComputedStyle(host).getPropertyValue('direction') === 'rtl' ? -1 : 1;
+  const getMaxScroll = () =>
+    horizontal
+      ? metrics.scrollWidth - metrics.clientWidth
+      : metrics.scrollHeight - metrics.clientHeight;
+  const maxScroll = getMaxScroll();
+  // fizban resolves a percentage offset against the range it measured, which a scroller's content can outgrow
+  // unobserved (it only observes the first child), so the controller is recreated once the range has changed
+  const hasRangeOffset = [...group.watchers].some(
+    ({ offset }) => typeof offset === 'object' && offset.unit === 'percentage',
+  );
+
+  // clamped, so an elastic overscroll doesn't flip the direction, to the live range: fizban's own clamp is to the
+  // range it measured, which misses content added to an element scroller
+  const getPosition = () => {
+    const raw = horizontal
+      ? scroller === window
+        ? window.scrollX
+        : host.scrollLeft
+      : scroller === window
+        ? window.scrollY
+        : host.scrollTop;
+    const max = getMaxScroll();
+
+    if (hasRangeOffset && max !== maxScroll) {
+      scheduleScroll(scroller, axis, group);
+    }
+
+    return Math.max(0, Math.min(raw * sign, max));
+  };
+
+  // only the options that make sense for a scroller's position are taken from the defaults viewProgress shares,
+  // e.g. not its `contentRoot`
+  const {
+    observeViewportResize = true,
+    observeContentResize = true,
+    velocityMax,
+  } = scrollOptionsGetter();
+
+  // the trigger needs the direction from the velocity, and the position unsmoothed so crossing the offset isn't delayed
   const scroll = new Scroll({
-    observeViewportResize: true,
-    observeContentResize: true,
-    ...scrollOptionsGetter(),
-    root: getSentinelHost(scroller),
-    horizontal: axis === 'x',
+    observeViewportResize,
+    observeContentResize,
+    ...(velocityMax ? { velocityMax } : {}),
+    root: host,
+    horizontal,
     scenes,
     velocityActive: true,
-    clampToScrollRange: true,
+    clampToScrollRange: false,
     observeViewportEntry: false,
     transitionActive: false,
+    measure: () => {
+      scroll.progress.p = getPosition();
+    },
   });
+  // start() reads the raw position, so the controller starts from the logical one instead, with no velocity
+  scroll.resetProgress = () => {
+    const p = getPosition();
+    Object.assign(scroll.progress, { p, prevP: p, vp: 0 });
+  };
   group.destroyScroll = () => {
     scroll.destroy();
     // fizban 0.8.0 removes the listener but a queued frame still calls tick() on the
@@ -559,6 +612,13 @@ function addScrollStateHandler(
   params: ScrollStateParams = {},
   { targetController, selectorCondition, animation }: InteractOptions = {},
 ) {
+  const scroller = resolveScroller(params.scroller, source);
+
+  // resolved first, so nothing is prepared for an effect whose scroller isn't on the page
+  if (!scroller) {
+    return;
+  }
+
   const isTransition = isTransitionEffect(effect);
   let handler: ((event: TriggerEvent) => void) | null;
   let effectCleanup: (() => void) | undefined;
@@ -617,7 +677,7 @@ function addScrollStateHandler(
     }
   };
 
-  unsubscribe = subscribe(resolveScroller(params.scroller, source), params, listener);
+  unsubscribe = subscribe(scroller, params, listener);
 
   // entered while subscribing
   if (done) {
