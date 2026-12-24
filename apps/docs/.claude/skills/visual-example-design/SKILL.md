@@ -9,8 +9,7 @@ The examples in `visual-examples/` are one family. They share a stylesheet,
 `visual-examples/visual-example.css`, which owns everything appearing in more than one
 example — **link it and use its classes, never restate its values.**
 
-**Scope: `visual-examples/**` only.** The older `examples/` folder is legacy — it uses
-`docs-tokens.css`, Inter, an 8:5 ratio and no dot field. Never restyle it from this skill.
+**Scope: `visual-examples/**` only.**
 
 ## Where things are
 

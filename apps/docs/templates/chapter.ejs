@@ -3,12 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <%- legacyRoutes %>
   <title><%= page.title %> — @wix/interact docs</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
-  <% for (const name of ['tokens', 'nav-v2', 'chapter', 'chapter-v2', 'search', 'motion']) { %>
-    <link rel="stylesheet" href="../design-system/docs/docs-<%= name %>.css?v=<%= version %>" />
+  <% for (const name of ['tokens', 'nav', 'chapter', 'components', 'search', 'motion']) { %>
+    <link rel="stylesheet" href="design-system/docs/docs-<%= name %>.css?v=<%= version %>" />
   <% } %>
 </head>
 <body>
@@ -57,9 +58,9 @@
     <p role="status"></p>
     <div class="search-results"></div>
   </dialog>
-  <% for (const name of ['motion', 'search', 'highlights', 'chapter', 'touch-scroll', 'nav-v2', 'example-controls']) { %>
-    <script src="../design-system/docs/docs-<%= name %>.js?v=<%= version %>"></script>
+  <% for (const name of ['motion', 'search', 'highlights', 'chapter', 'touch-scroll', 'nav', 'example-controls']) { %>
+    <script src="design-system/docs/docs-<%= name %>.js?v=<%= version %>"></script>
   <% } %>
-  <script>mountDocsNavV2(document.getElementById('docsNav'));</script>
+  <script>mountDocsNav(document.getElementById('docsNav'));</script>
 </body>
 </html>

@@ -9,7 +9,7 @@ over a visual example.
 - **Visual guide** at [the local preview](http://localhost:4173/design-system/docs/docs-styleguide.html) after `yarn dev:docs`,
   built from [templates/docs-styleguide.ejs](../../templates/docs-styleguide.ejs).
 - **Chapters** in [content/](../../content/), ordered by [navigation.yaml](../../navigation.yaml).
-  The build generates `dist/chapters-v2/`. See the [authoring guide](../../README.md).
+  The build generates `dist/`. See the [authoring guide](../../README.md).
 
 ---
 
@@ -22,13 +22,13 @@ The navigation template generates both menus from the same hierarchy.
 |---|---|
 | Google Fonts | Geist, Inter and JetBrains Mono |
 | `docs-tokens.css` | custom properties |
-| `docs-nav-v2.css` | icon rail, chapter panel and mobile nav |
+| `docs-nav.css` | icon rail, chapter panel and mobile nav |
 | `docs-chapter.css` | layout, typography and code palette |
-| `docs-chapter-v2.css` | tables, result paragraphs and callouts |
+| `docs-components.css` | tables, result paragraphs and callouts |
 | `docs-highlights.js` | CSS Custom Highlight ranges |
 | `docs-chapter.js` | language tabs and sliding indicators |
 | `docs-touch-scroll.js` | touch scrolling in menus and examples |
-| `docs-nav-v2.js` | sidebar and mobile interactions |
+| `docs-nav.js` | sidebar and mobile interactions |
 | `docs-example-controls.js` | Full screen, Code and Replay controls |
 | `docs-motion-config.js` | shrinking headers and link feedback; the build generates `docs-motion.css` from it |
 
@@ -228,7 +228,7 @@ variations rather than in the tokens, and the morph's keyframes read it as a cus
 here scales with the article column.
 
 **Why the rule is written this hard.** The rig was once an 80-line IIFE pasted into ten pages. They
-were identical except one line: `chapters/config-object.html` computed its banner height as
+were identical except one line: the config-object chapter computed its banner height as
 `flow.offsetWidth * 0.625`, so that one header shrank in *both* dimensions on resize while the other
 nine only narrowed — invisible unless you resized the window, and the entire bug the designer reported.
 [`vx-headers.mjs`](../../scripts/vx-headers.mjs) now fails
@@ -261,7 +261,7 @@ silently move it.
 | **Code block — solo** | `.code-solo` — single `--doc-code-surface` card, **no border**, `--doc-r-card`. CSS custom highlights colour the text. |
 | **Reference table** | Bare `<table>`. Rows separated by `--doc-border`; first-column identifier is an `a.trig` link — on hover/focus a gold [Iconoir](https://iconoir.com) link glyph slides in from its left and the name underlines. |
 | **Parameter table** | `.ptable` wraps a `<table>` in its own `overflow-x` scroller (thin styled thumb) for Name/Type/Default/Description. `td.p-default` gets a muted mono treatment; below the breakpoints each row restacks as labelled lines from the `data-label` the chapter supplies. **55 in the current documentation.** |
-| **Callout** | **ONE card; the heading is the only difference.** `.note-wrap > .note` — `--doc-surface`, `1px --doc-hairline`, `--doc-r-card`, `--doc-space-8` padding, full column width, the design system's hexagon-alert glyph in white, mono label. `.note--tip` / `--warning` / `--critical` stay in the markup as semantic markers and are **intentionally inert**: no tint, no coloured edge, no per-type glyph. **Policy:** only Warning and Critical are cards — Note and Tip stay inline as `p.note-line`. The rewrite carries 101 callouts; the card is the interruption, so it has to stay rare. |
+| **Callout** | **ONE card; the heading is the only difference.** `.note-wrap > .note` — `--doc-surface`, `1px --doc-hairline`, `--doc-r-card`, `--doc-space-8` padding, full column width, the design system's hexagon-alert glyph in white, mono label. `.note--tip` / `--warning` / `--critical` stay in the markup as semantic markers and are **intentionally inert**: no tint, no coloured edge, no per-type glyph. **Policy:** only Warning and Critical are cards — Note and Tip stay inline as `p.note-line`. The docs carry 101 callouts; the card is the interruption, so it has to stay rare. |
 | **Result paragraph** | `p.result` — `--doc-hairline` rule down the left edge + a brightened `<b>Result:</b>`. Makes the outcome of every example scannable on a long reference page. **77 in the current documentation.** |
 | **Prose list** | `ul.prose-list` / `ol.prose-list`, `li b` brightens to `--doc-text`. |
 | **TODO placeholder** | `.todo` (gold-10 fill, dashed `--doc-gold-deep-40`, auto "TODO" tag) for editorial gaps; `.todo-tag` alone for the tag. |
@@ -302,8 +302,6 @@ it is in git history.
 
 | Removed | Why |
 |---|---|
-| **`chapters/` — all 30 pages** | The previous version of the documentation. Deleted so no reader can reach it by accident (see the note at the top). Every chapter had already been rewritten except `advanced-topics` and `common-patterns`, which the rewrite deleted outright, and `_TEMPLATE.html`, a v1 authoring stub. |
-| `docs-nav.css`, `docs-nav.js`, `docs-nav-menu.html` | The v1 navigation menu. Superseded by `docs-nav-v2.*`, which every chapter page loads; the v1 files were loaded by no chapter at all. |
 | `.demo-left`, `.mini-demo`, `.replay` | The hand-drawn left-rail demo canvas (4:3, rings/diamonds motif, gold Replay pill). Every visual is now an iframe onto `visual-examples/` with injected controls. |
 | `.tg-controls`, `.tg-headbar`, `.tg-btn` | The old round example-control buttons and the head bar that sat below a header. Replaced by the injected `.vx-controls` cluster. |
 | `.note-connected`, `.note-connector` | The elbow connector from a left-rail NOTE to a code block. There are no free-standing rail notes any more, so there was nothing to connect. |

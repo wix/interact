@@ -9,8 +9,7 @@
    pixel divided by 4.93, so it reads as "percent of the design's side" — see the
    two units immediately below.
 
-   Governs visual-examples/** only. The older examples/ folder is legacy and uses
-   a different system (docs-tokens.css, Inter, 8:5); do not restyle it from here.
+   Governs visual-examples/** only.
    ============================================================================= */
 
 :root {
