@@ -4,16 +4,16 @@ overview: Remove read-after-write layout and style work from the scrollState run
 todos:
   - id: batch-sentinel-render
     content: 'A1 - Batch renderSentinels() into one microtask per task instead of a full replaceSync per attach/detach (scrollState.ts:426, :448)'
-    status: pending
+    status: completed
   - id: skip-foreign-animation-read
     content: 'A2 - Skip hasForeignAnimations() when the host already carries a sentinel; its !important rule masks foreign names, so the read can only return false (scrollState.ts:335, :349)'
-    status: pending
+    status: completed
   - id: reorder-native-css-checks
     content: 'A4 - In canUseNativeScrollStateCSS, run cached checks (direction/scrolled, supports, features) before the gate getComputedStyle and the ancestor walk (scrollState.ts:228)'
-    status: pending
+    status: completed
   - id: simplify-handler
     content: 'S1-S4 - Drop velocityMax passthrough, drop default/no-op Scroll options, O(n) grouping in renderSentinels, optional one-listener-set-per-host for sentinels'
-    status: pending
+    status: completed
   - id: defer-first-start-scroll
     content: 'A3 - Start every fizban group through scheduleScroll (no synchronous first start), flushing all groups in one microtask with a measure phase before a tick phase. Behaviour change: needs sign-off'
     status: pending
@@ -75,7 +75,7 @@ The typical per-effect cycle inside one `add()` task today:
 ### Simplifications
 
 - **S1. Drop the `velocityMax` passthrough** (`scrollState.ts:573`, `:580`). Only the velocity's sign is used. A large `velocityMax` only makes small moves round to `0` in the controller's `toFixed(4)`, losing the direction latch. Update `test/scrollState.spec.ts:174–188`.
-- **S2. Remove no-op `Scroll` options**: `transitionActive: false` and `clampToScrollRange: false` are fizban defaults; `observeViewportEntry: false` only affects scenes with a `viewSource`, which these never have.
+- **S2. Remove no-op `Scroll` options**: `transitionActive: false` and `clampToScrollRange: false` are fizban defaults. `observeViewportEntry: false` stays: it only affects scenes with a `viewSource`, which these never have, but fizban creates an `IntersectionObserver` whenever it's on (`controller.js:278`).
 - **S3. `renderSentinels` grouping**: replace `[...(bySelector.get(...) || []), sentinel]` (O(n²)) with get-or-create + `push`.
 - **S4. (optional) One listener set per host**: today each sentinel watcher adds three listeners on its host. On `:root`, every bubbling animation event on the page hits all of them. Keep one set per host, dispatching through a `name → watcher` map.
 

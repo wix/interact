@@ -157,10 +157,11 @@ describe('scrollState runtime - fizban fallback', () => {
       observeViewportResize: false,
       observeContentResize: true,
       velocityActive: true,
-      clampToScrollRange: false,
       observeViewportEntry: false,
-      transitionActive: false,
     });
+    // fizban's defaults, not the shared ones
+    expect(config).not.toHaveProperty('transitionActive');
+    expect(config).not.toHaveProperty('clampToScrollRange');
     expect(config.scenes).toHaveLength(1);
     expect(config.scenes[0]).toMatchObject({
       start: { value: 20, unit: 'percentage' },
@@ -185,7 +186,7 @@ describe('scrollState runtime - fizban fallback', () => {
     const { config } = lastScroll();
     expect(config.contentRoot).toBeUndefined();
     expect(config.measure).not.toBe(measure);
-    expect(config.velocityMax).toBe(100);
+    expect(config).not.toHaveProperty('velocityMax');
     scrollStateHandler.registerOptionsGetter(() => ({}));
     scrollStateHandler.remove(source);
   });
@@ -228,7 +229,7 @@ describe('scrollState runtime - fizban fallback', () => {
 
     addHandler(source, timeEffect, { scroller: 'self', offset: 200 });
     const scroll = lastScroll();
-    expect(scroll.config.clampToScrollRange).toBe(false);
+    expect(scroll.config.clampToScrollRange).toBeFalsy();
 
     stubScrollMetrics(source, { scrollTop: 300, scrollHeight: 1000 });
     scroll.config.measure();
@@ -589,6 +590,8 @@ describe('scrollState runtime - sentinel', () => {
     // released once no effect re-subscribed in the same task
     expect(scroller.hasAttribute('data-interact-scroll-state')).toBe(true);
     await flush();
+    // the sheet is rendered a microtask after the release
+    await flush();
 
     expect(scroller.hasAttribute('data-interact-scroll-state')).toBe(false);
     expect(sheetText()).not.toContain(name);
@@ -599,6 +602,7 @@ describe('scrollState runtime - sentinel', () => {
     const params = { offset: 80 };
 
     const first = addHandler(source, stateEffect, params);
+    await flush();
     const name = sheetText().match(/@keyframes (intrct-scrl-s\d+)/)![1];
     dispatchPhase(document.documentElement, 'animationstart', name);
     expect(first.toggleEffect).toHaveBeenLastCalledWith('highlight', 'add', undefined);
@@ -623,6 +627,7 @@ describe('scrollState runtime - sentinel', () => {
 
     addHandler(first, timeEffect, { offset: 10 });
     addHandler(second, timeEffect, { offset: 20, axis: 'x' });
+    await flush();
 
     const text = sheetText();
     expect(text).toContain(':root {');
@@ -636,7 +641,7 @@ describe('scrollState runtime - sentinel', () => {
 
   it.each(['self', 'nearest'] as const)(
     'uses fizban for a %s scroller inside a shadow root',
-    (scroller) => {
+    async (scroller) => {
       const shadow = createElement().attachShadow({ mode: 'open' });
       const host = shadow.appendChild(document.createElement('div'));
       const source = scroller === 'self' ? host : createElement(host);
@@ -645,6 +650,7 @@ describe('scrollState runtime - sentinel', () => {
 
       expect(lastScroll().config.root).toBe(host);
       expect(host.hasAttribute('data-interact-scroll-state')).toBe(false);
+      await flush();
       expect(sheetText()).toBe('');
       tick(lastScroll(), 0, 1);
       expect(controller.toggleEffect).toHaveBeenCalledWith('highlight', 'add', undefined);

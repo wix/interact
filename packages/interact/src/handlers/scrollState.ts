@@ -61,11 +61,16 @@ type ScrollStateWatcher = {
 };
 
 type Sentinel = {
-  host: HTMLElement;
-  selector: string;
-  name: string;
+  watcher: ScrollStateWatcher;
   timeline: string;
   range: string;
+};
+
+/** A scroller's sentinels by their animation names, styled by one selector and reported by one set of listeners. */
+type SentinelHost = {
+  selector: string;
+  sentinels: Map<string, Sentinel>;
+  controller: AbortController;
 };
 
 type ScrollGroup = {
@@ -78,9 +83,10 @@ type ContainerQueryFeatures = { style: boolean; scrolled: boolean };
 
 const handlerMap = new WeakMap() as HandlerObjectMap;
 const watchers = new Map<Scroller, Map<string, ScrollStateWatcher>>();
-const sentinels = new Map<ScrollStateWatcher, Sentinel>();
+const sentinelHosts = new Map<HTMLElement, SentinelHost>();
 const scrollGroups = new Map<Scroller, Map<ScrollStateAxis, ScrollGroup>>();
 let sentinelSheet: CSSStyleSheet | undefined;
+let sentinelRenderQueued = false;
 let sentinelCount = 0;
 let scrollerIdCount = 0;
 let scrollOptionsGetter: () => Partial<scrollConfig> = () => ({});
@@ -225,7 +231,8 @@ export function canUseNativeScrollStateCSS(
     return supports(SCROLL_TRIGGER_SUPPORTS);
   }
 
-  if (gate && window.getComputedStyle(target).getPropertyValue(`${gate}-css`).trim() !== '1') {
+  // the cached checks first, so the reads of the target and its ancestors only run when they can decide
+  if (params.direction && !getContainerQueryFeatures().scrolled) {
     return false;
   }
 
@@ -237,7 +244,7 @@ export function canUseNativeScrollStateCSS(
     return false;
   }
 
-  if (params.direction && !getContainerQueryFeatures().scrolled) {
+  if (gate && window.getComputedStyle(target).getPropertyValue(`${gate}-css`).trim() !== '1') {
     return false;
   }
 
@@ -332,7 +339,8 @@ function attachWatcher(watcher: ScrollStateWatcher): () => void {
     'adoptedStyleSheets' in document &&
     // The document's sentinel sheet can't style a scroller inside a shadow root.
     host.getRootNode() === document &&
-    !hasForeignAnimations(host)
+    // a host's sentinels hide its other animations (their rule is important), so it's only read for its first
+    (sentinelHosts.has(host) || !hasForeignAnimations(host))
   ) {
     return attachSentinel(watcher, host);
   }
@@ -367,19 +375,31 @@ function getSentinelSheet(): CSSStyleSheet {
   return sentinelSheet;
 }
 
+/**
+ * The sheet is rendered once per task, not per change: a sentinel's state only arrives by its animation events, which
+ * are async, and replacing the sheet invalidates the whole document's styles, which the next effect's reads would
+ * recalculate.
+ */
+function scheduleSentinelRender() {
+  if (sentinelRenderQueued) {
+    return;
+  }
+
+  sentinelRenderQueued = true;
+  queueMicrotask(renderSentinels);
+}
+
 // important, so page-wide resets (e.g. for reduced motion) don't stop the sentinels
 function renderSentinels() {
-  const bySelector = new Map<string, Sentinel[]>();
-  sentinels.forEach((sentinel) => {
-    bySelector.set(sentinel.selector, [...(bySelector.get(sentinel.selector) || []), sentinel]);
-  });
+  sentinelRenderQueued = false;
+  const keyframes: string[] = [];
+  const rules: string[] = [];
 
-  const keyframes = [...sentinels.values()].map(
-    ({ name }) => `@keyframes ${name} { to { --${name}: 1; } }`,
-  );
-  const rules = [...bySelector].map(([selector, list]) => {
+  sentinelHosts.forEach(({ selector, sentinels }) => {
+    const names = [...sentinels.keys()];
+    const list = [...sentinels.values()];
     const declarations = [
-      ['animation-name', list.map(({ name }) => name).join(', ')],
+      ['animation-name', names.join(', ')],
       ['animation-duration', 'auto'],
       ['animation-timing-function', 'linear'],
       ['animation-delay', '0s'],
@@ -390,20 +410,18 @@ function renderSentinels() {
       ['animation-timeline', list.map(({ timeline }) => timeline).join(', ')],
       ['animation-range', list.map(({ range }) => range).join(', ')],
     ];
-    return `${selector} {\n${declarations.map(([name, value]) => `  ${name}: ${value} !important;`).join('\n')}\n}`;
+
+    names.forEach((name) => keyframes.push(`@keyframes ${name} { to { --${name}: 1; } }`));
+    rules.push(
+      `${selector} {\n${declarations.map(([name, value]) => `  ${name}: ${value} !important;`).join('\n')}\n}`,
+    );
   });
 
   getSentinelSheet().replaceSync([...keyframes, ...rules].join('\n'));
 }
 
-/**
- * Tier 2: an empty-looking animation on the scroller's scroll timeline, active past the offset. It starts when the
- * scroller passes the offset and ends when it's back (its after phase is unreachable), and a cancel (e.g. the scroller
- * is no longer scrollable) is a leave.
- */
-function attachSentinel(watcher: ScrollStateWatcher, host: HTMLElement): () => void {
-  const isRoot = host === document.documentElement;
-  const axisCss = watcher.axis === 'x' ? 'inline' : 'block';
+// one set of listeners per host, so an animation event bubbling to :root isn't handled once per sentinel
+function createSentinelHost(host: HTMLElement, isRoot: boolean): SentinelHost {
   let selector = ':root';
 
   if (!isRoot) {
@@ -415,37 +433,64 @@ function attachSentinel(watcher: ScrollStateWatcher, host: HTMLElement): () => v
     selector = `[${SENTINEL_ATTRIBUTE}="${id}"]`;
   }
 
-  const name = `${SENTINEL_PREFIX}${sentinelCount++}`;
-  sentinels.set(watcher, {
-    host,
+  const sentinelHost: SentinelHost = {
     selector,
-    name,
-    timeline: `scroll(${isRoot ? 'root' : 'self'} ${axisCss})`,
-    range: getScrollStateRangeCss(getScrollStateOffsetCss(watcher.offset)),
-  });
-  renderSentinels();
-
-  const controller = new AbortController();
+    sentinels: new Map(),
+    controller: new AbortController(),
+  };
   const onPhase = (event: Event) => {
     const { target, animationName, type } = event as AnimationEvent;
-    if (target === host && animationName === name) {
-      setActive(watcher, type === 'animationstart');
+    const sentinel = target === host ? sentinelHost.sentinels.get(animationName) : undefined;
+    if (sentinel) {
+      setActive(sentinel.watcher, type === 'animationstart');
     }
   };
 
   SENTINEL_EVENTS.forEach((type) => {
-    host.addEventListener(type, onPhase, { passive: true, signal: controller.signal });
+    host.addEventListener(type, onPhase, {
+      passive: true,
+      signal: sentinelHost.controller.signal,
+    });
   });
 
-  return () => {
-    controller.abort();
-    sentinels.delete(watcher);
+  return sentinelHost;
+}
 
-    if (!isRoot && ![...sentinels.values()].some((sentinel) => sentinel.host === host)) {
-      host.removeAttribute(SENTINEL_ATTRIBUTE);
+/**
+ * Tier 2: an empty-looking animation on the scroller's scroll timeline, active past the offset. It starts when the
+ * scroller passes the offset and ends when it's back (its after phase is unreachable), and a cancel (e.g. the scroller
+ * is no longer scrollable) is a leave.
+ */
+function attachSentinel(watcher: ScrollStateWatcher, host: HTMLElement): () => void {
+  const isRoot = host === document.documentElement;
+  let sentinelHost = sentinelHosts.get(host);
+
+  if (!sentinelHost) {
+    sentinelHost = createSentinelHost(host, isRoot);
+    sentinelHosts.set(host, sentinelHost);
+  }
+
+  const current = sentinelHost;
+  const name = `${SENTINEL_PREFIX}${sentinelCount++}`;
+  current.sentinels.set(name, {
+    watcher,
+    timeline: `scroll(${isRoot ? 'root' : 'self'} ${watcher.axis === 'x' ? 'inline' : 'block'})`,
+    range: getScrollStateRangeCss(getScrollStateOffsetCss(watcher.offset)),
+  });
+  scheduleSentinelRender();
+
+  return () => {
+    current.sentinels.delete(name);
+
+    if (!current.sentinels.size) {
+      current.controller.abort();
+      sentinelHosts.delete(host);
+      if (!isRoot) {
+        host.removeAttribute(SENTINEL_ATTRIBUTE);
+      }
     }
 
-    renderSentinels();
+    scheduleSentinelRender();
   };
 }
 
@@ -566,25 +611,20 @@ function startScroll(scroller: Scroller, axis: ScrollStateAxis, group: ScrollGro
   };
 
   // only the options that make sense for a scroller's position are taken from the defaults viewProgress shares,
-  // e.g. not its `contentRoot`
-  const {
-    observeViewportResize = true,
-    observeContentResize = true,
-    velocityMax,
-  } = scrollOptionsGetter();
+  // e.g. not its `contentRoot`, nor its `velocityMax`, since only the velocity's sign is used, and a larger max would
+  // round a small move's velocity to 0
+  const { observeViewportResize = true, observeContentResize = true } = scrollOptionsGetter();
 
-  // the trigger needs the direction from the velocity, and the position unsmoothed so crossing the offset isn't delayed
+  // the trigger needs the direction from the velocity, and the position unsmoothed (fizban's default) so crossing the
+  // offset isn't delayed. No scene has a `viewSource`, so viewport entry is off, sparing an unused IntersectionObserver
   const scroll = new Scroll({
     observeViewportResize,
     observeContentResize,
-    ...(velocityMax ? { velocityMax } : {}),
     root: host,
     horizontal,
     scenes,
     velocityActive: true,
-    clampToScrollRange: false,
     observeViewportEntry: false,
-    transitionActive: false,
     measure: () => {
       scroll.progress.p = getPosition();
     },
