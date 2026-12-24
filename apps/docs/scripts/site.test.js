@@ -182,18 +182,24 @@ test('every former package route and raw Markdown URL still works', () => {
   const script = new JSDOM(read('dist/index.html')).window.document.querySelector(
     'script',
   ).textContent;
-  function redirect(hash) {
+  function redirect(hash, ...changes) {
     let path;
-    runInNewContext(script, {
-      location: {
-        hash,
-        replace: (value) => {
-          path = value;
-        },
+    const window = new EventTarget();
+    const location = {
+      hash,
+      replace: (value) => {
+        path = value;
       },
-    });
+    };
+    runInNewContext(script, { window, location });
+    for (const change of changes) {
+      location.hash = change;
+      window.dispatchEvent(new Event('hashchange'));
+    }
     return path;
   }
+  assert.equal(redirect('', '#what'), undefined);
+  assert.equal(redirect('', '#what', '#/api'), 'api.html');
   const files = readdirSync(packageDocs, { recursive: true }).filter((path) =>
     path.endsWith('.md'),
   );

@@ -1,10 +1,13 @@
     <script>
-      if (location.hash) {
+      {
         const routes = <%- JSON.stringify(routes) %>;
         const headings = new Set(<%- JSON.stringify(headings) %>);
-        const [path, fragment] = location.hash.slice(1).split('#');
-        const route = path.split('?')[0].replace(/^\/+|\/+$/g, '').replace(/\.md$/, '').replace(/\/README$/, '');
-        if (!headings.has('./' + location.hash) && Object.hasOwn(routes, route)) {
+        const redirectLegacyRoute = () => {
+          const { hash } = location;
+          if (!hash || headings.has('./' + hash)) return;
+          const [path, fragment] = hash.slice(1).split('#');
+          const route = path.split('?')[0].replace(/^\/+|\/+$/g, '').replace(/\.md$/, '').replace(/\/README$/, '');
+          if (!Object.hasOwn(routes, route)) return;
           let target = routes[route];
           if (fragment) {
             const alias = routes[route + '#' + fragment];
@@ -13,6 +16,8 @@
             else if (headings.has(href)) target = href;
           }
           location.replace(target);
-        }
+        };
+        window.addEventListener('hashchange', redirectLegacyRoute);
+        redirectLegacyRoute();
       }
     </script>
