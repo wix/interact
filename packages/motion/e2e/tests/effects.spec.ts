@@ -247,6 +247,50 @@ test.describe('Effect Types', () => {
       // Browsers may not deliver progress=1; 0.9+ confirms the callback tracked the full animation
       expect(Math.max(...progressValues)).toBeGreaterThanOrEqual(0.9);
     });
+
+    test('should deliver the final progress on finish and stop polling', async ({ page }) => {
+      await effectsPage.runCustomEffect();
+      await waitForWindowPlayState(page, 'customEffectGroup', ['finished'], 3000);
+      await page.waitForTimeout(100);
+      const finished = await effectsPage.getCustomEffectLog();
+      await page.waitForTimeout(300);
+      const later = await effectsPage.getCustomEffectLog();
+
+      expect(finished.at(-1)?.progress).toBe(1);
+      expect(finished.some((entry) => entry.progress === null)).toBe(false);
+      expect(later).toHaveLength(finished.length);
+    });
+
+    test('should deliver progress when a paused animation is seeked', async ({ page }) => {
+      await effectsPage.runCustomEffect();
+      const progress = await page.evaluate(() => {
+        const fixture = window as unknown as {
+          customEffectGroup: { pause(): void; progress(p: number): void };
+          customEffectLog: { progress: number | null }[];
+        };
+        fixture.customEffectGroup.pause();
+        fixture.customEffectGroup.progress(0.25);
+        return fixture.customEffectLog.at(-1)?.progress;
+      });
+
+      expect(progress).toBeCloseTo(0.25, 2);
+    });
+
+    test('should run again when reversed after finishing', async ({ page }) => {
+      await effectsPage.runCustomEffect();
+      await waitForWindowPlayState(page, 'customEffectGroup', ['finished'], 3000);
+      await page.evaluate(() =>
+        (
+          window as unknown as { customEffectGroup: { reverse(): Promise<void> } }
+        ).customEffectGroup.reverse(),
+      );
+
+      await expect
+        .poll(async () => (await effectsPage.getCustomEffectLog()).at(-1)?.progress, {
+          timeout: 3000,
+        })
+        .toBe(0);
+    });
   });
 
   test.describe('Playback — Play/Reverse', () => {
