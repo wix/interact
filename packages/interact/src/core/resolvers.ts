@@ -1,13 +1,14 @@
-import { MotionKeyframeEffect, NamedEffect } from '@wix/motion';
 import type {
   InteractConfig,
   Effect,
   EffectRef,
-  EffectBase,
-  StateEffect,
   Interaction,
   ResolvedEffect,
   ResolvedSequence,
+  EffectProperty,
+  FullEffect,
+  ResolveOptions,
+  ResolveEffectOptions,
   SequenceConfig,
   SequenceConfigRef,
   TimeAnimationTriggerType,
@@ -15,6 +16,7 @@ import type {
 } from '../types';
 import { isTemplatedKey, generateId } from '../utils';
 import { shouldUseInitial } from './utilities';
+import { getReducedMotionPolicy, getReducedMotionVariants } from './reducedMotion';
 
 const TIME_TRIGGER_TO_DEFAULT_TYPE: Map<TriggerType, TimeAnimationTriggerType> = new Map([
   ['viewEnter', 'once'],
@@ -23,16 +25,39 @@ const TIME_TRIGGER_TO_DEFAULT_TYPE: Map<TriggerType, TimeAnimationTriggerType> =
   ['click', 'alternate'],
   ['activate', 'alternate'],
   ['interest', 'alternate'],
+  ['scrollState', 'alternate'],
 ]);
+
+// the effect with only the animation source CSS can express, if any
+function resolveBody(
+  effect: FullEffect & Omit<ResolvedEffect, keyof EffectProperty>,
+  isPointerMove: boolean,
+): ResolvedEffect {
+  const { namedEffect, customEffect, keyframeEffect, transition, transitionProperties, ...rest } =
+    effect;
+
+  if (namedEffect) {
+    return isPointerMove || !namedEffect.type ? rest : { namedEffect, ...rest };
+  } else if (keyframeEffect) {
+    return { keyframeEffect, ...rest };
+  } else if (customEffect) {
+    return rest;
+  } else if (transition) {
+    return { transition, ...rest };
+  } else {
+    return transitionProperties ? { transitionProperties, ...rest } : rest;
+  }
+}
 
 export function resolveEffectForCSS(
   effect: Effect | EffectRef,
   interaction: Interaction,
   config: InteractConfig,
   fallbackId?: string,
+  options: ResolveEffectOptions = {},
 ): ResolvedEffect | null {
   const { effects = {}, conditions: configConditions = {} } = config;
-  const { key: interactionKey, trigger } = interaction;
+  const { key: interactionKey, trigger, conditions: interactionConditions = [] } = interaction;
   const isPointerMove = trigger === 'pointerMove';
 
   // ensuring the original reference of the effect has an id (required for states)
@@ -41,13 +66,7 @@ export function resolveEffectForCSS(
   }
   const { effectId } = effect;
 
-  const fullEffect: EffectBase &
-    StateEffect & {
-      triggerType?: TimeAnimationTriggerType;
-      namedEffect?: NamedEffect;
-      customEffect?: (element: Element, progress: any) => void;
-      keyframeEffect?: MotionKeyframeEffect;
-    } = { ...(effects[effectId] || {}), ...effect };
+  const fullEffect: FullEffect = { ...(effects[effectId] || {}), ...effect };
 
   let { key, conditions, triggerType } = fullEffect;
 
@@ -61,47 +80,49 @@ export function resolveEffectForCSS(
     // should probably find a way to support those
     return null;
   }
-  // TODO: handle here any key escaping if needed
+
+  const interactionMediaConditions = interactionConditions.filter(
+    (condition: string) => configConditions[condition]?.type === 'media',
+  );
 
   conditions = [
-    ...new Set((conditions || []).filter((condition: string) => configConditions[condition])),
+    ...new Set(
+      [...(conditions || []), ...interactionMediaConditions].filter(
+        (condition: string) => configConditions[condition],
+      ),
+    ),
   ];
 
   if (!triggerType) {
     triggerType = TIME_TRIGGER_TO_DEFAULT_TYPE.get(trigger)!;
   }
 
-  const { namedEffect, customEffect, keyframeEffect, transition, transitionProperties, ...rest } = {
-    ...fullEffect,
-    key,
-    conditions,
-    effectId,
-    triggerType,
-  };
-
-  const initial = shouldUseInitial(interaction, rest);
-
-  if (namedEffect) {
-    if (!namedEffect.type) {
-      return null;
-    }
-    // With the 2D nature of pointerMove namedEffects, there is no easy way to mimic the
-    // behavior with CSSAnimations, but they still override other effects on their target.
-    return isPointerMove ? { initial, ...rest } : { namedEffect, initial, ...rest };
-  } else if (keyframeEffect) {
-    // Need to verify validity of name for CSS?
-    if (!keyframeEffect.name) {
-      const canUseEffectId = effectId && !(effects[effectId] && 'keyframeEffect' in effect);
-      keyframeEffect.name = canUseEffectId ? effectId : generateId();
-    }
-    return { keyframeEffect, initial, ...rest };
-  } else if (customEffect) {
-    return { initial, ...rest };
-  } else if (transition) {
-    return { transition, initial, ...rest };
-  } else {
-    return transitionProperties ? { transitionProperties, initial, ...rest } : { initial, ...rest };
+  const { namedEffect, keyframeEffect } = fullEffect;
+  // Need to verify validity of name for CSS?
+  if (!namedEffect && keyframeEffect && !keyframeEffect.name) {
+    const canUseEffectId = effectId && !(effects[effectId] && 'keyframeEffect' in effect);
+    keyframeEffect.name = canUseEffectId ? effectId : generateId();
   }
+
+  if (namedEffect && !namedEffect.type) {
+    return null;
+  }
+
+  const full = { ...fullEffect, key, conditions, effectId, triggerType };
+  const resolved = { ...full, initial: shouldUseInitial(interaction, full) };
+
+  const variants = getReducedMotionVariants(
+    resolved,
+    getReducedMotionPolicy(
+      fullEffect.reducedMotionPolicy,
+      options.policy,
+      interaction.reducedMotionPolicy,
+      options.defaultPolicy,
+    ),
+    { effects, force: options.force, collapsesStagger: options.collapsesStagger },
+  ).map((variant) => resolveBody(variant, isPointerMove));
+
+  return variants.length ? { ...resolveBody(resolved, isPointerMove), variants } : null;
 }
 
 export function resolveSequenceForCSS(
@@ -110,8 +131,10 @@ export function resolveSequenceForCSS(
   config: InteractConfig,
   fallbackId?: string,
   getSlotKey?: (effectIndex: number) => string,
+  options: ResolveOptions = {},
 ): ResolvedSequence | null {
   const { sequences = {}, conditions: configConditions = {} } = config;
+  const { trigger, conditions: interactionConditions = [] } = interaction;
 
   if (!sequence.sequenceId) {
     sequence.sequenceId = fallbackId || generateId();
@@ -119,6 +142,11 @@ export function resolveSequenceForCSS(
 
   const { sequenceId } = sequence;
   const fullSequence = { ...(sequences[sequenceId] || {}), ...sequence };
+  const policy = getReducedMotionPolicy(
+    fullSequence.reducedMotionPolicy,
+    interaction.reducedMotionPolicy,
+    options.defaultPolicy,
+  );
 
   let {
     effects,
@@ -137,11 +165,19 @@ export function resolveSequenceForCSS(
   }
 
   if (!triggerType) {
-    triggerType = TIME_TRIGGER_TO_DEFAULT_TYPE.get(interaction.trigger)!;
+    triggerType = TIME_TRIGGER_TO_DEFAULT_TYPE.get(trigger)!;
   }
 
+  const interactionMediaConditions = interactionConditions.filter(
+    (condition: string) => configConditions[condition]?.type === 'media',
+  );
+
   conditions = [
-    ...new Set((conditions || []).filter((condition: string) => configConditions[condition])),
+    ...new Set(
+      [...(conditions || []), ...interactionMediaConditions].filter(
+        (condition: string) => configConditions[condition],
+      ),
+    ),
   ];
   // resolving effects and cascading the conditions from sequence
   const resolvedEffects = effects.map((effect, index) => {
@@ -150,6 +186,7 @@ export function resolveSequenceForCSS(
       interaction,
       config,
       `${sequenceId}-eff-${index}`,
+      { ...options, policy, collapsesStagger: policy !== 'ignore' },
     );
     return resolved && Object.assign(resolved, { slotKey: getSlotKey?.(index) });
   });
@@ -167,6 +204,7 @@ export function resolveSequenceForCSS(
     delay,
     offset,
     offsetEasing,
+    reducedMotionPolicy: policy,
     effects: filteredEffects,
   };
 }

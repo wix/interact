@@ -30,10 +30,56 @@ Interact.use('<plugin-name>', (value, context) => {
   // value:   the value of the `$<plugin-name>` field
   // context: { root, key, scope: 'interaction' | 'effect', config }
   // return:  optional cleanup () => void, run on disconnect/teardown
+  //          — or a promise of one (async plugin)
 });
 ```
 
+- An async plugin (returning a promise) holds back the interaction carrying its
+  field — same scope as deferring, below — until the promise settles. It starts
+  only once its element connects, so siblings already attached by then are not
+  held. It runs once per connect; a primitive value (no identity to dedup by) is
+  not awaited. If the element disconnects meanwhile, the resolved cleanup runs
+  right away. A rejection is logged and the held-back parts apply without the
+  plugin.
+
 - `Interact.getPlugin(name)` / `Interact.getPluginsNames()` inspect the registry.
+
+### Deferring until hydration (or any event)
+
+DOM-changing plugins conflict with frameworks that hydrate server-rendered
+markup (e.g. React): hydration can wipe the plugin's changes. Pass `defer` to
+hold the plugin back, then release it with `Interact.ready()`:
+
+```ts
+Interact.use('splitText', splitTextPlugin, { defer: 'hydrated' });
+Interact.create(config);
+
+// React client root — effects run after the hydration commit
+useEffect(() => Interact.ready('hydrated'), []);
+```
+
+- While deferred, the plugin does not run, and neither does the interaction
+  carrying its `$<name>` field — wherever the field sits (interaction, effect, or
+  sequence effect). The interaction's effects and sequences wait for each other,
+  even when a sibling's target is another element, connected or not, so they
+  attach (and play) together; releasing only that element's key attaches all of
+  them. Other interactions apply immediately.
+- `Interact.ready(name, key)` releases one element; `Interact.ready(name)`
+  releases all.
+- `defer` may list several names; all must be released, e.g.
+  `{ defer: ['hydrated', 'fonts'] }` with
+  `document.fonts.ready.then(() => Interact.ready('fonts'))`.
+- Elements connecting after a release are not deferred. `Interact.destroy()`
+  resets released names.
+- A `viewEnter` `once` entry, or a source `animationend` matching an
+  `animationEnd` trigger, that happens while held back (deferred or async) is
+  replayed once when the trigger attaches. That includes an interaction-level
+  field on an interaction with its own `selector` / `listContainer`, which
+  attaches once the plugin is done — except a `viewEnter` entry of a source the plugin itself creates
+  or replaces, which plays when it next enters the viewport. `click` / `hover`
+  events fired while held back are not replayed.
+- Content hidden by `hideUntilReady` or entrance FOUC CSS stays hidden until the
+  name is released — always call `ready()` for every name you defer on.
 
 ---
 
@@ -62,11 +108,29 @@ Add a `$<plugin-name>` field on an **interaction** or an **effect**:
   creates is visible to the `selector` / `listContainer` queries that follow.
 - A returned cleanup runs on disconnect, on `Interact.destroy()`, and on
   media-query reconnect. Use it to fully undo the plugin's work.
-- Runtime dedupe applies only when the **same object reference** is reused on the
-  same controller. Separate inline objects and primitive values run separately.
+- Each distinct plugin value is applied **once per connect**, even across
+  several triggers on the same element — the dedupe is by **object identity** on
+  the same controller. Separate inline objects run separately; primitive values
+  can't be deduped (and an async plugin's primitive value isn't awaited), so use
+  object values.
 - `root` is the keyed controller element, before `selector` / `listContainer`
   resolution. Interaction fields use the source controller; effect fields use
   the effect target's controller.
+
+### TypeScript glue
+
+To type a `$<name>` field, declaration-merge `InteractPluginConfigMap` in your app —
+the only place that imports both packages:
+
+```ts
+import type { SplitTextPluginConfig } from '@wix/splittext/plugin';
+
+declare module '@wix/interact' {
+  interface InteractPluginConfigMap {
+    splitText: SplitTextPluginConfig;
+  }
+}
+```
 
 ---
 
@@ -285,8 +349,13 @@ Most plugin mistakes are silent at runtime; the exceptions are noted below.
 6. **Wrong `.split-*` selector** — the effect resolves zero targets.
 7. **`type: 'lines'` without `autoSplit`** — line wrappers do not update after
    width or initial font-layout changes.
-8. **Long per-character copy** — N characters create N animation targets; prefer
-   word splitting for longer passages and keep the accessibility defaults.
+8. **`defer` without `ready()`** — the plugin and everything carrying its field
+   never apply; with `hideUntilReady`, the content stays hidden.
+9. **Splitting before hydration** — without `{ defer: 'hydrated' }`, a React app
+   that hydrates the markup may wipe the split spans, leaving animations bound to
+   detached elements.
+10. **Long per-character copy** — N characters create N animation targets; prefer
+    word splitting for longer passages and keep the accessibility defaults.
 
 `@wix/interact-validate` treats `$` fields as opaque, so it does not validate
 `container`, `type`, or other plugin-specific values. TypeScript augmentation

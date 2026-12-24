@@ -34,6 +34,7 @@ interface IInteractionController {
   connect(key?: string): void;
   disconnect(options?: { removeFromCache?: boolean }): void;
   update(): void;
+  resume(): void;
   toggleEffect(
     effectId: string,
     stateAction: StateAction,
@@ -45,6 +46,8 @@ interface IInteractionController {
   watchChildList(listContainer: string): void;
 }
 ```
+
+The interface also has internal fields prefixed with `_` (observers, plugin cleanups, latches). They are not part of the public API.
 
 ## Properties
 
@@ -136,9 +139,10 @@ if (controller && !controller.connected) {
 
 1. Returns early if already connected
 2. Resolves the key from parameter, instance property, or data attribute
-3. Logs warning if no key is found
-4. Calls internal `add()` function to set up interactions
-5. Sets `connected = true` on success
+3. Logs a warning and returns if no key is found
+4. If the key differs from the element's `data-interact-key`, writes the new key to the attribute (with a warning when the attribute had a different value)
+5. Calls the internal `add()` function to apply plugins and set up interactions
+6. Sets `connected` to the result: `false` when no instance holds a config for the key yet. The controller is still cached, and connects when a matching `Interact.create()` runs
 
 ### `disconnect(options?)`
 
@@ -161,7 +165,14 @@ if (controller?.connected) {
 }
 ```
 
-**Behavior:** Calls internal `remove()`, removes adopted stylesheet, clears observers, sets `connected = false`.
+**Behavior:**
+
+1. Calls the internal `remove()`: removes the triggers and cancels the element's animations, including ones still running from event triggers
+2. Releases the `viewEnter` / `animationEnd` records kept while a plugin held an interaction back, and marks pending async plugins as stale (they only run their cleanup when they settle)
+3. Runs the cleanups returned by plugins, reverting their DOM changes
+4. Removes the adopted stylesheet, clears the list observers, and sets `connected = false`
+
+`remove(key)` and the `<interact-element>`'s `disconnectedCallback` both call `disconnect({ removeFromCache: true })`.
 
 ### `update()`
 
@@ -188,6 +199,14 @@ if (controller) {
 - After dynamically changing interaction configuration
 - To reset all interaction state
 - After modifying the element's structure
+
+### `resume()`
+
+Re-runs the add pass while connected, applying what is no longer held back. `Interact.ready(name, key?)` calls it on every cached controller (or only on the one for `key`), and async plugins trigger it when they settle. You don't normally call it yourself.
+
+```typescript
+resume(): void
+```
 
 ### `toggleEffect(effectId, stateAction, item?, isLegacy?)`
 
@@ -341,8 +360,9 @@ if (controller) {
 1. Finds the list container within the controller's element
 2. Creates a MutationObserver if one doesn't exist for this container
 3. Observers are stored in WeakMap to prevent duplicates
-4. Automatically calls `addListItems` for added nodes
-5. Automatically calls `removeListItems` for removed nodes
+4. Watches direct children only: added items get the matching interactions and effects, and removed items are cleaned up
+
+Interact already calls this for every `listContainer` in the config. See [Lists and Dynamic Content](../guides/lists-and-dynamic-content.md#dynamic-list-management).
 
 ## Usage Patterns
 
@@ -398,12 +418,13 @@ if (instance) {
 
 ### Destruction Flow
 
-1. `remove(key)` is called (or element disconnects)
-2. `disconnect()` is called on the controller
-3. All event listeners are removed
-4. Stylesheet is removed from document
-5. Observers are cleared
-6. Controller is removed from cache
+1. `remove(key)` is called (or the `<interact-element>` disconnects)
+2. `disconnect({ removeFromCache: true })` is called on the controller
+3. Event listeners are removed and the element's animations are cancelled
+4. Plugin cleanups run
+5. Stylesheet is removed from document
+6. Observers are cleared
+7. Controller is removed from cache
 
 ## Error Handling
 

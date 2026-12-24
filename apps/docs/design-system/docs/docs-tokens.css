@@ -1,0 +1,166 @@
+/* =========================================================================
+   @wix/interact — DOCUMENTATION Design System Tokens
+   Scoped to the documentation pages (NOT the marketing-site tokens.css).
+   Extracted from Figma: Interact-LP, node 1210:218.
+   Theme: dark, warmer surfaces. Fonts: Inter + JetBrains Mono, plus Geist on example chrome (§5).
+   Load this file in <head> before component CSS on documentation pages.
+
+   SOURCE OF TRUTH for every value on a documentation page. Two standing rules:
+     - A token is declared only if something reads it. var() on a token that does not exist
+       silently inherits rather than erroring, so a declared-but-unused rung is a trap, not a
+       convenience. The one exception is marked RESERVED and says why.
+     - The header height is NOT here. It is --doc-hero-h in docs-chapter.css, next to the two
+       header variations it governs, because it is the one number the morph rig reads back out of
+       the computed style. Do not add a copy.
+   ========================================================================= */
+
+:root {
+  /* ---------------------------------------------------------------------
+     1. SURFACES  (warmer / darker than the marketing site)
+     --------------------------------------------------------------------- */
+  --doc-bg:            #111111;             /* page background            */
+  --doc-surface:       #1c1c1c;             /* pills, cards, chrome        */
+  --doc-surface-2:     #1e1e1e;             /* hero / demo canvas fill     */
+  --doc-surface-raised:#2f2f2f;             /* active pill / raised chip   */
+  --doc-code-surface:  rgba(255, 216, 130, 0.2); /* code panel — warm gold-tinted dark (Figma "Frame 618") */
+
+  /* ---------------------------------------------------------------------
+     2. BORDERS
+     --------------------------------------------------------------------- */
+  --doc-border:        #21211f;             /* warm near-black border      */
+  --doc-hairline:      rgba(204, 204, 204, 0.2); /* light hairline border  */
+  --doc-border-strong: rgba(255, 255, 255, 0.15);
+
+  /* ---------------------------------------------------------------------
+     3. TEXT
+     --------------------------------------------------------------------- */
+  --doc-text:          #faf7f7;             /* primary (near-white)        */
+  --doc-text-2:        #efefef;             /* secondary bright            */
+  --doc-text-muted:    #acacac;             /* muted labels                */
+  --doc-text-body:     #a8a8a8;             /* body copy in cards          */
+  --doc-text-dim:      rgba(255, 255, 255, 0.4); /* dim (arrows, hints)    */
+
+  /* ---------------------------------------------------------------------
+     4. ACCENT — gold (matches site gold; deep gold for shapes)
+     --------------------------------------------------------------------- */
+  --doc-gold:          #ffd882;             /* primary accent, links, tabs */
+  --doc-gold-10:       rgba(255, 216, 130, 0.1);  /* TODO tag bg            */
+  --doc-gold-deep-40:  rgba(147, 123, 77, 0.4);   /* TODO tag dashed border */
+  /* RESERVED, DELIBERATELY UNUSED. It was the gold tint behind the NOTE card; the callout is
+     neutral now and must stay that way (the designer, 16 Aug 2026: "i dont want the gold at all"). Kept
+     as the token to reach for IF a callout variant is ever approved — see the callout block in
+     docs-components.css, which cites this line. Do not wire it up without asking. */
+  --doc-gold-05:       rgba(255, 216, 130, 0.05);
+
+  /* ---------------------------------------------------------------------
+     5. TYPOGRAPHY
+        THREE FAMILIES, AND THE THIRD IS EASY TO MISS. Inter and JetBrains Mono are the page.
+        Geist belongs to the visual examples: every file in visual-examples/ is Geist-only, and
+        the Full screen · Code · Replay labels that docs-example-controls.js injects OVER an
+        example have to match the composition they sit on, not the article around it. That is why
+        every chapter page loads Geist in its font link even before it embeds an example.
+     --------------------------------------------------------------------- */
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --font-example: 'Geist', var(--font-sans);   /* host chrome drawn on a visual example */
+
+  /* UI / chrome size scale (rem). Only the rungs the chrome actually uses are declared — a
+     declared-but-unused rung is worse than a missing one, because var() on a missing token
+     silently inherits instead of erroring. Prose sizes live in §5b, not here. */
+  --doc-fs-xs:   0.75rem;   /* 12 — pill labels, eyebrow, th   */
+  --doc-fs-sm:   0.875rem;  /* 14 — nav, tabs, breadcrumb      */
+  --doc-fs-base: 1rem;      /* 16 — table base                 */
+  --doc-fs-lg:   1.125rem;  /* 18 — NOTE label                 */
+  --doc-fs-xl:   1.25rem;   /* 20 — h3                         */
+
+  --doc-lh-body: 1.7;
+  --doc-tracking-wide:    0.06em;   /* uppercase pills / labels */
+
+  /* ---------------------------------------------------------------------
+     5b. PROSE TYPE SCALE  (chapter body — the "v6 / smaller body" scale)
+         These drive the running chapter prose (h1/h2/lead/body/code). They
+         are separate from the abstract --doc-fs-* scale above, which stays
+         for UI chrome (pills, tabs, table headers, nav). Edit here to retune
+         the reading experience across ALL chapter pages at once.
+     --------------------------------------------------------------------- */
+  --doc-fs-h1:   2.9375rem; /* 47   — chapter H1                 (weight 500) */
+  --doc-fs-h2:   1.625rem;  /* 26   — section heading            (weight 600) */
+  --doc-fs-lead: 1.3125rem; /* 21   — lead paragraph             (weight 400) */
+  --doc-fs-body: 1.025rem;  /* 16.4 — body / table / note copy   (weight 400) */
+  --doc-fs-code: 0.9rem;    /* 14.4 — code block text                        */
+
+  --doc-lh-h1:   1.1;
+  --doc-lh-h2:   1.42;
+  --doc-lh-lead: 1.48;
+  --doc-lh-prose-body: 1.5;  /* running body / table / note line-height       */
+  --doc-lh-code: 1.875;      /* code block line spacing                       */
+
+  --doc-tracking-tighter: -0.04em;  /* chapter H1                              */
+  --doc-tracking-snug:    -0.02em;  /* h2 / lead                               */
+
+  /* ---------------------------------------------------------------------
+     6. RADII  (from Figma)
+     --------------------------------------------------------------------- */
+  /* The sub-nav pill bar and the code tabs are NOT on this scale — they use literal 7px / 6px /
+     5px / 4px, measured off Figma "Frame 554" and "Frame 618". A --doc-r-pill: 14px used to sit
+     here claiming to be the sub-nav radius; it was 14 while the bar was 7, and nothing read it. */
+  --doc-r-tab:    12px;   /* Replay-style pill in .vx-controls */
+  --doc-r-card:   20px;   /* cards, hero canvas, code card     */
+  --doc-r-inner:  10px;   /* TODO placeholder                  */
+  --doc-r-round:  28px;   /* Next-chapter pill, round controls */
+
+  /* ---------------------------------------------------------------------
+     7. SPACING (8px base, rem)
+     --------------------------------------------------------------------- */
+  --doc-space-2: 0.5rem;  --doc-space-3: 0.75rem;
+  --doc-space-4: 1rem;    --doc-space-5: 1.25rem; --doc-space-6: 1.5rem;
+  --doc-space-8: 2rem;    --doc-space-10:2.5rem;  --doc-space-12:3rem;
+  --doc-space-16:4rem;
+
+  /* 12-column content-grid column gap — wider than the base step for more air between the
+     left-rail demo and the article (2× --doc-space-6 = 3rem / 48px). */
+  --doc-col-gap: calc(var(--doc-space-6) * 2);
+
+  /* ---------------------------------------------------------------------
+     8. MOTION
+     --------------------------------------------------------------------- */
+  --doc-transition: 200ms;       /* base duration — colour/border hovers */
+  --doc-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);  /* gooey overshoot — sliding indicators, nav reveals */
+  --doc-ease-soft:   cubic-bezier(0.65, 0, 0.35, 1);     /* smooth in-out — panel slide */
+  /* DECLARED BUT NEVER APPLIED — an open decision, not an oversight. This was written as the
+     system's signature easing, and no rule in the tree references it: every var(--doc-transition)
+     hover ships a bare duration, so it runs on the CSS default `ease`. Two ways to close this and
+     both are the designer's call, because either one changes how the whole site feels:
+       (a) apply it — `transition: color var(--doc-transition) var(--doc-ease)` everywhere, or
+       (b) drop it, and say the signature easings are -spring (indicators) and -soft (panels).
+     Kept declared so the question stays visible instead of being lost with the token. */
+  --doc-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* ---------------------------------------------------------------------
+     9. LAYOUT
+     --------------------------------------------------------------------- */
+  /* There is no fixed top nav — the site header was removed and docs-chapter.css reclaims the
+     gutter with --doc-header-h: 0px. A --doc-nav-h: 96px used to live here describing one. */
+  --doc-content-max: 1600px;     /* content column max-width    */
+  --doc-prose-max: 720px;        /* prose measure — also the one-column cap, see docs-chapter.css */
+
+  /* left navigation menu (icon rail + chapter panel) */
+  --doc-nav-rail-bg:  #101010;   /* icon rail background        */
+  --doc-nav-panel-bg: #141414;   /* chapter panel background    */
+  --doc-nav-muted:    #646464;   /* section / group header text */
+  --doc-mnav-h:       56px;      /* mobile nav top-bar height (≤900px) */
+  --doc-subnav-h:     77px;      /* sticky pill sub-nav height; morph headers pin under it */
+
+  /* ---------------------------------------------------------------------
+     10. VERTICAL RHYTHM  (gaps BETWEEN stacked blocks in the main column)
+         The chapter uses a "space-above only" convention, so each token
+         equals exactly ONE rendered gap — edit these to retune spacing.
+     --------------------------------------------------------------------- */
+  /* breadcrumb → h1 is --doc-flow-para (24px), not a rung of its own: a --doc-flow-label: 72px
+     sat here and no chapter ever used it. The breadcrumb's own clearance is --doc-space-16. */
+  --doc-flow-heading: 56px;  /* heading (h1/h2)     → its intro text      */
+  --doc-flow-para:    24px;  /* paragraph           → paragraph           */
+  --doc-flow-lead:    48px;  /* lead paragraph      → body starts         */
+  --doc-flow-block:   48px;  /* around code / table / demo blocks         */
+  --doc-flow-section: 96px;  /* major section break (before h2 / NOTE / see-also) */
+}

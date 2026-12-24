@@ -1,0 +1,50 @@
+<nav class="docs-nav" aria-label="Documentation">
+  <div class="docs-nav-rail">
+    <span class="rail-indicator init" aria-hidden="true"><span class="rail-indicator-fill"></span></span>
+    <% for (const section of sections) { %>
+      <a class="rail-item" href="<%= base + section.chapters[0].href %>" data-section="<%= section.id %>"<% if (section.id === page.section) { %> aria-current="true"<% } %>>
+        <span class="rail-icon" aria-hidden="true"><%- icon(section.icon) %></span>
+        <span class="rail-label"><%= section.label %></span>
+      </a>
+    <% } %>
+  </div>
+  <div class="docs-nav-panel">
+    <% for (const section of sections) { %>
+      <div class="panel-inner" data-section="<%= section.id %>"<% if (section.id !== page.section) { %> hidden<% } %>>
+        <div class="panel-header"><%= section.label %></div>
+        <ul class="panel-list">
+          <% section.chapters.forEach((chapter, i) => { %>
+            <li style="--i:<%= i %>"><a class="panel-link" href="<%= base + chapter.href %>"<% if (chapter === page) { %> aria-current="page"<% } %>><%= chapter.shortTitle %></a></li>
+          <% }) %>
+        </ul>
+      </div>
+    <% } %>
+  </div>
+</nav>
+<div class="docs-nav-mobile">
+  <button class="dnm-toggle" type="button" aria-expanded="false" aria-controls="dnmPanel">
+    <span class="dnm-tico" aria-hidden="true"><span class="i-menu"><%- icon('menu') %></span><span class="i-close"><%- icon('close') %></span></span>
+    <span class="dnm-current"><%= page.shortTitle %></span>
+    <span class="dnm-chev" aria-hidden="true"><%- icon('chev') %></span>
+  </button>
+  <div class="dnm-scrim" hidden></div>
+  <nav class="dnm-panel" id="dnmPanel" aria-label="All documentation pages">
+    <div class="dnm-panel-inner">
+      <% let index = 0; sections.forEach((section, i) => { %>
+        <section class="dnm-section" style="--i:<%= i %>"<% if (section.id === page.section) { %> data-current="true"<% } %>>
+          <div class="dnm-shead">
+            <span class="dnm-sico" aria-hidden="true"><%- icon(section.icon) %></span>
+            <span class="dnm-slabel"><%= section.label %></span>
+          </div>
+          <ul class="dnm-list">
+            <% for (const chapter of section.chapters) { %>
+              <li class="dnm-item" style="--i:<%= index++ %>"<% if (chapter === page) { %> aria-current="page"<% } %>>
+                <a class="dnm-link" href="<%= base + chapter.href %>"><%= chapter.shortTitle %></a>
+              </li>
+            <% } %>
+          </ul>
+        </section>
+      <% }) %>
+    </div>
+  </nav>
+</div>

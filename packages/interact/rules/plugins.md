@@ -20,10 +20,31 @@ Interact.use('<plugin-name>', (value, context) => {
   // value:   the value of the `$<plugin-name>` field
   // context: { root, key, scope: 'interaction' | 'effect', config }
   // return:  optional cleanup () => void, run on disconnect/teardown
+  //          — or a promise of one (async plugin)
 });
 ```
 
+- An async plugin (returning a promise) holds back the interaction carrying its field — same scope as deferring, below — until the promise settles; it starts only once its element connects, so siblings already attached by then are not held. It runs once per connect; a primitive value (no identity to dedup by) is not awaited; a stale resolution (element disconnected meanwhile) only runs its cleanup; a rejection is logged and the held-back parts apply without it.
+
 - `Interact.getPlugin(name) / Interact.getPluginsNames()` inspect the registry.
+
+### Deferring (hydration)
+
+When a framework hydrates or owns the DOM (e.g. React), defer DOM-changing plugins until the framework is done, then release:
+
+```js
+Interact.use('splitText', splitTextPlugin, { defer: 'hydrated' });
+Interact.create(config);
+
+// React client root — effects run after the hydration commit
+useEffect(() => Interact.ready('hydrated'), []);
+```
+
+- While deferred, the plugin does not run, and neither does what carries its `$<name>` field: the whole interaction — its effects and sequences wait for each other, wherever the field sits (interaction, effect, or sequence effect) and even when a sibling's target is another element, connected or not; releasing only that element's key attaches all of them. Everything else applies immediately.
+- `Interact.ready(name, key)` releases a name for one element only; `Interact.ready(name)` releases it for all.
+- A `viewEnter` `once` entry, or a source `animationend` matching an `animationEnd` trigger, that happens while held back (deferred or async) is replayed when the trigger attaches (it plays once) — also for an interaction-level field on an interaction with its own `selector` / `listContainer`, which attaches once the plugin is done; there, only a `viewEnter` source the plugin creates or replaces is not replayed (it plays when it next enters the viewport). `click` / `hover` events fired while held back are NOT replayed.
+- `defer` may list several names (e.g. `['hydrated', 'fonts']`); all must be released. Release `'fonts'` with `document.fonts.ready.then(() => Interact.ready('fonts'))`.
+- Released names persist until `Interact.destroy()`.
 
 ## Config placement
 
@@ -45,7 +66,8 @@ Add a `$<plugin-name>` field on an **interaction** or an **effect**:
 - Use a bare, unquoted `$<name>` key — no quotes needed since `$` is a valid identifier start (e.g. `$splitText:`, not `'plugin:splitText':`).
 - Plugins run at **connect time, before target resolution** — DOM a plugin creates is visible to the `selector` / `listContainer` queries that follow.
 - A returned cleanup runs on disconnect, on `Interact.destroy()`, and on media-query reconnect. Use it to fully undo the plugin's work.
-- Each distinct plugin value is applied **once per connect**, even across multiple triggers on the same element.
+- Each distinct plugin value is applied **once per connect**, even across multiple triggers on the same element. Use object values — the dedup is by identity.
+- **SHOULD** pass `{ defer: 'hydrated' }` to `Interact.use()` for DOM-changing plugins (e.g. `splitTextPlugin`) in apps that hydrate server-rendered markup, and call `Interact.ready('hydrated')` after hydration.
 - Interaction-level fields use the interaction's element as `root`; effect-level fields use the effect's target element as `root`.
 
 ## SSR styling (FOUC prevention)

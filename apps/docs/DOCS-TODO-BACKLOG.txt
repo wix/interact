@@ -1,0 +1,223 @@
+================================================================================
+DOCS TODO / PLACEHOLDER BACKLOG
+Written down 19 Aug 2026 so these could be deleted from the chapters and picked
+up again in the next phase of the design. Chapters are the Markdown files in
+content/; the build generates <slug>.html from them.
+
+Scope: every TODO marker and every unbuilt-example placeholder in the chapters. Complete as of 19 Aug 2026 — verified by element count, not
+by eye: 5 x class="todo-tag", 1 x class="ph-slot", 0 x class="todo" cards,
+0 x class="hero-ph", and exactly 1 .tg-preview with no iframe in it (the one
+below). Nothing else in the chapters was marked.
+
+There are only TWO real items here, not five. Four of the five markers are the
+same cross-reference repeated.
+================================================================================
+
+
+--------------------------------------------------------------------------------
+ITEM 1 — "See Plugins TODO" x4  ·  STALE, NOT ACTUALLY DEFERRED
+--------------------------------------------------------------------------------
+
+WHAT IT IS
+  Four inline <span class="todo-tag">TODO</span> badges, each following a bold
+  "Plugins" cross-reference in prose or in a parameter table. They were written
+  while the Plugins chapter did not exist yet, so the reference had nowhere to
+  point and was flagged instead of linked.
+
+WHY IT IS NO LONGER A TODO
+  content/guides/plugins.md EXISTS, with section ids including #how, #register,
+  #field, #when, #teardown, #css, #validation and #example. So each of these
+  four is a link that can simply be written, not work to schedule.
+
+  This is why they were resolved into real links rather than stripped: deleting
+  the badge alone would leave "See Plugins." as dead prose pointing at a chapter
+  that is right there.
+
+WHERE THEY WERE, AND WHAT EACH ONE SHOULD POINT AT
+
+  1. content/guides/config-object.md
+     section: "Fields" (#fields), in the parameter table
+     text:    "...the only unknown key @wix/interact-validate accepts on an
+              interaction or an effect. See Plugins TODO."
+     subject: the $<name> plugin field on an interaction or effect
+     target:  plugins.md#field   ("the $-prefixed field")
+
+  2. content/getting-started/html-integration.md
+     section: "generate() options" — parameter table
+     text:    "Map of plugin name -> SSR style generator. For every $<name> field
+              in the config, the matching generator is called and its CSS is
+              appended. See Plugins TODO."
+     target:  plugins.md#css
+
+  3. content/getting-started/html-integration.md
+     section: "Parameters" — parameter table
+     text:    "Map of plugin name to a build-time style generator. Required to
+              server-render the styles for any $-prefixed plugin field in the
+              config. See Plugins TODO."
+     target:  plugins.md#css
+
+  4. content/getting-started/html-integration.md
+     section: "Plugins" — body prose
+     text:    "To style plugin-owned elements before the plugin has run — which
+              is what prevents FOUC on, say, pre-split text — pass a matching
+              build-time generator in generate()'s plugins option. That is a
+              separate callback from the one given to Interact.use(). See
+              Plugins TODO for the full contract."
+     target:  plugins.md#css
+
+NEXT PHASE
+  Nothing, unless the anchors above turn out to be the wrong sections. Worth one
+  read-through of plugins.md#field and #css to confirm each landing point
+  actually answers the sentence that links to it.
+
+
+--------------------------------------------------------------------------------
+ITEM 2 — THE FINISHED-PAGE EXAMPLE  ·  GENUINELY NOT BUILT
+--------------------------------------------------------------------------------
+
+WHAT IT IS
+  The one real placeholder in the documentation. A .ph-slot standing in for the
+  capstone example of the getting-started track, at the top of "The final
+  result".
+
+WHERE IT WAS
+  content/getting-started/final-result.md
+  section: "The final result" — immediately after the lead paragraph, before
+           the "It is written end-to-end against the web (Custom Elements) entry
+           point" paragraph.
+
+THE BRIEF (verbatim from the comment that sat above it — this is the part that
+matters for the next phase)
+
+    THE FINISHED PAGE — placeholder
+    Not yet built. The rewritten doc specifies this one precisely, and it is the
+    brief's "final result: example with the full code shown. doesnt need to be
+    too compicated": three interactions, three payload kinds — a hero FloatIn
+    entrance with generated CSS and no FOUC, a feature card whose image lifts
+    and gains a shadow on hover (a transition / state effect), and a gallery
+    image parallaxing on scroll (a named scroll preset).
+
+    Its job is completeness of CODE, so the visual should introduce nothing the
+    earlier chapters have not already taught.
+
+SO, THREE INTERACTIONS IN ONE InteractConfig
+    a) hero          — FloatIn entrance, generated CSS, no FOUC
+    b) feature card  — image lifts + gains a shadow on hover (transition/state)
+    c) gallery image — parallax on scroll (named scroll preset)
+
+  Design constraint worth keeping: the visual must teach nothing new. Every
+  motion in it has already appeared in an earlier chapter; the chapter's subject
+  is the completeness of the CODE, not the composition.
+
+THE EXACT MARKUP THAT WAS REMOVED
+
+    <div class="fr-demo">
+      <div class="tg-preview" id="frPreview">
+        <div class="ph-slot">
+          <span class="todo-tag">TODO</span>
+          The finished page — one entrance, one hover state, one scroll effect, from a single config
+          <span class="ph-note">briefed, not built · drop a visual-examples/ file in here</span>
+        </div>
+      </div>
+      <p class="demo-cap">Live · scroll, and hover the card</p>
+    </div>
+
+  Also removed with it, from the inline <style> in that page's <head>:
+
+    /* the finished-page example leads the chapter, full article width */
+    .fr-demo { margin-top: var(--doc-flow-block); }
+
+TO LAND THE REAL EXAMPLE NEXT PHASE
+  1. Build the file in visual-examples/ per the visual-example-design skill.
+     Name it to the set's convention, <trigger>-<object>.html — though this one
+     has three triggers, so the naming needs a decision.
+  2. Add a demo block to content/getting-started/final-result.md (README, "Live demos"):
+
+       ::: square-banner
+
+       [NAME](../visual-examples/<file>.html "what the example shows")
+
+       :::
+
+     The markup above was page-specific: chapters carry no HTML or CSS of
+     their own, so .fr-demo and the .ph-slot have no Markdown form. The demo
+     kind needs a decision. square-banner puts a square example above the
+     title; example pairs it with the code that follows. Every file in
+     visual-examples/ is a 493 square.
+  3. The chapter template loads docs-example-controls.js on every page, so the
+     Full screen / Code / Replay cluster appears with no further wiring.
+
+
+--------------------------------------------------------------------------------
+ALSO REMOVED 19 Aug 2026 — THE INSTRUCTION LINE UNDER AN EXAMPLE
+--------------------------------------------------------------------------------
+
+NOT a deferred item. This was a design decision, recorded only because the exact
+wording is tedious to reconstruct if it is ever wanted back.
+
+  The designer: "some of the vis examples have a short line under them that teels the
+  user what to do or how to interact with the example. i want them removed."
+
+Six <p class="demo-cap"> lines, each "Live · <filename> · <what to do>":
+
+  click-hover.md      Live · hover-layers.html · hover the card
+  click-hover.md      Live · click-hexagon.html · click the hexagon; switch
+                        triggerType top-right
+  pointermove.md      Live · pointermove-shape-color-field-no-custom-effect.html
+                        · move your pointer across the field
+  pointermove.md      Live · pointermove-smiley-mobile.html · sweep through the
+                        faces, or drag one aside
+  viewenter.md        Live · viewenter-counter.html · ↺ replay
+  viewprogress.md     Live · viewprogress-scrollytelling.html · scroll inside
+
+A seventh, "Live · scroll, and hover the card", went with the final-result
+placeholder in ITEM 2 above.
+
+The .demo-cap rule was deleted from docs-chapter.css with them, since nothing
+read it any more. The reasoning, in case it comes up again: an example has to
+invite its own interaction — that is the job of the CLICK / SCROLL ↓ plate inside
+the composition — and a caption explaining the demo underneath it is an admission
+that the plate is not doing its job. If a future example genuinely cannot signal
+itself, fix the plate rather than reinstating the caption.
+
+Note the captions also carried the example's FILENAME, which was useful when
+reading a chapter next to the source. That information is still in the demo
+link, and the injected Code button shows the real file, so nothing was lost.
+
+
+--------------------------------------------------------------------------------
+NOT IN THIS FILE, ON PURPOSE
+--------------------------------------------------------------------------------
+
+These were checked and are NOT todos or placeholders:
+
+  · .todo card component (docs-chapter.css) — 0 uses in the documentation. The
+    component still exists for editorial gaps; nothing currently uses it.
+  · .ph-slot component (docs-components.css) — still exists, 0 uses after this
+    cleanup. Keep it: it is how the next unbuilt slot gets marked.
+  · introduction.md and first-interaction.md — both had placeholders in the
+    first v2 batch. Both now carry real examples (index-mobile.html and
+    first-interaction-welcome-orbit.html), so there is nothing outstanding.
+  · The per-chapter example brief lives in
+    .claude/skills/visual-example-design/references/brief.md — that is the
+    tracker for which visual examples exist and which are blocked. This file is
+    only the markers that were sitting inside the chapters.
+
+OPEN DESIGN QUESTIONS FROM THE SAME PERIOD (not HTML markers, recorded here so
+they are not lost — they were only ever raised in conversation)
+
+  · --doc-ease (docs-tokens.css) is declared as the system's signature easing and
+    applied by nothing. Either wire it onto the var(--doc-transition) hovers or
+    drop it and call --doc-ease-spring / --doc-ease-soft the signature easings.
+    Both change how the whole site feels.
+  · --doc-gold-05 is reserved and deliberately unread — the token to reach for
+    if a callout variant is ever approved. Currently correct as-is.
+  · visual-examples/index-mobile.html does not follow the set's
+    <trigger>-<object>.html naming, so its link reads misleadingly in
+    introduction.md.
+  · The intro hero's mobile top marquee (#mqH) did not get the 10% type increase
+    the side marquees got, because it has a fixed band height.
+  · The "This experience was built with Interact." caption was dropped from the
+    intro hero and never restored.
+
+================================================================================

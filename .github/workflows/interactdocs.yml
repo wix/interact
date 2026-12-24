@@ -48,16 +48,13 @@ jobs:
       - name: Build packages and landing page libs
         run: ./scripts/build-landing.sh
 
-      - name: Build docs app
-        run: yarn workspace @wix/interact-docs build
-        env:
-          # Set base path for GitHub Pages deployment (absolute path for React Router compatibility)
-          VITE_BASE: /interact/docs/
-
       - name: Build playground app
         run: yarn workspace @wix/interact-playground build
         env:
           VITE_BASE: /interact/playground/
+
+      - name: Build and verify documentation
+        run: yarn test:docs
 
       - name: Setup Pages
         uses: actions/configure-pages@1f0c5cde4bc74cd7e1254d0cb4de8d49e9068c7d # v4
@@ -70,7 +67,7 @@ jobs:
           # Create the site structure:
           # /              -> landing page, examples page
           # /assets/       -> landing + examples assets (includes lib/ from build-landing.sh)
-          # /docs/         -> docs app
+          # /docs/         -> generated documentation
           # /playground/    -> playground app
           # /rules/        -> rules markdown files
           # /llms.txt      -> AI agent discovery index (llmstxt.org standard)
@@ -86,8 +83,8 @@ jobs:
           cp apps/website/examples.html _site/
           cp -r apps/website/assets/* _site/assets/
 
-          # Copy docs app
-          cp -r apps/docs/dist/* _site/docs/
+          # Copy the generated docs site
+          cp -R apps/docs/dist/. _site/docs/
 
           # Copy playground app
           cp -r apps/playground/dist/* _site/playground/

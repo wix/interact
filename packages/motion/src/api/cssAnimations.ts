@@ -6,7 +6,7 @@ import type {
   SequenceOptions,
   TriggerVariant,
 } from '../types';
-import { getJsEasingInCSS, normalizeKeyframes } from '../utils';
+import { escapeCSSIdentifier, getJsEasingInCSS, normalizeKeyframes } from '../utils';
 import { getEffectsData, getRanges, getNamedEffect, isNotAScrubTrigger } from './common';
 
 function getAnimationAsCSS(
@@ -20,7 +20,8 @@ function getAnimationAsCSS(
   sequenceOptions?: SequenceOptions,
 ) {
   const { duration, delay, iterations = 1, fill, easing = 'linear', direction } = data.options;
-  const animationName = data.effect.name;
+  // names and ids are written into CSS text, so characters like `@` must be escaped
+  const animationName = data.effect.name && escapeCSSIdentifier(data.effect.name);
   const isAutoDuration = duration === 'auto';
 
   const { sequenceId, delay: seqDelay, offset, offsetEasing = 'linear' } = sequenceOptions || {};
@@ -33,10 +34,10 @@ function getAnimationAsCSS(
       const baseDelay = (delay ?? 0) + (seqDelay ?? 0);
 
       if (offset) {
-        const easing = calcEasing(
-          `(var(--motion-${sequenceId}-index, 0) / var(--motion-${sequenceId}-last, 1))`,
-        );
-        const stagger = `(${baseDelay} + ${easing} * ${offset} * var(--motion-${sequenceId}-last, 1))`;
+        // `Sequence` sets these properties with the raw id; the escaped id names the same property
+        const id = escapeCSSIdentifier(sequenceId);
+        const easing = calcEasing(`(var(--motion-${id}-index, 0) / var(--motion-${id}-last, 1))`);
+        const stagger = `(${baseDelay} + ${easing} * ${offset} * var(--motion-${id}-last, 1))`;
         delayStr = `calc(${stagger} * 1ms)`;
       } else {
         delayStr = `${baseDelay}ms`;

@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>pointerMove — shape + colour field, no custom effect — @wix/interact</title>
+  <style>html{background:#111111}</style>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="visual-example.css?v=56" />
+  <style>
+    :root {
+      --pm-arm: 3.8641;                      /* 19.05 / 4.93 — the step out along a plus arm */
+    }
+
+    /* Keep the hit area fixed; only its descendants move. */
+    .pm-board {
+      width:  calc(var(--vx-u) * 100);
+      height: calc(var(--vx-u) * 100);
+      touch-action: pan-y;
+    }
+
+    .pm-fieldbox {
+      position: absolute;
+      left: calc(var(--vx-u) * 4.860); top: calc(var(--vx-u) * 14.357);
+      width: calc(var(--vx-u) * 90.462); height: calc(var(--vx-u) * 67.869);
+      background: var(--vx-bg);              /* opaque: the lattice stops at the chart edge */
+      border: 1px solid var(--vx-gold);      /* sharp corners; every stroke here is 1px gold */
+    }
+    .pm-cross { position: absolute; background: var(--vx-gold); }
+    .pm-cross-v {                            /* x 246.95, down the field */
+      left: calc(var(--vx-u) * 50.091); top: calc(var(--vx-u) * 14.357);
+      width: 1px; height: calc(var(--vx-u) * 67.869);
+      transform: translateX(-50%);
+    }
+    .pm-cross-h {                            /* y 238.08, across the field */
+      left: calc(var(--vx-u) * 4.860); top: calc(var(--vx-u) * 48.288);
+      width: calc(var(--vx-u) * 90.462); height: 1px;
+      transform: translateY(-50%);
+    }
+
+    .pm-axis {
+      position: absolute;
+      display: flex; align-items: center; gap: calc(var(--vx-u) * 1.0);
+      transform: translateY(-50%);
+      font-weight: 700; font-size: calc(var(--vx-u) * 1.998);
+      letter-spacing: -0.03em; color: var(--vx-gold);
+      white-space: nowrap; user-select: none;
+    }
+    .pm-ico {
+      flex: none;
+      width: calc(var(--vx-u) * 1.917); height: calc(var(--vx-u) * 1.917);
+      background: color-mix(in srgb, var(--vx-gold) 29.8%, var(--vx-bg));   /* #584d33, no stroke */
+    }
+    .pm-ico-round { border-radius: 50%; }
+    .pm-axis-square { left:  calc(var(--vx-u) * 6.86); top: calc(var(--vx-u) * 50.39); }
+    .pm-axis-circle { right: calc(var(--vx-u) * 6.68); top: calc(var(--vx-u) * 46.19); flex-direction: row-reverse; }
+
+    .pm-box {
+      position: absolute;
+      display: flex; align-items: center; justify-content: center;
+      height: calc(var(--vx-u) * 3.4);
+      padding-inline: calc(var(--vx-u) * 1.4);
+      transform: translateX(-50%);           /* centred on the vertical crosshair */
+      font-weight: 700; font-size: calc(var(--vx-u) * 1.998);
+      letter-spacing: -0.03em; white-space: nowrap; user-select: none;
+    }
+    .pm-box-yellow {                         /* top aligned flush to the chart's top edge */
+      left: calc(var(--vx-u) * 50.091); top: calc(var(--vx-u) * 14.357);
+      background: var(--vx-gold); color: var(--vx-bg);
+    }
+    .pm-box-black {
+      left: calc(var(--vx-u) * 50.091); top: calc(var(--vx-u) * 78.826);
+      background: var(--vx-bg); color: var(--vx-gold); border: 1px solid var(--vx-gold);
+    }
+
+    /* Both pointer axes add their offsets to this resting transform. */
+    .pm-marker {
+      position: absolute; left: 0; top: 0; width: 0; height: 0;
+      transform: translate(calc(var(--vx-u) * 50.457), calc(var(--vx-u) * 47.992));   /* field centre */
+    }
+    .pm-cells { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+
+    .pm-cell {
+      position: absolute; left: 0; top: 0;
+      width: calc(var(--vx-u) * 2.5152);     /* 12.4 */
+      aspect-ratio: 1;
+      translate: -50% -50%;
+      --pm-offset: translate(calc(var(--ox) * var(--pm-arm) * var(--vx-u)),
+                             calc(var(--oy) * var(--pm-arm) * var(--vx-u)));
+      transform: rotate(0deg) var(--pm-offset);
+      border-radius: 32%;                    /* radius 4 of side 12.4 */
+      background-color: #584d33;             /* gold at 29.8% over the canvas */
+      border: 1px solid var(--vx-gold);
+    }
+  </style>
+  <noscript><style>.pm-cell { transform: rotate(45deg) var(--pm-offset); }</style></noscript>
+  <script src="vx-host.js?v=56"></script>
+</head>
+<body>
+  <div class="vx-frame">
+    <div class="vx-panel">
+      <div class="vx-field"></div>
+
+      <interact-element data-interact-key="pm-field">
+        <div class="vx-stage pm-board" data-vx-object>
+
+          <!-- the field: bordered rectangle + crosshair -->
+          <div class="pm-fieldbox"></div>
+          <div class="pm-cross pm-cross-v"></div>
+          <div class="pm-cross pm-cross-h"></div>
+
+          <!-- the legend: shape ends left/right, colour ends top/bottom -->
+          <div class="pm-axis pm-axis-square"><i class="pm-ico"></i><span>SQUARE</span></div>
+          <div class="pm-axis pm-axis-circle"><i class="pm-ico pm-ico-round"></i><span>CIRCLE</span></div>
+          <div class="pm-box pm-box-yellow">YELLOW</div>
+          <div class="pm-box pm-box-black">BLACK</div>
+
+          <div class="pm-marker" aria-hidden="true">
+            <div class="pm-cells">
+              <i class="pm-cell pm-outer" style="--ox:-2; --oy: 0"></i>
+              <i class="pm-cell pm-outer" style="--ox: 2; --oy: 0"></i>
+              <i class="pm-cell pm-outer" style="--ox: 0; --oy:-2"></i>
+              <i class="pm-cell pm-outer" style="--ox: 0; --oy: 2"></i>
+              <i class="pm-cell pm-inner" style="--ox:-1; --oy: 0"></i>
+              <i class="pm-cell pm-inner" style="--ox: 1; --oy: 0"></i>
+              <i class="pm-cell pm-inner" style="--ox: 0; --oy:-1"></i>
+              <i class="pm-cell pm-inner" style="--ox: 0; --oy: 1"></i>
+              <i class="pm-cell pm-center" style="--ox: 0; --oy: 0"></i>
+            </div>
+          </div>
+
+        </div>
+      </interact-element>
+
+      <!-- Chrome last, so the plate paints over the field. -->
+      <span class="vx-tag vx-tag--left vx-row-1">POINTER MOVE</span>
+    </div>
+  </div>
+
+  <p class="vx-hint vx-hint--mobile">This trigger type is not supported on mobile</p>
+
+  <script type="module">
+    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
+
+    const turn = [{ name: 'transform', value: 'rotate(45deg) var(--pm-offset)' }];
+
+    const config = {
+      conditions: {
+        'has-pointer': { type: 'media', predicate: '(hover: hover)' },
+      },
+      interactions: [
+        {
+          key: 'pm-field',
+          trigger: 'pointerMove',
+          params: { hitArea: 'self', axis: 'x' },
+          conditions: ['has-pointer'],
+          effects: [
+            { selector: '.pm-marker', effectId: 'pm-travel-x' },
+            { listContainer: '.pm-cells', effectId: 'pm-corner' },
+          ],
+        },
+
+        {
+          key: 'pm-field',
+          trigger: 'pointerMove',
+          params: { hitArea: 'self', axis: 'y' },
+          conditions: ['has-pointer'],
+          effects: [
+            { selector: '.pm-marker', effectId: 'pm-travel-y' },
+            { listContainer: '.pm-cells', effectId: 'pm-fill' },
+          ],
+        },
+
+        {
+          key: 'pm-field',
+          trigger: 'hover',
+          conditions: ['has-pointer'],
+          reducedMotionPolicy: 'pm-snap',
+          // State transitions keep the same outward stagger on enter and leave.
+          effects: ['.pm-center', '.pm-inner', '.pm-outer'].map((selector, ring) => ({
+            selector,
+            stateAction: 'toggle',
+            transition: {
+              duration: 420,
+              delay: ring * 50,
+              easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+              styleProperties: turn,
+            },
+          })),
+        },
+      ],
+
+      effects: {
+        'pm-snap': { transition: { duration: 0, styleProperties: turn } },
+
+        'pm-travel-x': {
+          keyframeEffect: { name: 'pm-travel-x', keyframes: [
+            { transform: 'translate(calc(var(--vx-u) * -35.852), 0)' },   /* −176.75 → x 72 */
+            { transform: 'translate(calc(var(--vx-u) *  35.852), 0)' },   /* +176.75 → x 425.5 */
+          ] },
+          easing: 'linear', fill: 'none', composite: 'add',
+          transitionDuration: 220, transitionEasing: 'elastic',
+        },
+        'pm-travel-y': {
+          keyframeEffect: { name: 'pm-travel-y', keyframes: [
+            { transform: 'translate(0, calc(var(--vx-u) * -24.503))' },   /* −120.8 → y 115.8 */
+            { transform: 'translate(0, calc(var(--vx-u) *  24.503))' },   /* +120.8 → y 357.4 */
+          ] },
+          easing: 'linear', fill: 'none', composite: 'add',
+          transitionDuration: 220, transitionEasing: 'elastic',
+        },
+
+        'pm-corner': {
+          keyframeEffect: { name: 'pm-corner', keyframes: [
+            { offset: 0,    borderRadius: '0%' },
+            { offset: 0.5,  borderRadius: '32%' },
+            { offset: 0.85, borderRadius: '50%' },
+            { offset: 1,    borderRadius: '50%' },
+          ] },
+          easing: 'linear', fill: 'none',
+          transitionDuration: 220, transitionEasing: 'elastic',
+        },
+
+        'pm-fill': {
+          keyframeEffect: { name: 'pm-fill', keyframes: [
+            { offset: 0,    backgroundColor: '#ffd882' },
+            { offset: 0.25, backgroundColor: '#9d8653' },
+            { offset: 0.5,  backgroundColor: '#584d33' },
+            { offset: 0.75, backgroundColor: '#2c2519' },
+            { offset: 1,    backgroundColor: '#111111' },
+          ] },
+          easing: 'linear', fill: 'none',
+          transitionDuration: 220, transitionEasing: 'elastic',
+        },
+      },
+    };
+
+    const style = document.createElement('style');
+    // Respect the host's mobile layout even on devices with a hovering pointer.
+    const REST_ON_MOBILE = document.documentElement.classList.contains('vx-mobile')
+                        || !matchMedia('(hover: hover)').matches;
+    style.textContent = generate(config, true);
+    document.head.appendChild(style);
+    if (!REST_ON_MOBILE) Interact.create(config);
+
+    // This pointer-only preview has no keyboard controls.
+    const untab = () => {
+      for (const el of document.querySelectorAll('interact-element[tabindex]')) el.removeAttribute('tabindex');
+    };
+    untab();
+    addEventListener('pageshow', untab);
+  </script>
+</body>
+</html>

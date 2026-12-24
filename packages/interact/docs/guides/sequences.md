@@ -236,15 +236,15 @@ When the source element connects, all existing list items are gathered and a Seq
 }
 ```
 
-### Dynamic Additions (`addListItems`)
+### Dynamic Additions
 
-When new items are appended to the DOM (detected by MutationObserver), `addListItems` is called. For sequences, this calls `Interact.addToSequence()` with `IndexedGroup` entries at the correct indices, triggering automatic offset recalculation across the entire Sequence.
+When new items are appended to the DOM (detected by MutationObserver), Interact's internal `addListItems` runs. For sequences, this calls `Interact.addToSequence()` with `IndexedGroup` entries at the correct indices, triggering automatic offset recalculation across the entire Sequence.
 
-Each `addListItems` invocation uses a unique cache key to manage its Sequence independently.
+New items extend the Sequence already cached for the interaction (same cache key), so existing and added items share one stagger.
 
-### Dynamic Removals (`removeListItems`)
+### Dynamic Removals
 
-When items are removed from the DOM, `removeListItems` automatically calls `Interact.removeFromSequences(elements)`. This:
+When items are removed from the DOM, Interact's internal `removeListItems` automatically calls `Interact.removeFromSequences(elements)`. This:
 
 1. Looks up associated Sequences via the `elementSequenceMap` WeakMap (O(1) per element)
 2. Calls `sequence.removeGroups()` to cancel and remove the matching groups
@@ -301,7 +301,7 @@ Interact caches Sequences to avoid recreating them:
 - **`Interact.sequenceCache`** (`Map<string, Sequence>`) — maps cache keys to Sequence instances
 - **`Interact.elementSequenceMap`** (`WeakMap<HTMLElement, Set<Sequence>>`) — maps elements to their Sequences for efficient removal
 
-Cache keys are derived from the interaction key, sequence index, and context. Cleanup happens automatically:
+Cache keys are derived from the source element's key and the sequence ID. Cleanup happens automatically:
 
 - `Interact.destroy()` clears both `sequenceCache` and `elementSequenceMap`
 - `clearInteractionStateForKey()` removes cache entries by key prefix
@@ -406,18 +406,18 @@ const config: InteractConfig = {
 
 ### Sequence with Media-Query Conditions
 
+Sequence conditions gate the whole sequence. An interaction's media conditions are merged onto its sequences too.
+
 ```typescript
 const config: InteractConfig = {
   conditions: {
     'desktop-only': { type: 'media', predicate: '(min-width: 1024px)' },
-    'no-reduced-motion': { type: 'media', predicate: '(prefers-reduced-motion: no-preference)' },
   },
   interactions: [
     {
       key: 'features',
       trigger: 'viewEnter',
       listContainer: '.feature-list',
-      conditions: ['no-reduced-motion'],
       sequences: [
         {
           conditions: ['desktop-only'],
@@ -444,9 +444,28 @@ const config: InteractConfig = {
 };
 ```
 
+### Sequences and Reduced Motion
+
+You don't need a `prefers-reduced-motion` condition to tone a sequence down. Under reduced motion, the stagger collapses: `offset` becomes 0, so the items land together. Each effect follows its own [`reducedMotionPolicy`](./conditions-and-media-queries.md#reduced-motion-policy) (`'collapse'` by default, which jumps it to its end state). The sequence's `delay` and its effects' delays are kept.
+
+Set `reducedMotionPolicy` on the sequence to change the default for its effects. The stagger is kept only when the sequence's own policy resolves to `'ignore'`:
+
+```typescript
+sequences: [
+  {
+    offset: 120,
+    // swap every item's entrance for a fade; the stagger still collapses
+    reducedMotionPolicy: 'feature-fade',
+    effects: [{ effectId: 'feature-entrance', fill: 'backwards' }],
+  },
+];
+```
+
+`generate()` emits both outcomes, so the CSS stagger collapses under `(prefers-reduced-motion: reduce)` too.
+
 ## See Also
 
-- [Lists and Dynamic Content](./lists-and-dynamic-content.md) — `listContainer`, `addListItems`, mutation tracking
+- [Lists and Dynamic Content](./lists-and-dynamic-content.md) — `listContainer`, mutation tracking, late list items
 - [Conditions and Media Queries](./conditions-and-media-queries.md) — conditional interactions
 - [Effects and Animations](./effects-and-animations.md) — effect types and properties
 - [Interact Class API](../api/interact-class.md) — `getSequence()`, `addToSequence()`, `removeFromSequences()`

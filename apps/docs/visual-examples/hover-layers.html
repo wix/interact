@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>hover — a card that responds in layers — @wix/interact</title>
+  <style>html{background:#111111}</style>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <!-- Geist only — the whole axis, because the numerals want a weight far below the chrome's 400.
+       NOT Inter: the visual examples are a Geist set (the designer, 6 Aug 2026), which overrules the
+       viewProgress precedent of borrowing Inter for a hairline. -->
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap" rel="stylesheet" />
+  <!-- shared design system for visual-examples/ — units, dot field, type plates, colour -->
+  <link rel="stylesheet" href="visual-example.css?v=56" />
+  <style>
+    /* ═══════════════════════════════════════════════════════════════════════════════════════════
+       Designed in Figma (Interact-LP, "Frame 676" = node 1998-14355), which stacks four 493 × 493
+       states of one card, read here as an equal-step storyboard at t = 0 · ⅓ · ⅔ · 1:
+
+         635  rest   — a 107-tall capsule with a gold "+" disc at its left
+         663  t=⅓    — the card two-thirds open; layers 1·2·3 part-grown; no bar, no numerals
+         664  t=⅔    — the card full; 1·2·3 done; the bar half out; the disc still travelling
+         662  t=1    — the finished card: bar 4 across the top, 1·2·3 beneath, the disc bottom-right
+
+       Every measurement is the Figma value ÷ 4.93, with the Figma pixel in a trailing comment.
+
+       THE RULE THE FRAMES ENCODE, and it is the whole animation: nothing scales and nothing
+       fades in — every part OPENS FROM ONE EDGE, and all of those edges point the same way.
+       The card grows up from a bottom edge that never moves (393.83 in all four frames); the two
+       round layers grow up from a bottom edge that never moves (290.52); layer 1 and the bar grow
+       right from a left edge that never moves (54.50). So the card unfolds out of its bottom-left
+       corner. Measured off the renders rather than the node tree, because the disc's group reports
+       a 116 box in three frames and renders 82 in all four — see "the disc does not grow" below.
+
+       ONE hover drives all of it. The SOURCE is .hl-hit, a box the size of the card at FULL
+       height that never itself animates, so the pointer can never be dropped by something it is
+       standing on (the chapter's "stable outer hit-area, animated child" rule). `alternate` is the
+       trigger type, so the whole build unwinds in reverse on pointer-out.
+       ═══════════════════════════════════════════════════════════════════════════════════════════ */
+
+    /* K = 1. The composition is drawn edge-to-edge vertically — the card's bottom sits at y393.83
+       (79.9% of the side) and its top at y81.79, only 24.8 design px below the chrome plates' 57 —
+       so there is no headroom to scale into. Enforcing the design.md ceiling with yTop = 0.1659
+       gives s ≤ 1.09H before the card touches the plates, and the value is not worth the risk of
+       collision, so --vx-u stays equal to --vx-u0 (untouched) and a wide frame simply gains dot
+       field either side. */
+
+    /* The stage is the design's own 493 square, centred — that is what must sit dead-centre at
+       every frame shape. The painted content is deliberately NOT centred in it (the card's centre
+       is 8.69 design px above the square's), which is why .hl-hit carries data-vx-extent: the fit
+       check has to measure what paints, the centring check the object's frame. */
+    .hl-stage { width: calc(var(--vx-u) * 100); height: calc(var(--vx-u) * 100); }
+
+    /* ── The hit area ─────────────────────────────────────────────────────────────────────────
+       Exactly the card's FULL-grown box (41.24, 81.79 → 448.00, 393.83). It never moves and never
+       resizes, and every animated part lives inside it: at rest the reader is hovering the region
+       the card is about to fill, and at full height the card and the hit area are the same
+       rectangle. That is what keeps enter/leave symmetric — invariant 6. */
+    .hl-hit {
+      position: absolute;
+      left:   calc(var(--vx-u) *  8.3643);   /* 41.24  */
+      top:    calc(var(--vx-u) * 16.5903);   /* 81.79  */
+      width:  calc(var(--vx-u) * 82.5081);   /* 406.77 */
+      height: calc(var(--vx-u) * 63.2937);   /* 312.04 */
+      cursor: pointer;
+    }
+    /* The focusable element here is the card footprint rather than the stage, so the stylesheet's
+       .vx-stage:focus-visible cannot reach it. Same ring, same offset — not a restyle. */
+    .hl-hit:focus-visible {
+      outline: 1px dashed var(--vx-gold);
+      outline-offset: calc(var(--vx-u0) * 1.6);
+    }
+
+    /* ── The card ─────────────────────────────────────────────────────────────────────────────
+       Pinned by its bottom so it grows upward. The radius is a constant 50 in every frame, NOT a
+       capsule: at the rest height of 107 that leaves a 7px straight run down each side, which is
+       what the render shows. Opaque #111 so the card punches the dot field out, as it does in the
+       design. */
+    .hl-card {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      height: calc(var(--vx-u) * 21.7495);        /* 107.22 at rest → 63.2937u (312.04) on hover */
+      border: 1px solid var(--vx-gold);
+      background: var(--vx-bg);
+      border-radius: calc(var(--vx-u) * 10.1420); /* 50 */
+    }
+
+    /* ── The four layers ──────────────────────────────────────────────────────────────────────
+       Hairline gold outlines, positions local to .hl-hit (subtract the card's 41.24 / 81.79).
+       Each is zero along the axis it opens on, so at rest there is nothing to see; `opacity: 0`
+       backs that up, because a border-box of width 0 with 1px borders can still paint a 2px tick.
+
+       1 and 4 open rightwards from a fixed left edge — their width animates.
+       2 and 3 open upwards from a fixed bottom edge — their height animates, so `bottom` is the
+       pinned side. Both are stadiums (999px, which the browser clamps to half the short side), and
+       that is exactly why frame 663 draws them as flat pills and frame 662 as near-circles: one
+       radius, two heights. */
+    .hl-layer { position: absolute; border: 1px solid var(--vx-gold); opacity: 0; }
+
+    .hl-layer--1 {                                 /* 54.50, 195.73  163.07 × 94.79, r24 */
+      left:   calc(var(--vx-u) *  2.6901);
+      top:    calc(var(--vx-u) * 23.1122);
+      width: 0;
+      height: calc(var(--vx-u) * 19.2274);
+      border-radius: calc(var(--vx-u) * 4.8682);
+    }
+    .hl-layer--2 {                                 /* 227.84, bottom 290.52  98.02 × 94.79 */
+      left:   calc(var(--vx-u) * 37.8499);
+      bottom: calc(var(--vx-u) * 20.9542);
+      width:  calc(var(--vx-u) * 19.8824);
+      height: 0;
+      border-radius: 999px;
+    }
+    .hl-layer--3 {                                 /* 339.01, bottom 290.52  96.28 × 94.79 */
+      left:   calc(var(--vx-u) * 60.4008);
+      bottom: calc(var(--vx-u) * 20.9542);
+      width:  calc(var(--vx-u) * 19.5296);
+      height: 0;
+      border-radius: 999px;
+    }
+    .hl-layer--4 {                                 /* 54.50, 93.71  380.24 × 94.79 */
+      left:   calc(var(--vx-u) *  2.6901);
+      top:    calc(var(--vx-u) *  2.4168);
+      width: 0;
+      height: calc(var(--vx-u) * 19.2274);
+      border-radius: 999px;
+    }
+
+    /* The numerals. Geist, not the set's usual Inter borrow — see the font link.
+
+       SIZE started from the design's measured CAP HEIGHT of 46 rather than from the Figma text box,
+       because the box (68.59) is a line box and the two faces lead differently; Geist's cap height
+       is 0.7em, so 46 / 0.7 = 65.7. Then **+30% at the designer's request** (9 Aug 2026) — 65.7 × 1.3 =
+       85.41, a cap height of 59.8.
+
+       WEIGHT is Geist **Thin, 100** (the designer, 10 Aug 2026). Measured stems at this size, so the ladder
+       is on record rather than guessed at: 100 → 2.73px, 200 → 4.27, 300 → 5.81, 400 → 7.34. Thin
+       is the one that holds the design's hairline character at the larger size — its 2.73px stem is
+       the closest of the four to the 2.00px the frames draw, so the numerals read bigger without
+       reading heavier. 200 and 300 were both tried and rejected.
+
+       So the ONLY departure from the frames here is the size: cap 46 → 59.8. */
+    .hl-num {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Geist', system-ui, sans-serif;
+      font-size: calc(var(--vx-u) * 17.3246);   /* 85.41 — 65.7 × 1.3 */
+      font-weight: 100;                         /* Thin */
+      line-height: 1;
+      color: var(--vx-gold);
+      opacity: 0;
+      user-select: none;
+      pointer-events: none;
+    }
+
+    /* ── The disc ─────────────────────────────────────────────────────────────────────────────
+       THE DISC DOES NOT GROW. Figma reports its group as 82.10 in the rest frame and 116.11 in the
+       other three, but the render disagrees with the node tree in all three: the solid gold region
+       measures 82 across in every frame, and its centre sits at the group's reported x rather than
+       at x + w/2 — the group carries a transform the box does not describe. design.md's rule is to
+       trust the render, so this travels on ONE axis at a constant size, which is also the set's
+       movement vocabulary. Centre y is 340.22 in all four frames; centre x runs 96.05 → 245.54 →
+       329.55 → 391.50, a total of 295.45. */
+    .hl-knob {
+      position: absolute;
+      left:   calc(var(--vx-u) *  2.7911);   /* 13.76  — centre x 96.05 */
+      top:    calc(var(--vx-u) * 44.0929);   /* 217.38 — centre y 340.22 */
+      width:  calc(var(--vx-u) * 16.6531);   /* 82.10 */
+      height: calc(var(--vx-u) * 16.6531);
+      border-radius: 50%;
+      background: var(--vx-gold);
+    }
+    /* The glyph is its own element so the disc's translate and the glyph's rotate never contend
+       for `transform`. Arms are 32 long, measured off the rest frame; the cross in the hover frames
+       spans 22.6, which is 32/√2 — it is this plus, turned 45°, nothing new.
+
+       STROKE WEIGHT is 2, which is the design: the frame measures 1.88 and this renders 2.00. It was
+       taken up to 5.8 to match the enlarged numerals and put back (the designer, 10 Aug 2026 — "it was
+       better"), so the glyph stays a HAIRLINE like the outlines rather than tracking the type. Hence
+       `vx-stroke` on both lines: non-scaling-stroke pins it to 2 device px however far the object
+       scales, the same rule as every other 1px stroke in the set. */
+    .hl-glyph { display: block; width: 100%; height: 100%; transform-origin: center; }
+    .hl-glyph line { stroke: var(--vx-bg); stroke-width: 2; }
+
+    .vx-tag { z-index: 4; }
+  </style>
+  <!-- IN <head>, AND THAT POSITION IS THE WHOLE POINT. This sets `vx-mobile` on <html>, which the
+       mobile CSS below hangs off. Loaded from <body>, as it was, the browser had already parsed and
+       painted markup under the DESKTOP rules before the class arrived, so the example visibly
+       switched layout a beat after appearing. The designer, 23 Aug 2026: "when opening what is trigger page,
+       the header is loading and i can see th desktop version of this example for a second."
+       Here it runs before the first element of <body> is parsed, so the first paint is already the
+       right layout. It touches only document.documentElement, which exists this early. -->
+  <script src="vx-host.js?v=56"></script>
+</head>
+<body>
+  <div class="vx-field"></div>
+
+  <!-- Mounted from a template so Replay can rebuild cleanly, with no held `fill: both` residue. -->
+  <div id="host"></div>
+  <template id="tpl">
+    <div class="vx-stage hl-stage" data-vx-object>
+      <!-- The SOURCE is .hl-hit (first child → generate(useFirstChild)); every effect reaches a
+           descendant by `selector`, never the source, so the hover target never moves. -->
+      <interact-element data-interact-key="hover-layers">
+        <div class="hl-hit" data-vx-extent role="button" tabindex="0"
+             aria-label="Hover or focus to build the product card layer by layer">
+          <div class="hl-card"></div>
+          <div class="hl-layer hl-layer--4"><span class="hl-num">4</span></div>
+          <div class="hl-layer hl-layer--1"><span class="hl-num">1</span></div>
+          <div class="hl-layer hl-layer--2"><span class="hl-num">2</span></div>
+          <div class="hl-layer hl-layer--3"><span class="hl-num">3</span></div>
+          <div class="hl-knob">
+            <svg class="hl-glyph" viewBox="0 0 82.1 82.1" aria-hidden="true">
+              <line class="vx-stroke" x1="25.05" y1="41.05" x2="57.05" y2="41.05" />
+              <line class="vx-stroke" x1="41.05" y1="25.05" x2="41.05" y2="57.05" />
+            </svg>
+          </div>
+        </div>
+      </interact-element>
+    </div>
+  </template>
+
+  <span class="vx-tag vx-tag--left  vx-row-1">HOVER</span>
+  <span class="vx-tag vx-tag--right vx-row-1">LAYERS</span>
+
+
+  <!-- Shown ONLY when the SITE is in its phone layout. vx-host.js reads the HOST page's width and
+       sets `vx-mobile` on <html>, because this iframe's own width is the DEMO's and cannot tell a
+       desktop chapter header from a phone frame — the two ranges overlap. The shared message plate
+       is .vx-hint in visual-example.css, the same one the viewEnter header uses for "Scroll to see
+       behaviour"; the composition stays fully visible behind it. -->
+  <p class="vx-hint vx-hint--mobile">This trigger type is not supported on mobile</p>
+
+  <script type="module">
+    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
+
+    // `interest` is hover, and the a11y upgrade makes focus behave the same — which is why the hit
+    // box is a real focusable button rather than a bare div.
+    Interact.allowA11yTriggers = true;
+
+    const BEAT = 600;
+    const DUR  = BEAT * 1.4;                            // 840 — the whole build is ONE gesture.
+                                                        // Well inside the BEAT * 2 budget: a hover
+                                                        // reveal is read repeatedly while someone
+                                                        // is scanning the page (the designer, 6 Aug: "too
+                                                        // slow"), and the card is now the fastest
+                                                        // thing in it — see below.
+
+    /* ONE SPRING, THREE AMPLITUDES. The designer asked for the sheet fan's feel (6 Aug 2026: "bouncier and
+       more alive"), and the fan gets it from SNAP's overrun. The problem here is that this object
+       is a set of parts fitted into each other, so an overrun is a collision — SNAP's 9.8% puts the
+       bar 24px out through the card's right side. The answer is not to drop the spring but to give
+       each move the overrun it HAS ROOM FOR: same curve family, same shape, y1 tuned to the gap.
+
+         move          travel    room beyond it              headroom   curve
+         card height   204.8     unbounded (grows upward)      —        SNAP   9.8%
+         glyph rotate  45°       unbounded                     —        SNAP   9.8%
+         disc x        295.5     15.4 to the card's right      5.2%     SPRING 4.3%
+         layer 1 w     163.1     10.3 to layer 2's left        6.3%     SPRING 4.3%
+         layer 2/3 h    94.8      7.2 to the bar's underside   7.6%     SPRING 4.3%
+         layer 4 w     380.2     13.3 to the card's right      3.5%     NUDGE  2.4%
+
+       The card carries the big one, which is the point: it is the largest thing on screen, so its
+       overshoot is what the whole gesture feels like. The overruns are measured, not assumed — the
+       check samples every box across 60 frames of the timeline and reports the tightest gap.
+
+       This replaces the easeOutSine the four frames measure. That reading was right about the
+       design's RATE and it is still why the amplitudes are small rather than absent, but a
+       storyboard cannot draw a spring: an overshoot lives between the frames, so the frames could
+       never have shown one. The designer's call overrides the measurement. */
+    const SNAP   = 'cubic-bezier(0.34, 1.56, 0.64, 1)';   // the house curve, ~9.8% overrun
+    const SPRING = 'cubic-bezier(0.34, 1.36, 0.64, 1)';   // ~4.3%
+    const NUDGE  = 'cubic-bezier(0.34, 1.28, 0.64, 1)';   // ~2.4%
+    const HOLD   = 'linear';
+
+    /* The stage table, as fractions of DUR. Two things specify it, and they pull against each
+       other — the order the designer asked for, and one hard piece of geometry.
+
+       ORDER OF COMPLETION (the designer, 6 Aug 2026):
+         the disc lands FIRST, at 0.36 — it is the gesture's answer, so it should not still be
+           drifting while the card is being furnished. `turn` shares its window EXACTLY, so the
+           +→× rotation runs the whole path rather than finishing in the first third;
+         the card is SECOND TO LAST at 0.89;
+         the bar and its numeral land LAST, at 1.
+
+       AND THE CARD IS ALSO THE FASTEST THING HERE, which is not a contradiction — it is what the
+       spring buys. SNAP crosses its full height at 39.5% of its own window (t ≈ 295ms) and spends
+       the rest settling back down out of the overshoot. So it ARRIVES first and FINISHES late.
+       Under easeOutSine those were the same instant, which is why it read as slow at any duration.
+
+       THE GEOMETRY: a layer must not appear above the card's own top edge. Because the card now
+       springs, it clears y195.73 (layers 1·2·3) by t = 0.12 and y93.71 (the bar) by t = 0.32 —
+       against 0.27 and 0.76 before. That is what lets everything overlap, and the overlap is the
+       other half of the fan's aliveness: its five sheets share a start and differ in DURATION, so
+       the stack peels open as a ripple instead of five things stopping on one frame.
+
+       KNOWN DEVIATIONS from the frames, both hand-drawing tolerance, both the designer's to overrule:
+         · frame 663 draws layer 2 further along than layer 1 (61% against 52%), which would put
+           the order at 2·1·3·4. The numerals say 1·2·3·4 and they are the deliberate statement, so
+           the stagger follows them; layers 3 and 4 agree with both readings.
+         · frame 664 draws all four numerals already at full strength while its bar is only 59%
+           out. Here each numeral arrives as its own shape settles. Fading four numerals in on one
+           frame reads as a flash. */
+    const T = {
+      knob: [0.00, 0.36],  turn: [0.00, 0.36],   // identical windows — see above
+      card: [0.00, 0.89],
+      l1:   [0.12, 0.60],  n1: [0.46, 0.60],
+      l2:   [0.16, 0.66],  n2: [0.52, 0.66],
+      l3:   [0.20, 0.72],  n3: [0.58, 0.72],
+      l4:   [0.32, 1.00],  n4: [0.84, 1.00],
+    };
+
+    /* Every effect shares ONE duration and waits inside its own keyframes with a HOLD segment —
+       never a `delay` — so the build reverses as a unit under `alternate` (motion.md). The
+       effect-level easing is therefore `linear`: the keyframes carry their own. */
+    const at = (name, [t0, t1], from, to, ease) => {
+      const k = [];
+      if (t0 > 0) k.push({ offset: 0, ...from, easing: HOLD });
+      k.push({ offset: t0, ...from, easing: ease });
+      k.push({ offset: t1, ...to, easing: HOLD });
+      if (t1 < 1) k.push({ offset: 1, ...to });
+      return { keyframeEffect: { name, keyframes: k }, duration: DUR, easing: HOLD, fill: 'both' };
+    };
+
+    /* A layer opening. Same staging, plus a hard opacity STEP on the frame the growth starts: a
+       border-box of width 0 with 1px borders can still paint a 2px tick, and fading that in over
+       the wait would put a stray mark on the card before its layer exists. */
+    const opens = (name, [t0, t1], from, to, ease) => ({
+      keyframeEffect: { name, keyframes: [
+        { offset: 0,          ...from, opacity: '0', easing: HOLD },
+        { offset: t0 - 0.001, ...from, opacity: '0', easing: HOLD },
+        { offset: t0,         ...from, opacity: '1', easing: ease },
+        { offset: t1,         ...to,   opacity: '1', easing: HOLD },
+        { offset: 1,          ...to,   opacity: '1' },
+      ] },
+      duration: DUR, easing: HOLD, fill: 'both',
+    });
+
+    const u = (n) => `calc(var(--vx-u) * ${n})`;
+
+    const config = {
+      // `interest` resolves to hover on a pointer device and to a tap/long-press on a touch one,
+      // so without this the card would BUILD on a phone — and building on a tap is not what this
+      // page teaches. The designer, 18 Aug 2026, on the two hover examples: "make them rest." So the
+      // interaction is switched off where there is no hovering pointer and the card stays at its
+      // rest height with every layer at zero, which is a complete design rather than a half pose.
+      // The reader is told why by the .vx-hint--mobile plate in the markup above.
+      conditions: {
+        'has-hover': { type: 'media', predicate: '(hover: hover)' },
+      },
+      interactions: [{
+        key: 'hover-layers',
+        trigger: 'interest',
+        conditions: ['has-hover'],
+        sequences: [{
+          triggerType: 'alternate',
+          effects: [
+            { effectId: 'open',   selector: '.hl-card',                fill: 'both' },
+            { effectId: 'slide',  selector: '.hl-knob',                fill: 'both' },
+            { effectId: 'turn',   selector: '.hl-glyph',               fill: 'both' },
+            { effectId: 'open-1', selector: '.hl-layer--1',            fill: 'both' },
+            { effectId: 'open-2', selector: '.hl-layer--2',            fill: 'both' },
+            { effectId: 'open-3', selector: '.hl-layer--3',            fill: 'both' },
+            { effectId: 'open-4', selector: '.hl-layer--4',            fill: 'both' },
+            { effectId: 'num-1',  selector: '.hl-layer--1 .hl-num',    fill: 'both' },
+            { effectId: 'num-2',  selector: '.hl-layer--2 .hl-num',    fill: 'both' },
+            { effectId: 'num-3',  selector: '.hl-layer--3 .hl-num',    fill: 'both' },
+            { effectId: 'num-4',  selector: '.hl-layer--4 .hl-num',    fill: 'both' },
+          ],
+        }],
+      }],
+      effects: {
+        // The card grows up out of a bottom edge CSS has already pinned, so one property moves —
+        // and because it grows AWAY from everything else, it is the one part that can carry the
+        // full house spring. Its overshoot tops out at height 332 (top y61.7), still 5.7 clear of
+        // the chrome plates' underside at 56.
+        open:  at('open',  T.card, { height: u(21.7495) }, { height: u(63.2937) }, SNAP),
+        // 295.45 along x at a constant size — see "the disc does not grow" above.
+        slide: at('slide', T.knob, { transform: 'translateX(0px)' },
+                                   { transform: `translateX(${u(59.9298)})` }, SPRING),
+        // + becomes ×. Nothing to collide with, so it keeps the house spring too.
+        turn:  at('turn',  T.turn, { transform: 'rotate(0deg)' }, { transform: 'rotate(45deg)' }, SNAP),
+
+        'open-1': opens('open-1', T.l1, { width: '0px' },  { width:  u(33.0767) }, SPRING), /* 163.07 */
+        'open-2': opens('open-2', T.l2, { height: '0px' }, { height: u(19.2274) }, SPRING), /*  94.79 */
+        'open-3': opens('open-3', T.l3, { height: '0px' }, { height: u(19.2274) }, SPRING), /*  94.79 */
+        'open-4': opens('open-4', T.l4, { width: '0px' },  { width:  u(77.1284) }, NUDGE),  /* 380.24 */
+
+        // Paint, kept off the geometry's channel: each numeral arrives as its own shape settles,
+        // so the reader reads one change at a time (motion.md, "separate the channels in time").
+        'num-1': at('num-1', T.n1, { opacity: '0' }, { opacity: '1' }, HOLD),
+        'num-2': at('num-2', T.n2, { opacity: '0' }, { opacity: '1' }, HOLD),
+        'num-3': at('num-3', T.n3, { opacity: '0' }, { opacity: '1' }, HOLD),
+        'num-4': at('num-4', T.n4, { opacity: '0' }, { opacity: '1' }, HOLD),
+      },
+    };
+
+    const host = document.getElementById('host');
+    const tpl  = document.getElementById('tpl');
+    const genStyle = document.head.appendChild(document.createElement('style'));
+    // Clone for each pass because Interact mutates the config.
+    genStyle.textContent = generate(structuredClone(config), true);
+
+    let instance;
+    function mount() {
+      instance = Interact.create(structuredClone(config));
+      host.appendChild(tpl.content.cloneNode(true));
+    }
+    mount();
+
+    window.addEventListener('message', (e) => {
+      if ((e.data || {}).type !== 'replay') return;
+      host.replaceChildren();
+      instance.destroy();
+      mount();
+    });
+  </script>
+</body>
+</html>

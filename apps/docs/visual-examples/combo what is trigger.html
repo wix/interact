@@ -1,0 +1,2904 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>What is a trigger — combo board — @wix/interact</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="visual-example.css?v=56" />
+  <style>
+    /* ══ COMBO BOARD — "what is trigger combo" ═══════════════════════════════════════════════════
+       Figma Interact-LP, frame 2088:126251 ("what is trigger combo"), 1837 x 995.
+
+       All five trigger examples from `what is triger/` on ONE board:
+
+         POINTER MOVE   pointermove.html                     the rail across the top
+         CLICK          click-hexagon-grow-alternate.html    the hexagon, left
+         VIEW ENTER     timeline-creature-trail-flag.html    the creature, centre band
+         HOVER          hover-card-fan.html                  the card deck, lower right
+         VIEW PROGRESS  viewprogress-scrollytelling-...html  the spiral, lower left
+
+       EVERY INTERACTION IS THE SOURCE FILE'S, UNCHANGED. Same triggers, same effect ids, same
+       durations, easings, keyframes, tuning constants and rest poses. What changed is placement
+       and size — and for three of the five the answer was "nothing": Figma reports the rail, the
+       hexagon and the hover deck at exactly the coordinates their own files already use, to the
+       pixel. The creature is re-laid-out because it travels and the board is no longer its own; the
+       spiral is placed and scaled off the frame's "SCROLL" group, which pins its square, its circle
+       diameter, the keyframe it rests on and the circle its label rides.
+
+       THE TYPE was each label's own FIGMA size, recovered from the text nodes rather than taken from
+       the source files — which turn out to disagree with the frame on two of the three. Every trigger
+       name is now ONE size instead, VIEW ENTER's 19; see THE TRIGGER TYPE for what the frame said and
+       why it was overruled.
+
+         rail     Rectangle 479 at 262 / 154, 1302 x 29        = pointermove.html's .pm-rail
+         line     Line 66 at y 168, 287 -> 1555              = NOT DRAWN; see POINTER MOVE
+         chip     Frame 585 at 264 / 156, 117 x 23            = pointermove.html's .pm-label
+         knob     centre 1059.5 / 168, 79 across, leaning +38 = a point on .pm-knob's own travel
+         hexagon  Group 586 at 244 / 239, 273 x 275.304        = click's stage, 242.848 / 238.998
+         deck     Group 581 at 944.95 / 571.47, 294.68 x 228.51 = hover's .cf-stage exactly
+         spiral   SCROLL 2110:52578 at 1136 / 232, 442.28 x 383.47, circles 144.38828 across
+                  -> square 1144.302 / 206.591, 484.241 side, K 0.98223316. See VIEW PROGRESS.
+
+       The knob's line is the only one measured off the RENDER rather than off a node box: its group
+       is rotated, so Figma reports a mapped local corner. See --pm-t.
+
+       So the only component that is genuinely re-laid-out is the creature. See THE CREATURE'S
+       BAND below — it is the one thing on this board that travels, and on a shared frame it can
+       no longer have the whole 1837 to itself.
+
+       ONE lattice, ONE panel. Each source file drew its own copy of the dot field at 209 / 114,
+       1419.21 x 766.29; here there is one field and the per-file copies are gone. Nothing else was
+       deduplicated: the four class prefixes (pm-, ch-, cr-, cf-) are kept verbatim so each block
+       still diffs cleanly against the file it came from.
+
+       ON THE SHARED DESIGN SYSTEM, which is what this pass is: the board now links
+       visual-example.css and takes its palette, its layers (.vx-frame / .vx-panel / .vx-field /
+       .vx-stage) and its dot lattice from there rather than restating them. Three things changed as
+       a result and each is written up where it lives:
+
+         THE FRAME FILLS THE VIEWPORT and the board is CENTRED IN IT at its own scale, where the
+         board used to BE the frame and letterbox against bare panel. See .cb-board — a letterboxed
+         tile is a scale, not a window.
+
+         THE DOT FIELD is .vx-field, so its pitch is 1.72 of min(1vw,1vh) and it stretches to the
+         frame. It used to be an absolute-px lattice inside the design's own 209 / 114 box, which
+         held its pixel pitch while the drawing shrank — at a 511-tall frame the composition is at
+         0.51 and the dot count halved, so the texture stopped belonging to the drawing. The
+         design's box has NOT gone: it is now the BOARD itself, and also the creature's travel band.
+         See THE SCALE and THE CREATURE'S BAND.
+
+         EVERY TRIGGER NAME IS ONE SIZE, VIEW ENTER's 19, with no floor under it. See THE TRIGGER TYPE.
+
+       Palette: --vx-bg #111111 canvas, --vx-gold #ffd882, --vx-dot for the lattice, --vx-dim for
+       the hairline inside the rail. All four come from the shared sheet. */
+    :root {
+      /* The shared sheet's tokens under this board's own names, so every `var(--cb-…)` below is
+         unedited and there is still only one place any of these colours is declared. */
+      --cb-bg:   var(--vx-bg);
+      --cb-gold: var(--vx-gold);
+
+      /* ══ THE SCALE — TWO UNITS, ONE OF THEM STRETCHED ══════════════════════════════════════
+         The designer, 13 Aug 2026: "it doesnt fit the composition very well. lets make the composition fit
+         the width of the header better."
+
+         THE PROBLEM. This design's drawn area — Figma's "Group 519", x 209..1628.21 by
+         y 114..880.29, which every object on the board lives inside — is 1419.21 x 766.29, an
+         aspect of 1.852. The chapter header it leads is about 1435 x 511, an aspect of 2.81. A 1.85
+         composition centred in a 2.81 frame letterboxes, and the design's own 11% margins come off
+         the top of that, so the INK spanned only ~51% of the header's width.
+
+         THE MODEL. One unit for SIZE, a second for horizontal POSITION, and a CONSTANT ratio between
+         them. Sizes stay isotropic so nothing distorts; positions are spread by --cb-sx so the five
+         examples reach both edges. This is design.md's "Content inside a widening frame" rule,
+         written as a length rather than a percentage so it composes in calc().
+
+           --u    one design px, both axes, for every SIZE
+           --ux   one design px of X, spread by 1.5844, for every POSITION and horizontal SPAN
+
+         --u IS the set's --vx-u. --vx-u0 is untouched at min(1vw, 1vh) and is still what the dot
+         field rides, so the texture keeps its density however the drawing scales.
+
+         WHY THE SPREAD IS A CONSTANT AND NOT A FUNCTION OF THE FRAME. It was a function of the
+         frame — a floor, a cap and a ramp that saturated at 1.5844 — and that was wrong for one
+         reason that only shows up once the example is on a page: THE SAME BOARD APPEARS IN MORE THAN
+         ONE FRAME. Measured, when it was aspect-driven:
+
+           the chapter header      aspect 2.81   sx 1.584
+           its own Full-screen modal      1.48   sx 1.000
+           a browser window at 1512x760   1.99   sx 1.239
+
+         So clicking Full screen on the header made the objects snap back together, and the file open
+         in a tab looked like neither. A reader expects Full screen to show the same drawing bigger.
+         Pinning sx makes it exactly that: one composition, and only its SIZE changes with the frame.
+
+         WHAT IT COSTS, said plainly: this board no longer renders its Figma frame byte-for-byte at
+         any size, including 1837 x 995 — the spread changes the composition's internal proportions
+         by definition, and it is now always applied. A paint-agreement check against the Figma
+         render is not meaningful for this file any more. In exchange every reader sees one drawing. */
+      --cb-x0: 209;                        /* the content box's origin, so the Figma number */
+      --cb-y0: 114;                        /* stays legible at every site below             */
+
+      /* THE SPREAD IS A CONSTANT. 1.5844 is the value the ramp used to saturate at, i.e. the spread
+         at the header's own aspect — the widest reading of this composition, and the one approved.
+         Fixing it is what makes the board ONE drawing instead of a family of them. */
+      --cb-sx: 1.5844;
+      --cb-iw: 2248.394;                   /* 1419.21 * 1.5844 — the spread ink's own width */
+
+      /* One design px. The spread ink has to fit BOTH axes, so it is the smaller of what each
+         affords, inset by the dot field's own 2.5 / 3 on each side. Nothing else: no floor, no cap,
+         no ramp. Whatever the frame, the composition is the same shape and only its SIZE changes. */
+      /* --u is HEIGHT-bound wherever the frame can hold the unspread ink, so the shapes keep one
+         size as the frame's width changes. The width arm only takes over once even sx = 1 will not
+         fit, which is the point past which nothing can be done but scale down. */
+      --vx-u: min(calc((100vh - 6 * var(--vx-u0)) / 766.29),
+                  calc((100vw - 5 * var(--vx-u0)) / 1419.21));
+      --u: var(--vx-u);
+      /* ...and the SPREAD takes up the slack: fill whatever width there is, capped at --cb-sx. So a
+         narrowing frame closes the gaps between the five examples instead of shrinking them. */
+      --ux: min(calc(var(--u) * var(--cb-sx)),
+                calc((100vw - 5 * var(--vx-u0)) / 1419.21));
+
+      /* ── The trigger type: ONE SIZE, and it is VIEW ENTER's ────────────────────────────────
+         The designer, 13 Aug 2026: "the text on each trigger is in different sizes, lets use the view enter
+         text size as our default size for all triggers." So all five are 19 design units, which is
+         what the creature's banner was already set at and what its cloth was sized around.
+
+         The frame does not agree with itself here, which is why this had to be decided rather than
+         transcribed. Each label node's width divided by Geist Bold's advance at -0.03em:
+
+           POINTER MOVE   node 108 wide     15.1     the source's 15
+           CLICK          node 57 wide      20.1     the source says 15
+           HOVER          node 69.79 wide   21.1     the source says 15
+           SCROLL         node 92.39 wide   24.2
+
+         (HOVER's node is a rotated bounding box, 71.98 x 30.10 at 8.31 degrees; solving that back
+         gives a true 69.79 x 20.23, which is the same 69.79 the source's own label box uses.)
+
+         Four names, four sizes, spanning 15 to 24 — the frame sets each label to the object it
+         happens to ride rather than to a type scale. 19 replaces all four. Nothing is clipped by
+         the change: CLICK, HOVER and SCROLL only come DOWN, and the two labels drawn inside a box
+         gain room rather than losing it — HOVER measures 64.4 in a 69.79 box, SCROLL 72.6 across a
+         126.42 disc. POINTER MOVE goes UP from 15, which is what makes its chip hug (see .pm-label)
+         and what moves the start of the knob's travel (see fitKnob()).
+
+         WHY THIS TYPE IS ON --vx-u AND NOT ON --vx-u0, against the set's rule that type is chrome:
+         none of these is a .vx-tag. Every one of them is PRINTED ON a drawing — inside the hexagon,
+         across the top card, on the leading circle, on the banner — so it belongs to the object and
+         has to scale with it. A label pinned to u0 would slide off the shape it names. That is the
+         frame's decision, not this file's: there is not a single type plate in the design.
+
+         AND THERE IS NO FLOOR, which is the part worth reading, because there used to be one and
+         dropping it is what actually delivered "one size". A 14px floor sat on the three labels
+         set in HTML. The other two could not take it — the creature's is inside an SVG viewBox where
+         a CSS px IS a design unit, and SCROLL's is printed across a circle that keeps shrinking, so a
+         floor eventually pushes the word off the disc — so below the width at which 19 units fell
+         under 14px the board had TWO type sizes again, which is the thing this pass exists to remove.
+         Measured on a 1275 x 453 header the split was 14px against 8.65px, and it read as exactly the
+         mismatch it was.
+
+         So the floor is gone and all five are 19 units at every size. VIEW ENTER is the reference and
+         VIEW ENTER never had a floor; matching it means matching that too. The cost is stated rather
+         than hidden: on a frame where the board renders below about 730 wide, 19 units is under 8px,
+         which is smaller than the 9px the shared .vx-tag floors at. That is the trade a label printed
+         ON a drawing makes — it is part of the drawing, and it goes small when the drawing does. */
+
+      /* Where the knob's centre starts and how far it travels, in design units. Written by the script
+         from the label chip's real width once the webfont has landed — the chip hugs 19-unit type, so
+         this is the one geometry pair on the board that cannot be a constant. The values here are
+         what it comes to at the designed size (Geist Bold advances "POINTER MOVE" at 7.16203 per unit
+         of type, so 136.08 of word plus 9 of inset is a 145.08 chip ending at 409.08), and they are
+         what a browser that never runs the module gets. See fitKnob().
+
+         --pm-origin and --pm-look are the REST POSE, and they are the frame's — MEASURED OFF THE RENDER,
+         because the node box for this one lies. Figma reports Group 628 at 1053.766 / 112, 112.156
+         square, which would put the disc's centre at 1109.84; the group is rotated, so that x is a
+         mapped local corner rather than the left edge of the bounding box. The render settles it:
+         the ring's chords at y 140, 168 and 196 all bisect at x 1059.5, and the horizontal chord is
+         79 wide, so the disc is exactly the drawn 79 across, centred at (1059.5, 168) — dead on the
+         hairline. As a FRACTION of the travel that is 57.259% at the designed size — and the fraction
+         moves whenever the chip's width does, which is why fitKnob() recomputes it instead of treating
+         it as a constant. The absolute 1059.5 is the fixed thing here, not the ratio.
+
+         The lean comes from the same place, off the two eyes rather than off the rotated box. In the
+         upright viewBox they sit at (-10.8, -3.9) and (10.8, -3.9), i.e. at -160.14 and -19.86
+         degrees about the centre; the render puts them at -120.4 and 16.3. Both differences are +38
+         to within a third of a degree — which is the same +38 this file's LEAN constant was already
+         chosen to make an ordinary value of, rather than the range's limit.
+
+         So the board LOADS as the frame draws it, instead of with the bead parked against the label.
+
+         It is a starting position, not a new resting state: a point on the same travel and a value
+         of the same lean, so the first pointer to arrive takes both back and the face straightens
+         exactly as it did before. Declared here as well as painted by the script, so a browser that
+         never runs the module still shows the composition. */
+      --pm-knob-x: 546.230;
+      --pm-travel: 871.620;
+      --pm-origin: 0.56364;
+      --pm-look: 38deg;
+
+      /* the four files' own unit tokens, aliased so each block below is unedited */
+      --pm-u: var(--u);
+      --ch-u: var(--u);
+
+      --pm-bg:   var(--cb-bg);
+      --pm-gold: var(--cb-gold);
+      /* Line 66's colour — a flat #584D33 off the render, which is gold at 30% over #111, i.e. the
+         set's own --vx-dim. KEPT although the line is no longer drawn: it is one alias, and it is the
+         only record of what that row was painted if the line is ever wanted back. */
+      --pm-line: var(--vx-dim);
+      --ch-bg:   var(--cb-bg);
+      --ch-gold: var(--cb-gold);
+      --cf-bg:   var(--cb-bg);
+      --cf-gold: var(--cb-gold);
+      /* The cards' hairline. Figma gives #101010; that is one part in 255 off the canvas and the set
+         has one dark token, so it is --vx-bg. Below the threshold of any display. */
+      --cf-line: var(--cb-bg);
+      --cr-panel: var(--cb-bg);
+      --cr-mark:  var(--cb-gold);
+      --cr-trail: rgba(255, 255, 255, 0.85);   /* the ?trail debug guide only — not in the design */
+
+      --pm-track-y: 168;
+      --ch-beat: 800ms;
+    }
+
+    @property --pm-track-y { syntax: '<number>'; inherits: true; initial-value: 168; }
+    @property --pm-slide { syntax: '<number>'; inherits: false; initial-value: 0; }
+    @property --pm-fast  { syntax: '<number>'; inherits: false; initial-value: 0; }
+    @property --pm-slow  { syntax: '<number>'; inherits: false; initial-value: 0; }
+    @property --pm-t    { syntax: '<number>'; inherits: true; initial-value: 0; }
+    @property --pm-lit  { syntax: '<number>'; inherits: true; initial-value: 0; }
+    @property --pm-look { syntax: '<angle>';  inherits: true; initial-value: 0deg; }
+
+    /* ══ THE FRAME, AND WHY THE BOARD NO LONGER IS IT ══════════════════════════════════════════
+       .vx-frame / .vx-panel / .vx-field come from the shared sheet and are not restated here. The
+       frame FILLS the viewport; the board is one object centred in it.
+
+       This used to be the other way round: `.cb-shell` was the frame, ratio-locked to 1837 / 995
+       and letterboxed with `min(100vw, 100vh * 1837/995)`, and the dot lattice was a box inside it.
+       At any aspect but the design's that left bare panel down both sides — a tile behaving like a
+       window. It is a SCALE, not a window: the ratio-locked box exists to fix one design pixel
+       against min(100vw/1837, 100vh/995) and that is all it is for. So the panel and the dot field
+       now go to the frame's own edges and the board simply centres in more field, which is what
+       every other example in the set does on a frame it was not drawn for.
+
+       Nothing about the composition's scale changed in that move: 1837 * min(100vw/1837, 100vh/995)
+       is identically the old min(100vw, 100vh * 1837/995). It is what surrounds the board that
+       changed.
+
+       ── AND THE BOARD IS NOW THE CONTENT BOX, NOT THE 1837 x 995 FRAME ──────────────────────────
+       The board is Figma's "Group 519" — 1419.21 x 766.29 at 209 / 114 — the drawn area rather than
+       the artboard. That one decision is what makes the stretch (see THE SCALE) cheap:
+
+         · the object's box IS the ink's box, so `data-vx-extent` is unnecessary and the harness's
+           height check has 6u0 of slack at every shape (a 995u board would be 623.6 tall in a 511
+           frame and would need the marker);
+         · .vx-stage centring puts the DRAWING dead-centre, with no residual to carry;
+         · every position is `(FigmaN - origin)`, so no separate offset exists to get wrong;
+         · the pointerMove hit area grows from 944px to 1409px in the header, which is what makes
+           the whole of the bead's travel reachable — on a 1837u board it would be 1825px wide in a
+           1435 frame and the pointer could never reach t < 0.107 or t > 0.893.
+
+       ONE RESIDUAL, asserted rather than hidden: the design's margins are not symmetric — 209
+       against 208.79 in x, 114 against 114.71 in y — so centring the content box averages them and
+       shifts the whole composition by -0.105px in x and +0.355px in y of where the old 1837 x 995
+       board put it. That is the only difference at the design's own size, and the check for it is
+       that the board's left edge reads 208.895 at a 1837-wide frame rather than 209.
+
+       THE CONVENTION every declaration below follows, and the reason --ux exists:
+
+         an x            calc((<Figma x> - var(--cb-x0)) * var(--ux))
+         a y             calc((<Figma y> - var(--cb-y0)) * var(--u))
+         a horizontal span   calc(<Figma w> * var(--ux))
+         EVERYTHING ELSE     calc(<Figma n> * var(--u))   — every size, radius, inset, type size,
+                             stroke, and both axes of anything square or circular. */
+    .cb-board {
+      /* .vx-stage supplies position/centring. Figma's Group 519, stretched in x only. */
+      width:  calc(1419.21 * var(--ux));
+      height: calc( 766.29 * var(--u));
+      /* pan-y, NOT none. The board covers the whole frame, so `none` here meant a finger dragged
+         anywhere on this example scrolled nothing — and unlike the wheel, which the shell handler
+         below deliberately lets chain out at either end so "the reader has to be able to scroll
+         past", touch had no equivalent escape. It does now: vertical drags go to the page,
+         horizontal ones still drive pointerMove, and .sc-viewport keeps its own pan-y so a drag on
+         the drawing still scrubs that sub-example directly. */
+      touch-action: pan-y;
+
+      /* The board is the pointerMove hit area — `hitArea: 'self'` resolves to the interaction
+         element's first child — so progress.x / y are the pointer's position on the CONTENT BOX.
+         ask() inverts that back to design coordinates; see there for the one consequence, which is
+         that the bead now tracks the pointer more closely than it did against the whole artboard. */
+    }
+
+    /* No border-radius, where the panel used to carry the frame's 16. It was a no-op: the panel and
+       the page behind it are both --vx-bg, so the rounded corners clipped nothing and tinted
+       nothing. The chapter page rounds the iframe it embeds this in, which is where a radius on a
+       docs frame belongs. */
+
+    /* THE DOT LATTICE is .vx-field, unmodified — pitch 1.72 of --vx-u0, dot a fixed 1.1px,
+       stretching to the frame inset 3u0 / 2.5u0. What it replaces was Figma's "Group 519" read
+       literally: a 1419.21 x 766.29 box at 209 / 114 with an absolute 8.7925 x 7.564 px pitch.
+
+       Two things were wrong with that, and only the second is visible at the designed size:
+
+         THE PITCH WAS ABSOLUTE while the drawing scaled, so the texture's relationship to the
+         composition changed with the viewport — at a 511-tall frame the board is at 0.514 and the
+         box holds 83 x 52 dots against the design's 161 x 101. The field went coarse exactly when
+         the drawing went small. On --vx-u0 the count is fixed instead and the pitch moves with the
+         frame, which is what "the same lattice as every other example" means.
+
+         THE BOX WAS A CENTRED RECTANGLE with an 11% margin all round, so a wide frame showed bare
+         panel outside it. The field stretches to the frame now and simply gains dots.
+
+       The design's box is NOT lost — it is load-bearing twice over now. It is the BOARD (see THE
+       SCALE: the object's box is the ink's box, which is what the stretch is measured against) and it
+       is the creature's travel band. See THE CREATURE'S BAND and the #cr-frame clipPath. Figma splits the group into nine 468.87 x 251.708 tiles with ~6px gutters, but the
+       rows and columns run straight through the seams on an unbroken pitch, so the gutters were an
+       authoring artefact and it was always one field. */
+
+    /* "Vector 157" — the black hairline swoosh, a black stroke over the dot field so it reads as a
+       curved bite taken out of the dots rather than as a drawn line. Present in this frame exactly
+       as in `cards1`. It used to straddle the old lattice's right edge, half of it over bare panel
+       and invisible; over a full-frame field the whole curve now reads, which is what `cards1` draws.
+
+       1595.83 / 660.36, not the 1596.84 / 661.37 the node reports: the node box is the STROKE's
+       outer box and the path's own geometry starts 1.01 inside it (`M1.00007 29.5281` against a
+       2-wide stroke). Those are the numbers this element has always rendered at; they are written
+       out now only because they used to be percentages.
+
+       ITS SIZE IS ISOTROPIC and `preserveAspectRatio: none` is gone with the percentages. A drawn
+       curve stretched by 1.58 is a flattened curve, so only its POSITION spreads. Now that its box
+       and its viewBox share an aspect the stroke scales uniformly, which is also what lets .vx-stroke
+       pin its 2 to device px — the reason that class was needed here in the first place.
+
+       It is the one element that lives OUTSIDE the content box: it runs to design x 1665.6 against
+       the box's 1628.21, so under the map its right end lands within about a pixel of the frame's
+       own right edge on the header. Verified not clipped. */
+    .cf-swoosh {
+      position: absolute;
+      left: calc((1595.83 - var(--cb-x0)) * var(--ux));
+      top:  calc(( 660.36 - var(--cb-y0)) * var(--u));
+      width:  calc(69.7803 * var(--u));
+      height: calc(30.5281 * var(--u));
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    /* ══ POINTER MOVE — the rail ═══════════════════════════════════════════════════════════════
+       Verbatim from pointermove.html, less the line. Figma's Group 640 for this board reports
+       Rectangle 479 at 262 / 154 (1302 x 29), Line 66 at y 168-169 and Frame 585 at 264 / 156
+       (117 x 23) — the same rail and the same chip that file already draws, so not one geometry
+       number below moved. The knob's DRAWN position is the frame's too, but it is a value of the
+       interaction rather than a placement, so it lives in --pm-t; and it is measured off the render,
+       because the knob group is the one node here whose reported box is rotated.
+
+       LINE 66 IS NOT DRAWN, at the designer's direction (13 Aug): "i asked to [remove] the line inside the
+       rectangle and not the rectangle." So the RAIL stays — the 1302 x 29 box with its gold hairline
+       outline — and the 30%-gold hairline that ran down the middle of it is gone. The bead now rides
+       an empty rail.
+
+       Two things that did NOT change with it, both of which look like they should have:
+
+         THE TRAVEL. It is described off "the line's visible span", and the span is still exactly
+         right: 287..1555, inset 25 from the rail's own 262..1564, with the bead's centre running
+         from the chip's right edge to 1515.5. That is the track the design draws the bead along
+         whether or not a hairline is painted on it, so the numbers are untouched and only the
+         wording moved from "the line" to "the track". See .pm-knob.
+
+         --pm-track-y. Still the row the rail is built around and the bead is centred on — the rail's
+         top is `track-y - 14` of its 29, so the token is what stops the two drifting apart. It is
+         read by three things now instead of four. */
+
+    /* Rectangle 479. Figma types it as a rounded rectangle but the render is square-cornered to the
+       pixel. The FILL is #111 and that is measured: the lattice is dense above y 153 and below
+       y 183 and absent between them, so the rail OCCLUDES the dots. Positioned off --pm-track-y,
+       not off its own 154, so the rail cannot drift away from the bead that runs down its middle.
+
+       Line 66 — a 1268-long hairline at 30% gold down the centre of this box — is deliberately NOT
+       drawn; see POINTER MOVE above. Its span survives as the bead's travel, and nothing else here
+       referred to it, so the rail is exactly what the frame draws minus that one row.
+
+       ── THE STROKES ─────────────────────────────────────────────────────────────────────────────
+       A flat 1px here, and on the cards' and the circles' borders, where all three were
+       `max(1px, 1 * var(--u))`. That reads like a floor and is really a ceiling-remover: --u is 1px
+       only at the designed 1837, so above it the max() picked the scaled arm and every outline
+       thickened with the drawing — 1.63px on a 3000 x 1700 frame, measured. The set's rule is that a
+       hairline is ONE DEVICE PIXEL however far the object scales, so: a flat 1px for CSS borders,
+       and non-scaling-stroke (.vx-stroke) on the SVG shapes. Verified identical at u = 0.455, 1.0
+       and 1.633. */
+    .pm-rail {
+      position: absolute;
+      left: calc((359.65 - var(--cb-x0)) * var(--ux));
+      top:  calc((var(--pm-track-y) - 14 - var(--cb-y0)) * var(--pm-u));
+      width:  calc(1106.7 * var(--ux));      /* a horizontal SPAN — it stretches with the layout */
+      height: calc(29 * var(--pm-u));
+      background: var(--pm-bg);
+      border: 1px solid var(--pm-gold);      /* one device px — see THE STROKES above */
+    }
+
+    /* Frame 585: 264 / 156, 117 x 23 — the chip carrying the word, Geist Bold / -0.03em in gold,
+       centred inside the rail. */
+    .pm-label {
+      position: absolute;
+      left: calc((361.65 - var(--cb-x0)) * var(--ux));
+      top:  calc((var(--pm-track-y) - 12 - var(--cb-y0)) * var(--pm-u));
+      /* HUGS ITS TEXT, because the type is now 19 rather than Figma's 15 — see THE TRIGGER TYPE. At 19
+         the word measures ~136 units and would burst Figma's 117 box, so the chip is sized by its
+         content with the frame's own 4.5 inset either side (Figma sets 108 of type in a 117 chip). 27
+         rather than 23 of height: it has to clear 20.5 of type at 1.08 while staying inside the rail's
+         29 with its 1-unit outline, so 27 centres the word with 3.2 either side and leaves the rail a
+         unit clear.
+
+         NO BACKGROUND, and now that Line 66 is gone that is not even a choice: the chip is inside an
+         opaque #111 rail, so a #111 fill here would hide nothing at all. It was originally an opaque
+         plate painted OVER the hairline to knock a 94-unit hole in it, which the design does not want
+         — the type belongs behind the line, not in front of it — and the fill went with the hole.
+
+         The BOX still matters without a fill, because the bead's travel begins at this element's right
+         edge, and that edge is a function of the webfont's metrics. That is what fitKnob() at the end
+         of the script is for. Now that the type has no floor the chip is a CONSTANT 145.08 design
+         units at every size — so the travel is constant too, and the fallback values in :root are
+         exact rather than merely right at 1837. fitKnob() still runs, because it is the font's metrics
+         it is measuring, not the viewport's. */
+      height: calc(27 * var(--pm-u));
+      padding: 0 calc(4.5 * var(--pm-u));
+      display: inline-flex; align-items: center; justify-content: center;
+      font-weight: 700;
+      font-size: calc(19 * var(--pm-u));   /* the board's one size — see THE TRIGGER TYPE */
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      color: var(--pm-gold);
+      white-space: nowrap;
+      user-select: none;
+      pointer-events: none;
+    }
+
+    .pm-knob {
+      --pm-t: calc(var(--pm-origin) + var(--pm-slide));
+      --pm-dx: calc((var(--pm-x, 0) - var(--pm-knob-x) - var(--pm-t) * var(--pm-travel)) * var(--ux));
+      --pm-dy: calc((var(--pm-y, 0) - var(--pm-track-y)) * var(--pm-u));
+      --pm-aim: calc(var(--pm-lean, 0deg) * sin(atan2(var(--pm-dx), var(--pm-dy))));
+      /* Lag differences give speed in rail lengths per second. */
+      --pm-lit: min(1, max(
+        abs((var(--pm-fast) - var(--pm-slide)) / 0.10),
+        abs((var(--pm-slide) - var(--pm-slow)) / 0.29)
+      ));
+      position: absolute;
+      left: calc((var(--pm-knob-x) - var(--cb-x0)) * var(--ux));
+      top:  calc(var(--pm-track-y) * var(--pm-u) - var(--cb-y0) * var(--u));
+      width: calc(79 * var(--pm-u));         /* and aspect-ratio 1 below: the disc stays CIRCULAR */
+      aspect-ratio: 1;
+      overflow: visible;
+      translate: calc(var(--pm-t) * var(--pm-travel) * var(--ux) - 50%) -50%;
+      rotate: var(--pm-look);
+      pointer-events: none;                  /* the hit area is the panel; the disc is not a hole */
+    }
+
+    /* One fill moving between two opaque colours — never transparent. Inside the ring every pixel
+       of the render is flat #111: the lattice does not show through and the rail's outline stops
+       dead where the disc crosses it, so the disc OCCLUDES and an alpha fade would be the wrong
+       mechanism even though it looks identical at the two ends. */
+    /* ══ WHY THESE ARE 1.5 AND 1.8 RATHER THAN 1 AND 1.2 ═══════════════════════════════════════
+       The designer, 13 Aug: "click and smily strokes seem thiner than the other shapes." They were, and the
+       cause is not the width — it is WHERE the ink lands.
+
+       Measured on the render at 1837 x 995, where one design px is one device px, scanning
+       perpendicular across each outline and reading coverage as a fraction of full gold:
+
+         rail's border (CSS 1px)        peak 0.86   ink mass 1.00   [.. .01 .14 .86 ..]
+         spiral disc's border (CSS 1px) peak 0.91   ink mass 1.00   [.. .09 .91 .. ..]
+         hexagon shell (SVG 1)          peak 0.50   ink mass 1.00   [.. .30 .50 .20 ..]
+         knob ring (SVG 1)              peak 0.62   ink mass 0.85
+
+       EVERY ONE OF THEM CARRIES THE SAME INK. What differs is the peak, two-fold, and the reason is
+       structural: a CSS border is laid on the border-box EDGE and lands on one pixel row, while an
+       SVG stroke is CENTRED on the path, so a 1-unit stroke straddles a pixel boundary and paints two
+       rows at half strength. One crisp row against two dim ones — identical mass, and the dim pair
+       reads thinner. Exactly what she saw.
+
+       Alignment is the real fix and it is not available: both shapes rotate and scale, so their edges
+       cannot be held on the pixel grid. So the width is raised until the PEAK matches, which is what
+       the eye is reading. Swept it: 1.25 -> 0.60/0.74, 1.4 -> 0.75/0.81, 1.5 -> 0.75/0.87,
+       1.75 -> 0.85/0.93. 1.5 puts both inside the 0.86..0.91 the CSS borders sit at.
+
+       The cost, stated: ink mass goes to ~1.5, so these two outlines carry about half as much light
+       again as the borders. That is the trade — matching the peak is what makes them look the same
+       weight, and matching the mass is what made them look thinner. And because the subpixel offset
+       moves with the frame size, the peak varies around this figure at other sizes; the mass does
+       not, which is why one width is used for both rather than a per-shape fit.
+
+       THE FACE follows the ring at its designed 1.2 : 1 ratio, so 1.8. The mouth and eyes are drawn
+       FEATURES, not the frame of anything, and that ratio is the design's. */
+    .pm-disc {
+      fill: color-mix(in srgb, var(--pm-gold) calc(var(--pm-lit) * 100%), var(--pm-bg));
+      stroke: var(--pm-gold);
+      stroke-width: 1.5;
+    }
+    /* The features invert as the disc lights, off the same --pm-lit, so the two can never disagree
+       about how lit the face is. Round caps: the mouth's ends are rounded in the render. */
+    .pm-face {
+      fill: color-mix(in srgb, var(--pm-bg) calc(var(--pm-lit) * 100%), var(--pm-gold));
+      stroke: color-mix(in srgb, var(--pm-bg) calc(var(--pm-lit) * 100%), var(--pm-gold));
+      stroke-width: 1.8;                     /* the ring's 1.5 at the design's 1.2 : 1 — see above */
+      stroke-linecap: round;
+    }
+    .pm-mouth { fill: none; }
+
+    /* ══ CLICK — the hexagon ═══════════════════════════════════════════════════════════════════
+       Verbatim from click-hexagon-grow-alternate.html. A shape that turns 90 degrees needs a SQUARE
+       envelope whose side is its longer axis — 275.30377, the outline hexagon's height at rest —
+       and both hexagons and the label share ONE centre, (380.5, 376.65), in every frame: the object
+       never travels, it only turns and grows. Figma's Group 586 for this board reports 244 / 239,
+       273 x 275.304, which is that same object at the same place. */
+    .ch-stage {
+      position: absolute;
+      /* 341.2074, not 359.65, and the difference is the point: a pointy-top hexagon's flat LEFT SIDE
+         sits 18.4426 units inside its own square envelope (R - R*sqrt3/2), so the box has to start
+         that much further left for the SHAPE's edge to land on the rail's 359.65. Aligning the boxes
+         would have left the drawn hexagon 18 units short of the rail.
+
+         LEFT EDGE ON THE RAIL'S LEFT EDGE and CENTRE ON THE SCROLL SHAPE'S CENTRE, at
+         the designer's direction (13 Aug). The scroll shape's centre is taken as the CIRCLES' own at rest —
+         they span y 259..594.7, so 426.8 — rather than the .sc-tile's 448.7: "the scroll shape" is
+         the thing you can see, and the tile is an invisible 423.98 square whose centre sits 22 units
+         lower. Hence top = 426.8 - 137.651885. */
+      /* And the inset is subtracted in --u, not --ux, which is the whole reason this is written as
+         two terms instead of one constant: the rail's left edge is a POSITION and rides the stretch,
+         while the hexagon's own inset is a SHAPE measurement and does not. Folding it into a single
+         design-x constant left the drawn edge 5.8px short of the rail at the header and 0 at the
+         design size — right in exactly the one place it is easiest to check and wrong everywhere else. */
+      left: calc((359.65 - var(--cb-x0)) * var(--ux) - 18.4419 * var(--u));
+      top:  calc((289.1481 - var(--cb-y0)) * var(--ch-u));
+      width:  calc(275.30377 * var(--ch-u));   /* SQUARE, and it must stay square — it turns 90deg */
+      height: calc(275.30377 * var(--ch-u));
+      cursor: default;
+    }
+    .ch-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+    /* Everything that moves — both hexagons — moves about the one point the object is built
+       around, stated once in viewBox units. 275.30377 / 2. */
+    .ch-turn, .ch-grow {
+      transform-box: view-box;
+      transform-origin: 137.651885px 137.651885px;
+      will-change: transform;
+    }
+
+    /* No paint effect anywhere: the shell is a gold hairline over a --doc-bg interior and the core
+       is solid gold at both ends of the gesture. The shell only SEEMS to vanish because the grown
+       core covers it. The shell's interior is opaque #111 rather than transparent, which is also
+       what keeps its silhouette a reliable hit area — and, on this board, what lets the creature
+       emerge from behind it. See THE CREATURE'S BAND. */
+    .ch-hex--shell {
+      fill: var(--ch-bg);
+      stroke: var(--ch-gold);
+      stroke-width: 1.5;                   /* reads as the CSS borders' 1px — see .pm-disc */
+      vector-effect: non-scaling-stroke;   /* = .vx-stroke; see THE STROKES */
+    }
+    /* Fill only. Figma gives the core a gold stroke as well as a gold fill, which is a no-op — and
+       leaving it off means the growth does not have to fight a stroke that scales with it. */
+    .ch-hex--core { fill: var(--ch-gold); stroke: none; }
+
+    /* Both hexagons take the click and neither empty corner of the square envelope does. */
+    .ch-hex { pointer-events: auto; cursor: pointer; }
+
+    /* The label neither turns nor grows — all three storyboard frames draw it upright, at 15px, at
+       the same point — so it lives outside both transformed groups, as an HTML sibling of the
+       <svg>. pointer-events: none so a click on the word falls through to the core underneath. */
+    .ch-label {
+      position: absolute;
+      left: 50%; top: 50%;
+      translate: -50% -50%;
+      font-weight: 700;
+      font-size: calc(19 * var(--ch-u));   /* the board's one size — see THE TRIGGER TYPE */
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      color: var(--ch-bg);
+      white-space: nowrap;
+      user-select: none;
+      pointer-events: none;
+    }
+    /* The set's focus ring, copied off .vx-stage:focus-visible in the shared sheet rather than kept
+       at the two different local values these two blocks arrived with (8 --ch-u and 0.6cqw). Neither
+       stage can BE a .vx-stage — that class centres what it is on and these two are placed — so the
+       one thing to keep in step is the ring itself, and it is chrome, so it rides --vx-u0. */
+    .ch-stage:focus-visible,
+    .cf-stage:focus-visible {
+      outline: 1px dashed var(--vx-gold);
+      outline-offset: calc(var(--vx-u0) * 1.6);
+    }
+
+    /* ══ VIEW ENTER — the creature ═════════════════════════════════════════════════════════════
+       The stage is the whole panel and the viewBox IS the Figma frame, so every number the script
+       computes is a design number. pointer-events: none — it lies over the hexagon's box and the
+       rail, and neither may lose its pointer to a decoration. */
+    /* ⚠ THE MASK IS THE IFRAME, ALWAYS — the designer, 18 Aug 2026: "lets decide the mask is using the
+       iframe size at all times."
+
+       It was not. This <svg> is a child of .cb-board, and the board is deliberately inset from the
+       frame: --ux is capped at (100vw - 5 * --vx-u0) / 1419.21, a 5-unit margin, which measured
+       1409 x 480 inside a 1435 x 511 frame. So the creature vanished about 13px before the edge
+       instead of at it — invisible in practice and wrong in principle, because the whole point of
+       the mask is that it IS the edge.
+
+       Breaking out to the viewport rather than moving the element: the board is centred, so
+       `50% - 50vw` is its own offset back to the frame's corner whatever size the board is, and no
+       script has to measure anything for the BOX. The viewBox that goes with it does need measuring
+       once per build — see applyStretchBox. */
+    .cr-stage {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    /* THE BREAK-OUT, and it must come after the rule above or its `inset: 0` wins — measured: the
+       svg box stayed 1409 x 480 in a 1435 x 511 frame with these declarations written first.
+       The board is centred, so `50% - 50vw` is its own offset back to the frame's corner at any
+       board size, and no script measures the BOX. */
+    .cr-stage {
+      inset: auto;
+      left: calc(50% - 50vw);
+      top:  calc(50% - 50vh);
+      width:  100vw;
+      height: 100vh;
+    }
+    /* 1.5, not 1, and for the same reason the hexagon and the knob's ring are — see .pm-disc. These
+       are non-scaling SVG strokes CENTRED on their paths, so a 1-unit stroke straddles a pixel
+       boundary and paints two rows at half strength where a 1px CSS border fills one row at 0.86.
+       The designer, 13 Aug: "the stroke width of the viewenter example is too thin and not in the same weight
+       of the other strokes in this example." It is now the one width every non-scaling outline on the
+       board carries. Measuring these by scanline is unreliable, unlike the hexagon's — the six
+       triangles overlap and rotate, so any scan crosses several edges at once — so the width is taken
+       from the two shapes that COULD be measured rather than fitted separately here. */
+    .cr-seg polygon {
+      fill: var(--cr-panel);
+      stroke: var(--cr-mark);
+      stroke-width: 1.5;
+      vector-effect: non-scaling-stroke;   /* pinned to device px at any board size */
+    }
+    /* The LEAD triangle is solid gold and the five followers are outlines — which is how the frame
+       draws it, and it is worth saying why it is not decoration: the body is six copies of one
+       shape, overlapping, all facing the same way, so at a glance there is nothing to say which end
+       is the head. Filling the front one answers that in the paint rather than in the motion. Fill
+       only, no stroke change: gold on gold is a no-op, and dropping the stroke would shrink the
+       lead by half a pixel relative to the ones behind it. */
+    .cr-seg--lead polygon { fill: var(--cr-mark); }
+    /* The banner is fill only — the frame draws it as a plain unbordered rectangle, and a hairline
+       stroke of the fill colour would quietly fatten it by half a pixel on every side. */
+    .cr-cloth  { fill: var(--cr-mark); stroke: none; }
+    .cr-string { fill: none; stroke: var(--cr-mark); stroke-width: 1.5; stroke-linecap: round;
+                 vector-effect: non-scaling-stroke; }   /* the same 1.5 — see .cr-seg polygon */
+    /* 19 DESIGN UNITS, and this is now the board's REFERENCE for that number rather than one label
+       that happened to agree with it: the designer set every trigger name to VIEW ENTER's size, so the other
+       four were brought to 19 and this one is untouched. See THE TRIGGER TYPE. This is SVG, so a CSS
+       px IS a viewBox unit and the glyphs scale with the frame exactly like the drawing does. It is
+       also the number the banner was resized around: see FLAG in the script.
+
+       It is also the label that decided there would be no FLOOR on any of them, because it cannot
+       have one: there is no way to opt a single length out of a viewBox transform, so this word
+       scales with the board whatever the other four do. Flooring the others meant two type sizes
+       below ~1353 wide, which is the thing the one-size pass exists to remove. */
+    .cr-label  { font-family: 'Geist', system-ui, sans-serif; font-weight: 700;
+                 font-size: 19px; letter-spacing: -0.57px; fill: var(--cr-panel);
+                 -webkit-user-select: none; user-select: none; }
+    /* Laid out but never painted: the label's advance widths are read off this one. */
+    .cr-measure { visibility: hidden; }
+    /* A guide, not part of the design. Off by default; add ?trail to the URL to check the creature
+       rides the line. */
+    .cr-trail { fill: none; stroke: var(--cr-trail); stroke-width: 2; stroke-linecap: round; display: none; }
+    .cr-stage[data-trail] .cr-trail { display: block; }
+
+    /* ══ HOVER — the card deck ═════════════════════════════════════════════════════════════════
+       Verbatim from hover-card-fan.html. The hover source is the RESTING SILHOUETTE, not one card:
+       at rest the tile shows the dark base card and the gold card covering most of it, and their
+       union is 294.679 x 228.514 at 944.956 / 571.470 — which is exactly what Figma reports for
+       Group 581 on this board. The fanned cards overflow the stage by design; leaving the
+       silhouette is what closes it again.
+
+       isolation: isolate is the one addition, and it is a merge fix rather than a design change.
+       The deck's z-index 1..10 are RELATIVE to a stacking context; on a tile with nothing else on
+       it they had the panel's, harmlessly. Here that would float the leading card over the toolbar.
+       Isolating the stage keeps the deck's internal order internal. */
+    .cf-stage {
+      /* MOVED 82 UNITS LEFT of the frame's own 944.956, at the designer's direction — 862.956. The
+         size is untouched, and so is everything inside: the fan's poses are percentages of the card,
+         so the whole deck simply translates.
+
+         82 is not a round number picked by feel. The spiral's swept box begins at x 1159.8, and the
+         deck's right edge was at 1239.63, so the two overlapped by 80 — a corner of the deck sat
+         inside the area the circles orbit through. 82 puts the deck's right edge at 1157.63, clear of
+         the sweep by 2.2, which is the smallest move that separates the two examples outright. It
+         also takes the deck out of the creature's trail: that arc crosses y 571 around x 1230 and
+         used to graze the deck's top-right corner.
+
+         THE TRAIL'S CLEARANCE OVER THE DECK IS 17.8 UNITS, not the 66 this comment used to claim. It
+         said the arc "stays above y 505" over x 862.96..1157.63; flattening the designer's path at
+         2000 steps per segment puts its lowest point in that window at y 553.7, at x 1157.6 — right
+         at the deck's own right edge, where the descent toward (1220.7, 627.5) is steepest. Against
+         the deck's top edge at 571.47 that is 17.8 units of daylight. Real, but a tenth of what was
+         written down, and worth knowing before anyone moves either one again.
+
+         Both clearances SURVIVE the x-stretch, and it is worth saying why rather than re-deriving
+         them: the map is monotone in x and leaves y untouched, so every above/below relation is
+         preserved exactly. In x they get easier, not harder — the deck's origin spreads but its width
+         does not, so it covers a shrinking window of the trail. Measured: the trail's lowest point
+         over the deck goes 553.7 at sx = 1 to 538 at the header, i.e. the clearance grows from 17.8
+         to 33.5, and the spiral's swept box pulls away from the deck at the same time.
+
+         These four numbers were percentages of the old 1837 x 995 board (46.9764% / 57.4342% /
+         16.0413% / 22.9662%). Percentages of a box whose size changed would have kept computing
+         without erroring and quietly moved the deck, which is why they went in the same edit. */
+      position: absolute;
+      left: calc((862.956 - var(--cb-x0)) * var(--ux));
+      top:  calc((571.470 - var(--cb-y0)) * var(--u));
+      width:  calc(294.679 * var(--u));
+      height: calc(228.514 * var(--u));
+      isolation: isolate;
+    }
+
+    /* All nine cards are the same card, authored PORTRAIT — 190.868 x 257.705, 1px hairline, square
+       corners — and turned by a transform, which is how Figma holds them. The fill is opaque, so a
+       card directly behind another is genuinely hidden, never faded: that is what lets eight cards
+       rest out of sight. */
+    .cf-card {
+      position: absolute;
+      width: 64.7724%; height: 112.7718%;    /* 190.868 x 257.705 within the stage */
+      background: var(--cf-gold);
+      border: 1px solid var(--cf-line);      /* one device px — see THE STROKES on .pm-rail */
+      will-change: transform;
+    }
+    /* Rectangle 359 — the base. Fill and border swapped, turned a flat -90deg, and it never moves:
+       it is uncovered, not animated. */
+    .cf-card--base {
+      left: 23.8233%; top: 1.8255%;          /* centre 1110.59 / 704.49 */
+      background: var(--cf-bg);
+      border-color: var(--cf-gold);
+      transform: rotate(-90deg);
+      z-index: 1;
+    }
+    /* Rectangle 363 and the eight movers share ONE resting pose — centre 1084.05 / 681.27 at
+       -96.69deg — stacked pixel-exact, which is why the rest frame shows a single gold card. */
+    .cf-card--peek,
+    .cf-card--l1, .cf-card--l2, .cf-card--l3, .cf-card--l4,
+    .cf-card--l5, .cf-card--l6, .cf-card--l7, .cf-card--l8 {
+      left: 14.8171%; top: -8.3386%;
+      transform: rotate(-96.69deg);
+    }
+    /* z-order runs with travel: the card that goes furthest sits on top, so the fan opens as one
+       sheet peeling away rather than cards climbing over each other. */
+    .cf-card--peek { z-index: 2; }           /* Rectangle 363 — stays */
+    .cf-card--l1   { z-index: 3; }           /* shortest travel */
+    .cf-card--l2   { z-index: 4; }
+    .cf-card--l3   { z-index: 5; }
+    .cf-card--l4   { z-index: 6; }
+    .cf-card--l5   { z-index: 7; }
+    .cf-card--l6   { z-index: 8; }
+    .cf-card--l7   { z-index: 9; }
+    .cf-card--l8   { z-index: 10; }          /* leads, travels furthest */
+
+    /* "HOVER" — Geist Bold / -0.03em in --cf-bg on the gold. A CHILD of the leading card rather
+       than a free element: Figma centres it on the top card in both frames, so the only honest way
+       to hold it there through the sweep is to let it ride that card. */
+    .cf-label {
+      position: absolute;
+      left: 50%; top: 50%;
+      width: 36.5638%;                       /* 69.79 within the card. Figma's own 21 filled it
+                                                exactly — the word measured 69.3 — so at the board's
+                                                19 the design's box gains 5.4 of slack rather than
+                                                losing any: nothing reflows, the word just centres in
+                                                a little more room. */
+      transform: translate(-50%, -50%) rotate(90deg);
+      font-weight: 700;
+      font-size: calc(19 * var(--u));    /* the board's one size — see THE TRIGGER TYPE */
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      text-align: center;
+      color: var(--cf-bg);
+      white-space: nowrap;
+      user-select: none;
+    }
+    /* .cf-stage:focus-visible is up with .ch-stage's — one ring for both, off the shared sheet. */
+
+    /* ══ VIEW PROGRESS — the spiral ═══════════════════════════════════════════════════════════
+       viewprogress-scrollytelling-short-working-copy.html. This example DOES have a node in the
+       frame — "SCROLL", 2110:52578 — and everything below is read off it. Earlier passes placed this
+       tile against the board's free space because the frame had no node for it; that guesswork is
+       gone, and so are the two placements it produced.
+
+       WHAT THE NODE SAYS, and it says all of it:
+
+         SCROLL          1136 / 232, 442.279 x 383.465     the group
+           Pattern       1136 / 232, same box              nine Ellipse 145, each 144.38828 across
+           Group 584     1162 / 352.815, 92.387 x 19.645   the word SCROLL
+
+       THE SCALE falls straight out of the circle: the design's circles are 147 across, and Figma
+       draws them at 144.38828, so K = 144.38828 / 147 = 0.98223316. Not the 0.64 an earlier pass
+       fitted by eye — the design wants this composition at very nearly full size.
+
+       WHICH KEYFRAME, and this is the part that confirms the whole reading rather than just being
+       trivia. Taking the nine ellipse origins, subtracting the Pattern box's own corner and dividing
+       by K gives, to three decimals:
+
+         (186.452,124.130) (146.171,135.150) (218.161,89.134) (138.124,190.527) (193.622,26.744)
+         (197.484,243.401) (104.788,0) (303.276,230.548) (0,59.999)
+
+       which is ALL_LAYOUTS[7] — Figma frame 595, the one the brief calls "this" — with its own
+       minimum corner (-8.453, 25.869) subtracted, in Figma's child order, index for index. So the
+       frame is drawing the exact pose this cut already STARTS on, the identity of every circle is
+       confirmed against the design a second time, and START_FRAME 7 was right.
+
+       WHERE, therefore, is not a placement decision either. Inverting that gives the design square's
+       own origin on the board:
+
+         origin_x = 1136 - (-8.453 * K) = 1144.302
+         origin_y = 232  - ( 25.869 * K) =  206.591
+
+       checked against three of the nine ellipses and correct to 0.002 on each. The square is
+       493 * K = 484.241 on a side, so it runs 1144.302..1628.543 x 206.591..690.832 — and its right
+       edge lands on the dot lattice's own 1628.21, which is not a coincidence anyone needs to act on
+       but is a good sign the reading is right.
+
+       THE TILE IS NOW THE DESIGN SQUARE, where it used to be the run's swept box with the square
+       offset inside it. That inversion is the point: the frame pins the SQUARE, so the square is what
+       gets pinned, and the circles overflow it exactly as the source's do. --sc-vh is the square's
+       side, so one scrollport is the square's side rather than a tile height chosen here.
+
+       SHRUNK TO K = 0.86, at the designer's direction, ABOUT THE FRAME'S OWN CENTRE. That centre is
+       (1386.4225, 448.7115) and it does not move, so the group stays where the frame puts it and only
+       its size changes: 493 * 0.86 = 423.98 on a side, origin 1174.4325 / 236.7215, circles 126.42
+       across. This is the one place the spiral departs from the node, and the departure is recorded
+       here rather than by quietly editing the numbers above.
+
+       It also repairs two overflows the node's own scale produced, which is worth knowing in case
+       anyone is tempted to put K back. The run's SWEPT box is not the square — the circles visit
+       nearly every angle, so it is 542.2 x 543.75 in design units with its corner 17.03 / 48.44
+       OUTSIDE the square's own — and at K = 0.98223 that swept box measured 1127.6..1660 x 159..693,
+       which ran 32 past the dot lattice's right edge and climbed to y 159, inside the rail. At 0.86 it
+       is 1159.8..1626.1 x 195.1..662.7: inside the lattice by 2.1 and below the rail's 183 by 12.1.
+       Both bounds are what set the floor on K here, so 0.86 is close to as large as this composition
+       can be drawn without leaving the grid or hitting another example.
+
+       THE WORD RIDES THE LEAD CIRCLE. Group 584's box centre is (1162 + 92.387/2, 352.815 +
+       19.645/2) = (1208.194, 362.637); the gold circle in this pose — index 8, the outermost — has
+       its centre at (1208.191, 363.041). Same point to within 0.4, so SCROLL is not a plate placed
+       near the drawing, it is set ON the circle the scroll is driving, the same relationship HOVER
+       has to its leading card. So it is a CHILD of .sc-disc--lead and travels with it. That also
+       settles what the source's two floating plates were for and why they are not here.
+
+       WHAT THE SCROLL IS. The source's `.viewport` was already a custom scroll container rather
+       than the document scroller — `position: fixed; inset: 0; overflow-y: auto`, transparent, and
+       on top so the wheel reaches it. Here it is the tile, and it is NOT a pointer target: see
+       .sc-viewport. The board-wide scroll is had by FORWARDING the wheel to it from the shell; see
+       THE WHEEL in the script.
+
+       The identity that matters is untouched: the subject is inset one SCROLLPORT at each end of the
+       rail, which is what lines `cover 0% -> 100%` up with scrollTop 0 -> max, and the script's pace
+       maths is unchanged, so a segment still takes the same fraction of a scrollport as it does in
+       the source. For the short cut that comes out at span-run 0 — a zero-height subject at the
+       middle of a two-scrollport rail, i.e. exactly one scrollport of travel across its two
+       segments. */
+    .sc-tile {
+      position: absolute;
+      left: calc((1174.4325 - var(--cb-x0)) * var(--ux));
+      top:  calc(( 236.7215 - var(--cb-y0)) * var(--u));
+      width:  calc(423.98 * var(--u));       /* square, and --sc-u / --sc-vh below are lengths */
+      height: calc(423.98 * var(--u));
+      isolation: isolate;          /* keep the deck / viewport z-order local to the tile */
+
+      /* 1% of the design square's side, which is what every number in the source is a multiple of:
+         493 * 0.86 = 423.98 board units, so one design unit is 4.2398 of them. Every length in this
+         example is a multiple of --sc-u, so K lives in exactly this one place. */
+      --sc-u: calc(4.2398 * var(--u));
+      --sc-vh: calc(423.98 * var(--u));    /* one scrollport — the source's `vh` */
+      --sc-span-run: 0px;                  /* overwritten by the script from START_FRAME */
+    }
+
+    /* The pinned scene, and it is now flush with the tile: the tile IS the design square, so the
+       square's origin is the tile's origin and there is no offset left to carry. The circles overflow
+       it in all four directions, exactly as the source's do — nothing clips them. */
+    .sc-deck {
+      position: absolute;
+      left: 0;
+      top:  0;
+      width:  calc(100 * var(--sc-u));
+      height: calc(100 * var(--sc-u));
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    /* --dx / --dy are the circle's top-left in design units, written by the scrub. Driving a
+       `translate` rather than left/top keeps the work on the compositor, and multiplying by --sc-u
+       in CSS means a resize rescales the whole scene without JavaScript touching it. */
+    .sc-disc {
+      position: absolute; left: 0; top: 0;
+      width:  calc(29.8174 * var(--sc-u));
+      height: calc(29.8174 * var(--sc-u));
+      border-radius: 50%;
+      background: var(--cb-bg);            /* opaque: a circle in front fully hides the outline
+                                              behind it, which is what the frames show */
+      border: 1px solid var(--cb-gold);      /* one device px — see THE STROKES on .pm-rail */
+      translate: calc(var(--dx) * var(--sc-u)) calc(var(--dy) * var(--sc-u));
+      will-change: transform;
+    }
+    /* The leading circle — outermost and fastest-orbiting, so it reads as the one the scroll is
+       driving. Last in the DOM, therefore painted on top. */
+    .sc-disc--lead { background: var(--cb-gold); }
+
+    /* "SCROLL" — Geist Bold in --cb-bg on the gold, and a CHILD of the leading circle rather than a
+       free plate, because Figma centres it on that circle to within 0.4 of a unit. Riding the disc is
+       the only honest way to hold it there while the disc orbits, and it is the same relationship
+       .cf-label has to the top card of the deck.
+
+       19 --u of type — the board's one size, like the other four. It used to be written in --sc-u
+       instead, 4.9917 of them, which tied the word to the CIRCLE rather than to the board: Figma sets
+       it at 24.172 against a 144.39 disc, i.e. 64%, and expressing it as a fraction of --sc-u kept
+       that 64% when the spiral was shrunk to K 0.86 and the type came down to 21.16 with it.
+
+       That tie is deliberately gone, because one size across the five triggers is the stronger rule
+       and nothing needs the tie any more: 19 units of "SCROLL" measures 72.6 against a 126.42 disc,
+       so the word sits at 57% of its circle rather than 64% and has MORE clearance than the design
+       drew, not less. If K ever moves again this is the line to re-check.
+
+       NO FLOOR, which is now true of all five and was always true of this one — it is the reason the
+       floor could never be made universal, so it is the reason there is no longer one anywhere. This
+       word is printed ACROSS a shape that keeps shrinking, so a floor does not merely make it large,
+       it eventually pushes it off the disc: Geist Bold advances "SCROLL" at 3.82 per unit of type, so
+       a 14px floor freezes the word at 53.5px while the disc goes on shrinking with the board, and
+       the two meet at a board about 777 wide — under which the word bursts its circle. It scales with
+       its circle and stops there. See THE TRIGGER TYPE. */
+    .sc-label {
+      position: absolute;
+      left: 50%; top: 50%;
+      translate: -50% -50%;
+      font-weight: 700;
+      font-size: calc(19 * var(--u));        /* the board's one size — see THE TRIGGER TYPE */
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      color: var(--cb-bg);
+      white-space: nowrap;
+      user-select: none;
+      pointer-events: none;
+    }
+
+    /* The scroll container = the ViewTimeline source. Empty and transparent: its only job is to
+       provide the scroll distance. NOT overscroll-behavior: contain, so at each end the wheel chains
+       out rather than trapping the reader.
+
+       ON `overflow-x: clip` HERE, because the set's rule is "clip, never hidden" and this is the one
+       place in the set where the rule does not apply and CANNOT be obeyed. It does not apply because
+       the danger the rule guards against is establishing a scroll container by accident and killing a
+       ViewTimeline; this element is DELIBERATELY a scroll container and is the timeline's own source.
+       And it cannot be obeyed because `clip` on one axis with `auto` on the other is not a valid pair
+       — Chrome computes the `clip` back to `hidden`, measured, so the declaration below reads `clip`
+       and resolves to `hidden` whatever it says. The timeline is unaffected: it is driven by this
+       element's own scrollTop, which is exactly what `overflow-y: auto` provides.
+
+       POINTER-EVENTS: NONE, which is new, and it is what Figma's placement forces. At 1144.302 /
+       206.591 the tile is 484 square and it OVERLAPS the HOVER deck — x 1144.3..1239.6 by
+       y 571.5..690.8, a strip down the deck's right side — where at 0.64 in a corner of the board it
+       overlapped nothing. A transparent scroll catcher sitting on top of that strip would have eaten
+       every `interest` event in it, so the fan would refuse to open wherever a reader's pointer
+       happened to cross that corner: a silent dead zone on someone else's example.
+
+       Making it pointer-transparent costs nothing, because the wheel never arrived here directly
+       anyway — it is forwarded from the shell, and that handler already skips events that originate
+       inside this element, a test which now simply never matches. What it does cost is the finger
+       drag: `touch-action: pan-y` is gone with it, so on touch the scrub is driven by the forwarded
+       wheel alone. Forwarding touch instead is not a fix, it is a fight with pointerMove over the
+       same gesture.
+
+       The z-index stays: paint order still has to put the container over the deck, because the frame
+       makes SCROLL the last child of the board and therefore the topmost thing on it. */
+    .sc-viewport {
+      position: absolute; inset: 0; z-index: 3;
+      overflow-y: auto; overflow-x: clip;
+      pointer-events: none;
+      scrollbar-width: none; -ms-overflow-style: none;
+    }
+    .sc-viewport::-webkit-scrollbar { display: none; }
+
+    .sc-rail { position: relative; height: calc(2 * var(--sc-vh) + var(--sc-span-run)); }
+    /* The ViewTimeline subject, inset from both ends of the rail by exactly one scrollport. That
+       inset is what makes the default `cover 0% -> 100%` line up precisely with scrollTop 0 -> max
+       — @wix/interact 2.8.8 does not apply `rangeStart` / `rangeEnd` to a `customEffect`, so this
+       is the way to get "how far through the content am I" without bespoke range maths. */
+    .sc-span { position: absolute; left: 0; right: 0; top: var(--sc-vh); bottom: var(--sc-vh); }
+
+    /* ── Frame 519, the Full screen / Code / Replay bar: NOT DRAWN ──────────────────────────
+       The frame puts that bar inside the tile, and it was built here, and it has been taken back
+       out at the designer's request. It is no loss to the examples: every source file in this set
+       records the bar as host chrome owned by the chapter page around the iframe, and the two
+       controls that had a local meaning still work without it — Replay is a postMessage the
+       chapter sends and both the rail and the creature still listen for it, and full screen is the
+       host page's business. What has gone is 44 units of furniture at the bottom of the board and
+       a Code button that could never have done anything from inside the tile. */
+
+    /* ═════════════════════════════════════════════════════════════════════════════════════════
+       THE MOBILE COMPOSITION — three triggers, portrait
+
+       The designer, 18 Aug 2026. Figma "WHAT IS TRIGGER mobile" 2179:64945, a STORYBOARD of one
+       composition rather than four options — "frame 2 is showimng the composition in the best
+       way", node 2179:70314. Frame is 493 x 642, so the set's unit is unchanged (figmaPx / 4.93)
+       and the extra height is simply units past 100. The site's mobile header ratio was moved from
+       1:1 to 3:4 for this (--doc-hero-mobile-ar, docs-chapter.css) and that is now the rule for
+       EVERY header, not an exception for this one.
+
+       KEEPS click / view enter / scroll. DROPS hover and pointer move — "yes it should go" — the
+       same two that carry no touch equivalent anywhere else in the set.
+
+       ⚠ THE SWITCH IS THE HOST'S WIDTH, NOT OURS. `vx-mobile` on <html> comes from vx-host.js: an
+       example is an iframe, so its own width is the DEMO's and cannot tell a desktop chapter header
+       from a phone. Measured: a 1281px desktop gives this iframe 359px and a 390px phone gives it
+       350px — the same number, opposite answers.
+
+       ⚠ AND THE TWO DROPPED TRIGGERS COME OUT OF THE CONFIG, not just out of sight. `pm-slider`
+       uses hitArea: 'self' over the whole panel, so a hidden slider still answers a stray drag.
+       See MOBILE in the config below; this block only handles paint.
+
+       ── THE NUMBERS, AND WHERE THEY CAME FROM ─────────────────────────────────────────────────
+       get_metadata is an index, not a measurement, and it is WRONG for the two rotated groups here
+       (it puts the chevron trail at x 262 where it renders at 183). These are get_design_context
+       positions, confirmed against the render before being trusted: the VIEW ENTER plate renders at
+       x 48, y 166 against its stated 47.17, 166.59, and the filled SCROLL disc at exactly 77, 295.
+
+       THE SCROLL DECK IS NOT RE-AUTHORED, and that was worth proving rather than assuming. Frame
+       2's nine circles are the EXISTING spiral rig at 0.727829 scale showing keyframe 7 — matched
+       across all nine to a worst residual of 0.355px, so the deck is placed and scaled and its ten
+       keyframes and polar interpolation are untouched.
+
+       THE HEXAGON'S 189 IS ITS SQUARE ENVELOPE, not its drawn width, exactly as .ch-stage's
+       275.30377 is on desktop. Read off the render: pointy-top, centre (379.5, 117.5), R = 94.5,
+       so it draws 163.7 wide (R*sqrt3) and 189 tall. The CLICK label sits on that same centre,
+       which is what confirms it.
+       ═════════════════════════════════════════════════════════════════════════════════════════ */
+    html.vx-mobile {
+      /* One mobile design px. Every number below is a Figma pixel of the 493 x 642 frame, so the
+         frame's own coordinates stay readable in the CSS — the set's rule. --vx-u0 is min(1vw,1vh)
+         and in a 3:4 portrait that IS 1% of the width, so it is exactly the design's unit. */
+      --mb: calc(var(--vx-u0) / 4.93);
+    }
+
+    /* The board names its triggers ON the drawings at desktop; the mobile frame adds a plate. */
+    .cb-mobile-only { display: none; }
+    html.vx-mobile .cb-mobile-only { display: flex; }
+
+    /* ⚠ THE BOARD IS THE FRAME ON MOBILE, and this is the rule everything else here depends on.
+       At desktop .cb-board is the SPREAD INK's own box — 1419.21 x 766.29 design px, centred in the
+       panel — so every coordinate below would otherwise be measured from that box's corner rather
+       than the frame's. Measured, before this rule existed: the hexagon landed at (297, 224) where
+       the design says (285, 22), i.e. the whole composition sat 202 design px low, which reads as
+       "my numbers are wrong" and is really "my origin is wrong". The mobile frame IS the
+       composition's box, so the board is stretched to it and the Figma coordinates land as written. */
+    html.vx-mobile .cb-board {
+      position: absolute;
+      /* .cb-board is also a .vx-stage, and the shared rule centres a stage with
+         `top:50%; left:50%; translate:-50% -50%`. `inset: 0` alone does NOT undo that — the
+         translate survives and simply shifts the now-larger box by half its new size, which moved
+         the composition a further (-246, -328) design px and looked like the numbers being wrong
+         twice. The translate has to be cancelled explicitly. */
+      inset: 0;
+      top: 0; left: 0;
+      translate: none;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* The flag's label is set in viewBox units, so it must be the MOBILE design's 15 rather than
+       the desktop 19 — in a 493-wide box the desktop value would print half again too large. The
+       clip rect is re-stated by the script; only the type has to be said here. */
+    html.vx-mobile .cr-label { font-size: 15px; letter-spacing: -0.45px; }
+
+    /* ⚠ DO NOT PUT `pointer-events: none` ON .cb-board TO SUPPRESS pointerMove ON MOBILE.
+       It looks like the tidy way to stop a drag driving the hidden knob, and it silently kills the
+       SCROLL example: THE WHEEL FORWARDER IS ON THE BOARD (`const shell = .cb-board`, see THE
+       WHEEL). pointer-events: none stops the board being a hit target, the forwarder never fires,
+       and .sc-viewport is pointer-transparent by design, so nothing scrolls the spiral at all.
+       Measured: wheel over the board moved scrollTop 0 -> 266 on desktop and 0 -> 0 on mobile.
+       The designer, 18 Aug 2026: "i jest noticed the scroll aniamtion is not working."
+
+       There is nothing to suppress. The knob is display:none on mobile, so pointerMove drives a
+       hidden element — no paint, no console noise, and the cost is a few CSS variables per move.
+       That is strictly cheaper than any of the three cures tried for it (filtering the config,
+       unwrapping the interact-element, blocking the board), each of which broke something real. */
+
+    /* ── DROPPED: hover and pointer move ─────────────────────────────────────────────────────── */
+    html.vx-mobile .pm-rail,
+    html.vx-mobile .pm-knob,
+    html.vx-mobile .pm-label,
+    html.vx-mobile .cf-stage,
+    html.vx-mobile .cf-swoosh { display: none !important; }
+
+    /* ── CLICK — the design puts the envelope at (285, 22): 19 from the right edge and 22 from the
+       top, which is TIGHTER than the chrome's own margin — --vx-edge is 25.35 and the TRIGGERS
+       plate's row-1 top is 28 — so the hexagon was crowding two edges the rest of the composition
+       respects. The designer, 18 Aug 2026: "the click hexagon is too close to the edges of the composition
+       so lets give it a bit more air on top and right side."
+
+       34 on both, which is --vx-edge plus a third: enough to read as air, still short of the plate's
+       own inset so the two corners do not compete. ONE number to change if it wants more — left is
+       derived from it, so the shape cannot drift off the right margin by accident. */
+    html.vx-mobile .ch-stage {
+      --ch-u: var(--mb);
+      --ch-air: 34;
+      left: calc((493 - var(--ch-air) - 189) * var(--mb));
+      top:  calc(var(--ch-air) * var(--mb));
+      width:  calc(189 * var(--mb));
+      height: calc(189 * var(--mb));
+    }
+
+    /* ── TYPE, FROM THE FRAME ─────────────────────────────────────────────────────────────────
+       The designer, 18 Aug 2026: "the text sizes are all wrong. fix it and look at the figma for values."
+       They were. Both object labels inherited `calc(19 * ...)` from the desktop board, and
+       .sc-label's 19 rode --u — the DESKTOP unit — so it was not even in the mobile space.
+
+       Read off the frame: all three object labels are ONE size, 15px at tracking -0.45px. The
+       tracking is already -0.03em of 15, which the existing rules give, so only the size was wrong.
+       CLICK 2179:75406, SCROLL 2179:75453, VIEW ENTER 2179:75449 — all 15.
+
+       The TRIGGERS plate is deliberately NOT in this list: the frame sets it at 18.16px / -0.5448px,
+       which is exactly --vx-type at a 493 frame and -0.03em of it, so the shared .vx-tag was already
+       right and is left alone rather than restated. */
+    html.vx-mobile .ch-label { font-size: calc(15 * var(--mb)); }
+    html.vx-mobile .sc-label { font-size: calc(15 * var(--mb)); }
+
+    /* ── SCROLL — the same spiral, placed and scaled ─────────────────────────────────────────── */
+    html.vx-mobile .sc-tile {
+      left: calc(83.152 * var(--mb));
+      top:  calc(232.216 * var(--mb));
+      width:  calc(358.819 * var(--mb));
+      height: calc(358.819 * var(--mb));
+      --sc-u:  calc(3.58819 * var(--mb));
+      --sc-vh: calc(358.819 * var(--mb));
+    }
+
+  </style>
+  <!-- IN <head>, AND THAT POSITION IS THE WHOLE POINT. This sets `vx-mobile` on <html>, which the
+       mobile CSS below hangs off. Loaded from <body>, as it was, the browser had already parsed and
+       painted markup under the DESKTOP rules before the class arrived, so the example visibly
+       switched layout a beat after appearing. The designer, 23 Aug 2026: "when opening what is trigger page,
+       the header is loading and i can see th desktop version of this example for a second."
+       Here it runs before the first element of <body> is parsed, so the first paint is already the
+       right layout. It touches only document.documentElement, which exists this early. -->
+  <script src="vx-host.js?v=56"></script>
+</head>
+<body>
+
+  <!-- The set's layering, bottom to top: frame, panel, field, object. The field is a sibling of the
+       board rather than a child of it, which is the whole point — it belongs to the FRAME and
+       stretches to it, while the board is one object centred inside. See THE FRAME. -->
+  <div class="vx-frame">
+    <div class="vx-panel">
+      <div class="vx-field"></div>
+
+      <!-- The board is the stable pointer hit area for all four interactions. -->
+      <interact-element data-interact-key="pm-slider">
+        <div class="cb-board vx-stage" data-vx-object>
+
+        <!-- No preserveAspectRatio="none" any more: its box was a pair of percentages of a board with
+             the design's own aspect, so `none` was how the curve kept its drawn proportions. The box is
+             now an isotropic 69.7803 x 30.5281, which is the viewBox's own aspect, so the default
+             `meet` is already an exact fit and the mapping is uniform — which is also what lets
+             .vx-stroke pin the 2 to device px. See .cf-swoosh. -->
+        <svg class="cf-swoosh" viewBox="0 0 69.7803 30.5281" fill="none" aria-hidden="true">
+          <path class="vx-stroke"
+                d="M1.00007 29.5281C7.13914 28.9198 21.1106 25.473 34.9152 21.0021C48.0172 15.1802
+                   55.7596 10.7149 60.454 7.25068C62.7949 5.46611 65.0517 3.62751 68.7802 1.00008"
+                stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+
+        <!-- The creature, BEFORE the hexagon in document order and therefore painted under it —
+             which is load-bearing, not incidental. See THE CREATURE'S BAND in the script. -->
+        <!-- The viewBox IS the content box, so one unit is still one design px on BOTH axes and
+             every number the script computes is still a design number. Its WIDTH is rewritten by the
+             script to 1419.21 * sx (see THE STRETCH in the creature's script); the value here is the
+             sx = 1 case, which is exactly right at the design's own frame and is what a browser that
+             never runs the script gets. Because the box and the viewBox then share one aspect, the
+             mapping stays uniform and the drawing never shears. -->
+        <interact-element data-interact-key="cr-run">
+          <svg class="cr-stage" viewBox="209 114 1419.21 766.29"
+               aria-label="Six triangles crawling across the board, towing a VIEW ENTER flag">
+            <path class="cr-trail" />
+            <defs>
+              <clipPath id="cr-frame">
+                <rect x="209" y="114" width="1419.21" height="766.29" />
+              </clipPath>
+            </defs>
+            <g class="cr-flag" clip-path="url(#cr-frame)">
+              <path class="cr-string" />
+              <path class="cr-cloth" />
+              <g class="cr-glyphs"></g>
+            </g>
+            <text class="cr-label cr-measure" x="0" y="0">VIEW ENTER</text>
+            <g class="cr-creature" clip-path="url(#cr-frame)"></g>
+          </svg>
+        </interact-element>
+
+        <interact-element data-interact-key="ch-open">
+          <div class="ch-stage" tabindex="0" role="button"
+               aria-label="A hexagon inside a hexagon outline; click to turn it and grow it to fill the outline, click again to close it">
+            <!-- viewBox side = the envelope's 275.30377, so one viewBox unit IS one design px and
+                 every number below reads straight off Figma's paths. Both point lists are those
+                 paths re-centred on 137.651885. -->
+            <svg class="ch-svg" viewBox="0 0 275.30377 275.30377" aria-hidden="true">
+              <!-- Shell — 235.426 x 274.147, pointy-top. Holds through beat 1, then takes its
+                   quarter turn on beat 2. -->
+              <g class="ch-turn ch-turn--shell">
+                <polygon class="ch-hex ch-hex--shell"
+                         points="255.364885,69.113985 255.364885,206.189785 137.651885,274.725335 19.938885,206.189785 19.938885,69.113985 137.651885,0.578435" />
+              </g>
+              <!-- Core — 88.201 x 101.847 at rest, an exactly regular pointy-top hexagon. Two
+                   nested groups because it does two different things on two different beats, and
+                   one element cannot carry two effects animating `transform`. -->
+              <g class="ch-grow ch-grow--core">
+                <g class="ch-turn ch-turn--core">
+                  <polygon class="ch-hex ch-hex--core"
+                           points="181.752385,112.190385 181.752385,163.113385 137.651885,188.575285 93.551385,163.113385 93.551385,112.190385 137.651885,86.728485" />
+                </g>
+              </g>
+            </svg>
+            <span class="ch-label">CLICK</span>
+          </div>
+        </interact-element>
+
+        <!-- Paint order is load-bearing: rail, then the word, then the bead over both. The knob
+             occludes with an opaque #111, which is how the rail's outline stops dead where the disc
+             crosses it — no mask, no z-index, just order.
+
+             Line 66, the hairline that ran down the middle of the rail, is not drawn — see
+             POINTER MOVE above. -->
+        <div class="pm-rail"></div>
+        <div class="pm-label">POINTER MOVE</div>
+
+        <!-- The face, in its own centred viewBox: -39.5 -39.5 79 79 puts the origin at the disc's
+             centre, which is the point everything is measured from and the point the look rotation
+             turns about. Drawn UPRIGHT — eyes level, mouth below — so the angle the script computes
+             with atan2 IS the angle the face needs, with no baked-in offset to subtract. -->
+        <svg class="pm-knob" viewBox="-39.5 -39.5 79 79" aria-hidden="true">
+          <circle class="pm-disc vx-stroke" r="38.9" />
+          <g class="pm-face">
+            <path class="pm-mouth vx-stroke" d="M-19.5 3.5A26.4 26.4 0 0 0 19.5 3.5" />
+            <circle class="vx-stroke" cx="-10.8" cy="-3.9" r="2.5" />
+            <circle class="vx-stroke" cx="10.8" cy="-3.9" r="2.5" />
+          </g>
+        </svg>
+
+        <interact-element data-interact-key="cf-fan">
+          <div class="cf-stage" tabindex="0"
+               aria-label="A card with eight more hidden behind it; the deck fans open on hover">
+            <div class="cf-card cf-card--base"></div>
+            <div class="cf-card cf-card--peek"></div>
+            <div class="cf-card cf-card--l1"></div>
+            <div class="cf-card cf-card--l2"></div>
+            <div class="cf-card cf-card--l3"></div>
+            <div class="cf-card cf-card--l4"></div>
+            <div class="cf-card cf-card--l5"></div>
+            <div class="cf-card cf-card--l6"></div>
+            <div class="cf-card cf-card--l7"></div>
+            <div class="cf-card cf-card--l8"><span class="cf-label">HOVER</span></div>
+          </div>
+        </interact-element>
+
+        <!-- The nine circles. Order IS identity: 0 is the fixed origin, 8 the outermost — confirmed
+             against the frame twice now, most recently by matching all nine of the SCROLL group's
+             ellipses to ALL_LAYOUTS[7] index for index. Positions are written entirely by the scrub,
+             so the markup carries none. Layering inside the tile: the deck, then the scroll container
+             over it.
+
+             SCROLL rides circle 8, the gold one, because that is where the frame puts it. The
+             source's two floating plates — "viewProgress" and "Scroll ↓" — are still not here: the
+             frame has one label for this example and this is it. -->
+        <div class="sc-tile">
+          <div class="sc-deck" aria-hidden="true">
+            <div class="sc-disc"></div>
+            <div class="sc-disc"></div>
+            <div class="sc-disc"></div>
+            <div class="sc-disc"></div>
+            <div class="sc-disc"></div>
+            <div class="sc-disc"></div>
+            <div class="sc-disc"></div>
+            <div class="sc-disc"></div>
+            <div class="sc-disc sc-disc--lead"><span class="sc-label">SCROLL</span></div>
+          </div>
+          <div class="sc-viewport" id="sc-viewport"
+               aria-label="Scroll to drive nine circles out to a row and back">
+            <div class="sc-rail" id="sc-rail">
+              <interact-element data-interact-key="scrolly-rail"><div class="sc-span"></div></interact-element>
+            </div>
+          </div>
+        </div>
+
+        </div>
+      </interact-element>
+    </div>
+  </div>
+
+
+  <!-- The corner plate exists ONLY on mobile. Everywhere else this board labels its five triggers
+       by printing the names ON the drawings, which is why there is no .vx-tag here at desktop; the
+       mobile frame adds one naming the board itself. It reads TRIGGERS, not the "FIRST INTERACTION"
+       the Figma frames carry — those were duplicated from the About Interact mobile design and the
+       plate came with them (the designer, 18 Aug 2026: "the first interaction label should say 'triggers'").
+       Position is the set's own --vx-edge / row 1, which the design's (25, 29) already matches. -->
+  <span class="vx-tag vx-tag--left vx-row-1 cb-mobile-only">TRIGGERS</span>
+
+  <!-- Board interactions -->
+  <script type="module">
+    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
+    import { CustomMouse } from 'https://esm.sh/@wix/motion-presets@1.1.0';
+
+    Interact.registerEffects({ CustomMouse: { web: CustomMouse } });
+    Interact.allowA11yTriggers = true;
+
+    const root = document.documentElement;
+    const shell = document.querySelector('.cb-board');
+    const knob = shell.querySelector('.pm-knob');
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+    // Replay uses the design frame; pointerMove measures the smaller content box.
+    const W = 1837, H = 995;
+    const CX0 = 209, CY0 = 114, CW = 1419.21, CH = 766.29;
+
+    /* THE STRETCH, read off the board rather than recomputed from the viewport, so the script and the
+       stylesheet cannot disagree about it. One rect read gives both units:
+         u  = device px per design px, isotropic  (the board's height is a pure 766.29 * u)
+         sx = the horizontal stretch               (the board's width is 1419.21 * u * sx)
+       fitKnob() owns SX and refreshes it on resize; see there. */
+    let SX = 1;
+    const metrics = () => {
+      const r = shell.getBoundingClientRect();
+      const u = r.height / CH;
+      return { u, sx: u ? (r.width / CW) / u : 1 };
+    };
+
+    // Where the knob's CENTRE starts and how far it goes — not the hairline's own 287 / 1268: the
+    // bead rolls along the track's VISIBLE span, from the label chip's right edge to the track's right
+    // end, inset by its own radius at both. `let`, because the chip hugs 19-unit type now and so its
+    // right edge is whatever the webfont makes it, and because BOTH now depend on the stretch:
+    // fitKnob() at the end of this script owns them, and writes the same pair into --pm-knob-x /
+    // --pm-travel so the stylesheet places the very same disc.
+    // The values here are what they come to at sx = 1, and they hold until it runs.
+    let KNOB_X = 546.230, KNOB_TRAVEL = 871.620;
+
+    const REST_X = 359.65 + 0.612519 * 1106.7;
+    const REST_T = (REST_X - KNOB_X) / KNOB_TRAVEL;
+    const want = { t: REST_T };
+    const have = { t: REST_T };
+    const paint = () => root.style.setProperty('--pm-origin', have.t);
+    let engaged = false;
+
+    const release = () => knob.style.setProperty('--pm-lean', '0deg');
+    const point = (t, px, py) => {
+      engaged = true;
+      want.t = t;
+      knob.style.setProperty('--pm-goal', want.t - have.t);
+      knob.style.setProperty('--pm-x', px);
+      knob.style.setProperty('--pm-y', py);
+      knob.style.setProperty('--pm-lean', '55deg');
+    };
+
+    const ask = (_el, progress) => {
+      if (!progress || progress.active === false) return release();
+      if (!engaged) shell.parentElement.toggleEffect('pm-follow', 'add');
+      const { x, y } = progress;
+      point(Math.min(1, Math.max(0, x)), CX0 + x * CW, CY0 + y * CH);
+    };
+
+    const sweep = (_el, progress) => {
+      if (progress === null || still.matches) return release();
+      const t = 0.08 + 0.84 * progress;
+      point(t, t * W, (0.32 + 0.12 * Math.sin(progress * Math.PI)) * H);
+      if (progress === 1) release();
+    };
+
+    const follow = (name, ms, value = 'var(--pm-goal, 0)') => ({
+      name, value, duration: 5 * ms, easing: 'expoOut'
+    });
+
+    /* ── CLICK ───────────────────────────────────────────────────────────────────────────────
+       The core's growth, measured end to end rather than taken from Figma's node sizes: Figma
+       reports the box going 103 -> 273 (2.6505), but those boxes are circumcircles and the drawn
+       path is inset by half the stroke at both ends, so the ratio of what you SEE is
+       135.9234 / 50.9234. The node ratio would land the grown core ~1px short on every side. */
+    const GROW = 2.66928;
+    const BEAT = 800;                                   // see --ch-beat
+    const SNAP = 'cubic-bezier(0.34, 1.56, 0.64, 1)';   // the same snap as the set's other rot90s
+    const HOLD = 'linear';                              // between two equal values easing is moot
+
+    // The stagger lives in keyframe OFFSETS, not in a `delay`, and that is what makes the return an
+    // exact mirror of the way out: `alternate` returns by playing the timelines backwards, and a
+    // delay is not symmetric under that — it sits at the START of a timeline, so reversed it lands
+    // at the END. Offsets on one shared two-beat timeline are symmetric.
+    const STAGGERED = (name, from, to, late) => ({
+      keyframeEffect: { name, keyframes: late
+        ? [ { offset: 0,   transform: from, easing: HOLD },
+            { offset: 0.5, transform: from, easing: SNAP },
+            { offset: 1,   transform: to } ]
+        : [ { offset: 0,   transform: from, easing: SNAP },
+            { offset: 0.5, transform: to,   easing: HOLD },
+            { offset: 1,   transform: to } ] },
+      duration: BEAT * 2, easing: 'linear', fill: 'both'
+    });
+
+    /* ── VIEW PROGRESS ───────────────────────────────────────────────────────────────────────
+       Designed in Figma (Interact-LP, frame "scrollytelling" 1932-4) as ten 493 x 493 keyframes.
+       Nine circles, all 147 across, one gold-filled and drawn on top, the other eight opaque #111
+       with a 1px gold outline. Circle 0 sits at (178,150) in every frame and never moves — it is
+       the origin. Measuring the other eight against it shows the design is a SPIRAL: each circle's
+       distance from circle 0 grows monotonically while its angle advances at a steady rate, and
+       that rate scales with the circle's index. Frame 596 is a straight row because it is the
+       keyframe where every orbit lands on the horizontal axis at once — the payoff of the piece,
+       not a separate idea.
+
+       Two consequences: the circles are interpolated in POLAR coordinates about circle 0, because
+       straight-line tweening would cut chords across the designed arcs and flatten the spiral; and
+       identity is Figma child order, which was tested rather than assumed. */
+    const viewport = document.getElementById('sc-viewport');
+    const rail     = document.getElementById('sc-rail');
+    const discs    = Array.from(document.querySelectorAll('.sc-disc'));
+
+    const SIDE = 493;                    // the design's side
+    const DISC = 147;                    // circle diameter
+    const AX = 251.5, AY = 223.5;        // circle 0's centre — the spiral's origin
+    const TAU = Math.PI * 2;
+
+    // The ten Figma keyframes, as each circle's TOP-LEFT in design pixels. Index within a row is
+    // the circle's identity; row order is the frame order along the Figma strip.
+    const ALL_LAYOUTS = [
+      /* 0 — Frame 587 — all nine coincident, which is why the frame shows one circle */
+      [[168,150], [168,150], [168,150], [168,150], [168,150], [168,150], [168,150], [168,150], [168,150]],
+      /* 1 — Frame 589 — its Pattern group reports no children in the Figma API, so these nine were
+         recovered from the render and checked against the group's own bounding box. The POSITIONS
+         are solid but the order is inferred: circle 8 is pinned to the position the render paints
+         gold and the rest are ranked by distance from the origin, which is what index means
+         everywhere else in the strip. */
+      [[178,150], [177.168,165.878], [171.666,170.79], [154.668,173.095], [137.721,161.021], [132.5,137.079], [176.488,101.854], [146.334,112.473], [209.707,115.004]],
+      /* 2 — Frame 590 */
+      [[178,150], [177.168,165.878], [154.668,173.095], [133,150], [146.334,112.473], [193.834,105.256], [228,150], [202.166,209.179], [129.668,216.396]],
+      /* 3 — Frame 591 */
+      [[178,150], [171.666,170.79], [137.721,161.021], [146.334,112.473], [209.707,115.004], [218.217,192.139], [129.668,216.396], [85.516,119.979], [185.172,52.613]],
+      /* 4 — Frame 592 */
+      [[178,150], [163.852,173.525], [132.5,137.079], [193.834,105.256], [218.219,192.139], [107.143,201.065], [121.334,69.171], [268.756,113.328], [189.029,269.271]],
+      /* 5 — Frame 593 */
+      [[178,150], [154.666,173.094], [146.334,112.472], [228,149.999], [129.666,216.395], [121.332,69.171], [278,150], [104.666,259.696], [96.332,25.869]],
+      /* 6 — Frame 594 */
+      [[178,150], [145.445,168.927], [176.488,101.854], [202.168,209.178], [85.516,119.978], [268.756,113.328], [104.666,259.696], [142.629,6.108], [294.824,256.417]],
+      /* 7 — Frame 595 — the Figma frame called "this": where this cut starts */
+      [[178,150], [137.721,161.021], [209.707,115.003], [129.666,216.395], [185.172,52.613], [189.031,269.271], [96.334,25.869], [294.824,256.417], [-8.453,85.775]],
+      /* 8 — Frame 596 — the row. Every orbit is on the horizontal axis at once, alternating side by
+         index: this is the alignment the spiral was built for. */
+      [[178,150], [133,150], [228,150], [83,150], [278,150], [33,150], [328,150], [-17,150], [378,150]],
+      /* 9 — Frame 597. Reference only: this cut stops at the row and mirrors back out. */
+      [[178,150], [132.5,137.079], [218.219,192.139], [121.334,69.171], [189.031,269.271], [193.855,3.373], [79.666,302.998], [324.613,18.586], [-50.219,229.425]],
+    ];
+
+    /* THE RUN. START_FRAME is the Figma frame the brief calls "this"; ROW_FRAME is 596. The END
+       POSE is Figma frame "1112", and it is the vertical MIRROR of "this" — measured, not assumed:
+       identical x for all nine, and y = 300 - y once 1112's group offset is taken out. So it is
+       derived by mirroring rather than transcribed: exact by construction, and it cannot drift from
+       the start pose if the start pose is ever corrected.
+
+       Why the mirror is the right ending rather than an arbitrary one: 596 is its own mirror, and
+       the per-circle rotation from "this" to 596 is EXACTLY the rotation from 596 to 1112 — the
+       same nine numbers twice. The circles keep turning one way the whole run; only the radii go
+       out to the row and back in. */
+    const START_FRAME = 7;
+    const ROW_FRAME   = 8;
+
+    // Mirror about the horizontal line through the origin circle's centre, so that circle cannot
+    // move and every other keeps its distance from it and trades the sign of its angle. Top-left
+    // in, top-left out, hence the DISC term: 2*223.5 - 147 - y = 300 - y.
+    const mirrorY = (frame) => frame.map(([x, y]) => [x, 2 * AY - DISC - y]);
+
+    const RUN = ALL_LAYOUTS.slice(0, ROW_FRAME + 1)
+      .concat([mirrorY(ALL_LAYOUTS[START_FRAME])]);
+    const LAYOUTS = RUN.slice(Math.max(0, Math.min(START_FRAME, RUN.length - 2)));
+    const SEGMENTS = LAYOUTS.length - 1;
+
+    /* Pace is what the design fixes, not total length: the full piece's 340vh span is 440vh of
+       travel across nine segments, ~48.9 each. Hold that per segment and the short cut reads at the
+       designed speed; it simply stops sooner. One scrollport of inset is not negotiable — it is
+       what aligns cover 0->100% with scrollTop 0->max — so it is the floor on total travel, and at
+       two segments the ask (97.8) is just under it. Clamp at 0 and those two segments get half a
+       scrollport apiece: 2% off the designed pace, and far too small to see.
+
+       Unchanged from the source except for the unit it lands in: --sc-vh is one tile height here
+       where the source had one viewport height. */
+    const VH_PER_SEGMENT = 440 / (ALL_LAYOUTS.length - 1);
+    document.querySelector('.sc-tile').style.setProperty(
+      '--sc-span-run',
+      `calc(${(Math.max(0, VH_PER_SEGMENT * SEGMENTS - 100) / 100).toFixed(4)} * var(--sc-vh))`);
+
+    /* Convert every keyframe to polar about circle 0 and unwrap the angle along the SHORTEST path
+       from the previous keyframe — correct here rather than merely convenient, since the fastest
+       circle advances ~161 degrees per keyframe, still under half a turn. Unwrapping runs over the
+       WHOLE run and the slice is taken afterwards, so cutting the opening off cannot change which
+       way anything turns; it is also what carries the circles PAST the axis at 596 instead of
+       letting them turn back. */
+    const FULL_POLAR = RUN.map(() => []);
+    for (let c = 0; c < 9; c++) {
+      let prev = null;
+      for (let n = 0; n < RUN.length; n++) {
+        const [x, y] = RUN[n][c];
+        const dx = x + DISC / 2 - AX, dy = y + DISC / 2 - AY;
+        const r = Math.hypot(dx, dy);
+        let a = r < 0.5 ? (prev ? prev.a : Math.PI) : Math.atan2(dy, dx);
+        if (prev) a = prev.a + (((a - prev.a) % TAU) + TAU * 1.5) % TAU - Math.PI;
+        FULL_POLAR[n][c] = { r, a };
+        prev = FULL_POLAR[n][c];
+      }
+    }
+    const POLAR = FULL_POLAR.slice(RUN.length - LAYOUTS.length);
+
+    // Ease into each designed pose on the Interact timeline, including the central row.
+    const spiralStops = Array.from({ length: 32 * SEGMENTS + 1 }, (_, step) => {
+      const segment = Math.floor(step / 32);
+      const f = step / 32 - segment;
+      return ((segment + f * f * (3 - 2 * f)) / SEGMENTS).toFixed(6);
+    });
+
+    function drawSpiral(progress) {
+      const t = Math.min(1, Math.max(0, progress)) * (LAYOUTS.length - 1);
+      const i = Math.min(LAYOUTS.length - 2, Math.floor(t));
+      const f = t - i;
+      for (let c = 0; c < discs.length; c++) {
+        const A = POLAR[i][c], B = POLAR[i + 1][c];
+        const r = A.r + (B.r - A.r) * f;
+        const a = A.a + (B.a - A.a) * f;
+        const x = AX + r * Math.cos(a) - DISC / 2;
+        const y = AY + r * Math.sin(a) - DISC / 2;
+        /* design pixels -> design units (1 unit = 1% of the side = --sc-u) */
+        discs[c].style.setProperty('--dx', (x / SIDE * 100).toFixed(4));
+        discs[c].style.setProperty('--dy', (y / SIDE * 100).toFixed(4));
+      }
+    }
+
+    const config = {
+      interactions: [
+        {
+          key: 'pm-slider',
+          trigger: 'pointerMove',
+          params: { hitArea: 'self' },
+          effects: [{ selector: '.pm-knob', fill: 'both', customEffect: ask, reducedMotionPolicy: 'ignore' }]
+        },
+        {
+          key: 'pm-slider',
+          selector: '.pm-knob',
+          trigger: 'activate',
+          effects: [
+            { effectId: 'pm-follow', selector: '.pm-knob', stateAction: 'add' },
+            {
+              triggerType: 'repeat', duration: 1500, easing: 'quadInOut',
+              fill: 'both', customEffect: sweep, reducedMotionPolicy: 'cancel'
+            }
+          ]
+        },
+
+        // CLICK — `activate`, not `click`: it covers the pointer and the keyboard together, which
+        // is what the role="button" / tabindex on the stage is there for. ALTERNATE is a toggle by
+        // definition, so `triggerType: 'alternate'` IS the behaviour and there is no state to keep.
+        {
+          key: 'ch-open',
+          trigger: 'activate',
+          effects: [
+            { effectId: 'ch-core-turn',  selector: '.ch-turn--core',  triggerType: 'alternate', fill: 'both' },
+            { effectId: 'ch-shell-turn', selector: '.ch-turn--shell', triggerType: 'alternate', fill: 'both' },
+            { effectId: 'ch-core-grow',  selector: '.ch-grow--core',  triggerType: 'alternate', fill: 'both' }
+          ]
+        },
+
+        // HOVER — the furthest-travelling card leads, each card below it follows 72ms later and
+        // stops shorter along the same arc, and nothing fades. `alternate` unwinds it on hover-out.
+        // Two of the ten cards are NOT in the sequence, for the same reason each: they are
+        // pixel-identical between the two storyboard frames. The base card is uncovered rather than
+        // moved, and Rectangle 363 is the card the deck rests on.
+        {
+          key: 'cf-fan',
+          trigger: 'interest',
+          conditions: ['can-hover'],
+          sequences: [{
+            offset: 72,                      // the sweeps still overlap, but only just
+            offsetEasing: 'linear',          // even spacing between cards
+            triggerType: 'alternate',
+            effects: [
+              { effectId: 'fan-l8', selector: '.cf-card--l8', fill: 'both' },   // furthest, leads
+              { effectId: 'fan-l7', selector: '.cf-card--l7', fill: 'both' },
+              { effectId: 'fan-l6', selector: '.cf-card--l6', fill: 'both' },
+              { effectId: 'fan-l5', selector: '.cf-card--l5', fill: 'both' },
+              { effectId: 'fan-l4', selector: '.cf-card--l4', fill: 'both' },
+              { effectId: 'fan-l3', selector: '.cf-card--l3', fill: 'both' },
+              { effectId: 'fan-l2', selector: '.cf-card--l2', fill: 'both' },
+              { effectId: 'fan-l1', selector: '.cf-card--l1', fill: 'both' }    // shortest, last
+            ]
+          }]
+        },
+
+        // VIEW PROGRESS — ONE range scrubs ONE custom effect that lays out all nine circles. The
+        // scene is pinned inside its tile, so it stays put while the rail scrolls past it: sticky
+        // and scroll-driven from a single interaction.
+        {
+          key: 'scrolly-rail',
+          trigger: 'viewProgress',
+          effects: [{ effectId: 'disc-spiral' }]
+        }
+      ],
+
+      effects: {
+        'pm-follow': {
+          transitionProperties: [
+            follow('--pm-slide', 130),
+            follow('--pm-look', 90, 'var(--pm-aim)'),
+            follow('--pm-fast', 30),
+            follow('--pm-slow', 420)
+          ]
+        },
+
+        // CLICK — beat 1: the core turns alone. beat 2: the shell takes the same quarter turn while
+        // the core grows into it.
+        'ch-core-turn':  STAGGERED('ch-core-turn',  'rotate(0deg)', 'rotate(90deg)', false),
+        'ch-shell-turn': STAGGERED('ch-shell-turn', 'rotate(0deg)', 'rotate(90deg)', true),
+        'ch-core-grow':  STAGGERED('ch-core-grow',  'scale(1)',     `scale(${GROW})`, true),
+
+        // HOVER — end poses read off the frame rather than eyeballed. `translate` is written first
+        // so it resolves in the tile's axes, not the card's, and its offsets are percentages of the
+        // CARD so the spread scales with the tile. Read down the list and the arc is visible in the
+        // numbers: the angle opens 3 degrees at a time near the bottom and 5 near the top while the
+        // vertical travel flattens out, which is what turns a straight slide into a fan.
+        'fan-l8': {
+          keyframeEffect: { name: 'fan-l8', keyframes: [
+            { transform: 'translate(0%, 0%) rotate(-96.69deg)' },
+            { transform: 'translate(-172.336%, -44.720%) rotate(-136.09deg)' }
+          ] },
+          duration: 440, easing: 'cubic-bezier(0.2,0,0.1,1)', fill: 'both'   // snaps off, glides in
+        },
+        'fan-l7': {
+          keyframeEffect: { name: 'fan-l7', keyframes: [
+            { transform: 'translate(0%, 0%) rotate(-96.69deg)' },
+            { transform: 'translate(-149.585%, -45.181%) rotate(-131.10deg)' }
+          ] },
+          duration: 440, easing: 'cubic-bezier(0.2,0,0.1,1)', fill: 'both'
+        },
+        'fan-l6': {
+          keyframeEffect: { name: 'fan-l6', keyframes: [
+            { transform: 'translate(0%, 0%) rotate(-96.69deg)' },
+            { transform: 'translate(-120.141%, -41.240%) rotate(-126.83deg)' }
+          ] },
+          duration: 440, easing: 'cubic-bezier(0.2,0,0.1,1)', fill: 'both'
+        },
+        'fan-l5': {
+          keyframeEffect: { name: 'fan-l5', keyframes: [
+            { transform: 'translate(0%, 0%) rotate(-96.69deg)' },
+            { transform: 'translate(-92.391%, -38.860%) rotate(-122.49deg)' }
+          ] },
+          duration: 440, easing: 'cubic-bezier(0.2,0,0.1,1)', fill: 'both'
+        },
+        'fan-l4': {
+          keyframeEffect: { name: 'fan-l4', keyframes: [
+            { transform: 'translate(0%, 0%) rotate(-96.69deg)' },
+            { transform: 'translate(-68.431%, -33.396%) rotate(-114.73deg)' }
+          ] },
+          duration: 440, easing: 'cubic-bezier(0.2,0,0.1,1)', fill: 'both'
+        },
+        'fan-l3': {
+          keyframeEffect: { name: 'fan-l3', keyframes: [
+            { transform: 'translate(0%, 0%) rotate(-96.69deg)' },
+            { transform: 'translate(-48.547%, -24.694%) rotate(-106.34deg)' }
+          ] },
+          duration: 440, easing: 'cubic-bezier(0.2,0,0.1,1)', fill: 'both'
+        },
+        'fan-l2': {
+          keyframeEffect: { name: 'fan-l2', keyframes: [
+            { transform: 'translate(0%, 0%) rotate(-96.69deg)' },
+            { transform: 'translate(-34.165%, -18.032%) rotate(-102.26deg)' }
+          ] },
+          duration: 440, easing: 'cubic-bezier(0.2,0,0.1,1)', fill: 'both'
+        },
+        'fan-l1': {
+          keyframeEffect: { name: 'fan-l1', keyframes: [
+            { transform: 'translate(0%, 0%) rotate(-96.69deg)' },
+            { transform: 'translate(-17.981%, -9.154%) rotate(-100.01deg)' }
+          ] },
+          duration: 440, easing: 'cubic-bezier(0.2,0,0.1,1)', fill: 'both'
+        },
+
+        // VIEW PROGRESS — the whole scene from one scrubbed progress value.
+        'disc-spiral': {
+          fill: 'both', easing: `linear(${spiralStops.join(',')})`,
+          customEffect: (_el, progress) => { if (progress !== null) drawSpiral(progress); }
+        }
+      },
+
+      // no fan on touch-only devices, where there is no hover-out to unwind it
+      conditions: {
+        'can-hover': { type: 'media', predicate: '(hover: hover)' }
+      }
+    };
+
+    const style = document.createElement('style');
+    style.textContent = generate(config, true);
+    document.head.appendChild(style);
+    const board = Interact.create(config);
+    const untab = () => {
+      for (const { key } of config.interactions) {
+        Interact.getController(key)?.element.removeAttribute('tabindex');
+      }
+    };
+    untab();
+    window.addEventListener('pageshow', untab);
+    shell.addEventListener('pointerleave', release);
+    window.addEventListener('blur', release);
+    still.addEventListener('change', release);
+
+    // Ignore scroll events caused by a resize clamping the old pixel offset.
+    const range = () => Math.max(0, rail.offsetHeight - viewport.clientHeight);
+    let extent = range();
+    let anchor = extent ? viewport.scrollTop / extent : 0;
+    drawSpiral(anchor);
+    viewport.addEventListener('scroll', () => {
+      if (extent && range() === extent) anchor = viewport.scrollTop / extent;
+    }, { passive: true });
+    const fitScroll = new ResizeObserver(() => {
+      const max = range();
+      if (extent === max) return;
+      extent = max;
+      viewport.scrollTop = anchor * max;
+    });
+    fitScroll.observe(rail);
+
+    // Forward the wheel only while the spiral can consume it.
+    shell.addEventListener('wheel', (e) => {
+      if (viewport.contains(e.target)) return;         // native scrolling already owns this one
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? viewport.clientHeight : 1;
+      const d = e.deltaY * unit;
+      if (!d) return;
+      const max = range();
+      const room = d > 0 ? viewport.scrollTop < max - 0.5 : viewport.scrollTop > 0.5;
+      if (!room) return;                               // at an end: let the wheel chain out
+      e.preventDefault();
+      viewport.scrollTop += d;
+    }, { passive: false });
+
+    window.addEventListener('message', (e) => {
+      if (e.data?.type !== 'replay') return;
+      anchor = 0;
+      viewport.scrollTop = 0;
+      if (still.matches) return release();
+      knob.dispatchEvent(new MouseEvent('click', { detail: 1 }));
+    });
+
+    window.addEventListener('pagehide', (event) => {
+      if (event.persisted) return;
+      fitScroll.disconnect();
+      board.destroy();
+    });
+
+    /* ── Fitting the knob to the label ───────────────────────────────────────────────────────
+       The one geometry number on this board that cannot be a constant, and it is back because the
+       type is: at 19 units the chip hugs its text (see .pm-label), so where the visible hairline
+       begins depends on the metrics of a webfont — and the knob's travel is defined off that edge,
+       the bead rolling along the line's VISIBLE span from the chip's right edge to the line's right
+       end, inset by its own radius at both. Pin it to a constant and either the resting knob sits on
+       the word or a gap opens before it.
+
+       Measured rather than computed from a table of advance widths, because the browser is the only
+       thing that knows what the font actually did. Both ends of the interaction read the result: CSS
+       places and translates the knob from these two properties, and the script's own copies are what
+       the lean angle is measured from, so the two cannot disagree about where the knob is.
+
+       REST_T is rewritten too, and that is the part easy to miss. It is a FRACTION of the travel, and
+       the frame pins the knob to an absolute 1059.5 — so when the travel changes, the fraction that
+       lands on 1059.5 changes with it. Recomputing it here keeps the loaded pose on the design's own
+       point at every size. It only takes effect while nobody has driven the knob yet; after that
+       `have.t` is the reader's value and moving it would be the board snatching the slider back.
+
+       ── AND WHY THE TWO /SX ARE NOT OPTIONAL ────────────────────────────────────────────────────
+       Both ends of the travel are a design x PLUS an isotropic length: the chip's own hug, and the
+       disc's 39.5 radius. Design x is stretched by sx and those lengths are not, so to state either
+       end AS a design x the length has to be divided by sx first. Skip it and the numbers stay
+       plausible while the bead starts on top of the word and runs past the end of the track.
+
+       At sx = 1 these two divisions vanish and the pair comes back to exactly 448.578 / 1066.922,
+       which is one of this change's identity checks. At the header they give 380.5 / 1149.6, and the
+       resting bead still lands on the design's absolute 1059.5 — by construction, since REST_T is
+       solved against whatever pair comes out.
+
+       Run once now and again when the webfont lands: before that the chip is laid out on the
+       fallback's metrics and is the wrong width. THE RESIZE OBSERVER IS NOW LOAD-BEARING, where it
+       used to be a belt to that brace — sx changes with the frame, so both ends of the travel really
+       do move with the viewport, and without it a resize leaves the bead fitted to the old width. */
+    const label = document.querySelector('.pm-label');
+    let restT = REST_T;
+    const fitKnob = () => {
+      const { u, sx } = metrics();
+      if (!u) return;
+      SX = sx;                                   // lookAt() reads this; see the * note there
+      // The chip's width and the disc's radius are ISOTROPIC lengths. /SX states them as design x.
+      const chipW = label.getBoundingClientRect().width / u;      // design units, unstretched
+      KNOB_X = 361.65 + (chipW + 39.5) / SX;     // its left edge exactly meeting the chip
+      KNOB_TRAVEL = (1457.35 - 39.5 / SX) - KNOB_X;  // to the track's right end, less the radius
+      root.style.setProperty('--pm-knob-x', KNOB_X.toFixed(3));
+      root.style.setProperty('--pm-travel', KNOB_TRAVEL.toFixed(3));
+
+      restT = Math.min(1, Math.max(0, (REST_X - KNOB_X) / KNOB_TRAVEL));
+      if (!engaged) { want.t = have.t = restT; paint(); }
+    };
+    fitKnob();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitKnob);
+    new ResizeObserver(fitKnob).observe(shell);
+  </script>
+
+  <script type="module">
+  import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
+
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+  function build() {
+    /* ══ THE CREATURE'S BAND ══════════════════════════════════════════════════════════════════
+       Every number that places or sizes this creature now comes from Figma. Its route is "THIS PATH"
+       (2110:105491) and its triangle is measured off the combo frame's own render; nothing here is
+       fitted to the space the other four examples leave over.
+
+       That is a reversal worth stating, because the code used to argue the opposite. An earlier pass
+       flattened the trail into a shallow lane at y ~340 to keep the creature out of the other
+       examples' way. It does not need to be: the design's own route threads them, running its crest
+       ABOVE the fan and its descent to the RIGHT of the deck. Where it does still cross something —
+       the SCROLL square — the crossing is the design's intent, and paint order settles what happens
+       there: the creature is early in the markup, so it passes behind the circles and behind the
+       cards, and under the hexagon.
+
+       WHAT WAS KEPT, EXACTLY:
+         · the gait. LOOP 15s, K 3 strides, C 0.42, R_HI 1.12, EDGE 0.10, DLAG 0.10 — every timing
+           and shaping constant is the source file's, so the jellyfish pulse, the lopsided
+           contraction, the front-to-back ripple and the drive cam are unchanged.
+         · the chain model, the arc-length parametrisation, the centred-chord heading, the
+           follower-aims-at-the-one-ahead rule, the baked keyframes and their corner sampling.
+         · the flag: same Verlet cloth, same rope, same bridle, same travelling wave, same
+           per-glyph label placement, same re-seed after a stall.
+
+       WHAT CHANGED, AND ONLY THIS:
+         · SCALE, and THE TRIANGLE, which turn out to be two different numbers. SCALE 2/3 is the
+           body's SPACING and it is confirmed by the frame: its chain runs x 700..894, and taking the
+           lead triangle's own 46.5 of depth off that 195 leaves 148.5 over five links, i.e. 29.7 —
+           against 44 x 2/3 = 29.33. So the links are right.
+
+           The TRIANGLE is not, and it was measured wrong before: this comment used to claim the
+           frame drew it 70 tall, which is what 105 x 2/3 comes to, and that is where the drawn shape
+           came from. Off the render it is 56 x 46.5 — the lead's back edge runs (846, 322) to
+           (846, 378) for a base of 56, and its apex sits at (893, 349), 46.5 forward of that edge.
+           Two consequences, and they are why this is worth the paragraph:
+
+             the triangle is SMALLER than the spacing implies. At 70 deep against a 29.3 link every
+             triangle buried its neighbour and the body read as one tight stack; at 46.5 the six
+             chevrons separate the way the frame draws them.
+
+             it is NOT square. Base / depth is 1.204 where the source's triangle is 1.000, so the
+             drawn shape is scaled by two different factors — 46.5/105 along its own axis and
+             56/105 across it. See TRI_D / TRI_B. Both go on the polygon inside the segment group,
+             so they are applied in the triangle's own frame and the rotation is untouched.
+
+           Every other LENGTH of the body still scales with SCALE — link lengths, the heading chord —
+           while the two that are properties of the TRIANGLE rather than of the chain, the tie point
+           and the corner reach, are derived from TRI_D / TRI_B instead. Nothing in TIME scales: the
+           loop is still 15 seconds. The CLOTH is scaled separately and slightly larger, for a reason
+           that is about type rather than drawing; see FLAG below.
+         · THE TRAIL is now the DESIGNER'S OWN, transcribed from "THIS PATH" (2110:105491) rather than
+           authored here. See THE TRAIL below for the vector and the two-step transform it needed. This
+           replaces both the shallow y ~340 corridor an earlier pass invented AND the first path the
+           designer gave (Vector 165, frame 2102:15), which ran through the area the fan opens into.
+         · THE CLIP is 209 / 114, 1419.21 x 766.29, which is what the source file used and what the new
+           trail needs. The old clip was a 300-tall band starting at x 300, inside the CLICK hexagon, so
+           the creature emerged from behind an opaque shape instead of out of an edge; that was a nicety
+           bought by the flat corridor, and a 300-tall band would now slice a path that spans y
+           334..797. On this box the trail's own ends do the work the way they do in the source: it
+           enters at x 159.5, left of the box's 209, and leaves at 1625, 3.2 short of its right edge.
+
+           THIS BOX IS FIGMA'S "GROUP 519" — the dot lattice — and until the coherence pass it was
+           BOTH things: the field's box and the creature's band. The field is .vx-field now and
+           stretches to the frame, so this is the only thing left reading off 209 / 114, and it is
+           kept verbatim BECAUSE that box is the composition's own margin: everything on the board
+           lives inside x 209..1628 by y 114..880, so clipping the one part that travels to the
+           drawing area is right whether or not dots happen to mark it. It is also load-bearing for
+           the run's timing — CLEAR and chainClear() below walk until the tail passes CLIP's right
+           edge — so moving it would retime the loop for no gain. What changed is only that it is now
+           the creature's band and nothing else, and it is named that way below (CLIP).
+
+       Palette and the rest of the drawing are untouched:
+         panel + triangle fill  #111111      stroke + banner  #FFD882      label on the banner #111 */
+
+    var MOBILE = document.documentElement.classList.contains('vx-mobile');
+
+    /* ⚠ THE MOBILE CREATURE IS BIGGER RELATIVE TO ITS FRAME, and that is the design's call, not a
+       scaling accident. Desktop draws it in a 1419.21-wide viewBox with 19px type; the mobile frame
+       is 493 wide with 15px type — so as a fraction of the frame the type is 0.0304 against 0.0134,
+       2.27x. The body follows: the design's chevron run is 192.8 units along its own axis where the
+       unchanged constants would give about 130 in a 493 box, so the body is scaled by MOB and the
+       type is set from the design directly rather than scaled. */
+    /* 1, i.e. the desktop constants used unchanged in the 493 frame — and that is not a
+       coincidence, it is the design agreeing with itself. Body length along its own axis is
+       (SEG_COUNT-1) * GMID + TRI * TRI_D = MOB * (5 * 44 * 2/3 + 46.5) = MOB * 193.17, and the
+       design's chevron run (Group 693's inner box) measures 192.8 — so MOB = 192.8 / 193.17 = 0.998.
+
+       ⚠ IT WAS 192.8 / 130 = 1.483, and 130 was a GUESS at the unscaled body which is really 193.
+       That made every segment 48% too long. The designer, 18 Aug 2026: "the rectangles of the creature are
+       way to big. lets make them 50% smaller" — the design's own number was 33% smaller per
+       dimension, and she then took it down twice more by eye — "the creature can be evan smaller by
+       20%" (1 -> 0.8) and "even smaller by 15%" (0.8 -> 0.68). So mobile is now DELIBERATELY well
+       under its own frame's measurement: body 131.4 units against the drawn 192.8, a third smaller.
+       That is a look, not a transcription, and it is recorded here so nobody "corrects" it back to
+       1 on the grounds that Figma says so. */
+    var MOB      = MOBILE ? 0.68 : 1;
+    var MOB_TYPE = 15;                                   // the design's own, in mobile viewBox units
+
+    var SCALE = (2 / 3) * MOB;   // the body's SPACING, at Figma's own 29.7 per link. See above.
+
+    /* The drawn triangle, as fractions of the source's 105 x 105 one, straight off the frame's
+       render: 46.5 of depth along its own axis and 56 of base across it. Not equal — see above. */
+    var TRI_D = 46.5 / 105;        // apex to back edge, along the direction of travel
+    var TRI_B = 56   / 105;        // the back edge's own length, across it
+
+    /* ⚠ THE TRIANGLE'S BASE SCALES WITH THE CHAIN, AND FORGETTING THAT KILLS THE GAIT.
+       TRI_D / TRI_B are RATIOS of this 105; the absolute size is 105 * ratio, and it is deliberately
+       NOT multiplied by SCALE on desktop — the triangle is a property of the shape, the spacing is a
+       property of the chain. On mobile the whole creature grows by MOB, so both have to.
+
+       What happens if only the chain grows, measured, because it is silent: GAMP is guarded by
+       `TRI * TRI_D - GMID - 2` — the room a link has to swing inside one triangle's depth. At
+       MOB 1.483 the chain's GMID goes 29.33 -> 43.5 while a fixed triangle stays 46.5, so the guard
+       collapsed the pulse amplitude from 15.17 to 1.0 and the jellyfish contraction simply stopped.
+       The designer, 18 Aug 2026: "the movement of the creature is not like in the desktop. it had a
+       jellyfish-like motion." That was this, exactly. With the triangle scaled too the guard gives
+       23.46 against desktop's 15.17 x 1.483 = 22.5, i.e. proportional, and the gait is the same
+       animal at a different size. */
+    var TRI   = 105 * MOB;
+    var TRI_H = TRI / 2;
+
+    /* The CLOTH, and the one thing on the board deliberately drawn larger than its share.
+       At SCALE the banner would be 102 x 23, and 23 units of fabric cannot carry the VIEW ENTER
+       label at the size the board's other trigger names are set — the fit rule inside drawLabel()
+       would quietly shrink the word to about 15 units to make it span, which is exactly the 11pt
+       this pass exists to get rid of. Working back from the type, the banner needs ~124 of length
+       and ~27 of height for a 19-unit word, so the cloth cannot go below 0.81.
+
+       0.85 is used, and it costs nothing against the design: the frame draws this creature with
+       its STRING (Vector 164 at 638 / 357) and no banner at all, so the banner is the one piece of
+       the composition Figma does not size. The triangles, which it does size, are untouched.
+
+       Everything that is the cloth scales by this — the banner, the rope, the flutter and the
+       gravity that shapes them — and everything that is the body scales by SCALE. The tie is on
+       the body: it is the rear triangle's own back edge. */
+    var FLAG = 0.85;
+
+    /* ── The trail ───────────────────────────────────────────────────────────────────────────
+       THE DESIGNER'S PATH, not one authored here, and the SECOND one they gave: Figma node 2110:105491
+       ("THIS PATH") inside the frame "FOOLOW THIS PATH". It supersedes Vector 165 from frame 2102:15,
+       which this file carried briefly — that arc climbed from the bottom left straight through the
+       area the HOVER fan opens into, so the creature crawled UNDER the cards whenever the deck was
+       hovered. The replacement is drawn to clear them, and it is drawn ON TOP OF A SCREENSHOT OF THIS
+       BOARD, which is what makes it authoritative about the crossings rather than just about the
+       shape.
+
+       THE TRANSFORM, which is the only arithmetic involved, and it is a two-step one this time because
+       the path is authored over a screenshot rather than over the frame itself.
+
+       Step one, the vector's own box. Its exported coordinates run x 0.127247..896.627 and
+       y 0.5..291.157, and the node sits at 123.5 / 275.34229 inside the containing frame, so
+
+         frame_x = path_x + (123.5     - 0.127247) = path_x + 123.372753
+         frame_y = path_y + (275.34229 - 0.5     ) = path_y + 274.84229
+
+       Step two, the screenshot's own scale, which is NOT the frame's and is not stated anywhere: the
+       capture is the board at about 0.602 with dark margins, so it had to be recovered from landmarks
+       whose board coordinates are already known. Fitted on the rail's top and bottom borders (long,
+       crisp, horizontal) for x and the CLICK hexagon's top and bottom vertices for y:
+
+         board_x = (frame_x - 25.04) / 0.602919
+         board_y = (frame_y - 81.80) / 0.601878
+
+       Checked against three landmarks the fit did not use — the gold core hexagon's top and bottom
+       edges at board y 325.73 and 427.57, and the rail's own two borders — every one within 1.5px of
+       where the mapping predicts, on a screenshot where one pixel is 1.66 board units. The two axes'
+       scales agree to 0.17%, which is the other sign the fit is right: a genuine mismatch would show
+       up as anisotropy.
+
+       WHAT THE PATH IS. It enters at the bottom left at (163.3, 804.5), climbs the whole left third,
+       runs a long flat crest at y ~326 across x 672..1006 — which is ABOVE the fan, and is the point
+       of the redraw — then descends to the right of the deck to (1337.6, 773.7) and lifts again into
+       (1650.2, 681.5), leaving past the lattice's right edge. So the creature goes OVER the HOVER
+       example rather than under it, and it still crosses the SCROLL square, where it passes behind the
+       circles by paint order.
+
+       At t = 0 only the LEAD sits on the trail's first point and the rest of the body is extrapolated
+       back behind it, off the left of the clip; past the end, at() extrapolates along the final
+       tangent, so the lead leaves the frame and the tail is carried out after it. */
+    var VEC = { x: 0, y: 0 };
+    /* ── THE TWO MIDDLE CUBICS ARE REDRAWN, and only those two ────────────────────────────────
+       The CLICK hexagon moved (the designer, 13 Aug: "click is too far away … mirror [the scroll trigger]
+       for the click"), which put it at 313.14 / 236.72 — straddling exactly the diagonal this trail
+       climbs. Measured against the hexagon's silhouette, the designer's own route cleared it by
+       -13.8 units there: the creature was sliced by its lower-right edge for 1.7s of the loop. The designer:
+       "if you need to edit the path in order to not touch the other items do it."
+
+       WHAT WAS TRIED FIRST AND REJECTED. Pushing the trail down under the hexagon and keeping the
+       crest where it was needs a slope of 3.7 against the design's 1.96 — the creature rears up
+       almost vertically, which is a worse read than the occlusion. Lifting the hexagon instead does
+       not work either: raising it brings its lower-LEFT edge down onto the approach, and at this x
+       it would have to sit above y 150 to clear, which is inside the rail.
+
+       WHAT ACTUALLY RESOLVES IT is that the crest does not need to start at 672. It exists to pass
+       ABOVE the hover fan, and the fan opens from the deck at x 863..1158 — so the climb can finish
+       later and therefore be gentler. The trail runs under the hexagon and rises through (920, 372)
+       to meet the designer's own (1005.9, 383.3) unchanged.
+
+       EVERY NUMBER IS BETTER THAN OR EQUAL TO THE DESIGN'S, which is the only reason to accept a
+       redraw of someone else's curve:
+
+         hexagon clearance   153.1  against the design's own 36.0 at its own position
+         steepest |dy/dx|    1.75   against 1.96 — the new route is gentler, not steeper
+         over the deck       554    identical to the design's 554 (the deck's top is 571)
+         highest point       332    against 322, so it still crests well above the fan
+         worst join          10.8   identical to the design's own, and it IS the design's own: the
+                                    four joins this redraw owns are C1 to a tenth of a degree, built
+                                    by reflecting each control through its point, and the tangent
+                                    into (1005.9, 383.3) is aimed along the designer's next control
+                                    so the hand-off back to their curve is smooth too.
+
+       The first control and the last four cubics are the designer's, untouched, so the entry at
+       (163.3, 804.5) and the whole descent past the deck and out to (1650.2, 681.5) are exactly as
+       drawn. */
+    var PATH =
+      "M 163.3 804.5" +
+      " C 200.1 794.8 364.5 776.0 450 748" +
+      " C 535.5 720.0 587.3 728.2 720 622" +
+      " C 852.7 515.8 850.9 429.7 920 372" +
+      " C 989.1 314.3 942.3 319.6 1005.9 383.3" +
+      " C 1047.0 424.5 1166.2 563.3 1220.7 627.5" +
+      " C 1246.1 672.4 1305.1 764.4 1337.6 773.7" +
+      " C 1378.2 785.4 1520.0 770.4 1556.5 748.8" +
+      " C 1585.7 731.5 1631.2 696.8 1650.2 681.5";
+
+    /* ── THE MOBILE ROUTE ─────────────────────────────────────────────────────────────────────
+       The designer's own, and the reason the mobile composition could be finished at all: the designer
+       supplied it as "Vector 231" in frame ABOUT INTERACT mobile 5 (2251:5141) — "i added a path
+       you can use in this frame". Frame 2 of the storyboard could never have given this, because
+       frame 2 is a MID-SCROLL pose: it says where the creature has walked TO, not where it runs.
+
+       Transcribed, not fitted. The vector's node box is x -17.48046875, y 154.588623046875,
+       528.6754 x 147.946, and its own viewBox is 529.501 x 148.947 with the <img> inset -0.34%
+       vertically for the stroke's overflow — so the mapping is x * 0.998441 - 17.48 and
+       y * 1.000034 + 154.086, i.e. within a rounding of 1:1, which is the check that it was drawn
+       ON the frame rather than scaled into it.
+
+       It enters off the LEFT edge at (-17.1, 247), crests at about y 156 under the CLICK hexagon,
+       and leaves off the RIGHT at (510.8, 247) — both ends outside the 493 frame, exactly as the
+       desktop route starts left of 209 and ends past 1628, so the creature still walks in from an
+       edge rather than appearing. Sampled against frame 2: at t 0.45-0.6 the curve is at
+       (79, 170)-(126, 156), and frame 2 draws the flag hanging at (47, 167) — the flag trails and
+       hangs BELOW the lead, so the two agree. */
+    var PATH_MOBILE =
+      "M -17.1 247.0" +
+      " C 20.4 193.4 146.0 91.4 270.6 208.7" +
+      " C 458.4 385.4 501.5 260.9 510.8 247.0";
+
+    /* ── Arc-length parametrisation ──────────────────────────────────────────────────────────
+       The creature has to move at a controlled SPEED along the trail, so the curve has to be
+       addressable by distance travelled, not by Bezier parameter t — the two are not the same
+       thing, and driving the motion off t would make the creature sprint through the shallow
+       stretches and crawl round the bends. */
+    function parse(d) {
+      var t = d.trim().split(/[\s,]+/), segs = [], i = 0, cur = null;
+      while (i < t.length) {
+        if (t[i] === 'M') { cur = [+t[i + 1], +t[i + 2]]; i += 3; }
+        else if (t[i] === 'C') {
+          segs.push([cur, [+t[i + 1], +t[i + 2]], [+t[i + 3], +t[i + 4]], [+t[i + 5], +t[i + 6]]]);
+          cur = [+t[i + 5], +t[i + 6]]; i += 7;
+        } else throw new Error('unexpected path token: ' + t[i]);
+      }
+      return segs;
+    }
+
+    var PER = 48;                                       // flattening steps per cubic segment
+    var SEGS = parse(MOBILE ? PATH_MOBILE : PATH);
+
+    /* ══ THE STRETCH, AND THE ONE PLACE IT IS ALLOWED TO TOUCH THIS EXAMPLE ═════════════════════
+       The board spreads horizontally on wide frames — see THE SCALE in the stylesheet — and the
+       creature has to spread with it, or it would crawl along a trail that no longer lines up with
+       the four examples it threads between.
+
+       CSX is a CONSTANT (see THE SCALE), so this runs once at load and the trail is the same curve at
+       every frame size. It was not always — the spread used to follow the frame's aspect, and that is
+       why buildPath / solveTiming / bakeFrames are still separate functions rather than inline code.
+
+       IT CAN ONLY BE APPLIED HERE, upstream of the flattening, and that is not a stylistic choice.
+       Everything downstream of `pts` assumes ISOTROPIC space: headingAt() measures an angle off a
+       chord, the triangle is drawn through `scale(TRI_D, TRI_B)` in its own rotated frame, the flag
+       is a Verlet cloth whose every link is a rest LENGTH, and drawLabel() lays glyphs along a
+       matrix built from the cloth's own normals. Feed a non-uniform x into any of those and the
+       triangles shear differently at every heading and the banner's physics stop being physics.
+
+       So the map goes on the sampled POINTS and nowhere else. A cubic Bezier is affine-invariant, so
+       mapping the flattened samples is identical to mapping the 25 control points — and doing it this
+       way leaves PATH as the designer's verbatim transcription of node 2110:105491, still diffable
+       against the Figma export. Everything after this re-solves off the remapped curve for free:
+       arc length, LEN, tangentAt, at(), headingAt, poseData, v0 = LEN/DUR, CLEAR, chainClear, TOTAL,
+       the baked keyframes and the ?trail guide. Not one constant below had to change.
+
+       And the ENTRY/EXIT falls out of it, which is what the designer asked for — "its is entering and exiting
+       from mid composition and it looks weird". The board is now the content box, so the trail's own
+       ends are already outside it once mapped: it starts at (163.3 - 209) * sx and ends at
+       (1650.2 - 209) * sx, i.e. 72 units left of the board and 35 past its right edge at the header,
+       where before it appeared 353px inside the frame's left edge. S0 stays 0 and v0 = LEN/DUR stays
+       valid; there is no timeline surgery in this. */
+    /* On mobile the band is the FRAME, not Figma's Group 519: the mobile design has no inner
+       margin box, the route's own ends run off both edges, and .cb-board is pinned to the frame by
+       the stylesheet's mobile block — so the three have to state one geometry. 493 x 642 is the
+       design frame; the header itself is 3:4, and readSX() below absorbs the 2.3% between them
+       exactly as it absorbs the desktop spread. */
+    var CX0 = MOBILE ?   0 : 209;
+    var CY0M = MOBILE ?  0 : 114;
+    var CCW = MOBILE ? 493 : 1419.21, CCH = MOBILE ? 642 : 766.29;
+    var cboard = document.querySelector('.cb-board');
+    function readSX() {
+      var r = cboard.getBoundingClientRect(), u = r.height / CCH;
+      return u ? (r.width / CCW) / u : 1;
+    }
+    var CSX = readSX();
+
+    var pts, LEN;
+    function buildPath(sx) {
+      var out = [];
+      for (var si = 0; si < SEGS.length; si++) {
+        for (var k = (si === 0 ? 0 : 1); k <= PER; k++) {
+          var u = k / PER, m = 1 - u, s = SEGS[si];
+          var a = m * m * m, b = 3 * m * m * u, c = 3 * m * u * u, e = u * u * u;
+          out.push({
+            /* x spreads about the content box's own origin; y is untouched, which is what keeps
+               every "above the fan" / "clears the deck" relation in the design exactly true. */
+            x: CX0 + (a * s[0][0] + b * s[1][0] + c * s[2][0] + e * s[3][0] + VEC.x - CX0) * sx,
+            y:        a * s[0][1] + b * s[1][1] + c * s[2][1] + e * s[3][1] + VEC.y
+          });
+        }
+      }
+      out[0].s = 0;
+      for (var i = 1, acc = 0; i < out.length; i++) {
+        acc += Math.hypot(out[i].x - out[i - 1].x, out[i].y - out[i - 1].y);
+        out[i].s = acc;
+      }
+      pts = out;
+      LEN = out[out.length - 1].s;                      // start -> end, in design units
+      return out;
+    }
+    buildPath(CSX);
+
+    // Tangent at a polyline VERTEX, from a short chord straddling it. Only used to extrapolate off
+    // the two ends of the path — never for a segment's heading. See headingAt() for why.
+    function tangentAt(i) {
+      var a = pts[Math.max(0, i - 2)], b = pts[Math.min(pts.length - 1, i + 2)];
+      var dx = b.x - a.x, dy = b.y - a.y, m = Math.hypot(dx, dy) || 1;
+      return { x: dx / m, y: dy / m };
+    }
+
+    // Point at arc length s. Outside [0, LEN] it extrapolates along the end tangent, which the tail
+    // needs: at t = 0 only the REAR-MOST segment sits exactly on s = 0.
+    function at(s) {
+      if (s <= 0) { var t0 = tangentAt(0); return { x: pts[0].x + t0.x * s, y: pts[0].y + t0.y * s }; }
+      var n = pts.length - 1;
+      if (s >= LEN) { var tn = tangentAt(n); return { x: pts[n].x + tn.x * (s - LEN), y: pts[n].y + tn.y * (s - LEN) }; }
+      var lo = 0, hi = n;
+      while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (pts[mid].s <= s) lo = mid; else hi = mid; }
+      var A = pts[lo], B = pts[hi], f = (s - A.s) / ((B.s - A.s) || 1);
+      return { x: A.x + (B.x - A.x) * f, y: A.y + (B.y - A.y) * f };
+    }
+
+    /* Heading of the path at arc length s, as a CENTRED CHORD measured in arc length rather than a
+       tangent read off the flattened polyline. A tangent read off the vertices is a step function
+       of s: the lead's heading would not turn, it would CLICK from one vertex's tangent to the next
+       ~160 times a second. A chord between at(s - H) and at(s + H) is continuous in s because at()
+       is. H is the source's 20 scaled with the body, so the lead still reads the curve at the same
+       scale its followers do and the body turns as one piece. */
+    var HEAD_CHORD = 20 * SCALE;
+    function headingAt(s) {
+      var a = at(s - HEAD_CHORD), b = at(s + HEAD_CHORD);
+      return Math.atan2(b.y - a.y, b.x - a.x);
+    }
+
+    /* ── The gait ────────────────────────────────────────────────────────────────────────────
+       SEG_COUNT segments on ONE arc-length track, stated as a CHAIN: the lead has an arc position
+       and every segment behind it sits one link back from the segment ahead. Each link contracts
+       and relaxes on its own cycle, staggered behind the link in front by DLAG, so a squeeze runs
+       front-to-back down the body — that stagger IS the wave.
+
+       JELLYFISH PULSE. The link cycle is lopsided on purpose: a fast contraction over the first C
+       of the stride, then a long slow relaxation. That asymmetry is the tell of a swimming bell.
+       DLAG is deliberately SMALL — the links contract very nearly together and the WHOLE body
+       pumps; spreading the lags evenly round the cycle would make the sum go nearly constant, which
+       is peristalsis rather than a bell.
+
+       Both legs of the cycle are smoothstepped so each turnaround has zero slope and the squeeze
+       has no corner to snap on, and the drive cam's two switches are rounded over EDGE.
+
+       Every number here is the source file's, unchanged, EXCEPT the two lengths — GMID and GAMP —
+       which scale with the creature. Time is untouched. */
+    /* Seconds for one full loop. 15 is THE given number on desktop; mobile runs at 12.
+
+       ⚠ THIS IS A SPEED CHANGE, NOT A DISTANCE ONE, and the difference matters. Both layouts
+       already travel the same distance RELATIVE to their frame — the desktop route is 1.13 board
+       widths and the mobile route 1.14 — so the creature was not actually slower on a phone, it
+       just had less frame to cross and read as a dawdle. The designer, 18 Aug 2026: "make it move a bit
+       faster." Shortening the loop is the honest lever: every gait constant is a fraction of T,
+       and T is DUR / K, so the whole animal speeds up together and the jellyfish rhythm is
+       untouched. Nothing else in the file needs to know. */
+    var LOOP = MOBILE ? 12 : 15;
+    var SEG_COUNT = 6;             // body length. The only thing to change to grow the creature.
+    var K    = 3;                  // strides across the trail — the cadence
+    var C    = 0.42;               // fraction of a stride spent contracting (and driving)
+    var R_HI = 1.12;               // drive rate during contraction, as a multiple of mean
+    var EDGE = 0.10;               // stride fraction each drive switch is rounded over
+    var GMID = 44 * SCALE;         // mean link length. 29.33, against the frame's measured 29.7
+    /* Link length swing: GMID -/+ GAMP. The source's 26 * SCALE is 17.33, and it is CLAMPED here,
+       which is the one thing the smaller triangle costs. The body holds together because each
+       follower's apex lands inside the triangle ahead of it, and with both triangles centred on their
+       own origins that is true exactly while the link is shorter than one triangle's DEPTH. At 70 of
+       depth the source's swing had 23 units of headroom; at the frame's 46.5 it has none — 29.33 +
+       17.33 is 46.67, just past it, so at full relaxation the chain would come apart into six
+       separate chevrons once per stride.
+
+       Written as a min() against the guarantee rather than as a hand-picked number, so the constraint
+       is enforced by the code instead of being a comment someone has to remember. It binds at 15.17,
+       a 12.5% quieter pulse; the 2 is a margin so the apex is inside the shape ahead rather than on
+       its edge. Nothing else about the gait moves. */
+    var GAMP = Math.min(26 * SCALE, TRI * TRI_D - GMID - 2);
+    var DLAG = 0.10;               // seconds each link lags the one ahead. Small — see above
+
+    var TAIL = SEG_COUNT - 1;      // index of the rear-most segment
+    var R_LO = (1 - C * R_HI) / (1 - C);   // recovery rate, forced so the mean rate is exactly 1
+    var DUR, T, DRIVE, v0, CLEAR;  // all solved together from LOOP, below
+
+    function ss(x) { x = x < 0 ? 0 : (x > 1 ? 1 : x); return x * x * (3 - 2 * x); }
+
+    /* The drive cam, as a RATE over the stride: R_LO everywhere except the contraction window,
+       where it swells to R_HI, with both switches rounded over EDGE instead of stepped. */
+    function rateAt(ph) {
+      var g = ss(ph / EDGE) - ss((ph - C) / EDGE);               // 0 -> 1 over EDGE, back at C
+      return R_LO + (R_HI - R_LO) * g;
+    }
+
+    /* Running integral of that rate, as a normalised table over one stride. The rate has no
+       closed-form integral now that its switches are curves, but the arithmetic downstream depends
+       on F(n*T) === n*T EXACTLY — that identity is what makes "the lead reaches LEN at DUR" exact.
+       So the stride is integrated once, numerically, and normalised by its own total. */
+    var RATE_N = 720, RTAB = new Float64Array(RATE_N + 1);
+    (function () {
+      var vals = [], sum = 0;
+      for (var i = 0; i < RATE_N; i++) { var v = rateAt((i + 0.5) / RATE_N); vals.push(v); sum += v; }
+      var mean = sum / RATE_N, acc = 0;
+      for (var k = 0; k < RATE_N; k++) { acc += vals[k] / mean / RATE_N; RTAB[k + 1] = acc; }
+    })();
+
+    function F(t) {
+      var n = Math.floor(t / T), u = (t - n * T) / T;            // u in [0, 1)
+      var i = u * RATE_N, k = Math.floor(i), f = i - k;
+      if (k >= RATE_N) { k = RATE_N - 1; f = 1; }
+      return n * T + T * (RTAB[k] + (RTAB[k + 1] - RTAB[k]) * f);
+    }
+
+    // The link cycle, as a signed pulse in [-1, 1]: +1 fully relaxed, -1 fully contracted.
+    function pulse(t) {
+      var ph = (t / T) % 1; if (ph < 0) ph += 1;
+      return ph < C ? 1 - 2 * ss(ph / C) : -1 + 2 * ss((ph - C) / (1 - C));
+    }
+    function linkLen(k, t) { return GMID + GAMP * pulse(t - (k - 1) * DLAG); }   // k = 1..TAIL
+
+    /* ── Emerging, and leaving ───────────────────────────────────────────────────────────────
+       The anchors are the source file's:
+         s_lead(0)   = 0      lead on the trail's first point, whole body extrapolated back behind
+                              it — all of it left of the clip, so t = 0 shows nothing
+         s_lead(DUR) = LEN    lead on the trail's last point at exactly DUR
+       Both exact and trivially so: F(0) = 0 gives S0 = 0, and F(DUR) = DUR gives v0 = LEN / DUR. */
+    var S0 = 0;
+
+    function sLead(t) { return S0 + v0 * F(t); }
+    function sOf(i, t) {
+      var s = sLead(t);
+      for (var k = 1; k <= i; k++) s -= linkLen(k, t);
+      return s;
+    }
+
+    /* ── Solving DUR from LOOP ───────────────────────────────────────────────────────────────
+       The loop is NOT the trail time. The lead reaches the trail's end at DUR, but the tail is
+       still inside the frame then. So the timeline is DUR + CLEAR, and since the ask is a 15s LOOP,
+       DUR is the unknown and the two are mutually dependent: guess, measure CLEAR, set
+       DUR = LOOP - CLEAR, repeat.
+
+       CLIP is the creature's band, and it is the CONTENT BOX — Figma's Group 519, which is also what
+       the board itself now is, so the creature enters and leaves at the drawing's own edges. Only its
+       right edge is ever read (CLIP.y and CLIP.h are documentation of the clipPath), and it STRETCHES
+       with the board: at sx = 1 it is the design's own 1628.21, exactly as in the source.
+       REACH is the furthest vertex of a triangle from its centre — the BACK corners, not the apex.
+       Using the apex is the easy mistake and would end the loop with a corner still showing. */
+    /* THE FRAME. Filled by applyStretchBox() below, which is where it is measured — declared here
+       because this is where the run's timing reads it and the order of the two matters. */
+    var CLIP;
+
+    /* The board's box, the viewBox and the clipPath must state one geometry, so the two attributes are
+       written from the same CSX the path was built with rather than restated. The markup's own values
+       are the sx = 1 case, which is exactly right at the design's frame and is what a browser that
+       never runs this script gets. */
+    var crStage = document.querySelector('.cr-stage');
+    var crClip = document.querySelector('#cr-frame rect');
+    /* The viewBox is now the FRAME expressed in design units, not the board's own box.
+
+       One viewBox unit is exactly one --u on BOTH axes, which is what makes this simple: the box
+       CCW*sx x CCH maps onto the board's CCW*ux x CCH*u, so the x scale is ux/sx = u and the y
+       scale is u. Verified against the render before being relied on — 0.6268 measured against
+       --u's 0.62672. So the frame is innerWidth/u by innerHeight/u units, and its top-left sits
+       -boardLeft/u, -boardTop/u from the board's own origin.
+
+       Measured once per build, not per resize. A window resize between builds leaves the mask a few
+       px off the frame, which is the same order as the error this replaces and costs nothing; a
+       breakpoint flip rebuilds and re-measures. Retiming the whole run on every resize is what the
+       note below says this file deliberately does not do. */
+    function applyStretchBox(sx) {
+      var b = cboard.getBoundingClientRect();
+      var u = b.height / CCH;                       // px per design unit, both axes
+      if (!u || !isFinite(u)) u = 1;
+      var vbX = CX0  - b.left / u;
+      var vbY = CY0M - b.top  / u;
+      var vbW = window.innerWidth  / u;
+      var vbH = window.innerHeight / u;
+      crStage.setAttribute('viewBox', vbX.toFixed(3) + ' ' + vbY.toFixed(3) + ' ' +
+                                      vbW.toFixed(3) + ' ' + vbH.toFixed(3));
+      crClip.setAttribute('x', vbX.toFixed(3));
+      crClip.setAttribute('y', vbY.toFixed(3));
+      crClip.setAttribute('width',  vbW.toFixed(3));
+      crClip.setAttribute('height', vbH.toFixed(3));
+      return { x: vbX, y: vbY, w: vbW, h: vbH };
+    }
+    CLIP = applyStretchBox(CSX);
+    // ...and now that the triangle is not square, the two halves of that diagonal take their own
+    // factors: TRI_H * TRI_D forward, TRI_H * TRI_B across (TRI_H is the design's 52.5, scaled).
+    var REACH = Math.hypot(TRI_H * TRI_D, TRI_H * TRI_B);
+
+    function configure(dur) {
+      DUR = dur; T = DUR / K; DRIVE = C * T; v0 = LEN / DUR;
+      CLEAR = 0;
+      while (CLEAR < DUR && at(sOf(TAIL, DUR + CLEAR)).x <= CLIP.x + CLIP.w + REACH) CLEAR += 0.005;
+    }
+    /* The fixed point is solved in solveTiming() below, because chainClear() — which sets the FINAL
+       CLEAR — is defined between here and there, and a rebuild has to re-run both together. */
+
+    /* The exit takes longer than the creature's own, and DUR must NOT absorb it. The gait is a
+       solved thing: DUR fixes the speed, the cadence and every link's phase. Towing a tail behind
+       the rear triangle means the composition is not empty when the LAST TRIANGLE leaves, so the
+       loop is EXTENDED rather than the creature sped up — the added seconds are purely the flag
+       finishing its own departure. The test walks the whole towed chain, not just its far end:
+       sampling only the tip would pass while the middle of the banner still straddles the edge. */
+    var FLAG_ARC = 236 * FLAG;                 // rope + banner, as arc length behind the tail
+    var FLAG_PAD = 40 * FLAG;                  // half the banner's width, plus slack for flutter
+    function chainClear(t) {
+      var sT = sOf(TAIL, t);
+      for (var d = -REACH; d <= FLAG_ARC; d += 12 * FLAG) {
+        if (at(sT - d).x <= CLIP.x + CLIP.w + FLAG_PAD) return false;
+      }
+      return true;
+    }
+    var TOTAL;
+    function solveTiming() {
+      configure(LOOP * 0.94);                                 // seed
+      for (var pass = 0; pass < 12; pass++) configure(LOOP - CLEAR);
+      configure(LOOP - CLEAR);
+      CLEAR = 0;
+      while (CLEAR < 3 * DUR && !chainClear(DUR + CLEAR)) CLEAR += 0.01;
+      if (!chainClear(DUR + CLEAR)) {
+        throw new Error('the towed flag never leaves the frame — shorten FLAG_ARC or the trail');
+      }
+      TOTAL = DUR + CLEAR;                                    // > LOOP: see the note above
+    }
+    solveTiming();
+
+    // The lead follows the trail; the others face the segment ahead.
+    function poseData(t) {
+      var s = [], now = [], out = [];
+      for (var i = 0; i < SEG_COUNT; i++) { s.push(sOf(i, t)); now.push(at(s[i])); }
+      for (var i = 0; i < SEG_COUNT; i++) {
+        var p = now[i];
+        var ang = i === 0
+          ? headingAt(s[0])                                         // lead: the path's own heading
+          : Math.atan2(now[i - 1].y - p.y, now[i - 1].x - p.x);     // follower: the one ahead
+        out.push({ x: p.x, y: p.y, ang: ang });
+      }
+      return out;
+    }
+    function poseAt(t) {
+      return poseData(t).map(function (p) {
+        return 'translate(' + p.x.toFixed(2) + 'px,' + p.y.toFixed(2) + 'px) rotate(' +
+               (p.ang * 180 / Math.PI).toFixed(2) + 'deg)';
+      });
+    }
+
+    /* Sample rate is set by how far the baked linear ramp may drift from the exact heading, since
+       between keyframes rotation interpolates in a straight line. 1/30 keeps that under a degree
+       for ~320 keyframes per segment, which is the knee of the curve. */
+    var STEP = 1 / 30;
+    var times, frames;
+    function bakeFrames() {
+      times = [0, DUR, TOTAL];           // the two ends of the timeline, and the lead hitting LEN
+      for (var t = 0; t <= TOTAL; t += STEP) times.push(t);
+      for (var n = 0; n <= K + 2; n++) { // K+2, not K+1: TOTAL runs past DUR
+        times.push(n * T, n * T + DRIVE);                  // the cam's two corners
+        for (var k = 1; k <= TAIL; k++) {                  // each link's turnarounds
+          times.push(n * T + (k - 1) * DLAG, n * T + DRIVE + (k - 1) * DLAG);
+        }
+      }
+      times = times.filter(function (t) { return t >= 0 && t <= TOTAL; })
+                   .sort(function (a, b) { return a - b; })
+                   .filter(function (t, k, a) { return k === 0 || t - a[k - 1] > 1e-6; });
+
+      if (Math.abs(times[times.length - 1] - TOTAL) > 1e-9 || times[0] !== 0) {
+        throw new Error('keyframe offsets must span exactly [0, 1]');
+      }
+
+      frames = [];
+      for (var i = 0; i < SEG_COUNT; i++) frames.push([]);
+      for (var ti = 0; ti < times.length; ti++) {
+        var tt = times[ti], pose = poseAt(tt);
+        for (var i = 0; i < SEG_COUNT; i++) frames[i].push({ offset: tt / TOTAL, transform: pose[i] });
+      }
+    }
+
+    /* Build the body. Appended tail-first so document order paints the lead last (on top), then
+       indexed back to lead-first so segs[i] lines up with frames[i].
+
+       The triangle is the source's 105 x 105 with a scale in front of its own centring translate,
+       so the shape is drawn about the group's origin and the keyframes above — which are positions,
+       not sizes — need no adjustment. TWO factors rather than one, because the frame's triangle is
+       not square: TRI_D forward and TRI_B across, applied in the triangle's OWN frame, which is what
+       lets a non-uniform scale coexist with a rotation that changes every frame. The 1px stroke is
+       non-scaling, so it stays 1px and neither factor distorts it. */
+    var body = document.querySelector('.cr-creature');
+    for (var i = TAIL; i >= 0; i--) {
+      body.insertAdjacentHTML('beforeend',
+        '<g class="cr-seg' + (i === 0 ? ' cr-seg--lead' : '') + '" data-seg="' + i + '">' +
+        '<polygon points="' + TRI + ',' + TRI_H + ' 0,0 0,' + TRI + '" transform="scale(' + TRI_D + ',' + TRI_B +
+        ') translate(' + (-TRI_H) + ',' + (-TRI_H) + ')" /></g>');
+    }
+    var segs = Array.prototype.slice.call(body.querySelectorAll('.cr-seg'))
+      .sort(function (a, b) { return a.dataset.seg - b.dataset.seg; });   // 0 = lead
+
+    const initialTime = reducedMotion.matches ? DUR / 2 : 0;
+    const initial = poseAt(initialTime);
+    segs.forEach((g, i) => { g.style.transform = initial[i]; });
+
+    // Draw the guide (?trail) from the same data that drives the motion.
+    var guide = document.querySelector('.cr-trail');
+    function drawGuide() {
+      guide.setAttribute('d', 'M ' + pts.map(function (p) { return p.x.toFixed(2) + ' ' + p.y.toFixed(2); }).join(' L '));
+    }
+    drawGuide();
+    if (/(^|[?&])trail\b/.test(location.search)) document.querySelector('.cr-stage').dataset.trail = '';
+
+    // The rope and banner share a Verlet mesh pinned to the last triangle.
+    var FLAG_L = 153.752 * FLAG;   // banner length, hoist -> fly
+    var FLAG_H = 34.397 * FLAG;    // and its width across
+    var SLANT  = 0;                // the banner is a plain rectangle
+    var COLS   = 13, ROWS = 5;     // cloth resolution. ROWS is ODD so the tag has a true centre row
+    var MIDROW = (ROWS - 1) / 2;   // the row the string is tied to — see loc() below
+    var ROPE_N = 7, ROPE_LEN = 62 * FLAG;
+    var TIE    = -TRI_H * TRI_D;    // the rear triangle's BACK edge, in its own local frame — a
+                                   // property of the TRIANGLE, so it follows TRI_D, not SCALE
+
+    /* Rest shape of the cloth, in the banner's own (u along, v across) frame. v is measured from
+       the CENTRE LINE, not from an edge, because that is where the string is tied. Tying a corner
+       instead is the easy version and it reads as a mistake — the tag hangs off one shoulder and
+       the string meets it at a kink. With the tie centred the pull passes straight down the tag's
+       own centre line, which is also what makes it swing symmetrically. */
+    function loc(j, i) {
+      return { u: (j / (COLS - 1)) * FLAG_L - SLANT * (i / (ROWS - 1) - 0.5),
+               v: (i / (ROWS - 1) - 0.5) * FLAG_H };
+    }
+
+    var ROPE_LINK = ROPE_LEN / (ROPE_N - 1);
+    var CI = function (j, i) { return ROPE_N + i * COLS + j; };   // cloth (col,row) -> particle id
+    var NP = ROPE_N + COLS * ROWS;
+
+    // Verlet particles: current and previous position IS the velocity. No force accumulator and no
+    // per-particle mass — every constraint is solved positionally, so "stiffness" is just what
+    // fraction of the error it removes per iteration.
+    var px = new Float64Array(NP), py = new Float64Array(NP);
+    var ox = new Float64Array(NP), oy = new Float64Array(NP);
+
+    var links = [];   // {a, b, r, k}
+    function link(a, b, r, k) { links.push({ a: a, b: b, r: r, k: k }); }
+
+    for (var i = 0; i < ROPE_N - 1; i++) link(i, i + 1, ROPE_LINK, 1);
+
+    /* The string resists FOLDING, not just stretching, and without this nothing else works. A chain
+       of distance constraints holds each link's length and says nothing about the angle between
+       them, so the string is free to double back on itself — and it does, the moment the creature
+       decelerates or turns, which collapses the banner onto the tail and lets it swing round to the
+       WRONG SIDE. One spanning constraint per pair of links fixes it. Deliberately slack at 0.45: a
+       stiffer string stops reading as string. */
+    for (var i = 0; i < ROPE_N - 2; i++) link(i, i + 2, 2 * ROPE_LINK, 0.45);
+
+    for (var i = 0; i < ROWS; i++) {
+      for (var j = 0; j < COLS; j++) {
+        var a = loc(j, i);
+        if (j + 1 < COLS) { var b = loc(j + 1, i); link(CI(j, i), CI(j + 1, i), Math.hypot(b.u - a.u, b.v - a.v), 1); }
+        if (i + 1 < ROWS) { var c = loc(j, i + 1); link(CI(j, i), CI(j, i + 1), Math.hypot(c.u - a.u, c.v - a.v), 1); }
+        // Shear keeps the quads from collapsing into slivers; bend (two columns apart) is what
+        // gives the fabric a memory of being flat, so it ripples instead of creasing shut.
+        if (j + 1 < COLS && i + 1 < ROWS) {
+          var d1 = loc(j + 1, i + 1), d2 = loc(j + 1, i), d3 = loc(j, i + 1);
+          link(CI(j, i), CI(j + 1, i + 1), Math.hypot(d1.u - a.u, d1.v - a.v), 0.5);
+          link(CI(j + 1, i), CI(j, i + 1), Math.hypot(d3.u - d2.u, d3.v - d2.v), 0.5);
+        }
+        if (j + 2 < COLS) { var e = loc(j + 2, i); link(CI(j, i), CI(j + 2, i), Math.hypot(e.u - a.u, e.v - a.v), 0.12); }
+      }
+    }
+
+    /* Tie + bridle. The tie is a zero-length link onto the MIDDLE of the tag's leading end, so the
+       rope's tip and that point are one place without being one particle — the rope keeps its own
+       inertia through the joint. The bridle is what stops the tag spinning about the tie, and with
+       a centred tie it has to be a PAIR: one slack diagonal to each corner of that end. A single
+       diagonal holds one shoulder and lets the other swing, so the tag rolls. */
+    link(ROPE_N - 1, CI(0, MIDROW), 0, 1);
+    link(ROPE_N - 2, CI(0, 0),        Math.hypot(ROPE_LINK, FLAG_H / 2), 0.45);
+    link(ROPE_N - 2, CI(0, ROWS - 1), Math.hypot(ROPE_LINK, FLAG_H / 2), 0.45);
+
+    /* Where the string is tied, from the rear triangle's pose: its back face, rotated with it. */
+    function anchorAt(t) {
+      var p = poseData(t)[TAIL], ca = Math.cos(p.ang), sa = Math.sin(p.ang);
+      return { x: p.x + TIE * ca, y: p.y + TIE * sa, ca: ca, sa: sa };
+    }
+
+    // Lay the rope and the cloth out straight behind the anchor, at rest.
+    function reset(t) {
+      var A = anchorAt(t);
+      var dx = -A.ca, dy = -A.sa;          // "backwards" along the tail's heading
+      var nx =  dy,   ny = -dx;            // and the perpendicular the banner hangs across
+      for (var i = 0; i < ROPE_N; i++) {
+        px[i] = A.x + dx * (i * ROPE_LINK); py[i] = A.y + dy * (i * ROPE_LINK);
+      }
+      var tipx = px[ROPE_N - 1], tipy = py[ROPE_N - 1];
+      for (var i2 = 0; i2 < ROWS; i2++) for (var j = 0; j < COLS; j++) {
+        var l = loc(j, i2), id = CI(j, i2);
+        px[id] = tipx + dx * l.u + nx * l.v;
+        py[id] = tipy + dy * l.u + ny * l.v;
+      }
+      ox.set(px); oy.set(py);              // at rest: previous === current, so zero velocity
+    }
+
+    /* Forces. GRAV is deliberately far below anything scale-accurate: what is wanted is fabric
+       mostly carried by its own drag with just enough weight to droop when the creature coasts.
+       DRAG is the propulsion — a still-air resistance term is what makes the cloth stream behind a
+       moving anchor at all. WIND is the flutter, and it is a TRAVELLING wave, so a ripple leaves
+       the hoist and passes out through the fly. WAVES has to be comfortably above 1 and that is a
+       correctness constraint, not a taste one: with less than a full wavelength on the banner the
+       flutter no longer averages out along the length and becomes a net sideways SHOVE.
+
+       GRAV and WIND_A are ACCELERATIONS, so they scale with the CLOTH — at a fraction of the size
+       and the source's numbers the fabric would read as heavier and windier than the original's. WIND_V is
+       per unit of anchor speed and speed scales too, so it is left alone, as are AIR (a per-second
+       decay), WIND_F and WAVES (a frequency and a count). */
+    var GRAV   = 22 * FLAG;    // units/s^2
+    var AIR    = 2.6;          // velocity decay per second, as exp(-AIR*dt)
+    var WIND_A = 24 * FLAG;    // flutter amplitude at rest
+    var WIND_V = 0.16;         // extra amplitude per unit of anchor speed
+    var WIND_F = 1.55;         // flutter frequency, Hz
+    var WAVES  = 2.2;          // wavelengths visible along the banner at once — see above
+
+    var SUB = 1 / 240, ITER = 5;
+
+    function step(dt, t, A, speed) {
+      // Travelling-wave direction: across the banner as it currently lies, hoist -> fly.
+      var hx = px[CI(0, MIDROW)], hy = py[CI(0, MIDROW)];
+      var fx = px[CI(COLS - 1, MIDROW)], fy = py[CI(COLS - 1, MIDROW)];
+      var ax = fx - hx, ay = fy - hy, am = Math.hypot(ax, ay) || 1;
+      var wx = -ay / am, wy = ax / am;
+      var amp = WIND_A + WIND_V * speed;
+
+      var damp = Math.exp(-AIR * dt), dt2 = dt * dt;
+      for (var id = 1; id < NP; id++) {                 // id 0 is the tie point, pinned below
+        var fxs = 0, fys = GRAV, w = 0;
+        if (id >= ROPE_N) {
+          var j = (id - ROPE_N) % COLS;
+          var u = j / (COLS - 1);
+          w = amp * Math.pow(u, 1.5);
+        } else {
+          w = amp * 0.6 * (id / (ROPE_N - 1));          // the string is shaken too
+          u = -0.25 * (id / (ROPE_N - 1));
+        }
+        var ph = 2 * Math.PI * (WIND_F * t - WAVES * u);
+        fxs += wx * w * Math.sin(ph);
+        fys += wy * w * Math.sin(ph);
+
+        var vx = (px[id] - ox[id]) * damp, vy = (py[id] - oy[id]) * damp;
+        ox[id] = px[id]; oy[id] = py[id];
+        px[id] += vx + fxs * dt2;
+        py[id] += vy + fys * dt2;
+      }
+      px[0] = A.x; py[0] = A.y;                          // the tie follows the triangle exactly
+
+      for (var it = 0; it < ITER; it++) {
+        for (var li = 0; li < links.length; li++) {
+          var L = links[li], a = L.a, b = L.b;
+          var dx = px[b] - px[a], dy = py[b] - py[a];
+          var d = Math.hypot(dx, dy) || 1e-6;
+          var corr = ((d - L.r) / d) * L.k;
+          if (a === 0) { px[b] -= dx * corr; py[b] -= dy * corr; }   // pinned end takes none of it
+          else {
+            var h = corr * 0.5;
+            px[a] += dx * h; py[a] += dy * h;
+            px[b] -= dx * h; py[b] -= dy * h;
+          }
+        }
+      }
+    }
+
+    /* ── Drawing the cloth ───────────────────────────────────────────────────────────────────
+       The two long edges are drawn as Catmull-Rom curves through their particle rows and the two
+       short edges as straight lines: the corners of a banner are corners, and smoothing the closed
+       loop as one would round them off into a lozenge. */
+    function n2(v) { return v.toFixed(2); }
+    function curveThrough(p) {
+      var d = '';
+      for (var i = 0; i < p.length - 1; i++) {
+        var p0 = p[i - 1] || p[0], p1 = p[i], p2 = p[i + 1], p3 = p[i + 2] || p[i + 1];
+        d += ' C ' + n2(p1.x + (p2.x - p0.x) / 6) + ' ' + n2(p1.y + (p2.y - p0.y) / 6) +
+             ' '   + n2(p2.x - (p3.x - p1.x) / 6) + ' ' + n2(p2.y - (p3.y - p1.y) / 6) +
+             ' '   + n2(p2.x) + ' ' + n2(p2.y);
+      }
+      return d;
+    }
+    function row(i, rev) {
+      var out = [];
+      for (var j = 0; j < COLS; j++) { var id = CI(rev ? COLS - 1 - j : j, i); out.push({ x: px[id], y: py[id] }); }
+      return out;
+    }
+
+    var elString = document.querySelector('.cr-string');
+    var elCloth  = document.querySelector('.cr-cloth');
+    var elGlyphs = document.querySelector('.cr-glyphs');
+
+    /* ── The label, as fabric ────────────────────────────────────────────────────────────────
+       The label is NOT set on the banner, it is set IN it: every letter is placed individually and
+       carries the local state of the cloth under it, so a wave passing down the banner rotates and
+       shears the letters in turn as it goes under them, exactly like print on cloth.
+
+       An SVG textPath was the obvious way and it is the wrong one: it only bends the BASELINE, so
+       the type reads as a decal following a curve rather than as ink in the weave, and its reading
+       direction IS the path direction, which cannot be steered — when the banner swings past
+       vertical the same path sets the word upside down.
+
+       NEVER FLIPPED. The direction the word runs is taken from the CREATURE'S TRAVEL, not from the
+       banner's own axis: the trail's x is monotonic, so the creature is always advancing rightwards
+       and the word always reads along it. */
+    var LABEL = 'VIEW ENTER';
+    var elMeasure = document.querySelector('.cr-measure');
+    var adv = [], advTotal = 0;
+
+    // Advance widths straight from the font, including the tracking, via the hidden copy. Re-run
+    // when webfonts land: measuring before 'Geist' arrives would lay the word out on the fallback's
+    // metrics and leave it slightly wide or narrow for the rest of the session.
+    function measure() {
+      var ok = false;
+      try {
+        var w = 0, prev = 0;
+        for (var i = 1; i <= LABEL.length; i++) {
+          w = elMeasure.getSubStringLength(0, i); adv[i - 1] = w - prev; prev = w;
+        }
+        advTotal = w; ok = advTotal > 0;
+      } catch (e) { ok = false; }
+      if (!ok) {                                   // no layout yet — fall back to a flat advance
+        advTotal = 0;
+        for (var k = 0; k < LABEL.length; k++) { adv[k] = 11; advTotal += 11; }
+      }
+    }
+    measure();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
+
+    var glyphs = LABEL.split('').map(function (ch) {
+      if (ch === ' ') return null;                 // a space has an advance and nothing to draw
+      var el = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      el.setAttribute('class', 'cr-label');
+      el.setAttribute('text-anchor', 'middle');
+      el.setAttribute('dominant-baseline', 'central');
+      el.textContent = ch;
+      elGlyphs.appendChild(el);
+      return el;
+    });
+
+    var labelRev = true;               // which way round the word runs; held, see below. Starts
+                                       // trailing, which is what a towed banner does from frame one
+    var LEAN_MAX = Math.cos(55 * Math.PI / 180);   // how far one letter may turn off the word's line
+
+    function drawLabel(travelX, travelY) {
+      /* The banner's centre-line and, at every one of its points, the across-vector the fabric is
+         locally stretched along — the two together are the local frame a letter is printed in. */
+      var mid = [], across = [];
+      for (var j = 0; j < COLS; j++) {
+        var c0 = CI(j, MIDROW), t0 = CI(j, 0), b0 = CI(j, ROWS - 1);
+        mid.push({ x: px[c0], y: py[c0] });     // the centre row IS the line, no averaging needed
+        across.push({ x: px[b0] - px[t0], y: py[b0] - py[t0] });
+      }
+      /* Run the word with the direction of travel: order the array so that walking it walks
+         FORWARDS, then everything downstream just follows the array and there is exactly ONE place
+         where reading direction is decided.
+
+         The decision STICKS, and the two thresholds are deliberately LOPSIDED. Switching it turns
+         the word end-for-end, which is precisely the jump this approach exists to avoid, so it must
+         not happen while the banner is merely square-on to its own travel — and square-on is
+         exactly where the sign of a dot product is noise. */
+      var ox2 = mid[COLS - 1].x - mid[0].x, oy2 = mid[COLS - 1].y - mid[0].y;
+      var om = Math.hypot(ox2, oy2) || 1;
+      var along = (ox2 * travelX + oy2 * travelY) / om;
+      if (along < -0.15) labelRev = true; else if (along > 0.6) labelRev = false;
+      if (labelRev) { mid.reverse(); across.reverse(); }
+
+      // Arc length along it, plus a smoothed tangent per point (centred difference, so a letter
+      // sitting on a column does not inherit that one segment's noise).
+      var cum = [0], tan = [];
+      for (var j2 = 1; j2 < COLS; j2++) {
+        cum[j2] = cum[j2 - 1] + Math.hypot(mid[j2].x - mid[j2 - 1].x, mid[j2].y - mid[j2 - 1].y);
+      }
+      for (var j3 = 0; j3 < COLS; j3++) {
+        var p0 = mid[Math.max(0, j3 - 1)], p1 = mid[Math.min(COLS - 1, j3 + 1)];
+        var dx = p1.x - p0.x, dy = p1.y - p0.y, m = Math.hypot(dx, dy) || 1;
+        tan.push({ x: dx / m, y: dy / m });
+      }
+      var lineLen = cum[COLS - 1];
+      // The word's own line, end to end: the reference every letter's lean is measured against.
+      var RX = mid[COLS - 1].x - mid[0].x, RY = mid[COLS - 1].y - mid[0].y;
+      var rm = Math.hypot(RX, RY) || 1; RX /= rm; RY /= rm;
+
+      // Fit: never wider than the fabric it is printed on, with a margin at each end.
+      var fit = Math.min(1, (lineLen - 16 * FLAG) / (advTotal || 1));
+      if (!(fit > 0)) fit = 0.001;
+      var start = (lineLen - advTotal * fit) / 2, run = start;
+
+      for (var g = 0; g < glyphs.length; g++) {
+        var w = adv[g] * fit, s = run + w / 2; run += w;
+        var el = glyphs[g];
+        if (!el) continue;
+
+        // Sample position, tangent and across-vector at s.
+        var lo = 0;
+        while (lo < COLS - 2 && cum[lo + 1] < s) lo++;
+        var seg = (cum[lo + 1] - cum[lo]) || 1, f = (s - cum[lo]) / seg;
+        var P  = { x: mid[lo].x + (mid[lo + 1].x - mid[lo].x) * f,
+                   y: mid[lo].y + (mid[lo + 1].y - mid[lo].y) * f };
+        var Tx = tan[lo].x + (tan[lo + 1].x - tan[lo].x) * f;
+        var Ty = tan[lo].y + (tan[lo + 1].y - tan[lo].y) * f;
+        var tm = Math.hypot(Tx, Ty) || 1; Tx /= tm; Ty /= tm;
+
+        /* A letter may lean with the ripple under it, but only so far: a deep enough fold turns the
+           fabric's local tangent right round, and a letter that follows it all the way is a letter
+           lying on its back inside an otherwise legible word. Clamped as a rotation TOWARDS the
+           line rather than by discarding the tangent, so a letter easing into the cap keeps moving
+           continuously as it gets there. */
+        var dotR = Tx * RX + Ty * RY;
+        if (dotR < LEAN_MAX) {
+          var side = (RX * Ty - RY * Tx) >= 0 ? 1 : -1;
+          var cs = LEAN_MAX, sn = side * Math.sqrt(1 - LEAN_MAX * LEAN_MAX);
+          Tx = RX * cs - RY * sn; Ty = RX * sn + RY * cs;
+        }
+
+        var Ax = across[lo].x + (across[lo + 1].x - across[lo].x) * f;
+        var Ay = across[lo].y + (across[lo + 1].y - across[lo].y) * f;
+
+        /* The letter's own frame: x runs along the fabric, y across it. Feeding the across-vector
+           in as the y column is what makes the type lean and squash WITH the weave. Its determinant
+           is forced positive: a fold that put the across-vector on the other side of the tangent
+           would otherwise print the letter in mirror image. */
+        var kx = Ax / FLAG_H, ky = Ay / FLAG_H;
+        if (Tx * ky - Ty * kx < 0) { kx = -kx; ky = -ky; }
+        el.setAttribute('transform', 'matrix(' + n2(Tx * fit) + ' ' + n2(Ty * fit) + ' ' +
+                        n2(kx) + ' ' + n2(ky) + ' ' + n2(P.x) + ' ' + n2(P.y) + ')');
+      }
+    }
+
+    function draw(travelX, travelY) {
+      var rope = [];
+      for (var i = 0; i < ROPE_N; i++) rope.push({ x: px[i], y: py[i] });
+      elString.setAttribute('d', 'M ' + n2(rope[0].x) + ' ' + n2(rope[0].y) + curveThrough(rope));
+
+      var top = row(0, false), bot = row(ROWS - 1, true);
+      elCloth.setAttribute('d',
+        'M ' + n2(top[0].x) + ' ' + n2(top[0].y) + curveThrough(top) +
+        ' L ' + n2(bot[0].x) + ' ' + n2(bot[0].y) + curveThrough(bot) + ' Z');
+
+      drawLabel(travelX, travelY);
+    }
+
+    function clearArtwork() {
+      elGlyphs.replaceChildren();
+      body.replaceChildren();
+      guide.removeAttribute('d');
+      elString.removeAttribute('d');
+      elCloth.removeAttribute('d');
+    }
+
+    reset(initialTime);
+    const anchor = anchorAt(initialTime);
+    if (reducedMotion.matches) {
+      for (let w = 0; w < 900; w++) step(SUB, initialTime, anchor, 130);
+    }
+    draw(anchor.ca, anchor.sa);
+    if (reducedMotion.matches) return clearArtwork;
+
+    const STALL = 0.12, WARM = 0.6;
+
+    function speedAt(t) {
+      var a = anchorAt(t), b = anchorAt(t + SUB);
+      return Math.hypot(b.x - a.x, b.y - a.y) / SUB;
+    }
+    function warmTo(t) {
+      reset(t - WARM);
+      for (var s = t - WARM; s < t; s += SUB) step(SUB, s, anchorAt(s), speedAt(s));
+    }
+
+    let prev = null, carry = 0;
+    function drawFlag(_, progress) {
+      if (progress == null) return;
+      const t = progress * TOTAL;
+      const A = anchorAt(t);
+
+      // Re-seed the cloth on loop boundaries or after a long gap.
+      if (prev === null || t < prev || t - prev > STALL) {
+        warmTo(t);
+        carry = 0;
+      } else {
+        carry += t - prev;
+        const speed = Math.hypot(A.x - px[0], A.y - py[0]) / Math.max(carry, 1e-4);
+        while (carry >= SUB) { step(SUB, t, A, speed); carry -= SUB; }
+      }
+      prev = t;
+      draw(A.ca, A.sa);
+    }
+
+    bakeFrames();
+    const timing = { duration: TOTAL * 1000, iterations: Infinity, easing: 'linear', fill: 'both' };
+    const config = {
+      interactions: [{
+        key: 'cr-run',
+        trigger: 'viewEnter',
+        params: { threshold: 0 },
+        sequences: [{
+          triggerType: 'state',
+          effects: [
+            ...frames.map((keyframes, i) => ({
+              ...timing,
+              selector: `.cr-seg[data-seg="${i}"]`,
+              keyframeEffect: { name: `cr-stride-${i}`, keyframes }
+            })),
+            { ...timing, selector: '.cr-flag', customEffect: drawFlag }
+          ]
+        }]
+      }]
+    };
+    const style = document.createElement('style');
+    style.textContent = generate(config, true);
+    document.head.appendChild(style);
+    const instance = Interact.create(config);
+
+    return () => {
+      instance.destroy();
+      style.remove();
+      clearArtwork();
+    };
+  }
+
+  let cleanup = build();
+  function rebuild() {
+    cleanup();
+    cleanup = build();
+  }
+
+  window.addEventListener('message', ({ data }) => {
+    if (data?.type === 'replay' && !reducedMotion.matches) rebuild();
+  });
+  window.addEventListener('vx-breakpoint', rebuild);
+  reducedMotion.addEventListener('change', rebuild);
+  </script>
+
+</body>
+</html>

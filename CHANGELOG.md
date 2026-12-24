@@ -46,6 +46,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## @wix/interact-validate
 
+### [0.3.0] - 2026-11-04
+
+#### Added
+
+- `reducedMotionPolicy` accepted on interactions, sequences and effects, with checks that a named effect exists and is of the same kind (`REDUCED_MOTION_EFFECT_NOT_FOUND`, `REDUCED_MOTION_INCOMPATIBLE_EFFECT`) and the `REDUCED_MOTION` rule category (`REDUCED_MOTION_SELF_REFERENCE`, `REDUCED_MOTION_SHADOWED_EFFECT_ID`, `REDUCED_MOTION_ANIMATION_END_SOURCE_MISMATCH`, `REDUCED_MOTION_COLLAPSE_CANCELS`)
+- An effect named only by a `reducedMotionPolicy` is no longer reported as `UNUSED_EFFECT`
+
 ### [0.2.1] - 2026-10-25
 
 #### Added
@@ -111,6 +118,121 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ---
 
 ## @wix/interact
+
+### [2.8.10] - 2026-12-23
+
+#### Added
+
+- `generate()` renders `scrollState` interactions in static CSS where CSS can express them: state and time effects on the root scroller, or on a scroller given by `scrollerSelector` / `containerName`, through threshold animations, `timeline-trigger`s and container queries. Configurations CSS can't express are left to the runtime, whose `scrollState` handler is not implemented yet (#441)
+- `ScrollStateScroller` accepts a scroller element given by `scrollerSelector`, `containerName` or both (`ScrollStateScrollerContainer`). `Axis` is exported, and `PointerMoveAxis` and `ScrollStateAxis` are aliases of it (#441)
+- `Interact.create()` option `hasGeneratedCSS`, and the `data-interact-style="<configIndex>"` marker on the generated stylesheet, tell the runtime that the generated CSS is on the page (#441)
+
+#### Fixed
+
+- Updated `@wix/motion` to 2.2.6: view-progress ranges with viewport units play again in Safari 27.3, and preset ranges, keyframes and styles are written only after the preset measured (#464, #465)
+
+### [2.8.9] - 2026-12-21
+
+#### Added
+
+- `scrollState` trigger types are exported (`ScrollStateParams`, `ScrollStateAxis`, `ScrollStateScroller`, `ScrollDirection`). The trigger has no runtime handler yet, and `@wix/interact-validate` does not accept it (#437)
+
+#### Changed
+
+- `generate()` merges an interaction's `container` conditions onto its effects and sequences, as it already did for `media` conditions; `selector` conditions are still not merged (#437)
+
+#### Fixed
+
+- `interest`, and `hover` with `allowA11yTriggers`, ignore a second enter or leave while hover and focus overlap (#449)
+- Transition states on list items: setting or removing a state keeps the other states the item holds (#454)
+- A source element that is itself a list item holds its own transition state instead of dropping it (#454)
+- `generate()` escapes effect ids used as `@keyframes` names, so an id with characters such as `@`, `.`, `:` or a space no longer makes the browser drop the rule (#455)
+- Updated `@wix/motion` to 2.2.5: sequence and effect ids are escaped in generated CSS animation names and stagger `var()`s (#455)
+
+### [2.8.7] - 2026-11-26
+
+#### Fixed
+
+- List-item targets again attach effects from a single source outside the list when the effect uses `key: 'item[]'`, after the source's interaction-level plugins are ready, instead of the source pass dropping them because it cannot resolve `item[]` (#434)
+
+### [2.8.5] - 2026-11-25
+
+#### Fixed
+
+- Async plugins: `InteractPlugin` may return a promise, optionally resolving to a cleanup. Until it settles, the interaction, effect, or sequence carrying its `$`-prefixed field is held back (#428)
+- While a `viewEnter` or `animationEnd` unit is held back (deferred or async), its source's viewport entry or matching `animationend` is recorded and replayed once the unit attaches (#428)
+- An interaction's effects and sequences wait for each other while any of them is held back by a plugin, so they attach and play together (#428)
+- An explicit `selector` / `listContainer` query that matches no elements no longer falls back to the root (or its first child) (#428)
+- An effect cancelled by its reduced-motion policy or media conditions no longer holds back the rest of its sequence while its plugin is deferred (#428)
+- Cross-element targets apply the source interaction's plugins on the source controller before resolving, so triggers are not attached before interaction-level plugins run (#428)
+- List-item and cross-element target passes attach a held unit to every item on the first pass that needs it, instead of marking it added for new items only (#428)
+
+### [2.8.4] - 2026-11-22
+
+#### Changed
+
+- `Interact.getInstance()`, `Interact.getController()`, and `add()` no longer log console warnings when a key has no instance or controller (#419)
+
+### [2.8.2] - 2026-11-16
+
+#### Fixed
+
+- Updated `@wix/motion` to 2.2.1: a scroll effect whose part element isn't rendered no longer throws `InvalidStateError` on `rangeStart` (#414)
+
+### [2.8.1] - 2026-11-10
+
+#### Fixed
+
+- Event-trigger animations are now cancelled when an interaction's source or target is removed, preventing paused composited styles from continuing to affect layout (#410)
+
+### [2.8.0] - 2026-11-04
+
+#### Added
+
+- `reducedMotionPolicy` on interactions, sequences and effects — `'collapse'` (default), `'ignore'`, `'cancel'` or an effectId — sets what an effect does under `prefers-reduced-motion: reduce`; the most specific level wins. `generate()` emits both outcomes under exclusive `prefers-reduced-motion` media, and the runtime picks the matching one, without adding effects to the config
+- `reducedMotionPolicy` and `forceReducedMotion` options for `Interact.setup()` (every instance), `Interact.create()` (one instance) and `generate()` (defaulting to `Interact.setup()`'s)
+
+#### Changed
+
+- **Breaking:** under `prefers-reduced-motion: reduce`, effects collapse by default: they play with duration 0, keeping their delay and iterations, so they jump to their end state. Looping, `viewProgress` and `pointerMove` effects are dropped, and sequence staggers collapse. Pass `reducedMotionPolicy: 'ignore'` to `Interact.setup()` to keep the old behavior
+- **Breaking:** `Interact.forceReducedMotion` applies the reduced-motion outcome of `reducedMotionPolicy` instead of passing `reducedMotion` to `@wix/motion`. With the default `'collapse'` that matches the old behavior, except that finite multi-iteration animations collapse to their end state instead of being dropped
+- Runtime transitions collapse under `prefers-reduced-motion: reduce` through `reducedMotionPolicy`, matching `generate()`, instead of always being wrapped in `prefers-reduced-motion: no-preference`
+- `reducedMotion` removed from `InteractOptions`, and the `context` argument from `Interact.getSequence()` / `Interact.addToSequence()`
+- 0ms transitions that have a delay are kept, so the delay is honored
+
+### [2.7.0] - 2026-11-04
+
+#### Added
+
+- Plugin deferring: `defer` on `Interact.use(name, plugin, { defer })` and `Interact.ready(name, key?)` to release deferred work (#403)
+  - While a plugin name is unreleased, the plugin does not run, and neither does the interaction, effect, or sequence that carries its `$`-prefixed field — so triggers and selectors do not run against pre-plugin DOM (e.g. split text wiped by React hydration)
+  - `defer` accepts one name or several; a plugin stays deferred until every name is released. `ready(name, key)` releases a name for one element only; `ready(name)` releases it for every key
+  - Non-deferred interactions apply immediately; SSR styles from plugin style generators (e.g. `hideUntilReady`) still apply while deferred. Released names reset on `Interact.destroy()`
+
+### [2.6.0] - 2026-11-02
+
+#### Changed
+
+- `generate()` and runtime resolution merge an interaction's media `conditions` onto each effect and sequence, so effects inherit viewport breakpoints declared on the interaction (#388)
+
+#### Fixed
+
+- `pointerMove` with `keyframeEffect` or `customEffect` now passes `transitionDuration` and `transitionEasing` into `getScrubScene()` for progress smoothing (`namedEffect` presets still apply their own CSS transition) (#395)
+
+### [2.5.25] - 2026-10-30
+
+#### Added
+
+- `configIndex` option for `generate()` and `Interact.create()`, for several configs on the same page. Give each config its own index (`0`, `1`, …), pass the same one to its `generate()` and `Interact.create()`, and insert the configs' CSS in index order (#384)
+  - List custom properties, slots and trigger timeline names are suffixed with the index (`--anm-c1-0`, `--anm-c1-slot-0`, `--vw-tmln-c1-0`, `--trigger-c1-0`), so a config's CSS no longer overrides another's
+  - Each config's lists and `:root { timeline-scope }` include those of the configs before it, so configs that target the same element play their animations together and their scoped timelines all stay visible
+  - Derived ids of effects and sequences without an `effectId` / `sequenceId` are suffixed too (`eff-c1-0-0`, `seq-c1-0-0`), so their generated `@keyframes` and state names don't collide between configs
+
+#### Fixed
+
+- `click` triggers on iOS Safari: accept taps whose `click` is a `MouseEvent` without `pointerType` (keyboard-synthesized clicks with `detail === 0` still use the keydown path) (#378)
+- `viewEnter` with `once`: after a WAAPI entrance finishes, set `data-interact-enter="done"` so coexisting `generate()` CSS does not keep a paused `backwards` animation at progress 0 and hide the element (#382)
+- Safari before 17.4: skip `ElementInternals` when `CustomStateSet` is missing so toggle state falls back to `data-interact-effect` instead of throwing on `states.add` (#378)
 
 ### [2.5.22] - 2026-10-26
 
@@ -432,6 +554,62 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## @wix/motion
 
+### [2.2.6] - 2026-12-23
+
+#### Fixed
+
+- `getWebAnimation()` writes a preset's keyframes, view-progress ranges and styles only after its measures ran, so an effect created inside a fastdom write (e.g. ImageParallax on a page background) gets its measured range instead of throwing `Animation range must be a name <length-percent> pair` in Chrome or using a wrong range (#464)
+- View-progress ranges with a viewport, font or container unit (e.g. `vh`, `svh`, `em`), which newer WebKit (Safari 27.3) rejects in `Animation.rangeStart`/`rangeEnd`, play again: the animation moves to a CSS animation on a hidden host element with the ranges in `animation-range`, and is cancelled with its group. Ranges the browser accepts, such as percentages and pixels, stay on the WAAPI animation (#465)
+
+#### Changed
+
+- `AnimationGroup.longestAnimation` is computed when read, so it follows an animation replaced after the group was created (#465)
+
+### [2.2.5] - 2026-12-21
+
+#### Added
+
+- `escapeCSSIdentifier()`: escapes a string for use in a CSS identifier, like `CSS.escape()` but also available during SSR (#455)
+
+#### Fixed
+
+- `getCSSAnimation()` escapes effect names used as the animation name and sequence ids in the stagger `var(--motion-<sequenceId>-index)` / `-last` delays, so ids with characters such as `@`, `.`, `:` or a space no longer make the browser drop the declaration. Ids that start with a letter and use only letters, digits, `-` and `_` produce identical CSS (#455)
+
+### [2.2.1] - 2026-11-16
+
+#### Fixed
+
+- `getWebAnimation()` skips `rangeStart`/`rangeEnd` on a view-progress animation whose `data-motion-part` element is missing, no longer throws `InvalidStateError` (#414)
+
+### [2.2.0] - 2026-11-02
+
+#### Fixed
+
+- Multi-animation named effects call `persist()` on every layer so a finished filling animation is not dropped when later layers cover its properties — fixing reversed TiltIn losing its 3D tilt (#389)
+- `getScrubScene()` sets `target` on `keyframeEffect` pointer scenes to the resolved element (or id), matching `namedEffect` / `customEffect` and enabling `centeredToTarget` (#395)
+
+#### Changed
+
+- Scrub scene docs: `keyframeEffect` pointer scenes expose `target`, not `undefined` (#395)
+
+### [2.1.21] - 2026-10-28
+
+#### Fixed
+
+- CSS e2e fixture resolves the target from element id and optional `part` after `getCSSAnimation()` stopped returning `target` (#370)
+
+### [2.1.20] - 2026-10-27
+
+#### Changed
+
+- Republish aligning monorepo dependents on `@wix/motion@2.1.20`; no API changes since 2.1.18 (#376)
+
+### [2.1.19] - 2026-10-26
+
+#### Changed
+
+- Republish aligning monorepo dependents on `@wix/motion@2.1.19`; no API changes since 2.1.18 (#372)
+
 ### [2.1.18] - 2026-10-26
 
 #### Added
@@ -567,6 +745,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ---
 
 ## @wix/motion-presets
+
+### [1.1.1] - 2026-12-23
+
+#### Fixed
+
+- `Cross` clamps its keyframe offsets when the target sits outside its parent in the direction it moves, so `setKeyframes()` no longer throws `Offsets must be monotonically non-decreasing`. A `position: fixed` target crosses the viewport (#463)
+- `ImageParallax` with `isPage` ends its range at `0px` instead of a unitless `0` until the site height is measured, so the range is a valid length (#464)
+- Updated `@wix/motion` to 2.2.6 (#464, #465)
+
+### [1.1.0] - 2026-11-02
+
+#### Changed
+
+- Preset parameter schemas aligned with #330 conventions across entrance, scroll, ongoing, mouse, and background-scroll categories (#389, #390, #391, #392, #393)
+- `parseAngle` and `parseCssLength` replace the lazy parsers; accept `min()` / `max()` / `clamp()` via CSS Typed OM when available; preserve input case so `calc(var(--CustomProp))` resolves correctly (#389)
+- Entrance `BounceIn` per-keyframe bounce uses WAAPI `easing`, not `animationTimingFunction` (#389)
+- Scroll presets: unique `@keyframes` names per range; `ShuttersScroll` continuous hold uses `step-end` instead of duplicate offsets; `MoveScroll` `travel` and `PanScroll` `distance` accept length objects; shared parallax helpers (#392)
+- Ongoing presets: easing baked into keyframe names where presets embed it; Flip/Fold direction conventions match #330; Rubber keeps master's asymmetric squash via a `stretch`-scaled deviation (#390)
+- Ongoing keyframe offsets rounded to six decimals to avoid floating-point noise in default keyframes (#394)
+- Mouse preset schemas and factory conventions (#391)
+- Background-scroll preset schemas and #330 naming (#393)
+
+#### Fixed
+
+- Ongoing `Fold` and `Swing` with a short `iterationDelay` no longer throw in WAAPI when damped keyframe offsets would exceed `1` — the damped shape is fitted into the active cycle when the delay is too short (#394)
 
 ### [1.0.9] - 2026-10-26
 

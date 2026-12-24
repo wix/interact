@@ -1,6 +1,9 @@
 import { BaseComponent } from '../base/BaseComponent';
 import type { PlaygroundState, Action } from '../../types';
-import { setConfig } from '../../store/actions';
+import { setConfig, setJsonDraft } from '../../store/actions';
+import { toPlainConfig } from '../../model/operations';
+import { parseConfigText, type Issue } from '../../model/validation';
+import { esc } from '../../utils/dom';
 import { JSON_HIGHLIGHT_NAMES, tokenizeJson, type JsonHighlightKind } from './json-highlighter';
 
 interface TextSegment {
@@ -29,6 +32,9 @@ export class PgJsonPanel extends BaseComponent {
       }
 
       .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
         padding: var(--pg-space-1) var(--pg-panel-padding);
         font-size: var(--pg-font-size-xs);
         font-weight: var(--pg-font-weight-bold);
@@ -60,6 +66,26 @@ export class PgJsonPanel extends BaseComponent {
         outline: none;
       }
 
+      .status {
+        display: flex;
+        align-items: center;
+        gap: var(--pg-space-2);
+        flex-wrap: wrap;
+        padding: var(--pg-space-1) var(--pg-panel-padding);
+        font-size: var(--pg-font-size-xs);
+        border-top: var(--pg-border-width) solid var(--pg-color-border);
+        color: var(--pg-color-text-muted);
+        text-transform: none;
+        letter-spacing: 0;
+        font-weight: var(--pg-font-weight-normal);
+      }
+      .status:empty { display: none; }
+      .status .error { color: var(--pg-color-danger); }
+      .status .warning { color: var(--pg-color-warning); }
+      .status ul { margin: 0; padding-inline-start: var(--pg-space-4); width: 100%; max-height: 72px; overflow: auto; }
+      .status button { text-transform: none; }
+      .header-actions { display: flex; gap: var(--pg-space-2); }
+
       ::highlight(${JSON_HIGHLIGHT_NAMES.key}) {
         color: var(--pg-color-accent-hover);
       }
@@ -88,17 +114,42 @@ export class PgJsonPanel extends BaseComponent {
     if (!this.shadowRoot!.querySelector('.json-panel')) {
       this.shadowRoot!.innerHTML = `
         <div class="json-panel" style="display:contents">
-          <div class="header">InteractConfig JSON</div>
+          <div class="header">InteractConfig JSON
+            <span class="header-actions">
+              <button class="pg-button pg-button--small pg-button--secondary" id="discard" hidden>Discard draft</button>
+              <button class="pg-button pg-button--small" id="copy" aria-live="polite">Copy JSON</button>
+            </span>
+          </div>
           <div
             class="editor"
             contenteditable="plaintext-only"
             role="textbox"
             aria-multiline="true"
             spellcheck="false"
+            aria-describedby="json-status"
           ></div>
+          <div class="status" id="json-status" role="status"></div>
         </div>
       `;
       this._editor = this.shadowRoot!.querySelector('.editor');
+      const copy = this.shadowRoot!.querySelector<HTMLButtonElement>('#copy')!;
+      this.shadowRoot!.querySelector<HTMLButtonElement>('#discard')!.onclick = () => {
+        this.store.dispatch(setJsonDraft(null));
+        this._setEditorText(this._lastValidText);
+      };
+      copy.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(
+            JSON.stringify(toPlainConfig(this.store.getState().config), null, 2),
+          );
+          copy.textContent = 'Copied';
+        } catch {
+          copy.textContent = 'Copy failed';
+        }
+        setTimeout(() => {
+          copy.textContent = 'Copy JSON';
+        }, 1800);
+      };
       this._editor!.addEventListener('input', () => this._handleInput());
       this._editor!.addEventListener('blur', () => this._handleBlur());
     }
@@ -117,12 +168,42 @@ export class PgJsonPanel extends BaseComponent {
   }
 
   private _syncFromState(state: PlaygroundState): void {
-    const formatted = JSON.stringify(state.config, null, 2);
+    const formatted = JSON.stringify(toPlainConfig(state.config), null, 2);
     this._lastValidText = formatted;
 
     if (this._editor && this.shadowRoot!.activeElement !== this._editor) {
-      this._setEditorText(formatted);
+      this._setEditorText(state.jsonDraft?.text ?? formatted);
     }
+    this._renderStatus(state);
+  }
+
+  private _renderStatus(state: PlaygroundState): void {
+    const status = this.shadowRoot!.querySelector<HTMLElement>('.status');
+    const discard = this.shadowRoot!.querySelector<HTMLButtonElement>('#discard');
+    if (!status || !discard) return;
+    const draft = state.jsonDraft;
+    discard.hidden = !draft;
+    const list = (issues: readonly Issue[]) =>
+      `<ul>${issues
+        .slice(0, 20)
+        .map(
+          (i) =>
+            `<li class="${i.severity}">${i.path.length ? `<code>${esc(i.path.join('.'))}</code> ` : ''}${esc(i.message)}</li>`,
+        )
+        .join('')}</ul>`;
+    if (draft) {
+      status.innerHTML = `<span class="error">This JSON can't be used yet.</span>
+        <span>The inspector and preview keep the last config until the JSON is valid.</span>${list(draft.issues)}`;
+      return;
+    }
+    const errors = state.issues.filter((i) => i.severity === 'error');
+    const warnings = state.issues.filter((i) => i.severity === 'warning');
+    status.innerHTML = errors.length
+      ? `<span class="error">${errors.length} error${errors.length === 1 ? '' : 's'}.</span>
+         <span>The preview runs the last config without errors.</span>${list(errors)}`
+      : warnings.length
+        ? `<span class="warning">${warnings.length} warning${warnings.length === 1 ? '' : 's'}.</span>${list(warnings)}`
+        : '';
   }
 
   private _setEditorText(text: string): void {
@@ -144,16 +225,13 @@ export class PgJsonPanel extends BaseComponent {
     if (!this._editor) return;
 
     const text = this._draft;
-
-    try {
-      const config = JSON.parse(text);
-      this.store.dispatch(setConfig(config));
-    } catch {
-      // Invalid JSON, revert to current state
-      this._setEditorText(
-        this._lastValidText || JSON.stringify(this.store.getState().config, null, 2),
-      );
+    if (text === this._lastValidText) {
+      if (this.store.getState().jsonDraft) this.store.dispatch(setJsonDraft(null));
+      return;
     }
+
+    const { config, issues } = parseConfigText(text);
+    this.store.dispatch(config ? setConfig(config) : setJsonDraft({ text, issues }));
   }
 
   private _refreshHighlights(): void {

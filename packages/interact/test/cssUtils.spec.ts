@@ -8,10 +8,24 @@ import {
   buildListsRule,
   buildSequenceListsRule,
   buildAtPropertyRules,
+  buildTriggerPlayStateRule,
   getCustomPropName,
+  getScrollerId,
+  listKind,
 } from '../src/core/cssUtils';
-import type { ListSlots } from '../src/core/cssUtils';
+import type { ListKind, ListSlots } from '../src/core/cssUtils';
 import type { CSSRuleData } from '../src/types/css';
+import { getContainerQueries, withContainerQuery } from '../src/utils';
+
+const listLengths = (
+  lengths: Partial<Record<ListKind, number>> = {},
+): Record<ListKind, number> => ({
+  animation: 0,
+  transition: 0,
+  timeline: 0,
+  trigger: 0,
+  ...lengths,
+});
 
 describe('keyframePropertyToCSS', () => {
   it('should convert cssFloat to float', () => {
@@ -194,6 +208,15 @@ describe('keyframesToCSS', () => {
     expect(keyframesToCSS('empty', [])).toBe('');
   });
 
+  it('should escape a name that is not a valid CSS identifier', () => {
+    const keyframes = [
+      { offset: 0, opacity: '0' },
+      { offset: 1, opacity: '1' },
+    ];
+    expect(keyframesToCSS('fade@mobile', keyframes)).toMatch(/^@keyframes fade\\@mobile \{/);
+    expect(keyframesToCSS('3d-spin', keyframes)).toMatch(/^@keyframes \\33 d-spin \{/);
+  });
+
   it('should return empty string when interpolation fails', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const result = keyframesToCSS('bad', [
@@ -313,6 +336,35 @@ describe('CSSRuleToString', () => {
       '@media (min-width: 1024px) {\n[data-interact-key="my-el"]:is(:state(hover), :--hover, [data-interact-effect~="hover"]) .child:not([data-interact-enter="done"]) {\n  opacity: 1;\n  color: blue;\n}\n}';
     expect(CSSRuleToString(rule)).toEqual(expected);
   });
+
+  it('should select by the childSelector alone without a key', () => {
+    const rule: CSSRuleData = { childSelector: ':root', declarations: [{ name: '--x', value: 1 }] };
+    expect(CSSRuleToString(rule)).toBe(':root {\n  --x: 1;\n}');
+  });
+
+  it('should nest the queries of different containers, the first one outermost', () => {
+    const rule: CSSRuleData = {
+      key: 'my-el',
+      containers: { '': '(min-width: 300px)', '--intrct-rt': 'style(--x: 1)' },
+      declarations: [{ name: 'opacity', value: '1' }],
+    };
+    expect(CSSRuleToString(rule)).toBe(
+      '@container (min-width: 300px) {\n@container --intrct-rt style(--x: 1) {\n[data-interact-key="my-el"] {\n  opacity: 1;\n}\n}\n}',
+    );
+  });
+
+  it('should wrap containers in @media and both in @supports', () => {
+    const rule: CSSRuleData = {
+      key: 'my-el',
+      containers: { '': '(min-width: 300px)' },
+      media: '(prefers-reduced-motion: reduce)',
+      supports: '(animation-trigger: --x play)',
+      declarations: [{ name: 'opacity', value: '1' }],
+    };
+    expect(CSSRuleToString(rule)).toBe(
+      '@supports (animation-trigger: --x play) {\n@media (prefers-reduced-motion: reduce) {\n@container (min-width: 300px) {\n[data-interact-key="my-el"] {\n  opacity: 1;\n}\n}\n}\n}',
+    );
+  });
 });
 
 describe('getCustomPropName', () => {
@@ -336,28 +388,32 @@ describe('getCustomPropName', () => {
 
 describe('buildAtPropertyRules', () => {
   it('should declare one @property per list property with its fallback as initial-value', () => {
-    const rules = buildAtPropertyRules(1, 1, 0, 0);
+    const rules = buildAtPropertyRules(listLengths({ animation: 1, transition: 1 }), listLengths());
 
     expect(rules).toEqual([
       '@property --anm-0 { syntax: "*"; inherits: false; initial-value: none; }',
       '@property --anm-cmps-0 { syntax: "*"; inherits: false; initial-value: replace; }',
       '@property --anm-tmln-0 { syntax: "*"; inherits: false; initial-value: auto; }',
       '@property --anm-rng-0 { syntax: "*"; inherits: false; initial-value: normal; }',
+      '@property --anm-trggr-0 { syntax: "*"; inherits: false; initial-value: none; }',
       '@property --trns-0 { syntax: "*"; inherits: false; initial-value: _; }',
     ]);
   });
 
   it('should declare one @property per index', () => {
-    const rules = buildAtPropertyRules(2, 0, 0, 0);
+    const rules = buildAtPropertyRules(listLengths({ animation: 2 }), listLengths());
 
-    expect(rules.filter((rule) => rule.startsWith('@property --anm-'))).toHaveLength(8);
+    expect(rules.filter((rule) => rule.startsWith('@property --anm-'))).toHaveLength(10);
     expect(rules).toContain(
       '@property --anm-1 { syntax: "*"; inherits: false; initial-value: none; }',
     );
   });
 
   it('should declare slot properties alongside the non-slot ones', () => {
-    const rules = buildAtPropertyRules(1, 0, 2, 0);
+    const rules = buildAtPropertyRules(
+      listLengths({ animation: 1 }),
+      listLengths({ animation: 2 }),
+    );
 
     expect(rules).toContain(
       '@property --anm-slot-0 { syntax: "*"; inherits: false; initial-value: none; }',
@@ -371,7 +427,10 @@ describe('buildAtPropertyRules', () => {
   });
 
   it('should use the transition lengths for the transition property', () => {
-    const rules = buildAtPropertyRules(0, 2, 0, 1);
+    const rules = buildAtPropertyRules(
+      listLengths({ transition: 2 }),
+      listLengths({ transition: 1 }),
+    );
 
     expect(rules.filter((rule) => rule.startsWith('@property --trns-'))).toEqual([
       '@property --trns-0 { syntax: "*"; inherits: false; initial-value: _; }',
@@ -381,19 +440,46 @@ describe('buildAtPropertyRules', () => {
   });
 
   it('should declare the view-timeline list entries', () => {
-    expect(buildAtPropertyRules(0, 0, 0, 0, 1)).toEqual([
+    expect(buildAtPropertyRules(listLengths({ timeline: 1 }), listLengths())).toEqual([
       '@property --vw-tmln-0 { syntax: "*"; inherits: false; initial-value: none; }',
     ]);
   });
 
   it('should return no rules when all lengths are zero', () => {
-    expect(buildAtPropertyRules(0, 0, 0, 0)).toEqual([]);
+    expect(buildAtPropertyRules(listLengths(), listLengths())).toEqual([]);
+  });
+
+  it('should declare the timeline-trigger list entries with a trigger without a timeline', () => {
+    expect(buildAtPropertyRules(listLengths({ trigger: 1 }), listLengths())).toEqual([
+      '@property --tmln-trggr-0 { syntax: "*"; inherits: false; initial-value: --_ none; }',
+    ]);
+  });
+
+  it('should declare the animation-trigger entries and slots with the animation ones', () => {
+    const trigger = (rule: string) => rule.includes('--anm-trggr');
+
+    expect(
+      buildAtPropertyRules(listLengths({ animation: 2 }), listLengths({ animation: 1 })).filter(
+        trigger,
+      ),
+    ).toEqual([
+      '@property --anm-trggr-0 { syntax: "*"; inherits: false; initial-value: none; }',
+      '@property --anm-trggr-1 { syntax: "*"; inherits: false; initial-value: none; }',
+      '@property --anm-trggr-slot-0 { syntax: "*"; inherits: false; initial-value: none; }',
+    ]);
+  });
+
+  it('should declare the scroll thresholds as integers', () => {
+    expect(buildAtPropertyRules(listLengths(), listLengths(), 1, 2)).toEqual([
+      '@property --intrct-scrll-c1-0 { syntax: "<integer>"; inherits: false; initial-value: 0; }',
+      '@property --intrct-scrll-c1-1 { syntax: "<integer>"; inherits: false; initial-value: 0; }',
+    ]);
   });
 });
 
 describe('buildListsRule', () => {
   it('should build one rule assigning each list property from its custom properties', () => {
-    const rule = buildListsRule([{ key: 'my-el' }], 2, 1);
+    const rule = buildListsRule([{ key: 'my-el' }], listLengths({ animation: 2, transition: 1 }));
 
     expect(rule).toBe(
       [
@@ -402,6 +488,7 @@ describe('buildListsRule', () => {
         '  animation-composition: var(--anm-cmps-0), var(--anm-cmps-1);',
         '  animation-timeline: var(--anm-tmln-0), var(--anm-tmln-1);',
         '  animation-range: var(--anm-rng-0), var(--anm-rng-1);',
+        '  animation-trigger: var(--anm-trggr-0), var(--anm-trggr-1);',
         '  transition: var(--trns-0);',
         '}',
       ].join('\n'),
@@ -409,7 +496,10 @@ describe('buildListsRule', () => {
   });
 
   it('should append childSelector to the target selector', () => {
-    const rule = buildListsRule([{ key: 'my-el', childSelector: '> :first-child' }], 1, 0);
+    const rule = buildListsRule(
+      [{ key: 'my-el', childSelector: '> :first-child' }],
+      listLengths({ animation: 1 }),
+    );
 
     expect(rule).toContain('[data-interact-key="my-el"] > :first-child {');
   });
@@ -417,40 +507,61 @@ describe('buildListsRule', () => {
   it('should join all targets into a single selector list', () => {
     const rule = buildListsRule(
       [{ key: 'a', childSelector: '> :first-child' }, { key: 'b' }],
-      1,
-      0,
+      listLengths({ animation: 1 }),
     );
 
     expect(rule).toContain('[data-interact-key="a"] > :first-child, [data-interact-key="b"] {');
   });
 
   it('should omit animation properties when there are no animations', () => {
-    const rule = buildListsRule([{ key: 'my-el' }], 0, 1);
+    const rule = buildListsRule([{ key: 'my-el' }], listLengths({ transition: 1 }));
 
     expect(rule).not.toContain('animation');
     expect(rule).toContain('transition: var(--trns-0);');
   });
 
   it('should omit the transition property when there are no transitions', () => {
-    const rule = buildListsRule([{ key: 'my-el' }], 1, 0);
+    const rule = buildListsRule([{ key: 'my-el' }], listLengths({ animation: 1 }));
 
     expect(rule).not.toContain('transition');
     expect(rule).toContain('animation: var(--anm-0);');
   });
 
   it('should list the view timelines', () => {
-    const rule = buildListsRule([{ key: 'my-el' }], 0, 0, 2);
+    const rule = buildListsRule([{ key: 'my-el' }], listLengths({ timeline: 2 }));
 
     expect(rule).toContain('view-timeline: var(--vw-tmln-0), var(--vw-tmln-1);');
     expect(rule).not.toContain('animation');
   });
 
   it('should return an empty string when there are no targets', () => {
-    expect(buildListsRule([], 2, 1)).toBe('');
+    expect(buildListsRule([], listLengths({ animation: 2, transition: 1 }))).toBe('');
   });
 
   it('should return an empty string when there are no list properties', () => {
-    expect(buildListsRule([{ key: 'my-el' }], 0, 0)).toBe('');
+    expect(buildListsRule([{ key: 'my-el' }], listLengths())).toBe('');
+  });
+
+  it('should select a target without a key by its childSelector alone', () => {
+    const rule = buildListsRule(
+      [{ childSelector: ':root' }, { key: 'b' }],
+      listLengths({ animation: 1 }),
+    );
+
+    expect(rule).toContain(':root, [data-interact-key="b"] {');
+  });
+
+  it('should list the timeline triggers', () => {
+    const rule = buildListsRule([{ childSelector: '#main' }], listLengths({ trigger: 2 }));
+
+    expect(rule).toBe('#main {\n  timeline-trigger: var(--tmln-trggr-0), var(--tmln-trggr-1);\n}');
+  });
+
+  it('should list animation-trigger after the animation shorthand, which resets it', () => {
+    const rule = buildListsRule([{ key: 'my-el' }], listLengths({ animation: 1 }));
+
+    expect(rule.split('\n').slice(1, 2)).toEqual(['  animation: var(--anm-0);']);
+    expect(rule.split('\n').slice(-2)).toEqual(['  animation-trigger: var(--anm-trggr-0);', '}']);
   });
 });
 
@@ -471,6 +582,7 @@ describe('buildSequenceListsRule', () => {
     animation: { listIndex: 0, slotCursor: 0, slotsInSequence: 0, ...animation },
     transition: { listIndex: 0, slotCursor: 0, slotsInSequence: 0, ...transition },
     timeline: { listIndex: 0, slotCursor: 0, slotsInSequence: 0 },
+    trigger: { listIndex: 0, slotCursor: 0, slotsInSequence: 0 },
   });
 
   it('should assign the interaction custom property from the sequence slot properties', () => {
@@ -482,6 +594,7 @@ describe('buildSequenceListsRule', () => {
       { name: '--anm-cmps-0', value: 'var(--anm-cmps-slot-0), var(--anm-cmps-slot-1)' },
       { name: '--anm-tmln-0', value: 'var(--anm-tmln-slot-0), var(--anm-tmln-slot-1)' },
       { name: '--anm-rng-0', value: 'var(--anm-rng-slot-0), var(--anm-rng-slot-1)' },
+      { name: '--anm-trggr-0', value: 'var(--anm-trggr-slot-0), var(--anm-trggr-slot-1)' },
     ]);
   });
 
@@ -519,7 +632,7 @@ describe('buildSequenceListsRule', () => {
     )!;
 
     expect(rule.declarations[0]).toEqual({ name: '--anm-2', value: 'var(--anm-slot-4)' });
-    expect(rule.declarations[4]).toEqual({
+    expect(rule.declarations[5]).toEqual({
       name: '--trns-1',
       value: 'var(--trns-slot-3), var(--trns-slot-4)',
     });
@@ -560,5 +673,110 @@ describe('buildSequenceListsRule', () => {
 
     expect(rule.media).toBeUndefined();
     expect(rule.selectorCondition).toBeUndefined();
+  });
+
+  it('should add the container query of conditions with container type', () => {
+    const rule = buildSequenceListsRule(
+      target({ animation: { slotsInSequence: 1 } }),
+      ['wide', 'tall'],
+      {
+        wide: { type: 'container' as const, predicate: 'min-width: 300px' },
+        tall: { type: 'container' as const, predicate: 'min-height: 200px' },
+      },
+    )!;
+
+    expect(rule.containers).toEqual({ '': '(min-width: 300px) and (min-height: 200px)' });
+  });
+});
+
+describe('getContainerQueries', () => {
+  const conditions = {
+    media: { type: 'media' as const, predicate: '(min-width: 768px)' },
+    bare: { type: 'container' as const, predicate: 'min-width: 350px' },
+    parens: { type: 'container' as const, predicate: '(max-width: 900px)' },
+    style: { type: 'container' as const, predicate: 'style(--x: 1)' },
+    negated: { type: 'container' as const, predicate: 'not (width > 50px)' },
+    named: { type: 'container' as const, predicate: 'sidebar (min-width: 350px)' },
+    namedStyle: { type: 'container' as const, predicate: ' card style(--x: 1) ' },
+    namedNegated: { type: 'container' as const, predicate: 'sidebar not (height > 50px)' },
+  };
+
+  it('should return no queries without container conditions', () => {
+    expect(getContainerQueries(undefined, conditions)).toEqual({});
+    expect(getContainerQueries(['media', 'missing'], conditions)).toEqual({});
+  });
+
+  it('should query the unnamed predicates together', () => {
+    expect(getContainerQueries(['bare', 'parens', 'style', 'negated'], conditions)).toEqual({
+      '': '(min-width: 350px) and ((max-width: 900px)) and (style(--x: 1)) and (not (width > 50px))',
+    });
+  });
+
+  it('should query each named container by its name, after the unnamed ones', () => {
+    const queries = getContainerQueries(['named', 'bare', 'namedStyle'], conditions);
+    expect(queries).toEqual({
+      '': '(min-width: 350px)',
+      sidebar: '(min-width: 350px)',
+      card: 'style(--x: 1)',
+    });
+    expect(Object.keys(queries)).toEqual(['', 'sidebar', 'card']);
+  });
+
+  it('should query the predicates of the same named container together', () => {
+    expect(getContainerQueries(['named', 'namedStyle', 'namedNegated'], conditions)).toEqual({
+      sidebar: '((min-width: 350px)) and (not (height > 50px))',
+      card: 'style(--x: 1)',
+    });
+  });
+});
+
+describe('withContainerQuery', () => {
+  it('should add the query of a new container after the others', () => {
+    const containers = { '': '(min-width: 300px)' };
+    expect(Object.entries(withContainerQuery(containers, 'main', 'style(--x: 1)'))).toEqual([
+      ['', '(min-width: 300px)'],
+      ['main', 'style(--x: 1)'],
+    ]);
+    expect(containers).toEqual({ '': '(min-width: 300px)' });
+  });
+
+  it("should AND a query with the container's query", () => {
+    expect(
+      withContainerQuery({ main: 'style(--x: 1) or style(--y: 1)' }, 'main', 'style(--z: 1)'),
+    ).toEqual({ main: '(style(--x: 1) or style(--y: 1)) and (style(--z: 1))' });
+  });
+});
+
+describe('list properties', () => {
+  it('should list each property in its kind', () => {
+    expect(listKind('animation-trigger')).toBe('animation');
+    expect(listKind('view-timeline')).toBe('timeline');
+    expect(listKind('timeline-trigger')).toBe('trigger');
+  });
+});
+
+describe('buildTriggerPlayStateRule', () => {
+  it('should play triggered animations where triggers are supported', () => {
+    expect(buildTriggerPlayStateRule()).toBe(
+      [
+        '@supports ((animation-trigger: --x play) and (animation-timeline: scroll()) and (animation-range: 0% 100%)) {',
+        ':root {',
+        '  --intrct-trggr-ply-stt: running;',
+        '}',
+        '}',
+      ].join('\n'),
+    );
+  });
+});
+
+describe('getScrollerId', () => {
+  it('should be stable and differ between selectors', () => {
+    expect(getScrollerId('#main')).toBe(getScrollerId('#main'));
+    expect(getScrollerId('#main')).not.toBe(getScrollerId('#side'));
+    expect(getScrollerId('.a > b_c')).toBe('s_2e_a_20__3e__20_b_5f_c');
+  });
+
+  it('should differ between selectors whose hashes collide', () => {
+    expect(getScrollerId('#Ab')).not.toBe(getScrollerId('#BA'));
   });
 });

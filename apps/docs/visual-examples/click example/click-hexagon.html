@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Click — nested hexagon rotation — @wix/interact</title>
+  <script type="module" src="../vx-tags.js?v=56"></script>
+  <style>html { background: #111111; }</style>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../visual-example.css?v=56" />
+  <style>
+    :root {
+      --vx-u: min(1vw, 1.45vh);
+    }
+
+    .hx-stage {
+      width: calc(var(--vx-u) * 48.244); height: calc(var(--vx-u) * 48.244);
+      cursor: pointer;
+    }
+    .hx-stage[aria-disabled="true"] { cursor: default; }
+
+    .hx-svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+
+    .hx-ring, .hx-arrow, .hx-turn {
+      transform-box: view-box;
+      transform-origin: 118.92145px 118.92145px;
+      will-change: transform;
+    }
+
+    .hx-ring { pointer-events: none; }
+    .hx-ring--outer { pointer-events: auto; }
+    .hx-arrow { pointer-events: none; fill: none; }
+
+    [data-mode="alternate"] .hx-svg { fill: var(--vx-gold); stroke: var(--vx-bg); stroke-width: 1; }
+
+    [data-mode="repeat"] .hx-ring  { fill: var(--vx-bg); stroke: var(--vx-gold); stroke-width: 1; }
+    [data-mode="repeat"] .hx-arrow { stroke: var(--vx-gold); stroke-width: 1; }
+
+    [data-mode="once"] .hx-svg         { fill: var(--vx-bg); stroke: var(--vx-gold); stroke-width: 1; }
+    [data-mode="once"] .hx-turn--inner { fill: var(--vx-gold); }
+    [data-mode="once"] .hx-arrow       { stroke: var(--vx-bg); }
+
+    [data-mode="state"] .hx-ring--outer { fill: var(--vx-bg); stroke: var(--vx-gold); stroke-width: 1; }
+    [data-mode="state"] .hx-ring--mid   { fill: var(--vx-gold); stroke: none; }
+    [data-mode="state"] .hx-ring--inner { fill: var(--vx-bg); stroke: none; }
+    [data-mode="state"] .hx-arrow       { stroke: var(--vx-gold); stroke-width: 1; }
+  </style>
+</head>
+<body data-mode="alternate">
+
+  <div class="vx-frame">
+    <div class="vx-panel">
+      <div class="vx-field"></div>
+
+      <div id="hxHost"></div>
+
+      <span class="vx-tag vx-tag--left vx-row-1">CLICK</span>
+
+      <nav aria-label="Click trigger type">
+        <a class="vx-tag vx-tag--right vx-row-1" href="#alternate" data-mode-link="alternate">ALTERNATE</a>
+        <a class="vx-tag vx-tag--right vx-row-2" href="#repeat"    data-mode-link="repeat">REPEAT</a>
+        <a class="vx-tag vx-tag--right vx-row-3" href="#once"      data-mode-link="once">ONCE</a>
+        <a class="vx-tag vx-tag--right vx-row-4" href="#state"     data-mode-link="state">STATE</a>
+      </nav>
+
+    </div>
+  </div>
+
+  <template id="hxTpl">
+    <interact-element data-interact-key="hx-spin">
+      <div class="vx-stage hx-stage" tabindex="0" role="button">
+        <svg class="hx-svg" viewBox="0 0 237.8429 237.8429" aria-hidden="true">
+          <g class="hx-turn hx-turn--outer">
+            <polygon class="vx-stroke hx-ring hx-ring--outer"
+                     points="118.92145,0 221.04545,59.46073 221.04545,178.38218 118.92145,237.8429 16.79745,178.38218 16.79745,59.46073" />
+          </g>
+          <polygon class="vx-stroke hx-ring hx-ring--mid"
+                   points="118.92145,28.99805 196.79645,73.95975 196.79645,163.88315 118.92145,208.84485 41.04645,163.88315 41.04645,73.95975" />
+          <g class="hx-turn hx-turn--inner">
+            <polygon class="vx-stroke hx-ring hx-ring--inner"
+                     points="118.92145,62.49605 168.65070,90.70875 168.65070,147.13415 118.92145,175.34685 69.19220,147.13415 69.19220,90.70875" />
+            <g class="vx-stroke hx-arrow">
+              <path d="M118.92145,92.76100 L118.92145,73.26100" />
+              <path d="M112.86145,79.32100 L118.92145,73.26100 L124.98145,79.32100" />
+            </g>
+          </g>
+        </svg>
+      </div>
+    </interact-element>
+  </template>
+
+  <script type="module">
+    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
+
+    const BEAT = 600;
+    const SNAP = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
+    const HOLD = 'linear';
+    const DIM  = '#584d33';
+
+    const TURNERS = [
+      ['hx-beat1',       '.hx-ring--mid'],
+      ['hx-beat2-outer', '.hx-turn--outer'],
+      ['hx-beat2-inner', '.hx-turn--inner'],
+    ];
+
+    const build = (triggerType, effects, extraTargets = []) => ({
+      interactions: [{
+        key: 'hx-spin', trigger: 'activate',
+        effects: [...TURNERS, ...extraTargets].map(([effectId, selector]) => ({
+          effectId, selector, triggerType, fill: 'both',
+        })),
+      }],
+      effects,
+    });
+
+    const MODES = {
+      alternate: {
+        label: 'click to turn them a quarter turn, click again to turn them back',
+        build() {
+          const quarter = (name, late) => ({
+            keyframeEffect: { name, keyframes: late
+              ? [ { offset: 0,   transform: 'rotate(0deg)',  easing: HOLD },
+                  { offset: 0.5, transform: 'rotate(0deg)',  easing: SNAP },
+                  { offset: 1,   transform: 'rotate(90deg)' } ]
+              : [ { offset: 0,   transform: 'rotate(0deg)',  easing: SNAP },
+                  { offset: 0.5, transform: 'rotate(90deg)', easing: HOLD },
+                  { offset: 1,   transform: 'rotate(90deg)' } ] },
+            duration: BEAT * 2, easing: 'linear', fill: 'both',
+          });
+          const paint = (name) => ({
+            keyframeEffect: { name, keyframes: [
+              { offset: 0,   fill: '#ffd882', stroke: '#111111', easing: 'linear' },
+              { offset: 0.1, fill: '#111111', stroke: '#ffd882', easing: 'linear' },
+              { offset: 1,   fill: '#111111', stroke: '#ffd882' } ] },
+            duration: BEAT * 2, easing: 'linear', fill: 'both',
+          });
+          return build('alternate', {
+            'hx-beat1':       quarter('hx-beat1', false),
+            'hx-beat2-outer': quarter('hx-beat2-outer', true),
+            'hx-beat2-inner': quarter('hx-beat2-inner', true),
+            'hx-paint':       paint('hx-paint'),
+          }, [['hx-paint', '.hx-svg']]);
+        },
+      },
+
+      repeat: {
+        label: 'click to play a quarter turn; click again to restart it from the beginning',
+        build() {
+          const LEAD = BEAT / 2;
+          const quarter = (name, late) => ({
+            keyframeEffect: { name, keyframes: [
+              { transform: 'rotate(0deg)' }, { transform: 'rotate(90deg)' } ] },
+            duration: BEAT, delay: LEAD + (late ? BEAT : 0), easing: SNAP, fill: 'both',
+          });
+          return build('repeat', {
+            'hx-beat1':       quarter('hx-beat1', false),
+            'hx-beat2-outer': quarter('hx-beat2-outer', true),
+            'hx-beat2-inner': quarter('hx-beat2-inner', true),
+          });
+        },
+      },
+
+      once: {
+        label: 'click once to turn them a quarter turn; the click is then spent',
+        build() {
+          const quarter = (name, late, from) => ({
+            keyframeEffect: { name, keyframes: late
+              ? [ { offset: 0,   transform: 'rotate(0deg)',  fill: from, easing: HOLD },
+                  { offset: 0.5, transform: 'rotate(0deg)',  fill: from, easing: SNAP },
+                  { offset: 1,   transform: 'rotate(90deg)', fill: DIM } ]
+              : [ { offset: 0,   transform: 'rotate(0deg)',  fill: from, easing: SNAP },
+                  { offset: 0.5, transform: 'rotate(90deg)', fill: from, easing: HOLD },
+                  { offset: 1,   transform: 'rotate(90deg)', fill: DIM } ] },
+            duration: BEAT * 2, easing: 'linear', fill: 'both',
+          });
+          const stroke = (name) => ({
+            keyframeEffect: { name, keyframes: [
+              { offset: 0,   stroke: '#ffd882', easing: HOLD },
+              { offset: 0.5, stroke: '#ffd882', easing: SNAP },
+              { offset: 1,   stroke: '#111111' } ] },
+            duration: BEAT * 2, easing: 'linear', fill: 'both',
+          });
+          const arrow = (name) => ({
+            keyframeEffect: { name, keyframes: [
+              { offset: 0,   opacity: 1, easing: HOLD },
+              { offset: 0.5, opacity: 1, easing: SNAP },
+              { offset: 1,   opacity: 0 } ] },
+            duration: BEAT * 2, easing: 'linear', fill: 'both',
+          });
+          return build('once', {
+            'hx-beat1':       quarter('hx-beat1',       false, 'var(--vx-bg)'),
+            'hx-beat2-outer': quarter('hx-beat2-outer', true,  'var(--vx-bg)'),
+            'hx-beat2-inner': quarter('hx-beat2-inner', true,  'var(--vx-gold)'),
+            'hx-stroke':      stroke('hx-stroke'),
+            'hx-arrow':       arrow('hx-arrow'),
+          }, [['hx-stroke', '.hx-svg'], ['hx-arrow', '.hx-arrow']]);
+        },
+        after(stage) {
+          // Interact binds once per event type; share the disabled state across inputs.
+          const guard = (event) => {
+            const activates = event.type === 'click'
+              ? event.pointerType || event.detail > 0
+              : event.code === 'Enter' || event.code === 'Space';
+            if (!activates || stage.hasAttribute('aria-disabled')) {
+              event.stopImmediatePropagation();
+              return;
+            }
+            stage.setAttribute('aria-disabled', 'true');
+          };
+          stage.addEventListener('click', guard, true);
+          stage.addEventListener('keydown', guard, true);
+        },
+      },
+
+      state: {
+        label: 'click to start the ratchet turning; click again to pause it, and again to resume',
+        build() {
+          const PAUSE = BEAT / 4;
+          const STEP  = BEAT * 2 + PAUSE;
+          const TURN  = STEP * 4;
+          const ratchet = (name, late) => {
+            const at = (ms) => ms / TURN;
+            const frames = [];
+            for (let step = 0; step < 4; step++) {
+              const from = step * 90, to = from + 90;
+              const start = step * STEP + (late ? BEAT : 0);
+              if (late) frames.push({ offset: at(step * STEP), transform: `rotate(${from}deg)`, easing: HOLD });
+              frames.push({ offset: at(start),        transform: `rotate(${from}deg)`, easing: SNAP });
+              frames.push({ offset: at(start + BEAT), transform: `rotate(${to}deg)`,   easing: HOLD });
+            }
+            frames.push({ offset: 1, transform: 'rotate(360deg)' });
+            return {
+              keyframeEffect: { name, keyframes: frames },
+              duration: TURN, easing: 'linear', iterations: Infinity, fill: 'both',
+            };
+          };
+          return build('state', {
+            'hx-beat1':       ratchet('hx-beat1', false),
+            'hx-beat2-outer': ratchet('hx-beat2-outer', true),
+            'hx-beat2-inner': ratchet('hx-beat2-inner', true),
+          });
+        },
+      },
+    };
+
+    const NAMES = Object.keys(MODES);
+    const tpl   = document.getElementById('hxTpl');
+    const host  = document.getElementById('hxHost');
+    const links = [...document.querySelectorAll('[data-mode-link]')];
+    const genStyle = document.head.appendChild(document.createElement('style'));
+    let current = null;
+    let instance;
+
+    function applyMode(name, force) {
+      if (!MODES[name]) return;
+      if (name === current && !force) return;
+      const mode = MODES[name];
+
+      if (instance) {
+        host.replaceChildren();
+        instance.destroy();
+      }
+
+      document.body.dataset.mode = name;
+      current = name;
+      const config = mode.build();
+      genStyle.textContent = generate(config, true);
+      instance = Interact.create(config);
+      host.appendChild(tpl.content.cloneNode(true));
+
+      const stage = host.querySelector('.hx-stage');
+      stage.setAttribute('aria-label', `Three nested hexagons; ${mode.label}`);
+      if (mode.after) mode.after(stage);
+
+      links.forEach((a) => {
+        const on = a.dataset.modeLink === name;
+        a.classList.toggle('vx-tag--dim', !on);
+        if (on) a.setAttribute('aria-current', 'page');
+        else a.removeAttribute('aria-current');
+      });
+      document.title = `Click — nested hexagon rotation, ${name} — @wix/interact`;
+    }
+
+    const fromHash = () => {
+      const h = location.hash.replace('#', '');
+      return NAMES.includes(h) ? h : NAMES[0];
+    };
+    window.addEventListener('hashchange', () => applyMode(fromHash()));
+    applyMode(fromHash());
+
+    window.addEventListener('message', (e) => {
+      if (e && e.data && e.data.type === 'replay' && current) applyMode(current, true);
+    });
+  </script>
+
+</body>
+</html>

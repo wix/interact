@@ -14,9 +14,10 @@ Deployed to GitHub Pages via the `interactdocs.yml` workflow (landing + examples
 ```bash
 # From the repo root — same as CI: document root is apps/website/
 nvm use
-yarn http-server                  # npx http-server apps/website -p 3000 → http://localhost:3000
+yarn serve                 # npx http-server apps/website -l 3000 → http://localhost:3000
+yarn serve:public          # same, bound to 0.0.0.0 for other devices on the network
 
-# Or: workspace dev server (runs from apps/website; same port by default)
+# Or: workspace dev server (runs from apps/website; same port)
 yarn dev:website           # → http://localhost:3000
 ```
 
@@ -26,7 +27,7 @@ The landing page is at `/`, the examples page at `/examples.html`.
 
 - Vanilla HTML/JS/CSS (no framework, no Vite/webpack for the site)
 - Yarn workspace package **`@wix/interact-website`** (`package.json` here) — `dev` / `build` / format scripts only; site files stay static
-- Modular CSS under **`assets/css/`** — shared **`variables.css`** / **`reset.css`**, **`utilities.css`**, **`nav.css`** / **`footer.css`**, plus **`landing.css`** (landing page) and **`examples.css`** (examples gallery)
+- Modular CSS under **`assets/css/`** — shared **`variables.css`** / **`theme.css`** / **`reset.css`**, **`utilities.css`**, **`nav.css`** / **`footer.css`**, plus **`landing.css`** (landing page) and **`examples.css`** (examples gallery), and the generated **`critical-interact-*.css`** FOUC styles (see [Build pipeline](#build-pipeline))
 - **`@wix/interact`**, **`@wix/motion`**, and presets loaded from **`assets/lib/`** — built copies produced by `scripts/build-landing.sh` (import map on the landing page; examples page + example iframes import `/assets/lib/...` URLs)
 - CodeMirror 5 for the live code editor in the examples modal
 - highlight.js for code snippets on the landing page
@@ -40,14 +41,19 @@ apps/website/
   package.json                Workspace @wix/interact-website (dev/build/lint scripts)
   AGENTS.md                   Agent notes (this file)
   CLAUDE.md                   Symlink to AGENTS.md (for Claude / tooling)
+  scripts/
+    generate-critical-css.mjs Writes critical-interact-*.css with generate() (run by build-landing.sh)
   assets/
     lib/                      Generated — interact, motion, motion-presets ESM (gitignored except .gitkeep)
       .gitkeep
     main.mjs                  Landing page animation configs and JS
     modal.js                  Landing page source-code modal controller
     snippets.js               Landing page code snippet content
+    critical-css-configs.mjs  Interact configs used only for build-time FOUC CSS
     css/
       variables.css           Design tokens (:root)
+      theme.css               Base typography on top of the tokens
+      critical-interact-*.css Generated FOUC CSS (gitignored): landing, examples, basic/view-enter example
       reset.css               Minimal reset
       utilities.css           Shared utility classes
       nav.css / footer.css    Shared chrome styles
@@ -69,24 +75,26 @@ apps/website/
 
 ## Build pipeline
 
-The website imports packages from `assets/lib/` (e.g. `/assets/lib/interact/es/web.js`, `/assets/lib/motion/motion.js`). Those files are **not** authored by hand: run **`./scripts/build-landing.sh`** from the repo root (or **`yarn workspace @wix/interact-website run build`**), which builds all packages and copies dist output into `apps/website/assets/lib/`. This runs in CI before deployment.
+The website imports packages from `assets/lib/` (e.g. `/assets/lib/interact/es/web.js`, `/assets/lib/motion/motion.js`). Those files are **not** authored by hand: run **`./scripts/build-landing.sh`** from the repo root (or **`yarn workspace @wix/interact-website run build`**), which builds all packages and copies dist output into `apps/website/assets/lib/`. It then runs **`apps/website/scripts/generate-critical-css.mjs`**, which registers the presets and calls Interact's `generate()` on the configs in `assets/critical-css-configs.mjs` to write `assets/css/critical-interact-{landing,examples,view-enter}.css`. These hide entrance targets until Interact runs. When you change an entrance animation on the landing page, the examples page or `basic/view-enter.html`, update the matching config there too. This all runs in CI before deployment.
 
-For local work, run the build script once so `assets/lib/` is populated; otherwise module imports in the landing page, `examples.html`, and example iframes will 404.
+For local work, run the build script once so `assets/lib/` and the critical CSS are populated; otherwise module imports in the landing page, `examples.html`, and example iframes will 404, and the critical CSS links will too.
+
+The website always uses these locally built packages. The docs site (`apps/docs`) does the opposite: its examples import published versions from a CDN, so website changes to `assets/lib/` never affect the docs.
 
 ## Deployment (GitHub Pages)
 
 The `interactdocs.yml` workflow:
 
 1. Builds packages via `./scripts/build-landing.sh`
-2. Builds the docs app (`apps/docs`)
-3. Builds the playground app (`apps/playground`)
-4. Assembles `_site/`:
+2. Builds the playground app (`apps/playground`)
+3. Assembles `_site/`:
    - `/` — `index.html` and `examples.html`
    - `/assets/` — all website assets under `apps/website/assets/` (including `lib/`, examples, etc.)
-   - `/docs/` — docs app
-   - `/playground/` — playground app
-   - `/rules/` — interact rules markdown
-5. Deploys to GitHub Pages
+   - `/docs/` — the static docs site, but only `apps/docs/index.html`, `chapters-v2/`, `visual-examples/` and `design-system/docs/` (anything else under `apps/docs/` is repo-only)
+   - `/playground/` — playground app (`apps/playground/dist`, built with `VITE_BASE=/interact/playground/`)
+   - `/rules/` — interact rules markdown (`packages/interact/rules/` only)
+   - `/llms.txt` and `/llms-full.txt` — generated by `scripts/generate-llms.mjs`
+4. Deploys to GitHub Pages
 
 ## Adding a new example
 
@@ -135,6 +143,8 @@ Refresh the page. The example appears as a live interactive iframe in the grid.
 | `assets/main.mjs`                      | Landing page animation config and interactive demos             |
 | `index.html`, `examples.html`          | Site nav and footer markup (inline, no shared inject scripts)   |
 | `scripts/build-landing.sh` (repo root) | Populates `assets/lib/` from package builds                     |
+| `assets/critical-css-configs.mjs`      | Configs for the generated `critical-interact-*.css` FOUC styles |
+| `scripts/generate-critical-css.mjs`    | Writes `critical-interact-*.css`; called by `build-landing.sh`  |
 
 ## Grid layouts (examples page)
 

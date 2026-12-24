@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>viewProgress — reading-progress bar with a live percentage — @wix/interact</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <!-- Inter supplies the hairline weight for the letters. -->
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@100..700&display=swap" rel="stylesheet" />
+  <!-- shared design system for visual-examples/ — units, dot field, type plates, colour -->
+  <link rel="stylesheet" href="visual-example.css?v=56" />
+  <style>
+    /* Design units are 1% of the 493px Figma frame. */
+    body {
+      /* Allow the frame to grow on wide canvases. */
+      --vx-u: min(1vw, 1.28vh);
+      --win-h: calc(var(--vx-u) * 40.84);        /* 201.32 — rectangle height */
+      --win-w: min(calc(100vw - var(--vx-u) * 10.28), calc(var(--win-h) * 3.6));
+      --disc: calc(var(--vx-u) * 37.73);         /* 186 — circle diameter     */
+      --step: calc(var(--vx-u) * 44.42);         /* 219 — gap between circles */
+      --lead: 102vh;                          /* run-in: square is empty at 0% */
+      --tail: max(calc(var(--vx-u) * 40), calc(100vh - var(--vx-u) * 55));  /* run-out */
+      --knob-h: calc(var(--vx-u) * 5.06);        /* 24.96 — % pill height     */
+    }
+
+    /* The frame and meter share a centred box. */
+    .win-box {
+      position: fixed; top: 50%; left: 50%; translate: -50% -50%;
+      width: var(--win-w); height: var(--win-h);
+    }
+
+    /* the rectangle: an opaque plate that masks the dots, plus a hairline border */
+    .frame {
+      z-index: 2; pointer-events: none;
+      background: var(--vx-bg);
+      border: 1px solid var(--vx-hairline);
+      border-radius: calc(var(--vx-u) * .6);
+    }
+
+    /* The circles scroll across the whole canvas, not just the frame. */
+    .viewport {
+      position: fixed; inset: 0; z-index: 3;
+      overflow-y: auto; overflow-x: clip;
+      /* Let the wheel chain to the chapter at either end. */
+      scrollbar-width: none; -ms-overflow-style: none;
+    }
+    .viewport::-webkit-scrollbar { display: none; }
+
+    .rail { position: relative; height: calc(var(--lead) + 9 * var(--step) + var(--disc) + var(--tail)); }
+
+    /* Inset the subject by one scrollport so cover spans the full scroll range. */
+    .span { position: absolute; left: 0; right: 0; top: 100vh; bottom: 100vh; }
+
+    /* Each disc's starting x is a fraction of the frame width. */
+    .disc {
+      position: absolute;
+      top: calc(var(--lead) - 100vh + var(--i) * var(--step));
+      left: calc((100vw - var(--win-w)) / 2 + var(--win-w) * var(--zigf));
+      width: var(--disc); height: var(--disc);
+      display: flex; align-items: center; justify-content: center;
+      background: var(--vx-gold); border: 1px solid var(--vx-bg); border-radius: 50%;
+      will-change: transform;
+    }
+    .disc span {
+      font-family: 'Inter', system-ui, sans-serif;   /* hairline weight — Geist has none */
+      font-size: calc(var(--vx-u) * 29.82); font-weight: 150; line-height: 1;
+      color: var(--vx-bg); user-select: none;
+    }
+
+    /* reading meter — a fixed track with a percentage knob riding the progress */
+    .meter { --p: 0; z-index: 4; pointer-events: none; background: none; border: 0; }
+    .meter-track {
+      position: absolute; left: calc(var(--vx-u) * 6.34); top: 6.19%; height: 88.15%;
+      width: 1px; background: var(--vx-hairline);
+    }
+    .meter-knob {
+      position: absolute; left: 50%; top: calc((1 - var(--p)) * (100% - var(--knob-h)));
+      translate: -50% 0;
+      width: calc(var(--vx-u) * 8.59); height: var(--knob-h);
+      display: flex; align-items: center; justify-content: center;
+      background: var(--vx-bg);                 /* opaque — masks the track */
+      border: 1px solid var(--vx-gold); border-radius: calc(var(--vx-u) * 1.22);
+      font-size: calc(var(--vx-u) * 2.43); font-weight: 700; line-height: 1.08;
+      letter-spacing: -0.03em;                   /* same type treatment as the label */
+      font-variant-numeric: tabular-nums; color: var(--vx-gold);
+    }
+
+    .eyebrow { z-index: 4; pointer-events: none; }
+    /* the −0.03em tracking closes the gap before the arrow — give it its own space back */
+    .eyebrow span { margin-left: .3em; letter-spacing: 0; }
+  </style>
+</head>
+<body>
+  <div class="vx-field"></div>
+  <!-- data-vx-object marks the object for vx-verify's centring check, since it is not .vx-stage -->
+  <div class="win-box frame" data-vx-object></div>
+
+  <div class="viewport" id="viewport">
+    <div class="rail" id="rail">
+      <interact-element data-interact-key="reading-rail">
+        <div class="span">
+          <div class="disc" style="--i:0; --zigf:.14991"><span>A</span></div>
+          <div class="disc" style="--i:1; --zigf:.44362"><span>B</span></div>
+          <div class="disc" style="--i:2; --zigf:.74042"><span>C</span></div>
+          <div class="disc" style="--i:3; --zigf:.51471"><span>D</span></div>
+          <div class="disc" style="--i:4; --zigf:.29303"><span>E</span></div>
+          <div class="disc" style="--i:5; --zigf:-.01226"><span>F</span></div>
+          <div class="disc" style="--i:6; --zigf:.28266"><span>G</span></div>
+          <div class="disc" style="--i:7; --zigf:.57912"><span>H</span></div>
+          <div class="disc" style="--i:8; --zigf:.35617"><span>I</span></div>
+          <div class="disc" style="--i:9; --zigf:.05528"><span>J</span></div>
+        </div>
+      </interact-element>
+    </div>
+  </div>
+
+  <interact-element data-interact-key="reading-meter">
+    <div class="win-box meter">
+      <div class="meter-track">
+        <div class="meter-knob" id="knob"><span id="pct">0%</span></div>
+      </div>
+    </div>
+  </interact-element>
+
+  <p class="vx-tag vx-tag--centre vx-row-1 eyebrow">Scroll down <span aria-hidden="true">↓</span></p>
+
+  <script type="module">
+    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
+    import { scrollControls } from './vx-scroll.js?v=56';
+
+    const viewport = document.getElementById('viewport');
+    const rail = document.getElementById('rail');
+    const frame = document.querySelector('.frame');
+    const goTo = scrollControls(viewport);
+    const pct = document.getElementById('pct');
+    const discs = Array.from(document.querySelectorAll('.disc'));
+    const style = document.createElement('style');
+    document.head.appendChild(style);
+
+    const range = () => rail.offsetHeight - viewport.clientHeight;
+    const cover = (value) => ({ name: 'cover', offset: { value, unit: 'percentage' } });
+
+    // Each disc glides sideways, then offsets the remaining scroll to stay centred.
+    function drawDeck(travel) {
+      const box = frame.getBoundingClientRect();
+      const park = box.top + (box.height - discs[0].offsetHeight) / 2;
+      const fanLeft = box.left + 0.14991 * box.width;
+      const fanStep = (0.74297 * box.width - discs[0].offsetWidth) / (discs.length - 1);
+
+      return discs.map((disc, i) => {
+        const stop = viewport.clientHeight + disc.offsetTop - park;
+        const start = stop - box.height;
+        const dx = fanLeft + i * fanStep - disc.offsetLeft;
+        return {
+          selector: `.disc:nth-child(${i + 1})`,
+          rangeStart: cover(100 * start / travel),
+          rangeEnd: cover(100),
+          fill: 'both',
+          keyframeEffect: {
+            name: `disc-deck-${i}`,
+            keyframes: [
+              { transform: 'translate(0, 0)', easing: 'cubic-bezier(0.333333, 1, 0.666667, 1)' },
+              { transform: `translate(${dx}px, 0)`, offset: box.height / (travel - start) },
+              { transform: `translate(${dx}px, ${travel - stop}px)` }
+            ]
+          }
+        };
+      });
+    }
+
+    function buildConfig(travel) {
+      return {
+        interactions: [
+          { key: 'reading-rail', trigger: 'viewProgress',
+            effects: [{ key: 'reading-meter', effectId: 'reading-meter' }, ...drawDeck(travel)] },
+        ],
+        effects: {
+          'reading-meter': {
+            fill: 'both',
+            reducedMotionPolicy: 'ignore',
+            customEffect: (element, progress) => {
+              if (progress === null) return;
+              element.style.setProperty('--p', progress);
+              pct.textContent = Math.round(progress * 100) + '%';
+            }
+          },
+        }
+      };
+    }
+
+    Interact.setup({ scrollOptionsGetter: () => ({ root: viewport }) });
+    let instance;
+    let travel = range();
+    let anchor = travel > 0 ? viewport.scrollTop / travel : 0;
+
+    function mount() {
+      if (travel <= 0) return;
+      const config = buildConfig(travel);
+      style.textContent = generate(config, true);
+      instance = Interact.create(config);
+    }
+    mount();
+
+    // Remember the native position before a resize changes the timeline geometry.
+    viewport.addEventListener('scroll', () => {
+      if (travel > 0 && range() === travel) anchor = viewport.scrollTop / travel;
+    }, { passive: true });
+
+    window.addEventListener('resize', () => {
+      travel = range();
+      viewport.scrollTop = anchor * travel;
+      instance?.destroy();
+      // Let Interact cancel the previous scrub before it binds the new ranges.
+      queueMicrotask(mount);
+    });
+
+    window.addEventListener('message', ({ data }) => {
+      if (data?.type === 'replay') goTo(0);
+    });
+
+    window.addEventListener('pagehide', ({ persisted }) => {
+      if (!persisted) instance?.destroy();
+    });
+  </script>
+</body>
+</html>

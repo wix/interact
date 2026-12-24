@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>config object — three named objects glide in — @wix/interact</title>
+  <style>html{background:#111111}</style>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="visual-example.css?v=56" />
+  <style>
+    /* Figma frame 2028-3610: 493 × 493. */
+    .co-stage { width: calc(var(--vx-u) * 100); height: calc(var(--vx-u) * 100); }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .co-loading .co-stage { visibility: hidden; }
+    }
+
+    .co-slot {
+      position: absolute;
+      width:  calc(var(--vx-u) * 29.991);   /* 147.855 */
+      height: calc(var(--vx-u) * 39.519);   /* 194.833 = object 167.075 + label 27.758 */
+      --co-stroke: calc(var(--vx-u) / 4.93);
+    }
+    .co-slot--hex  { left: calc(var(--vx-u) *  9.180); top: calc(var(--vx-u) * 34.820); z-index: 3; }  /*  45.258, 171.662 */
+    .co-slot--rect { left: calc(var(--vx-u) * 35.786); top: calc(var(--vx-u) * 21.505); z-index: 2; }  /* 176.425, 106.018 */
+    .co-slot--circ { left: calc(var(--vx-u) * 61.663); top: calc(var(--vx-u) * 32.291); }  /* 303.996, 159.198 */
+    .co-card {
+      width: 100%; height: 100%;
+      background: var(--vx-bg);
+      border: var(--co-stroke) solid var(--vx-gold);
+      display: flex; flex-direction: column;
+    }
+
+    .co-obj { flex: 1; display: flex; align-items: center; justify-content: center; overflow: visible; }
+    .co-label {
+      flex: 0 0 calc(var(--vx-u) * 5.630);   /* 27.758 */
+      border-top: var(--co-stroke) solid var(--vx-gold);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 400;
+      font-size: max(9px, calc(var(--vx-u) * 1.998));   /* 9.851 @ 493 */
+      color: var(--vx-gold);
+      user-select: none;
+    }
+
+    .co-hex-svg  { width: calc(var(--vx-u) * 19.466); height: calc(var(--vx-u) * 22.478); overflow: visible; }  /* 95.966 × 110.815 */
+    .co-rect-svg { width: calc(var(--vx-u) * 20.807); height: calc(var(--vx-u) * 25.862); overflow: visible; }  /* 102.58 × 127.5 */
+    .co-circ-svg { width: calc(var(--vx-u) * 14.342); height: calc(var(--vx-u) * 23.936); overflow: visible; }  /* 70.705 × 118.006 */
+
+    .co-fill    { fill: var(--vx-gold); }                                        /* filled hexagon / top circle */
+    .co-outline { fill: none;         stroke: var(--vx-gold); stroke-width: 1; } /* the two outer hexagons */
+    .co-disc    { fill: var(--vx-bg); stroke: var(--vx-gold); stroke-width: 1; } /* the two lower circles */
+    .co-rect-out{ fill: var(--vx-bg); stroke: var(--vx-gold); stroke-width: 1; } /* the outlined bar */
+  </style>
+  <script>
+    // Let Interact take over visibility once the modules load, or show static cards on failure.
+    document.documentElement.classList.add('co-loading');
+    document.addEventListener('DOMContentLoaded', () => document.documentElement.classList.remove('co-loading'));
+  </script>
+</head>
+<body>
+  <div class="vx-field"></div>
+
+  <div class="co-stage vx-stage" data-vx-object>
+    <div class="co-slot co-slot--hex">
+      <interact-element data-interact-key="hexagon">
+        <div class="co-card">
+          <div class="co-obj">
+            <svg class="co-hex-svg" viewBox="0 0 95.966 110.815" fill="none" aria-hidden="true">
+              <polygon class="co-outline" points="47.983,0 95.966,27.704 95.966,83.111 47.983,110.815 0,83.111 0,27.704" />
+              <polygon class="co-outline" points="47.983,5.642 91.080,30.525 91.080,80.290 47.983,105.173 4.886,80.290 4.886,30.525" />
+              <polygon class="co-fill" points="47.983,11.194 86.274,33.301 86.274,77.514 47.983,99.621 9.692,77.514 9.692,33.301" />
+            </svg>
+          </div>
+          <div class="co-label">Hexagon</div>
+        </div>
+      </interact-element>
+    </div>
+
+    <div class="co-slot co-slot--rect">
+      <interact-element data-interact-key="rectangle">
+        <div class="co-card">
+          <div class="co-obj">
+            <svg class="co-rect-svg" viewBox="0 0 102.58 127.5" fill="none" aria-hidden="true">
+              <rect class="co-rect-out" x="-22.779" y="49.433" width="111.551" height="38.432" transform="rotate(-105 32.997 68.649)" />
+              <rect class="co-fill" x="13.811" y="39.633" width="111.551" height="38.432" transform="rotate(-105 69.587 58.849)" />
+            </svg>
+          </div>
+          <div class="co-label">Rectangle</div>
+        </div>
+      </interact-element>
+    </div>
+
+    <div class="co-slot co-slot--circ">
+      <interact-element data-interact-key="circles">
+        <div class="co-card">
+          <div class="co-obj">
+            <svg class="co-circ-svg" viewBox="0 0 70.705 118.006" fill="none" aria-hidden="true">
+              <circle class="co-disc" cx="17.6767" cy="100.329" r="17.1767" />
+              <circle class="co-disc" cx="34.6748" cy="59.0029" r="17.1767" />
+              <circle class="co-fill" cx="53.0283" cy="17.6767" r="17.6767" />
+            </svg>
+          </div>
+          <div class="co-label">Circles</div>
+        </div>
+      </interact-element>
+    </div>
+  </div>
+
+  <span class="vx-tag vx-tag--left vx-row-1">CONFIG OBJECT</span>
+
+  <script type="module">
+    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
+    import { GlideIn } from 'https://esm.sh/@wix/motion-presets@1.1.0';
+
+    const config = {
+      effects: {
+        'glide-in': {
+          namedEffect: { type: 'GlideIn', from: 'bottom', travel: { value: 110, unit: 'vh' } },
+          duration: 1200,
+          fill: 'both',
+          reducedMotionPolicy: 'cancel',
+        },
+      },
+      interactions: [
+        {
+          key: 'hexagon',
+          trigger: 'viewEnter',
+          effects: [{ effectId: 'glide-in' }],
+        },
+        {
+          key: 'rectangle',
+          trigger: 'viewEnter',
+          effects: [{ effectId: 'glide-in', delay: 700 }],
+        },
+        {
+          key: 'circles',
+          trigger: 'viewEnter',
+          effects: [{ effectId: 'glide-in', delay: 1400 }],
+        },
+      ],
+    };
+
+    const stage = document.querySelector('.co-stage');
+    const cards = stage.cloneNode(true);
+
+    Interact.registerEffects({ GlideIn });
+    const style = document.createElement('style');
+    style.textContent = generate(config, true);
+    document.head.appendChild(style);
+    Interact.create(config);
+
+    window.addEventListener('message', ({ data }) => {
+      if (data?.type !== 'replay') return;
+      // Replacing the keyed elements disconnects old triggers and arms fresh ones.
+      stage.replaceChildren(...cards.cloneNode(true).children);
+    });
+  </script>
+</body>
+</html>

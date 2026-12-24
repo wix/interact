@@ -1,11 +1,17 @@
 // Triggers
 export type {
   TriggerType,
+  Axis,
   PointerMoveAxis,
+  ScrollDirection,
+  ScrollStateAxis,
+  ScrollStateScroller,
+  ScrollStateScrollerContainer,
   EventTriggerParams,
   ViewEnterParams,
   PointerMoveParams,
   AnimationEndParams,
+  ScrollStateParams,
   TriggerParams,
   RangeOffset,
 } from './triggers';
@@ -49,6 +55,7 @@ export type {
   InteractPlugin,
   InteractPluginContext,
   InteractPluginCleanup,
+  InteractPluginOptions,
   InteractPluginConfigMap,
   InteractPluginStyleContext,
   InteractPluginStyleGenerator,

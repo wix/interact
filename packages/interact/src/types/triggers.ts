@@ -1,8 +1,20 @@
-import type { RangeOffset } from '@wix/motion';
+import type { LengthPercentage, RangeOffset } from '@wix/motion';
 
-export type { RangeOffset };
+export type { LengthPercentage, RangeOffset };
 
-export type PointerMoveAxis = 'x' | 'y';
+export type Axis = 'x' | 'y';
+export type PointerMoveAxis = Axis;
+export type ScrollStateAxis = Axis;
+
+export type ScrollDirection = 'end' | 'start';
+/**
+ * A scroller given by a selector of its element from the document (`scrollerSelector`), by the name of a container
+ * the page already sets on it (`containerName`), or both.
+ */
+export type ScrollStateScrollerContainer =
+  | { scrollerSelector: string; containerName?: string }
+  | { scrollerSelector?: string; containerName: string };
+export type ScrollStateScroller = 'root' | 'self' | 'nearest' | ScrollStateScrollerContainer;
 
 export type TriggerType =
   | 'hover'
@@ -12,7 +24,8 @@ export type TriggerType =
   | 'viewProgress'
   | 'pointerMove'
   | 'activate'
-  | 'interest';
+  | 'interest'
+  | 'scrollState';
 
 export type EventTriggerKind = 'toggle' | 'enterLeave';
 export type EventTriggerConfigToggle = readonly string[] | string[];
@@ -42,4 +55,16 @@ export type AnimationEndParams = {
   effectId: string;
 };
 
-export type TriggerParams = ViewEnterParams | PointerMoveParams | AnimationEndParams;
+export type ScrollStateParams = {
+  /** A number is pixels */
+  offset?: number | LengthPercentage;
+  direction?: ScrollDirection;
+  axis?: ScrollStateAxis;
+  scroller?: ScrollStateScroller;
+};
+
+export type TriggerParams =
+  | ViewEnterParams
+  | PointerMoveParams
+  | AnimationEndParams
+  | ScrollStateParams;

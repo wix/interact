@@ -1,4 +1,10 @@
-import type { Effect, EffectRef, StateEffect, TransitionProperty } from './effects';
+import type {
+  Effect,
+  EffectRef,
+  ReducedMotionPolicy,
+  StateEffect,
+  TransitionProperty,
+} from './effects';
 import type { Condition, SequenceConfig, Interaction, InteractionTrigger } from './config';
 
 export type InteractCache = {
@@ -11,11 +17,21 @@ export type InteractCache = {
   conditions: {
     [conditionId: string]: Condition;
   };
+  // the instance's
+  reducedMotionPolicy?: ReducedMotionPolicy;
+  forceReducedMotion?: boolean;
   interactions: {
     [path: string]: {
       triggers: Interaction[];
-      effects: Record<string, (InteractionTrigger & { effect: Effect | EffectRef })[]>;
-      sequences: Record<string, (InteractionTrigger & { sequence: SequenceConfig })[]>;
+      // `owner` is the source interaction the effect or sequence belongs to, holding its siblings
+      effects: Record<
+        string,
+        (InteractionTrigger & { effect: Effect | EffectRef; owner: Interaction })[]
+      >;
+      sequences: Record<
+        string,
+        (InteractionTrigger & { sequence: SequenceConfig; owner: Interaction })[]
+      >;
       interactionIds: Set<string>;
       selectors: Set<string>;
     };

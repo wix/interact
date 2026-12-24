@@ -27,7 +27,9 @@ function createFocusListener(source: HTMLElement, handler: EventHandler): EventL
 function createClickListener(handler: EventHandler): EventListener {
   return (e: Event) => {
     const ev = e as MouseEvent;
-    if ((ev as PointerEvent).pointerType) {
+    // Safari sends a pointer's click as a MouseEvent without pointerType; its click count (detail) still marks it.
+    // A keyboard-synthesized click has neither, and the keydown listener handles it
+    if ((ev as PointerEvent).pointerType || ev.detail > 0) {
       handler(ev);
     }
   };
@@ -109,12 +111,7 @@ function addEventTriggerHandler(
   target: HTMLElement,
   effect: (TimeEffect | StateEffect) & EffectBase,
   options: EventTriggerParams,
-  {
-    reducedMotion,
-    targetController,
-    selectorCondition,
-    animation: preCreatedAnimation,
-  }: InteractOptions,
+  { targetController, selectorCondition, animation: preCreatedAnimation }: InteractOptions,
 ) {
   const genericConfig = createGenericEventConfig(options.eventConfig);
   const isTransition =
@@ -123,6 +120,7 @@ function addEventTriggerHandler(
   const enterLeave = getEnterLeaveConfig(genericConfig);
 
   let handler: EventHandler | null;
+  let effectCleanup: (() => void) | undefined;
   let once = false;
 
   if (isTransition) {
@@ -134,14 +132,15 @@ function addEventTriggerHandler(
       enterLeave,
     );
   } else {
-    handler = createTimeEffectHandler(
+    const timeEffectHandler = createTimeEffectHandler(
       target,
       effect as TimeEffect & EffectBase,
-      reducedMotion,
       selectorCondition,
       enterLeave,
       preCreatedAnimation,
     );
+    handler = timeEffectHandler?.handler ?? null;
+    effectCleanup = timeEffectHandler?.cleanup;
     once = (effect as TimeEffect).triggerType === 'once';
   }
 
@@ -159,6 +158,7 @@ function addEventTriggerHandler(
 
   const cleanup = () => {
     controller.abort();
+    effectCleanup?.();
   };
 
   const handlerObj = { source, target, cleanup };

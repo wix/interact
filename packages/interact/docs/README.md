@@ -2,6 +2,8 @@
 
 Welcome to the complete documentation for the `@wix/interact` package - a powerful, declarative interaction library for creating engaging web animations and effects.
 
+These Markdown pages are the reference documentation. For live, editable demos of each concept, see the [interactive docs site](https://wix.github.io/interact/docs/).
+
 ## Package Entry Points
 
 | Entry Point           | Use Case           | Key Exports                                                                 |
@@ -33,7 +35,9 @@ Welcome to the complete documentation for the `@wix/interact` package - a powerf
   - [Custom Elements](guides/custom-elements.md)
   - [Lists and Dynamic Content](guides/lists-and-dynamic-content.md)
   - [State Management](guides/state-management.md)
-  - [Conditions & Media Queries](guides/conditions-and-media-queries.md)
+  - [Conditions & Media Queries](guides/conditions-and-media-queries.md) - including the [Reduced Motion Policy](guides/conditions-and-media-queries.md#reduced-motion-policy)
+  - [Sequences & Staggering](guides/sequences.md)
+  - [Plugins](guides/plugins.md) - `Interact.use()`, async and deferred plugins, `@wix/splittext`
 
 ### **Examples**
 
@@ -50,7 +54,7 @@ Welcome to the complete documentation for the `@wix/interact` package - a powerf
 
 ### **Advanced**
 
-- [**Advanced Topics**](advanced/README.md)
+- [**Advanced Topics**](advanced/README.md) - Extending Interact, CSS generation, accessibility, and validation
 
 ## Quick Navigation
 
@@ -79,114 +83,11 @@ Welcome to the complete documentation for the `@wix/interact` package - a powerf
 
 ## Quick Start
 
-### React
-
-```tsx
-import { useEffect } from 'react';
-import { Interact, Interaction } from '@wix/interact/react';
-
-const config = {
-  interactions: [
-    {
-      key: 'card',
-      trigger: 'hover',
-      effects: [
-        {
-          keyframeEffect: {
-            name: 'lift',
-            keyframes: [{ transform: 'translateY(-4px)' }],
-          },
-          duration: 200,
-        },
-      ],
-    },
-  ],
-  effects: {},
-};
-
-function App() {
-  useEffect(() => {
-    const instance = Interact.create(config);
-    return () => instance.destroy();
-  }, []);
-
-  return (
-    <Interaction tagName="div" interactKey="card" className="card">
-      <h2>Hover me!</h2>
-    </Interaction>
-  );
-}
-```
-
-### Web Components
-
-```html
-<interact-element data-interact-key="card">
-  <div class="card">
-    <h2>Hover me!</h2>
-  </div>
-</interact-element>
-```
-
-```javascript
-import { Interact } from '@wix/interact/web';
-
-Interact.create({
-  interactions: [
-    {
-      key: 'card',
-      trigger: 'hover',
-      effects: [
-        {
-          keyframeEffect: {
-            name: 'lift',
-            keyframes: [{ transform: 'translateY(-4px)' }],
-          },
-          duration: 200,
-        },
-      ],
-    },
-  ],
-});
-```
-
-### Vanilla JS
-
-```html
-<div class="card" data-interact-key="nice-card">
-  <h2>Hover me!</h2>
-</div>
-```
-
-```javascript
-import { Interact, add } from '@wix/interact';
-
-const niceCard = document.querySelector('[data-interact-key="nice-card"]');
-
-add(niceCard);
-
-Interact.create({
-  interactions: [
-    {
-      key: 'nice-card',
-      trigger: 'hover',
-      effects: [
-        {
-          keyframeEffect: {
-            name: 'lift',
-            keyframes: [{ transform: 'translateY(-4px)' }],
-          },
-          duration: 200,
-        },
-      ],
-    },
-  ],
-});
-```
+Follow [installation and entry points](https://wix.github.io/interact/docs/installation.html) and [your first interaction](https://wix.github.io/interact/docs/first-interaction.html) for React, web components and vanilla JavaScript. The [API reference](api/README.md) is the source for signatures and options and is also available [on the docs site](https://wix.github.io/interact/docs/api.html).
 
 ## Version Information
 
-This documentation is for `@wix/interact` v2.0.0.
+This documentation is for `@wix/interact` v2.8.x. Version 2.8.0 made reduced motion collapse effects by default; see the [Reduced Motion Policy](guides/conditions-and-media-queries.md#reduced-motion-policy) and the [changelog](https://github.com/wix/interact/blob/master/CHANGELOG.md).
 
 ## Feedback
 

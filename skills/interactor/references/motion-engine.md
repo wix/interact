@@ -12,17 +12,18 @@ yourself.
 
 ## Public functions
 
-| Function                                                       | Purpose                                                                                  |
-| :------------------------------------------------------------- | :--------------------------------------------------------------------------------------- |
-| `getWebAnimation(target, options, trigger?, opts?, ownerDoc?)` | Build a WAAPI-backed `AnimationGroup` (time or scroll/ViewTimeline) or a mouse instance. |
-| `getScrubScene(target, options, trigger, sceneOpts?)`          | Build scroll-polyfill or pointer-driven "scenes" you drive yourself.                     |
-| `getSequence(options, groups[], context?)`                     | Coordinate multiple `AnimationGroup`s with eased stagger offsets.                        |
-| `getCSSAnimation(target, options, trigger?)`                   | Generate CSS animation **descriptor objects** (array) for stylesheet injection / SSR.    |
-| `getAnimation(...)`                                            | Auto-pick CSS vs WAAPI.                                                                  |
-| `createAnimationGroups(...)`                                   | Build `AnimationGroup[]` without wrapping in a `Sequence`.                               |
-| `prepareAnimation(target, options, cb?)`                       | Run an effect's measure/mutate `prepare()` phase via fastdom, then a callback.           |
-| `getEasing(name)`                                              | Map an easing name → CSS easing string.                                                  |
-| `registerEffects(map)`                                         | Register named-effect modules (same fn re-exported as `Interact.registerEffects`).       |
+| Function                                                       | Purpose                                                                                                                                                                                                                                        |
+| :------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getWebAnimation(target, options, trigger?, opts?, ownerDoc?)` | Build a WAAPI-backed `AnimationGroup` (time or scroll/ViewTimeline) or a mouse instance.                                                                                                                                                       |
+| `getScrubScene(target, options, trigger, sceneOpts?)`          | Build scroll-polyfill or pointer-driven "scenes" you drive yourself.                                                                                                                                                                           |
+| `getSequence(options, groups[], context?)`                     | Coordinate multiple `AnimationGroup`s with eased stagger offsets.                                                                                                                                                                              |
+| `getCSSAnimation(target, options, trigger?)`                   | Generate CSS animation **descriptor objects** (array) for stylesheet injection / SSR. Each carries an optional `part` name (not a selector; `target` is unused) — build the selector yourself, `[data-motion-part~="<part>"]` for part layers. |
+| `getAnimation(...)`                                            | Auto-pick CSS vs WAAPI.                                                                                                                                                                                                                        |
+| `createAnimationGroups(...)`                                   | Build `AnimationGroup[]` without wrapping in a `Sequence`.                                                                                                                                                                                     |
+| `prepareAnimation(target, options, cb?)`                       | Run an effect's measure/mutate `prepare()` phase via fastdom, then a callback.                                                                                                                                                                 |
+| `getEasing(name)`                                              | Map an easing name → CSS easing string.                                                                                                                                                                                                        |
+| `registerEffects(map)`                                         | Register named-effect modules (same fn re-exported as `Interact.registerEffects`).                                                                                                                                                             |
+| `getRegisteredEffect(name, warn?)`                             | Look up a registered effect module; `null` (and a warning unless `warn` is `false`).                                                                                                                                                           |
 
 ## AnimationOptions
 
@@ -128,7 +129,7 @@ This is how one static rule staggers a whole list. The same id must reach both h
 ## Engine gotchas
 
 - **fastdom batching** makes setup async: `play()`/`reverse()` await `ready`; await `scene.ready` before reading `currentTime`/`progress`. Use `prepareAnimation()` to pre-measure layout values CSS can't compute.
-- **Reduced motion** (`options.reducedMotion` / `context.reducedMotion`): time-based collapses `duration` to 1ms (single iteration); multi-iteration animations are dropped entirely (returns `[]`).
+- **Reduced motion** (`options.reducedMotion` / `context.reducedMotion`): motion's own flag, for calling the engine directly — there is no policy here, so check `prefers-reduced-motion` yourself and pass it. Time-based collapses `duration` to 1ms (single iteration); multi-iteration animations are dropped entirely (returns `[]`). `@wix/interact` no longer passes this flag: it applies each effect's `reducedMotionPolicy` itself (see "Reduced motion" in `config-schema.md`), so on the interact path never reach for `reducedMotion`.
 - **`customEffect`** is the only path with a rAF loop; it forces `composite: 'add'` and calls `customEffect(target, null)` on cancel (teardown signal).
 - **Effect modules** (`AnimationEffectAPI`): `{ web(options, dom?) => AnimationData[], getNames(options) => string[], style?(options) => AnimationData[], prepare?(options, dom?) }`. Mouse presets instead export a factory `(options) => (target) => instance`.
 - `iterations: 0` or `Infinity` → infinite. Generated animation ids: `${effectId}-${index+1}`.

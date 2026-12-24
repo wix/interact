@@ -403,6 +403,8 @@ describe('css.generate', () => {
 const isAnimationProp = (name: string) => /^--anm-(slot-)?\d/.test(name);
 const isCompositionProp = (name: string) => /^--anm-cmps-(slot-)?\d/.test(name);
 const isTransitionProp = (name: string) => /^--trns-(slot-)?\d/.test(name);
+const IGNORE = { reducedMotionPolicy: 'ignore' } as const;
+const gen = (config: InteractConfig) => _generate(config, IGNORE);
 const isTimelineProp = (name: string) => /^--anm-tmln-(slot-)?\d/.test(name);
 const isViewTimelineProp = (name: string) => /^--vw-tmln-\d/.test(name);
 const isRangeProp = (name: string) => /^--anm-rng-(slot-)?\d/.test(name);
@@ -1020,29 +1022,29 @@ describe('css._generate', () => {
         ],
       };
 
-      const { cssRules } = _generate(config);
+      const { cssRules } = _generate(config, IGNORE);
 
       expect(
-        cssRules.map(({ selector, container, declarations }) => ({
-          selector,
-          container,
+        cssRules.map(({ childSelector, containers, declarations }) => ({
+          childSelector,
+          containers,
           declarations,
         })),
       ).toEqual([
         {
-          selector: ':root',
-          container: undefined,
-          declarations: [{ name: '--actv-0', value: 'c0' }],
+          childSelector: ':root',
+          containers: undefined,
+          declarations: [{ name: '--intrct-stt-0', value: 1 }],
         },
         {
-          selector: undefined,
-          container: 'style(--actv-0: c0)',
+          childSelector: '> :first-child',
+          containers: { '': 'style(--intrct-stt-0: 1)' },
           declarations: [expect.objectContaining({ name: '--anm-0' })],
         },
         {
-          selector: ':root',
-          container: undefined,
-          declarations: [{ name: '--actv-0', value: 'c1' }],
+          childSelector: ':root',
+          containers: undefined,
+          declarations: [{ name: '--intrct-stt-0', value: 2 }],
         },
       ]);
     });
@@ -1265,6 +1267,33 @@ describe('css._generate', () => {
   });
 
   describe('sequences', () => {
+    it('should escape effect and sequence ids that are not valid CSS identifiers', () => {
+      const config: InteractConfig = {
+        effects: {
+          'fade@mobile': {
+            duration: 300,
+            keyframeEffect: { keyframes: [{ opacity: '0' }, { opacity: '1' }] },
+          },
+        },
+        sequences: {
+          'copy-lines@mobile': {
+            offset: 60,
+            effects: [{ key: 'el', effectId: 'fade@mobile' }],
+          },
+        },
+        interactions: [
+          { key: 'el', trigger: 'viewEnter', sequences: [{ sequenceId: 'copy-lines@mobile' }] },
+        ],
+      };
+
+      const css = generate(config, { reducedMotionPolicy: 'ignore' });
+
+      expect(css).toContain('@keyframes fade\\@mobile {');
+      expect(css).toContain('var(--motion-copy-lines\\@mobile-index, 0)');
+      expect(css).not.toMatch(/var\(--motion-copy-lines@mobile/);
+      expect(css).not.toMatch(/(@keyframes|animation:|--anm-\d+:) fade@mobile/);
+    });
+
     it('should produce unique custom prop names per effect in a sequence', () => {
       const config: InteractConfig = {
         effects: {},
@@ -1298,7 +1327,7 @@ describe('css._generate', () => {
         ],
       };
 
-      const { cssRules } = _generate(config);
+      const { cssRules } = _generate(config, { reducedMotionPolicy: 'ignore' });
 
       const animRules = cssRules.filter(
         (r) =>
@@ -1489,7 +1518,7 @@ describe('css._generate', () => {
         ],
       };
 
-      const { cssRules } = _generate(config);
+      const { cssRules } = _generate(config, { reducedMotionPolicy: 'ignore' });
 
       const animPropsByKey = (key: string) =>
         cssRules
@@ -1956,6 +1985,110 @@ describe('css._generate', () => {
     });
   });
 
+  describe('multiple configs (configIndex option)', () => {
+    const scrubOf = (source: string, effectId: string): InteractConfig => ({
+      interactions: [
+        {
+          key: source,
+          trigger: 'viewProgress',
+          effects: [
+            {
+              key: 'shared',
+              effectId,
+              keyframeEffect: { name: effectId, keyframes: [{ opacity: 0 }, { opacity: 1 }] },
+            },
+          ],
+        },
+      ],
+    });
+
+    it('suffixes the list custom properties and trigger names with the config index', () => {
+      const { cssRules, atProperty } = _generate(scrubOf('a', 'fade'), { configIndex: 1 });
+      const names = cssRules.flatMap(({ declarations }) => declarations.map(({ name }) => name));
+
+      expect(names).toEqual(
+        expect.arrayContaining(['--vw-tmln-c1-0', '--anm-c1-0', '--anm-tmln-c1-0']),
+      );
+      expect(names.filter((name) => /^--[a-z-]+-\d+$/.test(name))).toEqual([]);
+      expect(cssRules.find(({ key }) => key === 'a')!.declarations[0].value).toBe('--trigger-c1-0');
+      expect(atProperty).toContain(
+        '@property --anm-c1-0 { syntax: "*"; inherits: false; initial-value: none; }',
+      );
+    });
+
+    it('concatenates the lists of the configs before it on the elements it targets', () => {
+      const { listsRule, atProperty } = _generate(scrubOf('a', 'fade'), { configIndex: 1 });
+
+      expect(listsRule).toContain('--anm-c1: var(--anm-c1-0);');
+      expect(listsRule).toContain('animation: var(--anm-c0), var(--anm-c1);');
+      expect(listsRule).toContain('view-timeline: var(--vw-tmln-c0), var(--vw-tmln-c1);');
+      expect(atProperty).toContain(
+        '@property --anm-c0 { syntax: "*"; inherits: false; initial-value: none; }',
+      );
+      expect(atProperty).toContain(
+        '@property --anm-c1 { syntax: "*"; inherits: false; initial-value: none; }',
+      );
+    });
+
+    it('scopes the timelines of the configs before it to the page', () => {
+      const { timelineScopeRule } = _generate(scrubOf('a', 'fade'), { configIndex: 2 });
+
+      expect(timelineScopeRule).toBe(
+        ':root {\n  --tmln-scp-c2: --trigger-c2-0;\n  timeline-scope: var(--tmln-scp-c0, --_), var(--tmln-scp-c1, --_), var(--tmln-scp-c2, --_);\n}',
+      );
+    });
+
+    it('keeps the legacy names without a config index', () => {
+      const { listsRule, timelineScopeRule } = _generate(scrubOf('a', 'fade'));
+
+      expect(listsRule).toContain('animation: var(--anm-0);');
+      expect(listsRule).not.toContain('-c0');
+      expect(timelineScopeRule).toBe(':root {\n  timeline-scope: --trigger-0;\n}');
+    });
+
+    const unnamed = (): InteractConfig => ({
+      interactions: [
+        {
+          key: 'a',
+          trigger: 'click',
+          effects: [
+            { duration: 100, keyframeEffect: { keyframes: [{ opacity: 0 }] } },
+            { transition: { duration: 100, styleProperties: [{ name: 'color', value: 'red' }] } },
+          ],
+          sequences: [
+            { effects: [{ duration: 100, keyframeEffect: { keyframes: [{ opacity: 0 }] } }] },
+          ],
+        },
+      ],
+    });
+
+    it('suffixes the ids of unnamed effects and sequences with the config index', () => {
+      const { keyframes, cssRules } = _generate(unnamed(), { configIndex: 1 });
+
+      expect([...keyframes.keys()]).toEqual(['eff-c1-0-0', 'seq-c1-0-0-eff-0']);
+      expect(cssRules.find(({ states }) => states)!.states).toEqual(['eff-c1-0-1']);
+    });
+
+    it('gives unnamed effects and sequences the same ids at runtime', () => {
+      const idsOf = ({ interactions: [{ effects, sequences }] }: InteractConfig) => [
+        ...effects!.map((effect) => (effect as { effectId: string }).effectId),
+        ...sequences!.flatMap((sequence) =>
+          (sequence as { effects: { keyframeEffect: { name: string } }[] }).effects.map(
+            ({ keyframeEffect }) => keyframeEffect.name,
+          ),
+        ),
+      ];
+      const generated = unnamed();
+      _generate(generated, { configIndex: 1 });
+      const config = unnamed();
+      const instance = Interact.create(config, { configIndex: 1 });
+
+      expect(idsOf(config)).toEqual(['eff-c1-0-0', 'eff-c1-0-1', 'seq-c1-0-0-eff-0']);
+      expect(idsOf(config)).toEqual(idsOf(generated));
+      instance.destroy();
+    });
+  });
+
   describe('effect parts', () => {
     const style = (options: { suffix?: string }) => [
       { ...options, name: 'bg-media', part: 'MEDIA_WRAPPER', keyframes: [{ opacity: 0 }] },
@@ -2001,13 +2134,14 @@ describe('css._generate', () => {
       keyframeEffect: { name: effectId, keyframes: [{ opacity: 0 }, { opacity: 1 }] },
       ...extra,
     });
-    const activeRules = (cssRules: CSSRuleData[]) =>
+    const gateRules = (cssRules: CSSRuleData[]) =>
       cssRules
-        .filter(({ selector }) => selector === ':root')
+        .filter(({ childSelector }) => childSelector === ':root')
         .map(({ media, declarations }) => ({ media, ...declarations[0] }));
+    const gateOf = ({ containers }: CSSRuleData) => containers?.[''];
 
     it('sets the active effect of a target in the order of its effects, by their media conditions only', () => {
-      const { cssRules } = _generate({
+      const { cssRules } = gen({
         conditions,
         interactions: [
           {
@@ -2022,15 +2156,15 @@ describe('css._generate', () => {
         ],
       });
 
-      expect(activeRules(cssRules)).toEqual([
-        { media: '', name: '--actv-0', value: 'c0' },
-        { media: '((max-width: 600px))', name: '--actv-0', value: 'c1' },
-        { media: '', name: '--actv-0', value: 'c2' },
+      expect(gateRules(cssRules)).toEqual([
+        { media: '', name: '--intrct-stt-0', value: 1 },
+        { media: '((max-width: 600px))', name: '--intrct-stt-0', value: 2 },
+        { media: '', name: '--intrct-stt-0', value: 3 },
       ]);
     });
 
     it("applies an effect's rules only while it's active, keeping its selector conditions", () => {
-      const { cssRules } = _generate({
+      const { cssRules } = gen({
         conditions,
         interactions: [
           {
@@ -2044,18 +2178,18 @@ describe('css._generate', () => {
       const ruleOf = (value: string) =>
         cssRules.find(({ declarations }) => declarations[0].value.toString().startsWith(value))!;
       expect(ruleOf('a ')).toMatchObject({
-        container: 'style(--actv-0: c0)',
+        containers: { '': 'style(--intrct-stt-0: 1)' },
         selectorCondition: '',
       });
       expect(ruleOf('b ')).toMatchObject({
-        container: 'style(--actv-0: c1)',
+        containers: { '': 'style(--intrct-stt-0: 2)' },
+        media: '((max-width: 600px))',
         selectorCondition: ':is(.on)',
       });
-      expect(ruleOf('b ').media).toBeUndefined();
     });
 
     it("applies a transition's state only while it's the active effect", () => {
-      const { cssRules } = _generate({
+      const { cssRules } = gen({
         conditions,
         interactions: [
           {
@@ -2075,13 +2209,13 @@ describe('css._generate', () => {
 
       expect(cssRules.find(({ states }) => states)).toMatchObject({
         states: ['b'],
-        container: 'style(--actv-0: c1)',
+        containers: { '': 'style(--intrct-stt-0: 2)' },
         declarations: [{ name: 'opacity', value: '0' }],
       });
       expect(
         cssRules.find(({ declarations }) => isTransitionProp(declarations[0].name)),
       ).toMatchObject({
-        container: 'style(--actv-0: c1)',
+        containers: { '': 'style(--intrct-stt-0: 2)' },
       });
     });
 
@@ -2109,7 +2243,7 @@ describe('css._generate', () => {
         },
       } as any);
 
-      const { cssRules } = _generate({
+      const { cssRules } = gen({
         conditions,
         interactions: [
           {
@@ -2125,23 +2259,23 @@ describe('css._generate', () => {
 
       const animations = cssRules
         .filter(({ declarations }) => declarations.some(({ name }) => name === '--anm-0'))
-        .map(({ childSelector, container, declarations }) => [
-          childSelector,
-          container,
-          declarations
+        .map((rule) => [
+          rule.childSelector,
+          gateOf(rule),
+          rule.declarations
             .find(({ name }) => name === '--anm-0')!
             .value.toString()
             .split(' ')[0],
         ]);
       expect(animations).toEqual([
-        ['[data-motion-part~="MEDIA_CLIP"]', 'style(--actv-0: c0)', 'clip'],
-        ['[data-motion-part~="MEDIA_WRAPPER"]', 'style(--actv-0: c0)', 'wrap'],
-        ['[data-motion-part~="MEDIA_WRAPPER"]', 'style(--actv-0: c1)', 'par'],
+        ['[data-motion-part~="MEDIA_CLIP"]', 'style(--intrct-stt-0: 1)', 'clip'],
+        ['[data-motion-part~="MEDIA_WRAPPER"]', 'style(--intrct-stt-0: 1)', 'wrap'],
+        ['[data-motion-part~="MEDIA_WRAPPER"]', 'style(--intrct-stt-0: 2)', 'par'],
       ]);
     });
 
     it('lets an effect CSS cannot animate override the others, by applying none of them', () => {
-      const { cssRules } = _generate({
+      const { cssRules } = gen({
         conditions,
         interactions: [
           {
@@ -2155,57 +2289,64 @@ describe('css._generate', () => {
         ],
       });
 
-      expect(activeRules(cssRules)).toEqual([
-        { media: '', name: '--actv-0', value: 'c0' },
-        { media: '((max-width: 600px))', name: '--actv-0', value: 'c1' },
+      expect(gateRules(cssRules)).toEqual([
+        { media: '', name: '--intrct-stt-0', value: 1 },
+        { media: '((max-width: 600px))', name: '--intrct-stt-0', value: 2 },
       ]);
-      expect(cssRules.filter(({ selector }) => !selector)).toEqual([
-        expect.objectContaining({ container: 'style(--actv-0: c0)' }),
+      expect(cssRules.filter(({ key }) => key)).toEqual([
+        expect.objectContaining({ containers: { '': 'style(--intrct-stt-0: 1)' } }),
       ]);
     });
 
     it('names the active effect property of each target', () => {
-      const { cssRules } = _generate({
+      const { cssRules } = gen({
         interactions: [
           { key: 'a', trigger: 'click', effects: [kf('a1'), kf('a2')] },
           { key: 'b', trigger: 'click', effects: [kf('b1'), kf('b2', { key: 'c' }), kf('b3')] },
         ],
       });
 
-      expect(activeRules(cssRules).map(({ name, value }) => `${name}: ${value}`)).toEqual([
-        '--actv-0: c0',
-        '--actv-0: c1',
-        '--actv-1: c0',
-        '--actv-1: c1',
+      expect(gateRules(cssRules).map(({ name, value }) => `${name}: ${value}`)).toEqual([
+        '--intrct-stt-0: 1',
+        '--intrct-stt-0: 2',
+        '--intrct-stt-1: 1',
+        '--intrct-stt-1: 2',
       ]);
     });
 
     it('does not condition the rules of an effect no other effect overrides', () => {
-      const { cssRules } = _generate({
+      const { cssRules } = gen({
         conditions,
         interactions: [
           { key: 'el', trigger: 'click', effects: [kf('a', { conditions: ['narrow'] })] },
         ],
       });
 
-      expect(activeRules(cssRules)).toEqual([]);
+      expect(gateRules(cssRules)).toEqual([]);
       expect(cssRules).toHaveLength(1);
       expect(cssRules[0].media).toBe('((max-width: 600px))');
-      expect(cssRules[0].container).toBeUndefined();
+      expect(cssRules[0].containers).toBeUndefined();
     });
 
     it('nests the container query of an active effect inside its media query', () => {
-      const css = generate({
-        conditions,
-        interactions: [
-          { key: 'el', trigger: 'click', effects: [kf('a'), kf('b', { conditions: ['narrow'] })] },
-        ],
-      });
+      const css = generate(
+        {
+          conditions,
+          interactions: [
+            {
+              key: 'el',
+              trigger: 'click',
+              effects: [kf('a'), kf('b', { conditions: ['narrow'] })],
+            },
+          ],
+        },
+        IGNORE,
+      );
 
-      expect(css).toContain(':root {\n  --actv-0: c0;\n}');
-      expect(css).toContain('@media ((max-width: 600px)) {\n:root {\n  --actv-0: c1;\n}\n}');
+      expect(css).toContain(':root {\n  --intrct-stt-0: 1;\n}');
+      expect(css).toContain('@media ((max-width: 600px)) {\n:root {\n  --intrct-stt-0: 2;\n}\n}');
       expect(css).toContain(
-        '@container style(--actv-0: c1) {\n[data-interact-key="el"] > :first-child {\n  --anm-0: b ',
+        '@media ((max-width: 600px)) {\n@container style(--intrct-stt-0: 2) {\n[data-interact-key="el"] > :first-child {\n  --anm-0: b ',
       );
     });
   });
@@ -2224,7 +2365,7 @@ describe('css._generate', () => {
       );
 
     it("writes a sequence's list entry next to the interaction's effects", () => {
-      const { cssRules, listsRule } = _generate({
+      const { cssRules, listsRule } = gen({
         interactions: [
           { key: 'el', trigger: 'click', effects: [kf('a')], sequences: [{ effects: [kf('s')] }] },
         ],
@@ -2237,7 +2378,7 @@ describe('css._generate', () => {
     });
 
     it('writes each sequence of an interaction in its own list entry and slots', () => {
-      const { cssRules } = _generate({
+      const { cssRules } = gen({
         interactions: [
           {
             key: 'el',
@@ -2601,6 +2742,306 @@ describe('css._generate', () => {
         key: 'target',
         scope: 'effect',
       });
+    });
+  });
+});
+
+describe('css reducedMotionPolicy', () => {
+  const NO_PREFERENCE = '(prefers-reduced-motion: no-preference)';
+  const REDUCE = '(prefers-reduced-motion: reduce)';
+
+  const slide = {
+    keyframeEffect: { name: 'slide', keyframes: [{ translate: '-10px' }, { translate: '0' }] },
+    duration: 800,
+    delay: 100,
+  };
+  const fade = {
+    keyframeEffect: { name: '', keyframes: [{ opacity: 0 }, { opacity: 1 }] },
+    duration: 300,
+  };
+
+  const configWith = (effect: object, rest: Partial<InteractConfig> = {}): InteractConfig => ({
+    effects: { fade },
+    interactions: [{ key: 'a', trigger: 'hover', effects: [effect] }],
+    ...rest,
+  });
+
+  const declarationsByMedia = (cssRules: CSSRuleData[]) =>
+    cssRules.map(({ media, declarations }) => ({ media, declarations }));
+
+  it('emits each variant under exclusive media into the same list entry', () => {
+    const { cssRules, listsRule, atProperty } = _generate(
+      configWith({ ...slide, reducedMotionPolicy: 'collapse' }),
+    );
+    const plain = _generate(configWith(slide));
+
+    const animationLists = (value: string) => [
+      { _listPropertyName: 'animation', name: '--anm-0', value: expect.stringContaining(value) },
+    ];
+    expect(declarationsByMedia(cssRules)).toEqual([
+      { media: NO_PREFERENCE, declarations: animationLists('slide 800ms 100ms') },
+      { media: REDUCE, declarations: animationLists('slide 1ms 100ms') },
+    ]);
+    expect(listsRule).toBe(plain.listsRule);
+    expect(atProperty).toEqual(plain.atProperty);
+  });
+
+  it('emits the effect under no-preference only for cancel, its initial rules included', () => {
+    const { cssRules } = _generate({
+      interactions: [
+        {
+          key: 'a',
+          trigger: 'viewEnter',
+          effects: [{ ...slide, reducedMotionPolicy: 'cancel' }],
+        },
+      ],
+    });
+
+    expect(cssRules.length).toBeGreaterThan(1);
+    cssRules.forEach(({ media }) => expect(media).toBe(NO_PREFERENCE));
+  });
+
+  it('emits the replacement under reduce, its keyframes named by its id', () => {
+    const { cssRules, keyframes } = _generate(
+      configWith({ ...slide, reducedMotionPolicy: 'fade' }),
+    );
+
+    expect([...keyframes.keys()]).toEqual(['slide', 'fade']);
+    expect(cssRules.find(({ media }) => media === REDUCE)!.declarations).toContainEqual(
+      expect.objectContaining({
+        name: '--anm-0',
+        value: expect.stringContaining('fade 300ms 0ms'),
+      }),
+    );
+  });
+
+  it('only hides a collapsed entrance until it enters, leaving its animation to the runtime', () => {
+    const { cssRules } = _generate({
+      interactions: [
+        {
+          key: 'a',
+          trigger: 'viewEnter',
+          effects: [{ ...slide, reducedMotionPolicy: 'collapse' }],
+        },
+      ],
+    });
+    const reduced = cssRules.filter(({ media }) => media === REDUCE);
+
+    expect(reduced.map(({ selectorSuffix }) => selectorSuffix)).toEqual([
+      ':not([data-interact-enter])',
+    ]);
+    expect(reduced[0].declarations).toBe(DEFAULT_INITIAL);
+    expect(
+      cssRules
+        .filter(({ media }) => media === NO_PREFERENCE)
+        .map(({ selectorSuffix }) => selectorSuffix),
+    ).toEqual([':not([data-interact-enter])', ':not([data-interact-enter="done"])']);
+  });
+
+  it('collapses a transition to a 0ms one keeping its delay, and its state applies under both', () => {
+    const transition = {
+      transition: {
+        duration: 300,
+        delay: 100,
+        styleProperties: [{ name: 'opacity', value: '0.5' }],
+      },
+      reducedMotionPolicy: 'collapse',
+    };
+    const { cssRules } = _generate(configWith(transition));
+
+    expect(
+      cssRules.map(({ media, states, declarations }) => ({ media, states, declarations })),
+    ).toEqual([
+      {
+        media: NO_PREFERENCE,
+        states: undefined,
+        declarations: [{ name: '--trns-0', value: 'opacity 300ms ease 100ms' }],
+      },
+      {
+        media: NO_PREFERENCE,
+        states: ['eff-0-0'],
+        declarations: [{ name: 'opacity', value: '0.5' }],
+      },
+      {
+        media: REDUCE,
+        states: undefined,
+        declarations: [{ name: '--trns-0', value: 'opacity 0ms ease 100ms' }],
+      },
+      { media: REDUCE, states: ['eff-0-0'], declarations: [{ name: 'opacity', value: '0.5' }] },
+    ]);
+  });
+
+  it('turns off an earlier effect under the variant of a later one without CSS', () => {
+    const { cssRules } = _generate({
+      effects: { custom: { customEffect: () => {}, duration: 300 } },
+      interactions: [
+        {
+          key: 'a',
+          trigger: 'hover',
+          effects: [
+            { ...slide, reducedMotionPolicy: 'ignore' },
+            { ...slide, reducedMotionPolicy: 'custom' },
+          ],
+        },
+      ],
+    });
+
+    expect(declarationsByMedia(cssRules)).toEqual([
+      { media: '', declarations: [{ name: '--intrct-stt-0', value: 1 }] },
+      { media: '', declarations: [expect.objectContaining({ name: '--anm-0' })] },
+      { media: NO_PREFERENCE, declarations: [{ name: '--intrct-stt-0', value: 2 }] },
+      { media: REDUCE, declarations: [{ name: '--intrct-stt-0', value: 2 }] },
+      { media: NO_PREFERENCE, declarations: [expect.objectContaining({ name: '--anm-0' })] },
+    ]);
+  });
+
+  it('inherits the policy from the interaction and the instance, the effect taking precedence', () => {
+    const fromInteraction = _generate(
+      {
+        effects: { fade },
+        interactions: [
+          {
+            key: 'a',
+            trigger: 'hover',
+            reducedMotionPolicy: 'cancel',
+            effects: [slide, { key: 'b', ...slide, reducedMotionPolicy: 'ignore' }],
+          },
+          { key: 'c', trigger: 'hover', effects: [slide] },
+        ],
+      },
+      { reducedMotionPolicy: 'ignore' },
+    );
+
+    expect(fromInteraction.cssRules.map(({ key, media }) => ({ key, media }))).toEqual([
+      { key: 'a', media: NO_PREFERENCE },
+      { key: 'b', media: '' },
+      { key: 'c', media: '' },
+    ]);
+  });
+
+  it('takes the instance policy and forcing from Interact.setup()', () => {
+    Interact.setup({ reducedMotionPolicy: 'cancel', forceReducedMotion: true });
+
+    try {
+      expect(_generate(configWith(slide)).cssRules).toEqual([]);
+    } finally {
+      Interact.setup({ reducedMotionPolicy: 'collapse', forceReducedMotion: false });
+    }
+  });
+
+  it('inherits the policy from the sequence, the effect taking precedence', () => {
+    const { cssRules } = _generate({
+      sequences: {
+        seq: { effects: [slide, { key: 'b', ...slide, reducedMotionPolicy: 'ignore' }] },
+      },
+      interactions: [
+        {
+          key: 'a',
+          trigger: 'click',
+          reducedMotionPolicy: 'collapse',
+          sequences: [{ sequenceId: 'seq', reducedMotionPolicy: 'cancel' }],
+        },
+      ],
+    });
+
+    const effectRules = cssRules.filter(({ declarations }) =>
+      declarations.some(({ name }) => name.includes('slot') || name === '--anm-0'),
+    );
+    expect(effectRules.map(({ key, media }) => ({ key, media }))).toEqual([
+      { key: 'a', media: NO_PREFERENCE },
+      { key: 'b', media: NO_PREFERENCE },
+      { key: 'b', media: REDUCE },
+    ]);
+  });
+
+  it('collapses the stagger under reduce, unless the sequence ignores it', () => {
+    const staggerOf = (reducedMotionPolicy: string) =>
+      _generate({
+        interactions: [
+          {
+            key: 'a',
+            trigger: 'click',
+            sequences: [
+              {
+                offset: 100,
+                reducedMotionPolicy,
+                effects: [{ ...slide, reducedMotionPolicy: 'ignore' }],
+              },
+            ],
+          },
+        ],
+      }).cssRules.map(({ media, declarations }) => ({
+        media,
+        staggered: declarations.some(({ value }) => String(value).includes('-index')),
+      }));
+
+    expect(staggerOf('collapse')).toEqual([
+      { media: NO_PREFERENCE, staggered: true },
+      { media: REDUCE, staggered: false },
+    ]);
+    expect(staggerOf('ignore')).toEqual([{ media: '', staggered: true }]);
+  });
+
+  it('emits only the reduced outcome, unconditionally, when forced', () => {
+    const config = configWith({ ...slide, reducedMotionPolicy: 'fade' });
+
+    expect(declarationsByMedia(_generate(config, { forceReducedMotion: true }).cssRules)).toEqual([
+      {
+        media: '',
+        declarations: [expect.objectContaining({ value: expect.stringContaining('fade 300ms') })],
+      },
+    ]);
+    expect(
+      _generate(configWith({ ...slide, reducedMotionPolicy: 'cancel' }), {
+        forceReducedMotion: true,
+      }).cssRules,
+    ).toEqual([]);
+  });
+
+  describe('keyframe slots', () => {
+    const style =
+      (name: string) =>
+      ({ suffix = '', ...options }: { suffix?: string }) => [
+        { ...options, name: `${name}${suffix}`, keyframes: [{ opacity: 0 }, { opacity: 1 }] },
+      ];
+    registerEffects({
+      RMMove: {
+        web: style('rm-move'),
+        style: style('rm-move'),
+        getNames: ({ suffix = '' }: { suffix?: string }) => [`rm-move${suffix}`],
+      },
+      RMFade: {
+        web: style('rm-fade'),
+        style: style('rm-fade'),
+        getNames: ({ suffix = '' }: { suffix?: string }) => [`rm-fade${suffix}`],
+      },
+    } as any);
+
+    it("picks a slot free of the names of both of a position's variants", () => {
+      const config: InteractConfig = {
+        effects: { move: { namedEffect: { type: 'RMMove' } as any, duration: 100 } },
+        interactions: [
+          { key: 'a', trigger: 'viewEnter', effects: [{ effectId: 'move' }] },
+          {
+            key: 'a',
+            trigger: 'click',
+            effects: [
+              {
+                namedEffect: { type: 'RMFade' } as any,
+                duration: 100,
+                reducedMotionPolicy: 'move',
+              },
+            ],
+          },
+        ],
+      };
+
+      expect([...getKeyframeSlots(config).values()]).toEqual(['-1']);
+      expect([..._generate(config).keyframes.keys()]).toEqual([
+        'rm-move',
+        'rm-fade-1',
+        'rm-move-1',
+      ]);
     });
   });
 });

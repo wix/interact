@@ -1,0 +1,368 @@
+/* =============================================================================
+   Visual examples — shared design system
+   -----------------------------------------------------------------------------
+   Every example in visual-examples/ links this file and then adds only the CSS
+   for its own object. Anything that appears in more than one example lives here,
+   so the set stays consistent by construction rather than by discipline.
+
+   Designed at 493 × 493 in Figma (Interact-LP). Every number below is a Figma
+   pixel divided by 4.93, so it reads as "percent of the design's side" — see the
+   two units immediately below.
+
+   Governs visual-examples/** only.
+   ============================================================================= */
+
+:root {
+  /* ── The two units ─────────────────────────────────────────────────────────
+     This split is the whole responsive story, so it comes first.
+
+     --vx-u0  1% of the largest square that fits the frame, and it NEVER grows
+              past that. Everything that is CHROME rather than content is pinned
+              to it: the type, its plates, the dot lattice, the edge insets. They
+              must look identical whatever shape the frame is, because they are
+              furniture around the object, not part of it.
+
+     --vx-u   the scaling unit for the OBJECT. Defaults to --vx-u0, which means
+              "does not scale". An example that wants to fill a wide frame
+              overrides it with min(1vw, <K>vh): on a wide frame the height binds,
+              so the object grows by K while a square or taller frame leaves the
+              two units equal and the composition byte-for-byte the design.
+
+     K is chosen per example — objects of different proportions need different
+     framing — subject to the three rules in SKILL.md: the object must never
+     overflow the height, must stay dead-centre, and chrome must stay on --vx-u0.
+     ------------------------------------------------------------------------- */
+  --vx-u0: min(1vw, 1vh);
+  --vx-u:  var(--vx-u0);
+
+  /* ── Colour ────────────────────────────────────────────────────────────────
+     Sampled off the Figma renders and matched back to the docs tokens rather
+     than left as loose hex: the fill measures (255, 216, 130) = --doc-gold and
+     the canvas (17, 17, 17) = --doc-bg. */
+  --vx-bg:       #111111;                 /* canvas, and every plate            */
+  --vx-gold:     #ffd882;                 /* active type, object strokes/fills  */
+  --vx-dim:      #584d33;                 /* gold @ 30% over bg — inactive type */
+  --vx-hover:    rgba(255, 216, 130, .65);/* between dim and active, so a hover
+                                             never impersonates the active item */
+  --vx-dot:      rgba(255, 216, 130, .5); /* the lattice                        */
+  --vx-hairline: rgba(255, 216, 130, .7); /* frame borders, meter tracks        */
+
+  /* ── Metrics ───────────────────────────────────────────────────────────────
+     The plate is the design's own: 28 tall, 3 radius, and 8 either side of the
+     word. That padding is the CLICK plate's hug and is the default for ALL type
+     in the set — never a fixed width, always a hug. */
+  --vx-plate-h:   calc(var(--vx-u0) * 5.6795);  /* 28   */
+  --vx-plate-r:   calc(var(--vx-u0) * 0.6086);  /* 3    */
+  --vx-plate-pad: calc(var(--vx-u0) * 1.6227);  /* 8    */
+  --vx-type:      max(9px, calc(var(--vx-u0) * 3.6836));  /* 18.16 @ 493 */
+
+  /* Inset from the FRAME's own edges — not a percentage of a centred square, so
+     the distance from the edge is the same whatever shape the frame is. Left and
+     right use the same value, so the two text columns are mirror images. */
+  --vx-edge: calc(var(--vx-u0) * 5.14);         /* 25.35 */
+}
+
+/* ── Reset and page ─────────────────────────────────────────────────────────── */
+*, *::before, *::after { margin: 0; box-sizing: border-box; }
+interact-element { display: contents; }
+
+/* `clip`, not `hidden`: hidden establishes a scroll container, which silently
+   breaks any ViewTimeline an example might be driving off an inner scroller. */
+html, body { height: 100%; overflow: clip; }
+
+body {
+  background: var(--vx-bg);
+  color: var(--vx-gold);
+  font-family: 'Geist', system-ui, sans-serif;   /* the set's chrome face */
+  -webkit-font-smoothing: antialiased;
+
+  /* NO TAP DELAY. The designer, 20 Aug 2026: "the click and scroll are very laggy."
+     Without this a browser holds a tap back while it waits to see whether a second tap is coming
+     (double-tap-to-zoom), and the example appears to respond late — which reads as the interaction
+     being slow rather than the click being deferred. `manipulation` keeps panning and pinch-zoom
+     and drops only the double-tap gesture, which an example has no use for. Two of the fourteen
+     files had set this for themselves; it belongs to all of them. */
+  touch-action: manipulation;
+}
+
+/* ── Layers ─────────────────────────────────────────────────────────────────
+   The frame fills the viewport, so every absolutely-positioned child anchors to
+   the frame's own edges. Bottom to top: panel, field, object, chrome. */
+.vx-frame { position: fixed; inset: 0; }
+.vx-panel { position: absolute; inset: 0; background: var(--vx-bg); overflow: clip; }
+
+/* ── The dot lattice ────────────────────────────────────────────────────────
+   A texture, not part of the object, so it is pinned to --vx-u0: the pitch is
+   1.72u0 (8.48 @ 493) and the dot itself a fixed 1.1px. The grid therefore keeps
+   its designed density at every frame shape and simply gains more dots as the
+   frame grows — it is never stretched.
+
+   It also STRETCHES to the frame, inset 3u0 / 2.5u0 like the Figma "bg" layer,
+   rather than being confined to a centred square, so a wide frame fills with
+   dots instead of showing bare panel either side. */
+.vx-field {
+  /* fixed, not absolute, so it needs no positioned ancestor: examples that build a
+     .vx-panel and ones that drop the field straight into <body> both get the same box. */
+  position: fixed;
+  inset: calc(var(--vx-u0) * 3) calc(var(--vx-u0) * 2.5);
+  pointer-events: none;
+  background-image: radial-gradient(var(--vx-dot) 1.1px, transparent 1.1px);
+  background-size: calc(var(--vx-u0) * 1.72) calc(var(--vx-u0) * 1.72);
+}
+
+/* ── The object ─────────────────────────────────────────────────────────────
+   Dead centre of the frame at every shape and size — this is not negotiable, an
+   object that drifts off centre as the frame changes shape reads as broken.
+   The example supplies width/height in --vx-u. */
+.vx-stage {
+  position: absolute;
+  top: 50%; left: 50%; translate: -50% -50%;
+}
+
+/* Hairlines stay hairlines. An SVG stroke-width of 1 is one unit of the shape's
+   own viewBox, which equals 1px only while the object is at its 1:1 size; once
+   --vx-u scales it up that unit grows too and thickens every outline. This pins
+   them to 1 device px, matching the fixed 1px borders elsewhere in the set. */
+.vx-stroke { vector-effect: non-scaling-stroke; }
+
+/* ── Type plates ────────────────────────────────────────────────────────────
+   Geist Bold 18.16 @ 493, tracking −0.03em, line-height 1.08, gold on an OPAQUE
+   #111 plate. Opaque matters: these read as holes punched in the dot field, not
+   as a tint over it — checked both ways against the frames, where every lattice
+   position falling inside a plate renders as flat #111.
+
+   max(), not clamp(), on the size: the type must keep growing with the frame or
+   the composition stops being one piece. A ceiling froze the type while the
+   plates and the object carried on, leaving small letters adrift in a wide plate.
+   The 9px floor stays — below a ~244 frame it trades exact proportion for
+   legibility, and nothing clips when it does because a plate hugs its own text
+   rather than being given a fixed width. */
+.vx-tag {
+  position: absolute;
+  display: flex; align-items: center;
+  height: var(--vx-plate-h);
+  padding-inline: var(--vx-plate-pad);
+  border-radius: var(--vx-plate-r);
+  background: var(--vx-bg);
+  font-weight: 700;
+  font-size: var(--vx-type);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;   /* all plate type is caps — enforced, not left to markup */
+  color: var(--vx-gold);
+  white-space: nowrap;
+  user-select: none;
+}
+.vx-tag--dim { color: var(--vx-dim); }
+
+/* Anchors. Left and right share --vx-edge, so the two columns sit the same
+   distance from their respective frame edges at every shape. */
+.vx-tag--left   { left: var(--vx-edge); }
+.vx-tag--right  { right: var(--vx-edge); justify-content: flex-end; }
+.vx-tag--centre { left: 50%; translate: -50% 0; }
+
+/* Rows, pinned from the design (28 / 66 / 104 / 141) rather than set as one gap:
+   the last step is 37 where the others are 38. */
+.vx-row-1 { top: calc(var(--vx-u0) *  5.6795); }  /* 28  */
+.vx-row-2 { top: calc(var(--vx-u0) * 13.3874); }  /* 66  */
+.vx-row-3 { top: calc(var(--vx-u0) * 21.0953); }  /* 104 */
+.vx-row-4 { top: calc(var(--vx-u0) * 28.6004); }  /* 141 */
+
+/* A tag that navigates. The plate is untouched — it looks exactly as the frame
+   draws it and only gains a cursor, a hover tint and a focus ring. */
+a.vx-tag {
+  text-decoration: none;
+  cursor: pointer;
+}
+a.vx-tag:hover { color: var(--vx-hover); }
+a.vx-tag:focus-visible {
+  color: var(--vx-hover);
+  outline: 1px solid var(--vx-gold);
+  outline-offset: calc(var(--vx-u0) * 0.4056);
+}
+
+/* Keyboard focus for an interactive object (the `activate` trigger). */
+.vx-stage:focus-visible {
+  outline: 1px dashed var(--vx-gold);
+  outline-offset: calc(var(--vx-u0) * 1.6);
+}
+
+/* ── The message plate ──────────────────────────────────────────────────────
+   The designer, 18 Aug 2026: *"i like how the message of scroll down looks in the
+   viewenter header. lets make this how the message looks on mobile. same text
+   style same location."*
+
+   So this is the set's ONE way of speaking to the reader in words, as opposed to
+   labelling a part of the composition. It came from viewenter-triangles' "Scroll
+   to see behaviour" and now lives here, with that file pointing at it — one rule,
+   not two that drift.
+
+   What separates it from a .vx-tag, and why each difference is there:
+
+     dead centre       fixed + 50/50, not an edge anchor. A tag names a thing that
+                       is somewhere; a message is addressed to the reader, so it
+                       sits where they are looking.
+     11, not 18.16     "much smaller type than the labels, so it reads as an
+                       instruction rather than as a fifth label" — the original
+                       comment, and the whole reason it does not read as chrome.
+     hairline border   the one plate in the set with an edge. Same job.
+     sentence case     NOT the enforced caps of .vx-tag. It is a sentence.
+     weight 400        against the plates' 700.
+     no tracking       see the Figma note carried over below.
+
+   Everything else is the shared plate: the same --vx-plate-h, the same
+   --vx-plate-r, the same opaque --vx-bg hole punched in the dot field, and the
+   same hug — never a fixed width. Pinned to --vx-u0 with an 8px floor, so it
+   holds its proportion on a wide frame and stays legible on a small one.
+
+   It paints OVER the composition: confirmed off the viewEnter render, where the
+   largest triangle passes behind it and the plate interior stays #111.
+
+   ⚠ Keep messages SHORT. Measured: 43 characters is 173px at 8px, and the plate
+   hugs its text, so length is what decides whether it fits a narrow frame.
+
+   THE FLOOR IS THE DESIGN SIZE, NOT SMALLER. It was 8px, which meant the one
+   plate carrying an actual sentence rendered SMALLER than every label around it:
+   measured on a 390 phone, the tags came out 12.89px and this came out 8px, its
+   floor, because min(1vw,1vh) in a 350-wide frame is 3.5. The floor is now 11 —
+   the value the Figma frame specifies — so the hint never renders below its
+   designed size, on a phone or in a 425 desktop rail square (which was 9.48px).
+   Touch raises it again at the end of this file; see that block for why 12 and
+   not more.
+   ------------------------------------------------------------------------- */
+.vx-hint {
+  position: fixed; z-index: 4; pointer-events: none;
+  top: 50%; left: 50%; translate: -50% -50%;
+  display: flex; align-items: center;
+  height: var(--vx-plate-h);
+  padding-inline: calc(var(--vx-u0) * 2.637);            /* 13 */
+  border: 1px solid var(--vx-hairline);
+  border-radius: var(--vx-plate-r);
+  background: var(--vx-bg);
+  font-weight: 400;
+  font-size: max(11px, calc(var(--vx-u0) * 2.2312));     /* 11 @ 493, and never below it */
+  /* No tracking. The Figma's text layer measures 103 wide where Geist 400 at 11
+     renders "Scroll to see behaviour" at ~115, so its plate is 129 against our
+     hugged ~141. Left as a hug rather than pinned to 129: the plate widths in
+     that frame are hand-sized and inconsistent (its ALTERNATE label matches our
+     hug to 1.6px while ONCE is 6.75px narrower), and a hug is the set's rule. */
+  color: var(--vx-gold);
+  white-space: nowrap; user-select: none;
+}
+
+/* ── "…and this example needs an input this device does not have" ────────────
+   A .vx-hint that appears ONLY where the example cannot run. An example built
+   entirely on such a trigger already switches itself off with a `(hover: hover)`
+   condition; without this it just sits there looking broken.
+
+   ⚠ THE PLATE MARKS A DECISION, NOT A CAPABILITY, AND CONFLATING THE TWO HAS
+   ALREADY COST A ROUND TRIP. `hover` and `interest` genuinely have no touch
+   equivalent — there is no hover-out to unwind on, which is why first-interaction
+   moved from hover to click. `pointerMove` is NOT in that category: the library
+   binds plain `pointermove` and a touch drag emits it. Driven over CDP on an
+   emulated phone, a drag walked every pointerMove composition across BOTH axes to
+   the same coordinates a mouse reaches. It was ungated on that basis for three
+   days and it worked.
+
+   It is gated again anyway, by decision. The designer, 23 Aug 2026: "i dont want the
+   pointermove examples to work on mobile. lets give them the same treatment as
+   hover, with the same message." pointerMove reads a pointer roaming a field, and
+   a finger that must be pressed down in order to be anywhere is a different
+   gesture teaching a different thing — so all five of these examples now give a
+   phone reader the same answer rather than two different ones.
+
+   Which means: DO NOT remove a gate because you have proved the trigger works on
+   touch. That is not the question the gate answers, and the proof is already in
+   the config comments. Ask the designer. Equally, do not ADD one on the assumption a
+   trigger cannot work — say which it is and why, because the last note here
+   asserted pointerMove could not and was wrong for months.
+
+   The designer, 20 Aug 2026, on the two hover examples, after a working tap-to-open
+   substitute was measured against them: "leave them resting."
+
+   ⚠ ONLY FOR AN EXAMPLE THAT IS ENTIRELY GATED. If some of an example's triggers
+   work on touch and some do not (`combo what is trigger`, whose fan is gated but
+   whose activate / pointerMove / viewProgress parts are not), it stays as it is —
+   the designer, 18 Aug 2026: "examples that imclude some triggers that works on mobile
+   and some that dont keep as is for now". A blanket "not supported" over an
+   example the reader can half-use would be a lie.
+
+   ⚠ IT IS KEYED TO THE SITE'S PHONE BREAKPOINT, NOT TO HOVER — the designer, 18 Aug
+   2026: "this messege should appear only on the mobile brekpoint and not on
+   desktop." It was `@media (hover: none)` first, and that is not the same thing:
+   a desktop is never hover:none at any width, so resizing a desktop browser down
+   to the phone layout showed nothing at all, which is how the message came to be
+   invisible in review.
+
+   ⚠ AND IT CANNOT BE A WIDTH QUERY EITHER. An example is an iframe: its own width
+   is the DEMO's width, and the ranges overlap almost exactly — a demo beside a
+   desktop article is 340–480px and a phone frame is 320–720px. The host page is
+   the only viewport that knows. vx-host.js reads it and sets `vx-mobile` on
+   <html>; link it from any example carrying this message.
+
+   THE EXAMPLE RESTING IS A SEPARATE, CAPABILITY-BASED DECISION. The interaction
+   is switched off in the config by `(hover: hover)`, which is about the input the
+   device HAS; the message is about the layout the site is IN. They mostly
+   coincide and are allowed to disagree at the edge — a narrow desktop window
+   shows the message while a mouse can still drive the example. That is the
+   deliberate reading of "only on the mobile breakpoint".
+
+   The composition stays fully visible behind it — gate the example so it rests
+   on a COMPLETE drawing (frame 1, not a half-applied pose) and the reader still
+   gets the design even when they cannot get the motion.
+
+     <script src="vx-host.js?v=41"></script>
+     <p class="vx-hint vx-hint--mobile">This trigger type is not supported on mobile</p>
+   ------------------------------------------------------------------------- */
+.vx-hint--mobile { display: none; }
+html.vx-mobile .vx-hint--mobile { display: flex; }
+
+@media (pointer: coarse) {
+  /* Tag plates are 28 tall with ~10 between them, so each pad reaches half that
+     gap either way. Contiguous rather than merely big: a 44px floor would overlap
+     the neighbouring row and cause mis-taps. */
+  a.vx-tag::after {
+    content: '';
+    position: absolute;
+    left: 0; right: 0; top: 50%;
+    height: calc(100% + var(--vx-u0) * 2.0284);   /* the 10 gap between plates */
+    translate: 0 -50%;
+  }
+}
+
+/* ── THE CENTRE MESSAGE ON TOUCH ─────────────────────────────────────────────
+   The designer, 20 Aug 2026: "the messages that sit in the center of the examples look
+   way too small, they are not readble enough. lets edit their size on mobile."
+
+   12px, and the ceiling is set by TEXT LENGTH rather than taste. The plate hugs
+   its text and must sit between the --vx-edge insets, so for the longest message
+   in the set — "This trigger type is not supported on mobile", 44 characters —
+   the arithmetic runs:
+     8px   ~199px wide   fits a 350, 320 and 280 frame
+     11px  ~264px        fits 350 and 320
+     12px  ~286px        fits 350, 320 at the margin
+     13px  ~307px        overflows a 320 frame
+     14px  ~329px        overflows even a 350 frame
+   So 12 is the last size that clears a 320-wide phone. The tag plates beside it
+   render 12.89px, which is why 12 reads as level with them rather than as the
+   runt of the frame.
+
+   THE GUARD IS THE POINT, THOUGH. Arithmetic on character widths is an estimate,
+   fonts differ, and the next message someone writes will be longer than this one.
+   So the plate is also capped at the frame's usable width and allowed to wrap
+   instead of spilling: two centred lines is a legible outcome, a sentence running
+   past the frame edge is not. That makes the size safe for any string rather than
+   only for today's. height goes auto so a wrapped plate grows instead of
+   clipping. */
+@media (pointer: coarse) {
+  .vx-hint {
+    font-size: 12px;
+    max-width: calc(100% - var(--vx-edge) * 2);
+    height: auto;
+    min-height: var(--vx-plate-h);
+    padding-block: calc(var(--vx-u0) * 1.2);
+    white-space: normal;
+    text-align: center;
+    text-wrap: balance;
+  }
+}

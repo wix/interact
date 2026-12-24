@@ -11,9 +11,12 @@ import {
   IInteractionController,
   IInteractElement,
   InteractPlugin,
+  ReducedMotionPolicy,
+  InteractPluginOptions,
 } from '../types';
-import { getElementHash, getInterpolatedKey } from './utilities';
-import { getKeyframeSlots, getSlotKey } from './css';
+import { getElementHash, getInterpolatedKey, STATE_GATE } from './utilities';
+import { getFallbackId, getRuntimeSlots, getSlotKey } from './css';
+import { withReducedMotionConditions } from './reducedMotion';
 import TRIGGER_TO_HANDLER_MODULE_MAP from '../handlers';
 import {
   registerEffects,
@@ -23,6 +26,16 @@ import {
   Sequence,
 } from '@wix/motion';
 import type { SequenceOptions, AnimationGroupArgs, IndexedGroup } from '@wix/motion';
+
+type InteractInitOptions = {
+  useCustomElement?: boolean;
+  configIndex?: number;
+  // override Interact's for this instance
+  forceReducedMotion?: boolean;
+  reducedMotionPolicy?: ReducedMotionPolicy;
+  // defaults to whether the page has a `<style data-interact-style="<configIndex>">`
+  hasGeneratedCSS?: boolean;
+};
 
 function _convertToKeyTemplate(key: string) {
   return key.replace(/\[[^\]]+]/g, '[]');
@@ -44,13 +57,19 @@ export class Interact {
     [listContainer: string]: { [interactionId: string]: boolean };
   };
   controllers: Set<IInteractionController>;
+  // whether the page has generate()'s CSS of the instance's config
+  hasGeneratedCSS: boolean = false;
   static forceReducedMotion: boolean = false;
+  static reducedMotionPolicy: ReducedMotionPolicy = 'collapse';
   static allowA11yTriggers: boolean = true;
   static instances: Interact[] = [];
   static controllerCache = new Map<string, IInteractionController>();
   static sequenceCache = new Map<string, Sequence>();
   static elementSequenceMap = new WeakMap<HTMLElement, Set<Sequence>>();
   private static plugins = new Map<string, InteractPlugin>();
+  private static pluginDefers = new Map<string, string[]>();
+  /** Released defer names: `name` (every key) or `name::key` (a single key). */
+  static _released = new Set<string>();
 
   constructor() {
     this.dataCache = { effects: {}, sequences: {}, conditions: {}, interactions: {} };
@@ -60,14 +79,21 @@ export class Interact {
     this.controllers = new Set();
   }
 
-  init(config: InteractConfig, options?: { useCustomElement?: boolean }): void {
+  init(config: InteractConfig, options?: InteractInitOptions): void {
     if (typeof window === 'undefined' || !window.customElements) {
       return;
     }
 
     const useCustomElement = options?.useCustomElement ?? !!Interact.defineInteractElement;
 
-    this.dataCache = parseConfig(config, useCustomElement);
+    this.hasGeneratedCSS =
+      options?.hasGeneratedCSS ??
+      !!document.querySelector(`style[data-interact-style="${options?.configIndex ?? 0}"]`);
+    this.dataCache = parseConfig(config, useCustomElement, {
+      configIndex: options?.configIndex,
+      forceReducedMotion: options?.forceReducedMotion ?? Interact.forceReducedMotion,
+      reducedMotionPolicy: options?.reducedMotionPolicy ?? Interact.reducedMotionPolicy,
+    });
 
     const defined = Interact.defineInteractElement?.();
 
@@ -174,7 +200,7 @@ export class Interact {
     });
   }
 
-  static create(config: InteractConfig, options?: { useCustomElement?: boolean }): Interact {
+  static create(config: InteractConfig, options?: InteractInitOptions): Interact {
     const instance = new Interact();
     Interact.instances.push(instance);
 
@@ -191,6 +217,7 @@ export class Interact {
     Interact.controllerCache.clear();
     Interact.sequenceCache.clear();
     Interact.elementSequenceMap = new WeakMap();
+    Interact._released.clear();
   }
 
   static setup(options: {
@@ -198,6 +225,8 @@ export class Interact {
     pointerOptionsGetter?: () => Partial<PointerConfig>;
     viewEnter?: Partial<ViewEnterParams>;
     allowA11yTriggers?: boolean;
+    forceReducedMotion?: boolean;
+    reducedMotionPolicy?: ReducedMotionPolicy;
   }): void {
     if (options.scrollOptionsGetter) {
       TRIGGER_TO_HANDLER_MODULE_MAP.viewProgress.registerOptionsGetter?.(
@@ -220,22 +249,22 @@ export class Interact {
     if (options.allowA11yTriggers !== undefined) {
       Interact.allowA11yTriggers = options.allowA11yTriggers;
     }
+
+    if (options.forceReducedMotion !== undefined) {
+      Interact.forceReducedMotion = options.forceReducedMotion;
+    }
+
+    if (options.reducedMotionPolicy !== undefined) {
+      Interact.reducedMotionPolicy = options.reducedMotionPolicy;
+    }
   }
 
   static getInstance(key: string): Interact | undefined {
-    const instance = Interact.instances.find((instance) => instance.has(key));
-    if (!instance) {
-      console.warn(`Interact: Instance for key "${key}" not found`);
-    }
-    return instance;
+    return Interact.instances.find((instance) => instance.has(key));
   }
 
   static getController(key: string | undefined): IInteractionController | undefined {
-    const controller = key ? Interact.controllerCache.get(key) : undefined;
-    if (!controller) {
-      console.warn(`Interact: Controller for key "${key}" not found`);
-    }
-    return controller;
+    return key ? Interact.controllerCache.get(key) : undefined;
   }
 
   static setController(key: string, controller: IInteractionController): void {
@@ -253,9 +282,44 @@ export class Interact {
    * Registers a plugin under a name. When the config carries a plugin field (e.g. `$splitText`) with a matching key
    * (on an interaction or effect), Interact invokes the plugin with the field's value and a
    * context. Interact is agnostic to what the plugin does — see the `InteractPlugin` type.
+   *
+   * With `options.defer`, the plugin — and every interaction carrying its field, on itself or on
+   * one of its effects or sequences — is deferred until each named event is released via `Interact.ready()`.
    */
-  static use(name: string, plugin: InteractPlugin): void {
+  static use(name: string, plugin: InteractPlugin, options?: InteractPluginOptions): void {
     Interact.plugins.set(name, plugin);
+
+    const defer = options?.defer;
+    if (defer && defer.length) {
+      Interact.pluginDefers.set(name, Array.isArray(defer) ? defer : [defer]);
+    } else {
+      Interact.pluginDefers.delete(name);
+    }
+  }
+
+  /**
+   * Releases a defer name — for every key, or only for `key` — and applies everything that was
+   * deferred on it (see the `defer` option of `Interact.use()`).
+   */
+  static ready(name: string, key?: string): void {
+    Interact._released.add(key ? `${name}::${key}` : name);
+
+    if (key) {
+      Interact.controllerCache.get(key)?.resume();
+    } else {
+      Interact.controllerCache.forEach((controller) => controller.resume());
+    }
+  }
+
+  static _isPluginReleased(pluginName: string, key: string): boolean {
+    const defer = Interact.pluginDefers.get(pluginName);
+    if (!defer) {
+      return true;
+    }
+
+    return defer.every(
+      (name) => Interact._released.has(name) || Interact._released.has(`${name}::${key}`),
+    );
   }
 
   static getPlugin(name: string): InteractPlugin | undefined {
@@ -270,12 +334,11 @@ export class Interact {
     cacheKey: string,
     sequenceOptions: SequenceOptions,
     animationGroupArgs: AnimationGroupArgs[],
-    context?: { reducedMotion?: boolean },
   ): Sequence {
     const cached = Interact.sequenceCache.get(cacheKey);
     if (cached) return cached;
 
-    const sequence = getMotionSequence(sequenceOptions, animationGroupArgs, context);
+    const sequence = getMotionSequence(sequenceOptions, animationGroupArgs);
     Interact.sequenceCache.set(cacheKey, sequence);
     Interact._registerSequenceElements(animationGroupArgs, sequence);
 
@@ -286,13 +349,12 @@ export class Interact {
     cacheKey: string,
     animationGroupArgs: AnimationGroupArgs[],
     indices: number[],
-    context?: { reducedMotion?: boolean },
   ): boolean {
     const cached = Interact.sequenceCache.get(cacheKey);
 
     if (!cached) return false;
 
-    const newGroups = createAnimationGroups(animationGroupArgs, context);
+    const newGroups = createAnimationGroups(animationGroupArgs);
     const entries: IndexedGroup[] = newGroups.map((group, i) => ({
       index: indices[i] ?? cached.animationGroups.length,
       group,
@@ -418,12 +480,20 @@ function withSlots<T extends SequenceConfig | SequenceConfigRef>(
   };
 }
 
-function parseConfig(config: InteractConfig, useCustomElement: boolean = false): InteractCache {
+function parseConfig(
+  config: InteractConfig,
+  useCustomElement: boolean,
+  options: Required<Pick<InteractInitOptions, 'forceReducedMotion' | 'reducedMotionPolicy'>> &
+    Pick<InteractInitOptions, 'configIndex'>,
+): InteractCache {
+  const { configIndex } = options;
   const { effects: effectMap = {}, sequences: sequenceMap = {}, conditions = {} } = config;
   const interactions: InteractCache['interactions'] = {};
-  const slots = config.interactions ? getKeyframeSlots(config) : new Map<string, string>();
+  const { keyframes: slots, stateGates } = config.interactions
+    ? getRuntimeSlots(config, options)
+    : { keyframes: new Map<string, string>(), stateGates: new Map() };
 
-  config.interactions?.forEach((interaction_, configIndex) => {
+  config.interactions?.forEach((interaction_, interactionIndex) => {
     const source = interaction_.key;
     const interactionIdx = ++interactionIdCounter;
     const { effects: effects_, sequences: sequences_, ...rest } = interaction_;
@@ -454,7 +524,7 @@ function parseConfig(config: InteractConfig, useCustomElement: boolean = false):
 
       const seq = seqOrRef as SequenceConfig;
       if (!seq.sequenceId) {
-        seq.sequenceId = `seq-${configIndex}-${sequenceIndex}`;
+        seq.sequenceId = getFallbackId('seq', [interactionIndex, sequenceIndex], configIndex);
       }
       return seq;
     });
@@ -463,7 +533,11 @@ function parseConfig(config: InteractConfig, useCustomElement: boolean = false):
       ...rest,
       effects: effects.length > 0 ? effects : undefined,
       sequences: processedSequences?.map((seq, sequenceIndex) =>
-        withSlots(seq, (effectIndex) => getSlotKey(configIndex, effectIndex, sequenceIndex), slots),
+        withSlots(
+          seq,
+          (effectIndex) => getSlotKey(interactionIndex, effectIndex, sequenceIndex),
+          slots,
+        ),
       ),
     } as Interaction;
 
@@ -488,9 +562,20 @@ function parseConfig(config: InteractConfig, useCustomElement: boolean = false):
 
       const configEffectIndex = effects.length - 1 - effectIndex;
       if (!(effect as EffectRef).effectId) {
-        (effect as EffectRef).effectId = `eff-${configIndex}-${configEffectIndex}`;
+        (effect as EffectRef).effectId = getFallbackId(
+          'eff',
+          [interactionIndex, configEffectIndex],
+          configIndex,
+        );
       }
-      const suffix = slots.get(getSlotKey(configIndex, configEffectIndex));
+      const slotKey = getSlotKey(interactionIndex, configEffectIndex);
+      const gate = stateGates.get(slotKey);
+      if (gate) {
+        const gated = { ...effect, [STATE_GATE]: gate.name };
+        effects[effectIndex] = gated;
+        effect = gated;
+      }
+      const suffix = slots.get(slotKey);
       if (suffix) {
         (effect as { suffix?: string }).suffix = suffix;
       }
@@ -525,7 +610,7 @@ function parseConfig(config: InteractConfig, useCustomElement: boolean = false):
         targetEntry.interactionIds.add(interactionId);
       }
 
-      targetEntry.effects[interactionId].push({ ...rest, effect });
+      targetEntry.effects[interactionId].push({ ...rest, effect, owner: interaction });
       targetEntry.selectors.add(getSelector(effect, { useFirstChild: useCustomElement }));
     });
 
@@ -568,6 +653,7 @@ function parseConfig(config: InteractConfig, useCustomElement: boolean = false):
           targetEntry.sequences[seqInteractionId].push({
             ...rest,
             sequence: sequenceConfig,
+            owner: interaction,
           });
           targetEntry.selectors.add(effectSelector);
         }
@@ -578,7 +664,9 @@ function parseConfig(config: InteractConfig, useCustomElement: boolean = false):
   return {
     effects: effectMap,
     sequences: sequenceMap,
-    conditions,
+    conditions: withReducedMotionConditions(conditions),
+    reducedMotionPolicy: options.reducedMotionPolicy,
+    forceReducedMotion: options.forceReducedMotion,
     interactions,
   };
 }

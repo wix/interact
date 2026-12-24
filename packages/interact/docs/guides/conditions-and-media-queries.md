@@ -55,18 +55,39 @@ Use container queries to respond to element size:
 }
 ```
 
+> **Current limitation:** container conditions are part of the config schema and are carried onto effects, but neither the runtime nor `generate()` applies them yet (`generate()` emits no `@container` rules). An effect gated only by a container condition currently runs regardless of the container's size. Use media conditions where the gating must take effect today.
+
+### Selector Conditions
+
+Use a selector to gate an effect on the element's own state, e.g. a class:
+
+```typescript
+{
+    conditions: {
+        'is-active': {
+            type: 'selector',
+            predicate: '.is-active'
+        }
+    }
+}
+```
+
+The predicate is appended to the target's selector as `:is(<predicate>)`.
+
 ## Cascading of effects
 
 Interact allows you to apply multiple effects on the same target and have them cascade, just like they do in CSS.
-This allows you to have different variations of effects for different `media`/`contianer` `conditions` and have only one of them apply, base on the current environment of the user.
+This allows you to have different variations of effects for different media `conditions` and have only one of them apply, based on the current environment of the user.
 
-**Important**: In order to use this cascading behavior, `conditions` need to be set on the Effect-level, and not on the Interaction-level.
+**Where to put the conditions:** set the conditions that tell the variations apart on the effects themselves. Conditions on the interaction apply to all of its effects: an interaction's media conditions gate the whole interaction at runtime and, in [`generate()`](../api/functions.md#generateconfig-options) output, are merged onto each of its effects and sequences, alongside the effects' own conditions. An interaction's selector conditions are not merged onto its effects.
 
 The cascading logic works as follows:
 
 1. Effects that are grouped in the same `effects` array under the same interaction
 2. Effects that share the same `key`
-3. Last effect in the `effects` array wins - just like in CSS
+3. Last effect in the `effects` array whose media conditions hold wins - just like in CSS
+
+Only media conditions choose the winner. The winner's selector and container conditions then filter the elements it applies to, and elements they exclude get none of the effects, not an earlier one. Sequences don't take part: they play alongside the interaction's effects.
 
 ### Example
 
@@ -116,7 +137,7 @@ const responsiveConfig: InteractConfig = {
   },
   interactions: [
     {
-      key: '.product-card',
+      key: 'product-card',
       trigger: 'viewEnter',
       effects: [
         {
@@ -207,6 +228,8 @@ const responsiveConfig: InteractConfig = {
 
 ### Accessibility-Aware Animations
 
+> **Prefer the [Reduced Motion Policy](#reduced-motion-policy) for reduced-motion fallbacks.** Since 2.8.0 every effect already collapses under reduced motion by default, so the pattern below, two interactions split by `prefers-reduced-motion` conditions, is rarely needed. If you do gate a fallback manually like this, give the reduced-motion interaction `reducedMotionPolicy: 'ignore'`; otherwise its own effects collapse too.
+
 ```typescript
 const accessibleConfig: InteractConfig = {
   conditions: {
@@ -252,6 +275,7 @@ const accessibleConfig: InteractConfig = {
       key: 'hero-title',
       trigger: 'viewEnter',
       conditions: ['motion-reduced'],
+      reducedMotionPolicy: 'ignore', // this is already the reduced-motion version
       params: { threshold: 0.3 },
       effects: [
         {
@@ -268,6 +292,63 @@ const accessibleConfig: InteractConfig = {
   ],
 };
 ```
+
+### Reduced Motion Policy
+
+Instead of writing a separate interaction per motion preference, set `reducedMotionPolicy` and let Interact derive the reduced-motion version of each effect. It is accepted on interactions, sequences and effects — the most specific level wins. By default every effect collapses: it jumps to its end state for users who prefer reduced motion. To change that default, pass `reducedMotionPolicy` to `Interact.setup()` for every instance, or to `Interact.create(config, options)` for one.
+
+```typescript
+const config: InteractConfig = {
+  effects: {
+    fade: {
+      keyframeEffect: { name: 'fade', keyframes: [{ opacity: '0' }, { opacity: '1' }] },
+      duration: 300,
+      easing: 'ease-out',
+    },
+  },
+
+  interactions: [
+    {
+      key: 'hero-title',
+      trigger: 'viewEnter',
+      effects: [
+        {
+          keyframeEffect: {
+            name: 'fade-move',
+            keyframes: [
+              { opacity: '0', transform: 'translateY(50px) rotate(-2deg)' },
+              { opacity: '1', transform: 'translateY(0) rotate(0deg)' },
+            ],
+          },
+          duration: 800,
+          // swap in the subtle `fade` effect instead of collapsing
+          reducedMotionPolicy: 'fade',
+        },
+      ],
+    },
+    {
+      key: 'background',
+      trigger: 'viewProgress',
+      // drop the parallax entirely
+      reducedMotionPolicy: 'cancel',
+      effects: [{ namedEffect: { type: 'ParallaxScroll' } }],
+    },
+  ],
+};
+```
+
+- `'collapse'` (default) plays it with duration 0, keeping its delay and iterations, so it jumps to its end state after its delay (a finite multi-iteration animation lands on its final iteration's end state). Looping and scroll/pointer-driven (`viewProgress`, `pointerMove`) effects have no end state, so they're cancelled instead.
+- `'ignore'` plays the effect as usual.
+- `'cancel'` drops it, exactly as if it had a `(prefers-reduced-motion: no-preference)` condition.
+- An effectId replaces the effect's animation with that registry effect's, keeping the original target and conditions. It must be the same kind of effect (time-based, scroll/pointer-driven or a state transition), otherwise the effect collapses.
+
+A sequence's stagger collapses too, so its items land together, unless the sequence's policy is `'ignore'`.
+
+`Interact.setup({ forceReducedMotion: true })` (or `Interact.create(config, { forceReducedMotion: true })` for a single instance) applies the reduced-motion outcome regardless of the user's setting. `generate()` defaults to the values set by `Interact.setup()`; pass it the instance's values otherwise.
+
+To opt out entirely and keep every effect as authored, call `Interact.setup({ reducedMotionPolicy: 'ignore' })` (effects that set their own policy still use it). The policy is never set at the config root: `InteractConfig` has no `reducedMotionPolicy` field.
+
+See the [`ReducedMotionPolicy` type](../api/types.md#reducedmotionpolicy) for the exact resolution order, and the repository's [reduced-motion design note](https://github.com/wix/interact/blob/master/docs/reduced-motion-design.md) for the rationale. Live chapter: [Reduced motion](https://wix.github.io/interact/docs/understanding-conditions.html#reduced).
 
 ## Device-Specific Patterns
 
@@ -299,8 +380,9 @@ const deviceConfig: InteractConfig = {
       effects: [
         {
           key: 'interactive-button',
-          namedEffect: {
-            type: 'Scale',
+          keyframeEffect: {
+            name: 'button-grow',
+            keyframes: [{ transform: 'scale(1)' }, { transform: 'scale(1.05)' }],
           },
           duration: 200,
         },
@@ -366,7 +448,7 @@ const breakpointConfig: InteractConfig = {
       effects: [
         {
           key: 'card',
-          namedEffect: 'FadeIn',
+          namedEffect: { type: 'FadeIn' },
           duration: 400,
         },
       ],
@@ -397,6 +479,8 @@ const breakpointConfig: InteractConfig = {
 ```
 
 ## Container Query Patterns
+
+> These patterns show the intended container-condition API. As noted under [Container Conditions](#container-conditions), container conditions aren't applied yet, so until they are, every variant below runs regardless of container size.
 
 ### Responsive Cards
 
@@ -754,6 +838,8 @@ const performanceConfig: InteractConfig = {
       key: 'feature-card',
       trigger: 'viewEnter',
       conditions: ['low-performance'],
+      // this branch already covers reduced motion, so don't collapse its fade too
+      reducedMotionPolicy: 'ignore',
       effects: [
         {
           key: 'feature-card',
@@ -980,7 +1066,7 @@ const progressiveConfig: InteractConfig = {
       effects: [
         {
           key: 'button',
-          namedEffect: 'Pulse',
+          namedEffect: { type: 'Pulse' },
           duration: 200,
         },
       ],
@@ -1011,27 +1097,30 @@ const progressiveConfig: InteractConfig = {
 
 ### Accessibility First
 
-Always provide accessible alternatives:
+Every effect already has a reduced-motion outcome: by default it collapses to its end state. Use [`reducedMotionPolicy`](#reduced-motion-policy) to choose a better one for high-motion effects instead of duplicating interactions:
 
 ```typescript
-// Always provide a motion-safe version
 {
     key: 'animated-element',
     trigger: 'viewEnter',
-    conditions: ['motion-ok'],
-    effects: [/* complex animation */]
-},
-{
-    key: 'animated-element',
-    trigger: 'viewEnter',
-    conditions: ['motion-reduced'],
-    effects: [/* simple fade or no animation */]
+    effects: [
+        {
+            effectId: 'complex-entrance',
+            // swap in a simple fade for users who prefer reduced motion
+            reducedMotionPolicy: 'simple-fade'
+        }
+    ]
 }
 ```
 
+Reserve duplicate interactions behind `prefers-reduced-motion` conditions for cases where the reduced-motion version needs a different trigger or target, and give the reduced branch `reducedMotionPolicy: 'ignore'`.
+
 ## Debugging Conditions
 
-TBD
+- **Check the condition ID.** A condition ID that isn't defined in `conditions` is ignored, so the effect runs unconditionally. [`@wix/interact-validate`](https://github.com/wix/interact/blob/master/packages/interact-validate/README.md) reports unknown condition references.
+- **Test the predicate directly.** For media conditions, `window.matchMedia('<predicate>').matches` tells you whether the condition currently holds.
+- **Emulate preferences in DevTools.** Chrome's Rendering panel can emulate `prefers-reduced-motion`, `prefers-color-scheme` and more. Alternatively, `Interact.setup({ forceReducedMotion: true })` applies every effect's reduced-motion outcome.
+- **Inspect generated CSS.** In `generate()` output, media conditions become `@media` wrappers and selector conditions become `:is(...)` suffixes on the target selector.
 
 ## Next Steps
 

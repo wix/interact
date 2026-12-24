@@ -3,7 +3,6 @@ import type {
   AnimationExtraOptions,
   Cross,
   DomApi,
-  EffectEightDirections,
   HorizontalOffsetByDirectionParams,
   OffsetByDirectionParams,
   TimeAnimationOptions,
@@ -11,7 +10,16 @@ import type {
 } from '../../types';
 import { getElementOffset, getTimingFactor, parseDirection } from '../../utils';
 
-const DEFAULT_DIRECTION: EffectEightDirections = 'right';
+const DEFAULTS: Required<Cross> = {
+  type: 'Cross',
+  direction: 'right',
+  iterationDelay: 0,
+};
+
+export const schema = {
+  direction: { type: 'enum', values: EIGHT_DIRECTIONS, default: DEFAULTS.direction },
+  iterationDelay: { type: 'number', min: 0, default: DEFAULTS.iterationDelay },
+};
 
 const FOUR_DIRECTIONS_TRANSLATIONS = {
   // 100cqw - left
@@ -164,9 +172,22 @@ function generateTranslate(direction: keyof typeof FOUR_CORNERS_TRANSLATIONS) {
   };
 }
 
+function getParentSize(target: HTMLElement, parent: HTMLElement | null) {
+  if (parent) {
+    return { width: parent.offsetWidth, height: parent.offsetHeight };
+  }
+
+  if (!target.getClientRects().length) {
+    return { width: 0, height: 0 };
+  }
+
+  const { clientWidth, clientHeight } = target.ownerDocument.documentElement;
+  return { width: clientWidth, height: clientHeight };
+}
+
 export function web(options: TimeAnimationOptions & AnimationExtraOptions, dom?: DomApi) {
   const namedEffect = options.namedEffect as Cross;
-  const direction = parseDirection(namedEffect?.direction, EIGHT_DIRECTIONS, DEFAULT_DIRECTION);
+  const direction = parseDirection(namedEffect?.direction, EIGHT_DIRECTIONS, DEFAULTS.direction);
   const duration = options.duration || 1;
   const iterationDelay = namedEffect?.iterationDelay || 0;
   const timingFactor = getTimingFactor(duration, iterationDelay) as number;
@@ -198,17 +219,16 @@ export function web(options: TimeAnimationOptions & AnimationExtraOptions, dom?:
         return;
       }
 
-      const { width: targetWidth, height: targetHeight } = target.getBoundingClientRect();
       const parent = target.offsetParent as HTMLElement;
-      const parentRect = parent?.getBoundingClientRect() || ({} as DOMRect);
       const offset = getElementOffset(target, parent);
+      const parentSize = getParentSize(target, parent);
 
       left = offset.left;
       top = offset.top;
-      width = targetWidth;
-      height = targetHeight;
-      parentWidth = parentRect.width;
-      parentHeight = parentRect.height;
+      width = target.offsetWidth;
+      height = target.offsetHeight;
+      parentWidth = parentSize.width;
+      parentHeight = parentSize.height;
     });
 
     dom.mutate((target) => {
@@ -230,15 +250,15 @@ export function web(options: TimeAnimationOptions & AnimationExtraOptions, dom?:
       custom,
       get keyframes() {
         // Calculate the timing offset for keyframes
-        const toDurationOffset =
-          GET_OFFSET_BY_DIRECTION_MAP[direction]({
-            left,
-            top,
-            width,
-            height,
-            parentWidth,
-            parentHeight,
-          }) * timingFactor;
+        const exitFraction = GET_OFFSET_BY_DIRECTION_MAP[direction]({
+          left,
+          top,
+          width,
+          height,
+          parentWidth,
+          parentHeight,
+        });
+        const toDurationOffset = Math.min(Math.max(exitFraction, 0), 1) * timingFactor;
 
         let from, to;
         if (direction in TRANSLATE_BY_DIRECTION_MAP) {

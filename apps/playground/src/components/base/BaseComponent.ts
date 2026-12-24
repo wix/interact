@@ -5,7 +5,7 @@ import controlsCSS from '../../styles/controls.css?inline';
 import utilitiesCSS from '../../styles/utilities.css?inline';
 import statesCSS from '../../styles/states.css?inline';
 
-const sharedSheet = new CSSStyleSheet();
+export const sharedSheet = new CSSStyleSheet();
 sharedSheet.replaceSync([themeCSS, controlsCSS, utilitiesCSS, statesCSS].join('\n'));
 
 export abstract class BaseComponent extends HTMLElement {

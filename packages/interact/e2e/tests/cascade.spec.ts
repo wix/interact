@@ -233,3 +233,77 @@ for (const mode of ['css', 'runtime'] as Mode[]) {
     }
   });
 }
+
+test.describe('cascade of effects on a target (generated CSS only)', () => {
+  let fixture: FixturePage;
+
+  test.beforeEach(async ({ page }) => {
+    fixture = new FixturePage(page, 'css');
+  });
+
+  for (const [minWidth, expected] of [
+    ['50px', ['e1']],
+    ['5000px', []],
+  ] as const) {
+    test(`a container condition filters the winning effect, without falling back @${minWidth}`, async () => {
+      await fixture.mount(
+        {
+          conditions: { container: { type: 'container', predicate: `(min-width: ${minWidth})` } },
+          interactions: [
+            {
+              key: 'a',
+              trigger: 'click',
+              effects: [kf('e0'), kf('e1', { conditions: ['container'] })],
+            },
+          ],
+        },
+        `<interact-element data-interact-key="a" style="display: block; container-type: inline-size"><div id="a"></div></interact-element>`,
+        WIDE,
+      );
+      expect(await fixture.animations('#a')).toEqual([expected]);
+    });
+  }
+
+  test('a scroll-state applies only the state of the winning effect on a nested target', async ({
+    page,
+  }) => {
+    test.skip(
+      !(await page.evaluate(() => CSS.supports('animation-timeline', 'scroll()'))),
+      'scroll-driven CSS animations are not supported',
+    );
+    await fixture.mount(
+      {
+        interactions: [
+          {
+            key: 'a',
+            trigger: 'scrollState',
+            params: { offset: 10 },
+            effects: [
+              tr('t0', 'red', { selector: '.x' }),
+              {
+                effectId: 't1',
+                selector: '.x',
+                transition: { duration: 0, styleProperties: [{ name: 'color', value: 'blue' }] },
+              },
+            ] as Effect[],
+          },
+        ],
+      },
+      `<interact-element data-interact-key="a"><div id="a"><p class="x"></p></div></interact-element><div style="height: 3000px"></div>`,
+      WIDE,
+    );
+    const looks = async () => [
+      await fixture.style('.x', 'background-color'),
+      await fixture.style('.x', 'color'),
+    ];
+    const unscrolled = await looks();
+
+    await page.evaluate(() => window.scrollTo(0, 100));
+    await page.waitForTimeout(100);
+    expect(await looks()).toEqual([unscrolled[0], 'rgb(0, 0, 255)']);
+
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(100);
+    expect(await looks()).toEqual(unscrolled);
+  });
+});

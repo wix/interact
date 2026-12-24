@@ -12,11 +12,11 @@ import { add, remove, generate } from '@wix/interact';
 
 ## Functions Overview
 
-| Function     | Purpose                                                                          | Parameters                             | Returns  |
-| ------------ | -------------------------------------------------------------------------------- | -------------------------------------- | -------- |
-| `add()`      | Add interactions to an element                                                   | `element`, `key?`                      | `void`   |
-| `remove()`   | Remove interactions from an element                                              | `key`                                  | `void`   |
-| `generate()` | Generate complete CSS for all animations, transitions, and scroll-driven effects | `config`, `useFirstChild?`, `plugins?` | `string` |
+| Function     | Purpose                                                                          | Parameters                                                                                                    | Returns  |
+| ------------ | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | -------- |
+| `add()`      | Add interactions to an element                                                   | `element`, `key?`                                                                                             | `void`   |
+| `remove()`   | Remove interactions from an element                                              | `key`                                                                                                         | `void`   |
+| `generate()` | Generate complete CSS for all animations, transitions, and scroll-driven effects | `config`, `options?` (`useFirstChild`, `plugins`, `configIndex`, `reducedMotionPolicy`, `forceReducedMotion`) | `string` |
 
 ---
 
@@ -53,10 +53,10 @@ function add(element: HTMLElement, key?: string): void;
 #### Basic Usage
 
 ```typescript
-import { Interact, add } from '@wix/interact';
+import { type InteractConfig, Interact, add } from '@wix/interact';
 
 // Create interaction configuration
-const config = {
+const config: InteractConfig = {
   interactions: [
     {
       trigger: 'viewEnter',
@@ -98,6 +98,7 @@ if (element) {
 #### With Regular HTML Elements (React approach)
 
 ```tsx
+import { useEffect, useRef } from 'react';
 import { add, remove } from '@wix/interact/react';
 
 function MyComponent() {
@@ -208,6 +209,9 @@ function generate(config: InteractConfig, options?: boolean | GenerateOptions): 
 type GenerateOptions = {
   useFirstChild?: boolean;
   plugins?: InteractPluginStyles;
+  configIndex?: number;
+  forceReducedMotion?: boolean;
+  reducedMotionPolicy?: ReducedMotionPolicy;
 };
 ```
 
@@ -218,7 +222,12 @@ type GenerateOptions = {
 **`options?: boolean | GenerateOptions`** - Either an options object or — for backwards compatibility — a bare boolean used as `useFirstChild` (`generate(config, false)` ≡ `generate(config, { useFirstChild: false })`).
 
 - **`useFirstChild?: boolean`** - When `true` (the default), generated selectors target the first child of each keyed element (e.g. `[data-interact-key="hero"] > :first-child`). This is the correct mode for `<interact-element>` custom elements. Pass `false` when the keyed element itself is the animation target (vanilla JS or React `<Interaction>`).
-- **`plugins?: InteractPluginStyles`** - Optional map of plugin name → SSR style generator. For every `$<name>` field in the config, the matching generator is called with the field's (opaque) value and a context, and its returned CSS data is appended to the output. Used to emit build-time styling on a plugin's behalf — e.g. hiding pre-split text for FOUC prevention. Like `create()`/`use()`, `generate()` never inspects the field value. See [Plugins → SSR styling](../guides/plugins.md#ssr-styling-foouc-prevention).
+- **`plugins?: InteractPluginStyles`** - Optional map of plugin name → SSR style generator. For every `$<name>` field in the config, the matching generator is called with the field's (opaque) value and a context, and its returned CSS data is appended to the output. Used to emit build-time styling on a plugin's behalf — e.g. hiding pre-split text for FOUC prevention. Like `create()`/`use()`, `generate()` never inspects the field value. See [Plugins → SSR styling](../guides/plugins.md#ssr-styling-fouc-prevention).
+- **`configIndex?: number`** - The config's index, starting at `0`, when the CSS of several configs is on the same page. Without it, every config's CSS uses the same custom-property and timeline names (`--anm-0`, `--trigger-0`, …), so a later config's CSS overrides an earlier one's animations, transitions and `timeline-scope`. With it, the names are suffixed by the index (`--anm-c1-0`, `--trigger-c1-0`, …) and each config's lists and `timeline-scope` include those of the configs before it, so the configs' animations play together, even on the same element. The ids of unnamed effects and sequences, which name their keyframes and states, are suffixed too (`eff-c1-0-0`), so pass the same `configIndex` to the config's [`Interact.create()`](./interact-class.md#interactcreateconfig-options). Give every config its own index and insert their CSS in index order.
+- **`reducedMotionPolicy?: ReducedMotionPolicy`** - The default [`ReducedMotionPolicy`](./types.md#reducedmotionpolicy) of effects that don't set one on their interaction, sequence or effect. Defaults to `Interact.reducedMotionPolicy` (see [`Interact.setup()`](./interact-class.md#interactsetupoptions)), which is `'collapse'` unless changed.
+- **`forceReducedMotion?: boolean`** - Generates only the reduced-motion outcome of every effect, regardless of the user's `prefers-reduced-motion` setting. Defaults to `Interact.forceReducedMotion`.
+
+> **Keep the options in sync with the instance.** `configIndex`, `reducedMotionPolicy` and `forceReducedMotion` must be the same values the config's `Interact.create()` (or `Interact.setup()`) uses at runtime. Otherwise the CSS and the runtime disagree on names and on which reduced-motion outcome applies.
 
 ### Returns
 
@@ -229,13 +238,17 @@ type GenerateOptions = {
 The output covers every CSS-expressible aspect of the configuration:
 
 - **`@keyframes`** for every `namedEffect` and `keyframeEffect` across all interactions.
-- **Animation custom properties** (`--animation-*`, `--animation-composition-*`, `--animation-timeline-*`, `--animation-range-*`) that wire each effect to its target.
+- **Animation custom properties** (`--anm-*`, `--anm-cmps-*`, `--anm-tmln-*`, `--anm-rng-*`) that wire each effect to its target.
 - **`view-timeline` declarations** for `viewProgress` triggers, enabling native scroll-driven animations.
+- **Scroll-state rules** for `scrollState` triggers on the root scroller or a scroller given by `scrollerSelector` / `containerName` — threshold animations and `timeline-trigger`s in the scroller's lists, and the container queries and `animation-trigger`s that apply them to targets (see [Scroll-state CSS](#scroll-state-css-scrollstate)).
 - **Transition custom properties** for `StateEffect` CSS transitions.
 - **State selector rules** using `:state()`, `:--`, and `[data-interact-effect~=]` for state-driven style overrides.
-- **Coordinated-list aggregation rules** that combine animation/transition properties from multiple interactions targeting the same element, using CSS custom properties so they compose rather than override.
+- **Coordinated-list aggregation rules** that combine animation/transition/trigger properties from multiple interactions targeting the same element, using CSS custom properties so they compose rather than override.
 - **FOUC-prevention initial rules** for `viewEnter` + `triggerType: 'once'` effects where source and target are the same element — these hide the target with `visibility: hidden` and neutral transform values until the animation starts (gated by `:not([data-interact-enter])`).
-- **Condition-gated rules** — `@media` wrappers for media-type conditions, and selector-based conditions appended to the element selector.
+- **Override gates** — effects of an interaction on the same target override each other, so each one's rules are wrapped in `@container style(...)` on a `:root` custom property naming the winner (see [Effects that override each other](#effects-that-override-each-other)).
+- **Part animation rules** — named effects that declare `parts` (such as the background-scroll presets) get their part animations written onto the target's `[data-motion-part~="<part>"]` descendants rather than the target itself.
+- **Reduced-motion variants** — every effect's normal and reduced-motion outcomes, under exclusive `(prefers-reduced-motion: no-preference)` and `(prefers-reduced-motion: reduce)` media queries (with `forceReducedMotion`, only the reduced outcome, without a media query; when the policy resolves to `'ignore'`, only the normal outcome, without a media query).
+- **Condition-gated rules** — `@media` wrappers for media-type conditions, and selector-based conditions appended to the element selector. Media conditions on an interaction gate its effects too; its selector conditions don't. Container conditions aren't supported yet, so don't rely on them.
 
 ### Benefits
 
@@ -246,7 +259,7 @@ The output covers every CSS-expressible aspect of the configuration:
 ### Use cases
 
 1. **FOUC prevention** — hide entrance-animated elements (`viewEnter` + `triggerType: 'once'`) until their animation starts.
-2. **Pre-rendering scroll-driven animations** — `viewProgress` effects produce `view-timeline` + `animation-timeline` CSS that works before (or without) JS.
+2. **Pre-rendering scroll-driven animations** — `viewProgress` effects produce `view-timeline` + `animation-timeline` CSS that works before (or without) JS, and `scrollState` interactions on the root or a scroller given by `scrollerSelector` / `containerName` produce scroll-state CSS (see [Scroll-state CSS](#scroll-state-css-scrollstate)).
 3. **Reducing runtime JS overhead** — all CSS-expressible animations run natively; the runtime only handles `customEffect` callbacks and event-trigger wiring.
 4. **SSR / static-site generation** — generate CSS at build time or on the server and embed it in the HTML.
 5. **Declarative, reference-free animation binding** — no element queries, no reference caching; elements animate simply by having the right `data-interact-key` attribute in the DOM.
@@ -261,29 +274,75 @@ For any entrance animation, use `fill: 'backwards'` (or `'both'` when the final 
 
 For `triggerType: 'repeat'`/`'alternate'`/`'state'`, manually apply the starting keyframe as inline styles on the target element and use `fill: 'both'`.
 
-**Generated FOUC CSS with `useFirstChild: false`:**
+**Generated FOUC CSS with `useFirstChild: false`** (excerpt):
 
 ```css
-[data-interact-key='hero']:not([data-interact-enter]) {
-  visibility: hidden;
-  transform: none !important;
-  translate: none !important;
-  scale: none !important;
-  rotate: none !important;
+@media (prefers-reduced-motion: no-preference) {
+  [data-interact-key='hero']:not([data-interact-enter]) {
+    visibility: hidden;
+    clip-path: none !important;
+    transform: none !important;
+    translate: none !important;
+    scale: none !important;
+    rotate: none !important;
+  }
 }
 ```
 
-**Generated FOUC CSS with `useFirstChild: true`:**
+With the default `'collapse'` policy, the same initial rule is repeated under `(prefers-reduced-motion: reduce)`, since the collapsed entrance still starts hidden and jumps to its end state.
+
+**Generated FOUC CSS with `useFirstChild: true`** — the same rules, with the selector targeting the first child:
 
 ```css
 [data-interact-key='hero'] > :first-child:not([data-interact-enter]) {
-  visibility: hidden;
-  transform: none;
-  translate: none;
-  scale: none;
-  rotate: none;
+  /* same declarations as above */
 }
 ```
+
+### Part animations
+
+Named effects can declare `parts`: named descendants that each get their own animation. `generate()` writes those animations onto the target's `[data-motion-part~="<part>"]` descendants. For example, the experimental `BgParallax` background-scroll preset animates its `MEDIA_WRAPPER` part (excerpt):
+
+```css
+[data-interact-key='bg'] [data-motion-part~='MEDIA_WRAPPER'] {
+  --anm-0: motion-bgParallax auto linear 1;
+  --anm-tmln-0: --trigger-0;
+  /* ... */
+}
+```
+
+The markup must carry the matching attribute, e.g. `<div data-motion-part="MEDIA_WRAPPER">`. An effect without parts is written onto the target itself.
+
+### Effects that override each other
+
+Effects in one interaction's `effects` array that share a target are alternatives, as at runtime: the last one whose media conditions hold wins, and the others don't apply at all — not their other parts, custom properties, initial rules or states. `generate()` gives such a target a custom property on `:root`, which each effect sets to its own value under its media conditions, in order, and wraps each effect's rules in a style query of that value (excerpt):
+
+```css
+:root {
+  --intrct-stt-0: 1;
+}
+@container style(--intrct-stt-0: 1) {
+  [data-interact-key='card'] > :first-child {
+    --anm-0: slide 300ms 0ms linear 1 paused;
+  }
+}
+@media (min-width: 1024px) {
+  :root {
+    --intrct-stt-0: 2;
+  }
+}
+@media (min-width: 1024px) {
+  @container style(--intrct-stt-0: 2) {
+    [data-interact-key='card'] > :first-child {
+      --anm-0: fade 300ms 0ms linear 1 paused;
+    }
+  }
+}
+```
+
+Only media conditions choose the winner. Its selector and container conditions then filter its elements, without falling back to an earlier effect. An effect CSS can't express, like a `customEffect` or a `pointerMove` named effect, still wins over the earlier effects, so none of them applies. Sequences don't compete: each sequence plays alongside the interaction's effects and the other sequences, in its own list entry.
+
+A target with a single effect in the interaction has no gate. A gated target needs container style queries for custom properties (Chrome 111, Safari 18, Firefox 151); in browsers without them, none of its effects applies in CSS.
 
 ### Scroll-driven CSS (viewProgress)
 
@@ -291,14 +350,58 @@ For `viewProgress` interactions, `generate()` emits `view-timeline` declarations
 
 A named view timeline is visible only to its source element and its descendants, so when an effect targets another element (e.g. a sibling of the source), `generate()` also adds the trigger's timeline name to a `:root { timeline-scope: ... }` rule.
 
+### Scroll-state CSS (scrollState)
+
+`generate()` renders a `scrollState` interaction in static CSS only where CSS can express it reliably. The rest is played by the runtime once `Interact.create()` runs — the generated CSS only holds those animations paused — and the runtime also takes over in browsers that lack the CSS features.
+
+| Configuration                                                        | Output                                                                                                                                                                                                                                                     |
+| :------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scroller: 'root'` + `StateEffect` with `stateAction: 'toggle'`      | Static CSS. A threshold animation on `:root`'s scroll timeline sets a registered property past `offset`, and the target applies the state in `@container --intrct-rt style(...)`. With `direction`, the query also requires `scroll-state(scrolled: ...)`. |
+| `scroller: 'root'` + `TimeEffect` **without** `direction`            | Static CSS. A `timeline-trigger` on `:root` with the offset's range, referenced by the target's `animation-trigger` with the actions of its `triggerType`.                                                                                                 |
+| `scroller: { scrollerSelector }` (with or without `containerName`)   | Static CSS, like the root, but on the elements `scrollerSelector` matches with `scroll(self)` timelines. Targets query its `containerName`, or a container name `generate()` sets. State effects apply only to targets inside the scroller.                |
+| `scroller: { containerName }` + `StateEffect` at `offset: 0`         | Static CSS. The target applies the state in `@container <containerName> scroll-state(scrollable: ...)` (plus `scroll-state(scrolled: ...)` for `direction`). The page must set `container-type: scroll-state` on the scroller.                             |
+| `scroller: { containerName }` + `TimeEffect` **without** `direction` | Static CSS. A `timeline-trigger` on the interaction's source with a `scroll(nearest)` timeline, referenced by the target's `animation-trigger`. The named container must be the source's nearest scroll container.                                         |
+| `scroller: { containerName }` + `StateEffect` with an `offset`       | Runtime only — CSS can't select the scroller to put a threshold on it.                                                                                                                                                                                     |
+| `TimeEffect` **with** `direction`                                    | Runtime only.                                                                                                                                                                                                                                              |
+| `scroller: 'self'` or `'nearest'`                                    | Runtime only.                                                                                                                                                                                                                                              |
+| Sequences, `customEffect`, `stateAction: 'add' / 'remove' / 'clear'` | Runtime only.                                                                                                                                                                                                                                              |
+
+The static path requires scroll-driven animations (`animation-timeline: scroll()`), container style queries for state effects, `scroll-state()` container queries for `direction` and named containers at `offset: 0`, and CSS animation triggers (`timeline-trigger` / `animation-trigger`) for time effects. For state effects, the generated CSS owns the scroller's `animation` and — unless `containerName` is given — its `container-name` and `container-type`, so don't set them on `:root` or on a `scrollerSelector` yourself. Time effects only set the scroller's `timeline-trigger` — or, for a scroller given only by `containerName`, the source's. The `triggerType` actions are `play-forwards play-backwards` for `'alternate'`, `play` for `'once'` (an animation keeps its state, so it plays once unless it's reversed, reset or replayed), `replay reset` for `'repeat'`, and `play pause` for `'state'`. Thresholds and triggers are shared between interactions with the same scroller, axis and offset, and concatenated across configs given their `configIndex`. Describe a scroller the same way in every interaction: the first description of a `scrollerSelector` wins.
+
+Effects on the same target in one interaction are alternatives. For example, if the default state sets `opacity` and a desktop override sets only `color`, the desktop state must not change `opacity`. Their scroll-state rules are gated like the rest of their rules (see [Effects that override each other](#effects-that-override-each-other)). If the browser cannot evaluate the style query, `Interact.create()` toggles the state selected by the runtime's media conditions.
+
+The runtime renders a state the generated CSS already gates only when it doesn't know the CSS is on the page, so mark the generated stylesheet with `data-interact-style="<configIndex>"` (`"0"` without a `configIndex`), or pass [`Interact.create()`](./interact-class.md#interactcreateconfig-options) `hasGeneratedCSS: true`:
+
+```html
+<style data-interact-style="0">
+  /* generate(config) */
+</style>
+```
+
+#### Limitations of the CSS path
+
+These CSS limitations are why `'self'` and `'nearest'` aren't rendered statically, why a scroller element has to be given by `scrollerSelector` / `containerName` instead, and why time effects with `direction` are left to the runtime. The runtime handles every case below, except the named container's setup requirement, which the page must meet.
+
+| Limitation                                                                                                                                                                                                                                                                                                        | Affects                                                                                                                                                        |
+| :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Container queries only reach a target's **ancestors**, so a target outside the scroller can't react to it. The root is every element's ancestor.                                                                                                                                                                  | State effects on targets outside a `scrollerSelector` / `containerName` scroller                                                                               |
+| An element can't query **its own** scroll-state, so its direction can only be read from inside it.                                                                                                                                                                                                                | `scroller: 'self'` with `direction`                                                                                                                            |
+| The threshold animation has to run in the scroller's own `animation` list, which replaces the scroller's own animations.                                                                                                                                                                                          | State effects with an offset on a `scrollerSelector` scroller (don't animate it otherwise)                                                                     |
+| CSS can't select an element by its container name, so a scroller given only by `containerName` can't hold a threshold animation.                                                                                                                                                                                  | `StateEffect` with an `offset` on `{ containerName }` alone                                                                                                    |
+| Without `scrollerSelector`, a `TimeEffect`'s trigger is on its source, which finds the scroller with `scroll(nearest)` — not by the container's name. A scroll container between them (including `overflow: hidden`) captures it.                                                                                 | `TimeEffect` on `{ containerName }` alone (a setup requirement)                                                                                                |
+| Without `containerName`, the generated `container-name` / `container-type` replace the ones the page sets on the scroller.                                                                                                                                                                                        | State effects on a `{ scrollerSelector }` scroller the page already makes a container                                                                          |
+| Trigger names are global, so a `scrollerSelector` matching several scrollers makes them ambiguous — in Chrome the last one in tree order wins.                                                                                                                                                                    | Time effects on a `scrollerSelector` matching several elements, or on `{ containerName }` alone with a source matching several elements in different scrollers |
+| CSS can't select "the nearest scroll container", so it can't hold a threshold, a trigger or a container.                                                                                                                                                                                                          | `scroller: 'nearest'`                                                                                                                                          |
+| Changing a trigger's range so that it no longer contains the scroll position doesn't deactivate it. Switching the animation between triggers by direction instead re-applies their actions, which in current browsers (Chrome 150) rewinds an animation that's already finished in its direction, so it flickers. | `TimeEffect` with `direction`                                                                                                                                  |
+
 ### Examples
 
 #### Entrance animation (viewEnter)
 
 ```typescript
-import { Interact, generate } from '@wix/interact';
+import { type InteractConfig, Interact, generate } from '@wix/interact';
 
-const config = {
+const config: InteractConfig = {
   interactions: [
     {
       key: 'hero',
@@ -321,7 +424,7 @@ const config = {
   effects: {},
 };
 
-const css = generate(config, false);
+const css = generate(config, { useFirstChild: false });
 
 const styleElement = document.createElement('style');
 styleElement.textContent = css;
@@ -333,9 +436,9 @@ Interact.create(config);
 #### Scroll-driven animation (viewProgress)
 
 ```typescript
-import { generate } from '@wix/interact';
+import { type InteractConfig, generate } from '@wix/interact';
 
-const config = {
+const config: InteractConfig = {
   interactions: [
     {
       key: 'parallax-section',
@@ -356,7 +459,7 @@ const config = {
   effects: {},
 };
 
-const css = generate(config, false);
+const css = generate(config, { useFirstChild: false });
 // Produces @keyframes, view-timeline, animation-timeline, and animation-range CSS
 ```
 
@@ -412,7 +515,7 @@ const config = {
 };
 
 // generate() processes ALL interactions — viewEnter, hover, AND viewProgress
-const css = generate(config, false);
+const css = generate(config, { useFirstChild: false });
 ```
 
 #### Server-Side Rendering (SSR)
@@ -443,12 +546,30 @@ const html = `
 `;
 ```
 
+#### Several configs, matching runtime options
+
+When a page has more than one config, give each its own `configIndex`, insert their CSS in index order, and pass every option that affects naming or reduced motion to both `generate()` and `Interact.create()`:
+
+```typescript
+const pageOptions = { reducedMotionPolicy: 'collapse' } as const;
+
+// build time
+const css = [
+  generate(headerConfig, { useFirstChild: false, configIndex: 0, ...pageOptions }),
+  generate(pageConfig, { useFirstChild: false, configIndex: 1, ...pageOptions }),
+].join('\n');
+
+// runtime
+Interact.create(headerConfig, { configIndex: 0, ...pageOptions });
+Interact.create(pageConfig, { configIndex: 1, ...pageOptions });
+```
+
 ### HTML Setup
 
 Elements must have `data-interact-key` matching the interaction key in your config.
 
-- **Custom elements (`<interact-element>`)**: use `generate(config, true)` (the default) so selectors target the first child.
-- **Vanilla JS / React**: use `generate(config, false)` so selectors target the keyed element directly.
+- **Custom elements (`<interact-element>`)**: use `generate(config)` (`useFirstChild` defaults to `true`) so selectors target the first child.
+- **Vanilla JS / React**: use `generate(config, { useFirstChild: false })` so selectors target the keyed element directly.
 - **FOUC prevention**: for `viewEnter` + `triggerType: 'once'`, inject `generate()` output into `<head>` before the page paints.
 
 ---

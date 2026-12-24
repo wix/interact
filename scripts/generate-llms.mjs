@@ -10,8 +10,10 @@ const KNOWN_ORDER = [
   'click.md',
   'hover.md',
   'pointermove.md',
+  'scrollstate.md',
   'viewenter.md',
   'viewprogress.md',
+  'plugins.md',
 ];
 const DOCS_LINK_TITLES = new Map([
   ['full-lean.md', 'Full Reference'],
@@ -22,8 +24,12 @@ const DOCS_LINK_TITLES = new Map([
 const STATIC_BODY = [
   '- Install: `npm install @wix/interact @wix/motion-presets`',
   '- Three entry points: vanilla JS (`@wix/interact`), React (`@wix/interact/react`), Web Components (`@wix/interact/web`)',
-  '- Five trigger types: hover, click, viewEnter, viewProgress, pointerMove',
+  '- Eight trigger types: hover, click, activate, interest, viewEnter, viewProgress, pointerMove, animationEnd (click and hover also respond to keyboard and focus by default)',
   '- Effects via named presets (`@wix/motion-presets`), keyframes, CSS transitions, or custom JS callbacks',
+  '- Reduced motion: every effect follows a `reducedMotionPolicy` (default `collapse`) under `prefers-reduced-motion`',
+  '- `generate()` emits CSS for SSR and FOUC prevention; pass it the same `configIndex` and reduced-motion options as `Interact.create()`',
+  '- Plugins: `Interact.use()` handles `$<name>` config fields, e.g. text splitting with `@wix/splittext/plugin`',
+  '- Validate configs statically with `@wix/interact-validate`',
   '- Configs are JSON-serializable -- designed for LLM generation',
 ].join('\n');
 

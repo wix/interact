@@ -10,3 +10,14 @@ index.html
 .yarnrc.yml
 # auto-generated interact website styles
 /apps/website/assets/css/critical-interact-*.css
+# Preserve whitespace in chapter examples, demos and the existing design system
+/apps/docs/content/
+/apps/docs/design-system/*
+!/apps/docs/design-system/docs/
+/apps/docs/design-system/docs/*
+!/apps/docs/design-system/docs/docs-chapter.css
+!/apps/docs/design-system/docs/docs-nav.css
+!/apps/docs/design-system/docs/docs-search.css
+/apps/docs/visual-examples/
+/apps/docs/.claude/
+/apps/docs/README.md

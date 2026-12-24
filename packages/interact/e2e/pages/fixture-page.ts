@@ -1,3 +1,4 @@
+import { test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import type { InteractConfig } from '@wix/interact/web';
 
@@ -21,12 +22,33 @@ export class FixturePage {
     await this.page.setViewportSize({ width, height: 600 });
     await this.page.goto('/');
     await this.page.waitForFunction(() => window.fixtureReady);
+    test.skip(
+      this.mode === 'css' && !(await this.supportsStyleQueries()),
+      'container style queries are not supported',
+    );
     await this.page.evaluate(
       ([mode, config, html]) =>
         mode === 'css' ? window.mountCSS(config, html) : window.mountRuntime(config, html),
       [this.mode, config, html] as const,
     );
     await this.page.waitForTimeout(100);
+  }
+
+  async supportsStyleQueries(): Promise<boolean> {
+    return this.page.evaluate(() => {
+      const style = document.createElement('style');
+      style.textContent = '@container style(--probe: 1) { #probe > i { --probed: 1; } }';
+      const probe = document.createElement('div');
+      probe.id = 'probe';
+      probe.style.setProperty('--probe', '1');
+      const child = probe.appendChild(document.createElement('i'));
+      document.head.append(style);
+      document.body.append(probe);
+      const supported = getComputedStyle(child).getPropertyValue('--probed').trim() === '1';
+      probe.remove();
+      style.remove();
+      return supported;
+    });
   }
 
   async resize(width: number): Promise<void> {

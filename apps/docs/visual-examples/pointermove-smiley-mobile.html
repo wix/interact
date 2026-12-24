@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>pointerMove — smiley mobile — @wix/interact</title>
+  <style>html{background:#111111}</style>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="visual-example.css?v=56" />
+  <style>
+    .sm-board {
+      width:  calc(var(--vx-u) * 100);
+      height: calc(var(--vx-u) * 100);
+      touch-action: pan-y;
+    }
+
+    .sm-mobile {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      overflow: visible;
+      cursor: grab;
+    }
+    .sm-mobile.is-held { cursor: grabbing; }
+
+    .sm-bar   { fill: var(--vx-gold); }
+    .sm-eyelet { fill: var(--vx-bg); }
+    .sm-string { stroke: var(--vx-gold); stroke-width: 1; fill: none; }
+
+    .sm-ring {
+      fill: color-mix(in srgb, var(--vx-gold) calc(var(--lit, 0) * 100%), var(--vx-bg));
+      stroke: var(--vx-gold);
+      stroke-width: 1.2;
+    }
+
+    .sm-face {
+      fill: color-mix(in srgb, var(--vx-bg) calc(var(--lit, 0) * 100%), var(--vx-gold));
+      stroke: color-mix(in srgb, var(--vx-bg) calc(var(--lit, 0) * 100%), var(--vx-gold));
+      stroke-width: 1.2;
+      stroke-linecap: round;
+    }
+    .sm-mouth { fill: none; }
+
+    .sm-pupil {
+      stroke: none;
+      transform-box: fill-box;
+      transform-origin: center;
+      transform: scaleY(calc(1 - var(--lid, 0)));
+    }
+    .sm-lid {
+      fill: none;
+      stroke-width: 1.2;
+      stroke-linecap: round;
+      opacity: var(--lid, 0);
+    }
+  </style>
+  <script src="vx-host.js?v=56"></script>
+</head>
+<body>
+
+  <div class="vx-frame">
+    <div class="vx-panel">
+      <div class="vx-field"></div>
+
+      <interact-element data-interact-key="sm-mobile">
+        <div class="vx-stage sm-board" data-vx-object role="button" tabindex="0"
+             aria-label="Sweep through the smiley mobile">
+          <svg class="sm-mobile" viewBox="0 0 493 493" aria-hidden="true">
+            <rect class="sm-bar" x="107" y="70" width="285" height="15" rx="7.5" />
+            <circle class="sm-eyelet" cx="113.96" cy="77.5" r="6.98" />
+            <g class="sm-strings"></g>
+            <g class="sm-discs"></g>
+          </svg>
+        </div>
+      </interact-element>
+
+      <span class="vx-tag vx-tag--left vx-row-1">POINTER MOVE</span>
+    </div>
+  </div>
+
+  <p class="vx-hint vx-hint--mobile">This trigger type is not supported on mobile</p>
+
+  <script type="module">
+    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
+    import { CustomMouse } from 'https://esm.sh/@wix/motion-presets@1.1.0';
+    Interact.registerEffects({ CustomMouse: { web: CustomMouse } });
+
+    const board   = document.querySelector('.sm-board');
+    const svg     = document.querySelector('.sm-mobile');
+    const strings = document.querySelector('.sm-strings');
+    const discs   = document.querySelector('.sm-discs');
+
+    // Pivot x, string length and resting twist in the SVG's 493-unit square.
+    const RIG = [
+      [122.00, 157.0,  144],
+      [143.20, 236.0,   16],
+      [164.00, 300.5,  138],
+      [184.18, 224.0,   16],
+      [205.99, 236.5,   22],
+      [227.00, 287.0,   16],
+      [247.00, 187.5,  -42],
+      [267.00, 310.0,   16],
+      [288.00, 269.5,  138],
+      [308.01, 175.5,  138],
+      [330.00, 155.5,  -86],
+      [351.03, 269.5,  138],
+      [373.00,  85.5,  -42]
+    ];
+
+    const PIVOT_Y = 85;
+    const R       = 21;
+    const VIEW    = 493;
+
+    const G          = 2400;
+    const SWING_TAU  = 2400;
+    const SPIN       = 0.45;
+    const SPIN_LAG   = 260;
+    const SPIN_SPEED = 60;
+    const UNWIND_TAU = 900;
+    const SPIN_FLIP  = 6;
+    const REACH      = 26;
+    const KICK       = 6.0;
+    const TWIST_KICK = 40;
+    const GRAB_LAG   = 70;
+    const OMEGA_MAX  = 8;
+    const SWING_MAX  = 2.36;
+    const LIT_ANGLE  = 0.42;
+    const LIT_RISE   = 40;
+    const LIT_FALL   = 320;
+    const BLINK_MS   = 260;
+    const BLINK_SHUT = 0.35;
+    const BLINK_HOLD = 0.60;
+
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    const tau   = () => (still.matches ? { swing: 90, spin: 60 } : { swing: SWING_TAU, spin: SPIN_LAG });
+
+    const EYE = (cx) =>
+      '<g transform="translate(' + cx + ',-2.11)">' +
+        '<circle class="sm-pupil" r="1.5"/>' +
+        '<line class="sm-lid vx-stroke" x1="-2.4" x2="2.4"/>' +
+      '</g>';
+
+    const FACE =
+      '<circle class="sm-ring vx-stroke" r="' + R + '"/>' +
+      '<g class="sm-face">' +
+        '<path class="sm-mouth vx-stroke" d="M-10.53 1.89A14.25 14.25 0 0 0 10.53 1.89"/>' +
+        EYE(-5.83) + EYE(5.83) +
+      '</g>';
+
+    strings.innerHTML = RIG.map(([x, L]) =>
+      '<g transform="translate(' + x + ',' + PIVOT_Y + ')">' +
+        '<line class="sm-string vx-stroke" y2="' + (L - R) + '"/>' +
+      '</g>'
+    ).join('');
+
+    discs.innerHTML = RIG.map(([x, L, twist]) =>
+      '<g transform="translate(' + x + ',' + PIVOT_Y + ')">' +
+        '<g transform="translate(0,' + L + ') rotate(' + twist + ')">' + FACE + '</g>' +
+      '</g>'
+    ).join('');
+
+    const parts = RIG.map(([x, L, twist], i) => ({
+      x, L, rest: twist,
+      a: 0, w: 0, t: twist, tw: 0, lit: 0,
+      dir: i % 2 ? 1 : -1,
+      blink: 0, lid: 0,
+      touch: false,
+      px: x, py: PIVOT_Y + L,
+      rod:  strings.children[i],
+      hang: discs.children[i],
+      face: discs.children[i].firstElementChild,
+      held: false
+    }));
+
+    const centre = (p) => ({ x: p.x + p.L * Math.sin(p.a), y: PIVOT_Y + p.L * Math.cos(p.a) });
+
+    const paint = () => {
+      for (const p of parts) {
+        const rod = 'translate(' + p.x + ',' + PIVOT_Y + ') rotate(' + (-p.a * 180 / Math.PI).toFixed(3) + ')';
+        p.rod.setAttribute('transform', rod);
+        p.hang.setAttribute('transform', rod);
+        p.face.setAttribute('transform', 'translate(0,' + p.L + ') rotate(' + p.t.toFixed(2) + ')');
+        p.face.style.setProperty('--lit', p.lit.toFixed(4));
+        p.face.style.setProperty('--lid', p.lid.toFixed(4));
+      }
+    };
+
+    let moving = false;
+    const settle = () => {
+      moving = false;
+      for (const p of parts) {
+        p.w = p.a = p.tw = p.lit = p.blink = p.lid = 0;
+        p.t = p.rest;
+        p.touch = false;
+      }
+      paint();
+    };
+
+    // Project the stroke onto each swing's tangent; an off-centre hit also spins the face.
+    const push = (x0, y0, x1, y1) => {
+      const sx = x1 - x0, sy = y1 - y0;
+      const len2 = sx * sx + sy * sy;
+      if (!len2) return;
+
+      for (const p of parts) {
+        const c = centre(p);
+
+        let u = ((c.x - x0) * sx + (c.y - y0) * sy) / len2;
+        u = u < 0 ? 0 : u > 1 ? 1 : u;
+        const hx = x0 + sx * u, hy = y0 + sy * u;
+        const d = Math.hypot(c.x - hx, c.y - hy);
+
+        const inside = d <= R;
+        if (inside && !p.touch && p.blink <= 0) p.blink = BLINK_MS;
+        p.touch = inside;
+
+        if (p.held) continue;
+
+        const near = Math.exp(-(d / REACH) * (d / REACH));
+        if (near < 0.002) continue;
+        moving = true;
+
+        const tx = Math.cos(p.a), ty = -Math.sin(p.a);
+        p.w += KICK * ((sx * tx + sy * ty) / p.L) * near;
+
+        const ox = hx - c.x, oy = hy - c.y;
+        const torque = TWIST_KICK * ((ox * sy - oy * sx) / (R * R)) * near;
+        p.tw += torque;
+        if (Math.abs(torque) > SPIN_FLIP) p.dir = torque > 0 ? 1 : -1;
+      }
+    };
+
+    const STEP = 8;
+    const sweep = (from, to) => {
+      const dx = to.x - from.x, dy = to.y - from.y;
+      const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / STEP));
+      for (let i = 0; i < n; i++) {
+        push(from.x + dx * i / n, from.y + dy * i / n,
+             from.x + dx * (i + 1) / n, from.y + dy * (i + 1) / n);
+      }
+    };
+
+    const integrate = (dt) => {
+      const T = tau();
+      const steps = Math.max(1, Math.ceil(dt / 20));
+      const ms = dt / steps;
+      const h = ms / 1000;
+      const dSwing  = Math.exp(-ms / T.swing);
+      const dSpin   = 1 - Math.exp(-ms / T.spin);
+      const dUnwind = 1 - Math.exp(-ms / UNWIND_TAU);
+      const dGrab   = 1 - Math.exp(-ms / GRAB_LAG);
+
+      for (let s = 0; s < steps; s++) {
+        for (const p of parts) {
+          if (p.held) {
+            const before = p.a;
+            const want = Math.atan2(p.px - p.x, p.py - PIVOT_Y);
+            const target = Math.max(-SWING_MAX, Math.min(SWING_MAX, want));
+            p.a += (target - p.a) * dGrab;
+            const w = (p.a - before) / h;
+            p.w = Math.max(-OMEGA_MAX, Math.min(OMEGA_MAX, w));
+          } else {
+            const acc = -(G / p.L) * Math.sin(p.a);
+            p.w = p.w * dSwing + acc * h;
+            p.a += p.w * h;
+            if (Math.abs(p.a) > Math.PI) p.a -= Math.sign(p.a) * 2 * Math.PI;
+          }
+
+          const speed = Math.abs(p.w) * p.L;
+          p.tw += (SPIN * speed * p.dir - p.tw) * dSpin;
+          p.t += p.tw * h;
+
+          const home = p.rest + 360 * Math.round((p.t - p.rest) / 360);
+          p.t += (home - p.t) * (1 - Math.min(1, speed / SPIN_SPEED)) * dUnwind;
+
+          // Light follows total energy, so the disc stays bright through the bottom of an arc.
+          const amp = Math.acos(Math.max(-1, Math.min(1,
+                        Math.cos(p.a) - p.L * p.w * p.w / (2 * G))));
+          const lit = p.held ? 1 : Math.min(1, amp / LIT_ANGLE);
+          p.lit += (lit - p.lit) * (1 - Math.exp(-ms / (lit > p.lit ? LIT_RISE : LIT_FALL)));
+
+          if (p.blink > 0) p.blink = Math.max(0, p.blink - ms);
+          if (p.blink <= 0) p.lid = 0;
+          else {
+            const q = 1 - p.blink / BLINK_MS;
+            p.lid = q < BLINK_SHUT ? Math.sin((q / BLINK_SHUT) * Math.PI / 2)
+                  : q < BLINK_HOLD ? 1
+                  : Math.sin(((1 - q) / (1 - BLINK_HOLD)) * Math.PI / 2);
+          }
+        }
+      }
+
+      const turn = (x) => Math.abs(((x % 360) + 540) % 360 - 180);
+      const done = parts.every((p) => !p.held
+        && Math.abs(p.w) < 0.002 && Math.abs(p.a) < 0.0005
+        && Math.abs(p.tw) < 0.05 && turn(p.t - p.rest) < 0.05
+        && p.lit < 0.002 && p.blink <= 0);
+      if (done) settle();
+      else paint();
+    };
+
+    let pointer = null;
+    let grabbed = null;
+    let captureId;
+    const forget = () => {
+      pointer = null;
+      for (const p of parts) p.touch = false;
+    };
+
+    const pick = (x, y) => {
+      let best = null, bd = R;
+      for (const p of parts) {
+        const c = centre(p);
+        const d = Math.hypot(c.x - x, c.y - y);
+        if (d <= bd) { bd = d; best = p; }
+      }
+      return best;
+    };
+
+    // Native events supply press and capture only; pointerMove supplies all drag positions.
+    const grab = (e) => {
+      if (!e.isPrimary || e.button !== 0 || grabbed || board.inert) return;
+      const nearest = pointer && pick(pointer.x, pointer.y);
+      const p = nearest || parts.find((part) => part.hang.contains(e.target));
+      if (!p) return;
+
+      const at = nearest ? pointer : centre(p);
+      grabbed = p;
+      p.held = true;
+      p.px = at.x;
+      p.py = at.y;
+      p.w = 0;
+      p.blink = BLINK_MS;
+      p.touch = true;
+      moving = true;
+      discs.appendChild(p.hang);
+      svg.classList.add('is-held');
+      captureId = e.pointerId;
+      discs.setPointerCapture(captureId);
+      e.preventDefault();
+    };
+
+    const release = () => {
+      if (!grabbed) return;
+      grabbed.held = false;
+      grabbed = null;
+      svg.classList.remove('is-held');
+      if (discs.hasPointerCapture(captureId)) discs.releasePointerCapture(captureId);
+    };
+
+    let brush = null;
+    const replay = (_el, progress) => {
+      if (progress === null) {
+        brush = null;
+        return;
+      }
+      const at = { x: 90 + progress * 320, y: 250 + 90 * Math.sin(progress * Math.PI) };
+      if (!brush || at.x < brush.x) {
+        release();
+        forget();
+        brush = { x: 90, y: 250 };
+      }
+      if (still.matches) {
+        brush = null;
+        return settle();
+      }
+      sweep(brush, at);
+      brush = progress === 1 ? null : at;
+    };
+
+    const CYCLE = 1000;
+    let previous = null;
+    const config = {
+      conditions: {
+        'has-pointer': { type: 'media', predicate: '(hover: hover)' },
+      },
+      interactions: [
+        {
+          key: 'sm-mobile',
+          trigger: 'pointerMove',
+          conditions: ['has-pointer'],
+          params: { hitArea: 'self' },
+          effects: [{
+            selector: '.sm-mobile',
+            fill: 'both',
+            reducedMotionPolicy: 'ignore',
+            customEffect: (_el, progress) => {
+              if (!progress || progress.active === false) return forget();
+              const at = { x: progress.x * VIEW, y: progress.y * VIEW };
+              if (grabbed) {
+                grabbed.px = at.x;
+                grabbed.py = at.y;
+              }
+              if (pointer) sweep(pointer, at);
+              pointer = at;
+            },
+          }],
+        },
+        {
+          key: 'sm-mobile',
+          trigger: 'viewEnter',
+          params: { threshold: 0 },
+          effects: [{
+            selector: '.sm-mobile',
+            triggerType: 'state',
+            duration: CYCLE,
+            iterations: Infinity,
+            easing: 'linear',
+            fill: 'both',
+            reducedMotionPolicy: 'ignore',
+            customEffect: (_el, progress) => {
+              const from = previous;
+              previous = progress;
+              if (!moving || from === null || progress === null) return;
+              const elapsed = ((progress - from + 1) % 1) * CYCLE;
+              if (elapsed > 0) integrate(Math.min(64, elapsed));
+            },
+          }],
+        },
+        {
+          key: 'sm-mobile',
+          trigger: 'activate',
+          effects: [{
+            selector: '.sm-mobile',
+            triggerType: 'repeat',
+            duration: 1500,
+            easing: 'quadInOut',
+            fill: 'both',
+            customEffect: replay,
+          }],
+        },
+      ],
+    };
+
+    const style = document.createElement('style');
+    style.textContent = generate(config, true);
+    document.head.appendChild(style);
+
+    const hover = matchMedia('(hover: hover)');
+    let instance;
+    const sync = () => {
+      board.inert = document.documentElement.classList.contains('vx-mobile') || !hover.matches;
+      if (board.inert) {
+        if (!instance) return;
+        release();
+        forget();
+        instance.destroy();
+        instance = null;
+        settle();
+      } else if (!instance) {
+        instance = Interact.create(config);
+        board.parentElement.removeAttribute('tabindex');
+      }
+    };
+
+    const listeners = new AbortController();
+    const { signal } = listeners;
+    discs.addEventListener('pointerdown', grab, { signal });
+    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      board.addEventListener(event, release, { signal });
+    }
+    discs.addEventListener('click', (e) => e.stopPropagation(), { signal });
+    document.addEventListener('mouseleave', forget, { signal });
+    window.addEventListener('blur', () => { forget(); release(); }, { signal });
+    window.addEventListener('message', (e) => {
+      if (e.data?.type === 'replay' && instance) {
+        board.dispatchEvent(new PointerEvent('click', { pointerType: 'mouse', detail: 1 }));
+      }
+    }, { signal });
+    hover.addEventListener('change', sync, { signal });
+    window.addEventListener('vx-breakpoint', sync, { signal });
+    window.addEventListener('pagehide', (e) => {
+      release();
+      forget();
+      previous = null;
+      if (e.persisted) return;
+      listeners.abort();
+      instance?.destroy();
+    }, { signal });
+
+    paint();
+    sync();
+  </script>
+</body>
+</html>

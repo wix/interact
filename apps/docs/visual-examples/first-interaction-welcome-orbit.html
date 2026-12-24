@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Click — the welcome orbit — @wix/interact</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@200;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="visual-example.css?v=56" />
+  <style>
+    :root { --vx-u: min(1vw, 1.35vh); }
+
+    .fo-hit {
+      display: flex;
+      border-radius: 50%;
+      z-index: 2;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    .fo-disc {
+      position: relative;
+      width:  calc(var(--vx-u) * 30.6288);
+      height: calc(var(--vx-u) * 30.6288);
+      border: max(1px, calc(var(--vx-u) * 0.2028 + 0.5px)) solid var(--vx-gold);
+      border-radius: 50%;
+      background: var(--vx-bg);
+      overflow: clip;
+    }
+
+    .fo-ring {
+      position: absolute;
+      left: 50%; top: 50%;
+      translate: -50% -50%;
+      width:  calc(var(--vx-u) * 63.0832);
+      height: calc(var(--vx-u) * 63.0832);
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    .fo-ring text {
+      font-family: 'Geist', system-ui, sans-serif;
+      font-weight: 200;
+      font-size: 32px;
+      fill: var(--vx-gold);
+      white-space: pre;
+    }
+
+    .fo-label {
+      position: absolute;
+      left: 50%; top: 50%;
+      translate: -50% -50%;
+      font-weight: 500;
+      font-size: max(9px, calc(var(--vx-u) * 4.0568));
+      line-height: 1.08;
+      text-align: center;
+      white-space: nowrap;
+      color: var(--vx-gold);
+      user-select: none;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="vx-frame">
+    <div class="vx-panel">
+      <div class="vx-field"></div>
+
+      <interact-element data-interact-key="fo-reveal">
+        <div class="vx-stage fo-hit" role="button" tabindex="0" aria-pressed="false"
+             aria-label="Open the welcome message: the circle opens onto a turning ring of text that reads Welcome to Interact">
+          <div class="fo-disc">
+            <svg class="fo-ring" viewBox="0 0 311 311" fill="none" aria-hidden="true">
+              <defs>
+                <path id="fo-orbit"
+                      d="M 49.77,86.05 A 126.5,126.5 0 1 1 261.23,224.95
+                                       A 126.5,126.5 0 1 1 49.77,86.05" />
+              </defs>
+              <text>
+                <textPath href="#fo-orbit" startOffset="0%"><tspan dy="12.05">WELCOME TO INTERACT</tspan></textPath>
+                <textPath href="#fo-orbit" startOffset="50%"><tspan dy="12.05">WELCOME TO INTERACT</tspan></textPath>
+              </text>
+            </svg>
+
+            <span class="fo-label">Click</span>
+          </div>
+        </div>
+      </interact-element>
+
+      <span class="vx-tag vx-tag--left vx-row-1">FIRST INTERACTION</span>
+    </div>
+  </div>
+
+  <script type="module">
+    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
+
+    const openSize = [
+      { name: 'width', value: 'calc(var(--vx-u) * 63.0832)' },
+      { name: 'height', value: 'calc(var(--vx-u) * 63.0832)' },
+    ];
+    const closeTiming = { duration: 480, easing: 'cubic-bezier(0.3, 0, 0.7, 0.3)' };
+
+    const config = {
+      interactions: [
+        {
+          key: 'fo-reveal',
+          trigger: 'click',
+          effects: [{ effectId: 'fo-open', selector: '.fo-disc' }],
+        },
+        {
+          key: 'fo-reveal',
+          trigger: 'viewEnter',
+          effects: [
+            {
+              selector: '.fo-ring',
+              triggerType: 'once',
+              keyframeEffect: {
+                name: 'fo-spin',
+                keyframes: [{ rotate: '0deg' }, { rotate: '360deg' }],
+              },
+              duration: 18000,
+              easing: 'linear',
+              iterations: Infinity,
+              fill: 'backwards',
+            },
+          ],
+        },
+      ],
+      effects: {
+        'fo-open': {
+          stateAction: 'toggle',
+          reducedMotionPolicy: 'fo-instant',
+          // The open state overrides the return timing.
+          transitionProperties: [
+            ...openSize.map((property) => ({ ...property, ...closeTiming })),
+            { name: 'transition-duration', value: '1200ms' },
+            { name: 'transition-timing-function', value: 'cubic-bezier(0.3, 0.7, 0.7, 1)' },
+          ],
+        },
+        'fo-instant': { transition: { styleProperties: openSize } },
+      },
+    };
+
+    const style = document.createElement('style');
+    style.textContent = generate(config, { useFirstChild: true });
+    document.head.appendChild(style);
+    const instance = Interact.create(config);
+
+    const orbit = document.querySelector('interact-element');
+    const hit = orbit.querySelector('.fo-hit');
+    function syncPressed() {
+      hit.setAttribute('aria-pressed', String(orbit.getActiveEffects().includes('fo-open')));
+    }
+    orbit.addEventListener('click', syncPressed);
+    orbit.addEventListener('keydown', syncPressed);
+
+    window.addEventListener('pagehide', (event) => {
+      if (event.persisted) return;
+      orbit.removeEventListener('click', syncPressed);
+      orbit.removeEventListener('keydown', syncPressed);
+      instance.destroy();
+      style.remove();
+    });
+  </script>
+</body>
+</html>

@@ -10,7 +10,7 @@ import {
 } from '../src/motion';
 import type { AnimationOptions, TriggerVariant } from '../src/types';
 import type { Mock } from 'vitest';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { registerEffects } from '../src/api/registry';
 
 const CustomMouse = vi.fn();
@@ -391,6 +391,14 @@ describe('motion.ts', () => {
           expect(animation).toContain('var(--motion-seq-0-0-index, 0)');
           expect(animation).toContain('var(--motion-seq-0-0-last, 1)');
           expect(animation).toContain('* 1ms');
+        });
+
+        test('should escape a sequence id that is not a valid CSS identifier', () => {
+          const animation = staggered({ sequenceId: 'copy-lines@mobile', offset: 100 });
+
+          expect(animation).toContain('var(--motion-copy-lines\\@mobile-index, 0)');
+          expect(animation).toContain('var(--motion-copy-lines\\@mobile-last, 1)');
+          expect(animation).not.toContain('--motion-copy-lines@mobile');
         });
 
         test('should fold the effect delay and the sequence delay into the calc() base', () => {
@@ -786,6 +794,64 @@ describe('motion.ts', () => {
         (AnimationGroup as Mock).mockRestore();
       });
 
+      test('should not set animation ranges for view-progress when the part element is missing', async () => {
+        mockElement.matches = vi.fn(() => false);
+        mockElement.querySelector = vi.fn(() => null);
+        (globalThis as any).KeyframeEffect = vi.fn(function (target: any) {
+          return { ...mockKeyframeEffect, target };
+        });
+        // Like Chrome: a CSS-text range can't be resolved without a target
+        (globalThis as any).Animation = vi.fn(function (keyframeEffect: any, timeline: any) {
+          const animation: Record<string, unknown> = {
+            play: vi.fn(),
+            effect: keyframeEffect,
+            timeline,
+          };
+          for (const range of ['rangeStart', 'rangeEnd']) {
+            Object.defineProperty(animation, range, {
+              set() {
+                if (!keyframeEffect.target) {
+                  throw new DOMException(
+                    `Failed to set the '${range}' property on 'Animation': Unable to parse TimelineOffset from CSS text with a null effect or target`,
+                    'InvalidStateError',
+                  );
+                }
+              },
+            });
+          }
+          return animation;
+        }) as any;
+
+        const animationOptions: AnimationOptions = {
+          namedEffect: { type: 'BgPan', id: 'bg-pan', direction: 'left' },
+          startOffset: {
+            name: 'cover',
+            offset: { value: 0, unit: 'percentage' },
+          },
+          endOffset: {
+            name: 'cover',
+            offset: { value: 100, unit: 'percentage' },
+          },
+        };
+
+        const { AnimationGroup } = await import('../src/AnimationGroup');
+        (AnimationGroup as Mock).mockImplementation(function (animations: any) {
+          mockAnimationGroup.animations = animations;
+          return mockAnimationGroup;
+        });
+
+        expect(() =>
+          getWebAnimation(mockElement.id, animationOptions, {
+            element: mockElement,
+            trigger: 'view-progress',
+          }),
+        ).not.toThrow();
+        expect(mockAnimationGroup.animations[0].effect.target).toBeNull();
+        expect(mockAnimationGroup.animations[0].play).toHaveBeenCalled();
+
+        (AnimationGroup as Mock).mockRestore();
+      });
+
       test('should handle animations with parts (data-motion-part)', async () => {
         const partElement = {
           ...mockElement,
@@ -915,6 +981,28 @@ describe('motion.ts', () => {
         (AnimationGroup as Mock).mockRestore();
       });
 
+      const queueFastdomInFrames = async () => {
+        const fastdom = (await import('fastdom')).default;
+        const reads: Array<() => void> = [];
+        const writes: Array<() => void> = [];
+        (fastdom.measure as Mock).mockImplementation((fn) => reads.push(fn));
+        (fastdom.mutate as Mock).mockImplementation((fn) => writes.push(fn));
+        onTestFinished(() => {
+          (fastdom.measure as Mock).mockImplementation((fn) => fn());
+          (fastdom.mutate as Mock).mockImplementation((fn) => fn());
+        });
+
+        return () => {
+          while (reads.length || writes.length) {
+            const frameReads = reads.splice(0);
+            frameReads.forEach((fn) => fn());
+            while (writes.length) {
+              writes.shift()!();
+            }
+          }
+        };
+      };
+
       test('should read lazy keyframes after the preset measured the target', async () => {
         registerEffects({
           LazyKeyframes: {
@@ -940,25 +1028,18 @@ describe('motion.ts', () => {
           },
         } as any);
 
-        const fastdom = (await import('fastdom')).default;
-        // queue fastdom work like a browser frame does, so the measure runs after getWebAnimation() returns
-        const frame: Array<() => void> = [];
-        (fastdom.measure as Mock).mockImplementation((fn) => frame.push(fn));
-        (fastdom.mutate as Mock).mockImplementation((fn) => frame.push(fn));
+        const flushFrames = await queueFastdomInFrames();
 
         getWebAnimation(document.createElement('div'), {
           namedEffect: { type: 'LazyKeyframes', id: 'lazy' },
           duration: 1000,
         } as AnimationOptions);
-        frame.forEach((fn) => fn());
+        flushFrames();
 
         expect(mockKeyframeEffect.setKeyframes).toHaveBeenCalledWith([
           { offset: 0, opacity: 0 },
           { offset: 0.4, opacity: 1 },
         ]);
-
-        (fastdom.measure as Mock).mockRestore();
-        (fastdom.mutate as Mock).mockRestore();
       });
 
       test('should read lazy scrub ranges after the preset measured the target', async () => {
@@ -990,10 +1071,7 @@ describe('motion.ts', () => {
         } as any);
 
         const { AnimationGroup } = await import('../src/AnimationGroup');
-        const fastdom = (await import('fastdom')).default;
-        const frame: Array<() => void> = [];
-        (fastdom.measure as Mock).mockImplementation((fn) => frame.push(fn));
-        (fastdom.mutate as Mock).mockImplementation((fn) => frame.push(fn));
+        const flushFrames = await queueFastdomInFrames();
 
         const target = document.createElement('div');
         getWebAnimation(
@@ -1004,13 +1082,52 @@ describe('motion.ts', () => {
             element: target,
           },
         );
-        frame.forEach((fn) => fn());
+        flushFrames();
 
         const [animation] = (AnimationGroup as Mock).mock.calls[0][0];
         expect(animation.rangeEnd).toBe('cover calc(0% + 200px)');
+      });
 
-        (fastdom.measure as Mock).mockRestore();
-        (fastdom.mutate as Mock).mockRestore();
+      test('should read lazy scrub ranges after the preset measured the target when created inside a fastdom write', async () => {
+        registerEffects({
+          LazyRangeInWrite: {
+            web: (options: AnimationOptions, dom: any) => {
+              let height = 0;
+              dom.measure(() => {
+                height = 200;
+              });
+
+              return [
+                {
+                  ...options,
+                  keyframes: [{ opacity: 0 }, { opacity: 1 }],
+                  startOffset: { name: 'cover', offset: { value: 0, unit: 'percentage' } },
+                  endOffset: { name: 'cover', offset: { value: 0, unit: 'percentage' } },
+                  get endOffsetAdd() {
+                    return `${height}px`;
+                  },
+                },
+              ];
+            },
+          },
+        } as any);
+
+        const { AnimationGroup } = await import('../src/AnimationGroup');
+        const fastdom = (await import('fastdom')).default;
+        const flushFrames = await queueFastdomInFrames();
+
+        const target = document.createElement('div');
+        fastdom.mutate(() => {
+          getWebAnimation(
+            target,
+            { namedEffect: { type: 'LazyRangeInWrite', id: 'lazy' } } as AnimationOptions,
+            { trigger: 'view-progress', element: target },
+          );
+        });
+        flushFrames();
+
+        const [animation] = (AnimationGroup as Mock).mock.calls[0][0];
+        expect(animation.rangeEnd).toBe('cover calc(0% + 200px)');
       });
 
       test('should handle custom ownerDocument', async () => {
@@ -1905,6 +2022,32 @@ describe('motion.ts', () => {
 
         getWebAnimationSpy.mockRestore();
       });
+
+      test.each([
+        ['an element', () => mockElement],
+        ['an element id', () => 'test-element'],
+      ])(
+        'should set target on keyframeEffect pointer scene when target is %s',
+        async (_, getTarget) => {
+          const animationOptions: AnimationOptions = {
+            keyframeEffect: { name: 'kf', keyframes: [{ opacity: 0 }, { opacity: 1 }] },
+            centeredToTarget: true,
+          };
+
+          const webAnimations = await import('../src/api/webAnimations');
+          const getWebAnimationSpy = vi.spyOn(webAnimations, 'getWebAnimation');
+          getWebAnimationSpy.mockReturnValue(mockAnimationGroup);
+
+          const result = getScrubScene(getTarget(), animationOptions, {
+            trigger: 'pointer-move' as const,
+          }) as any;
+
+          expect(result.target).toBe(mockElement);
+          expect(result.centeredToTarget).toBe(true);
+
+          getWebAnimationSpy.mockRestore();
+        },
+      );
 
       test('should include disabled and allowActiveEvent options', async () => {
         const animationOptions: AnimationOptions = {

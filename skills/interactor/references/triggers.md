@@ -5,12 +5,12 @@ break them. Pair this with `config-schema.md` (effect field definitions) and
 `presets.md` (which effect to use).
 
 `TriggerType` = `'hover' | 'click' | 'viewEnter' | 'animationEnd' |
-'viewProgress' | 'pointerMove' | 'activate' | 'interest'`.
+'viewProgress' | 'pointerMove' | 'activate' | 'interest' | 'scrollState'`.
 
 The trigger sets _when_; the effect's playback field sets _how it plays_:
 
-- **Time effects** (keyframe/named/custom) on hover/click/viewEnter/animationEnd → `triggerType`.
-- **State effects** (CSS transitions) on hover/click → `stateAction`.
+- **Time effects** (keyframe/named/custom) on hover/click/viewEnter/animationEnd/scrollState → `triggerType`.
+- **State effects** (CSS transitions) on hover/click/scrollState → `stateAction`.
 - **Scrub effects** on viewProgress → `rangeStart`/`rangeEnd`; pointerMove → `centeredToTarget`; (no `triggerType`).
 
 Never set both `triggerType` and `stateAction` on the same effect.
@@ -71,7 +71,7 @@ trigger params** — the range lives on the _effect_ via `rangeStart` / `rangeEn
     rangeStart: { name: 'cover', offset: { value: 0,   unit: 'percentage' } },
     rangeEnd:   { name: 'cover', offset: { value: 100, unit: 'percentage' } },
     fill: 'both',
-    namedEffect: { type: 'ParallaxScroll', parallaxFactor: 0.4 },
+    namedEffect: { type: 'ParallaxScroll', speed: 0.75 },
   } } }
 ```
 
@@ -83,7 +83,7 @@ Replace every such `overflow: hidden` with `overflow: clip` (Tailwind:
 **Scroll presets need `range`.** Every `*Scroll` preset takes
 `range: 'in' | 'out' | 'continuous'` (prefer `'continuous'` unless you specifically
 want enter-only / exit-only) — **except** `ParallaxScroll`, which uses
-`parallaxFactor`. Use `fill: 'both'` for scrub effects.
+`speed`. Use `fill: 'both'` for scrub effects.
 
 ---
 
@@ -137,10 +137,12 @@ State-effect example (CSS transition toggle):
 ```
 
 **Accessibility variants:** `interest` = hover **+** focus; `activate` = click **+**
-keyboard Enter/Space. They are gated by `Interact.allowA11yTriggers` (default
-**`true`**). With a11y on, `hover`→`interest` and `click`→`activate` behavior is
-also layered in automatically. Prefer `interest`/`activate` for anything keyboard
-users must reach.
+keyboard Enter/Space. `Interact.allowA11yTriggers` defaults to **`true`**, so
+`hover` already behaves like `interest` and `click` like `activate` — keyboard and
+focus users are covered without changing the trigger. Only
+`Interact.setup({ allowA11yTriggers: false })` turns that off; `interest` /
+`activate` keep their accessible behavior either way, so use them when keyboard
+access must not depend on that setting.
 
 ---
 
@@ -148,7 +150,7 @@ users must reach.
 
 ```ts
 params?: {
-  hitArea?: 'self' | 'root';   // 'self' = source element bounds (default); 'root' = whole viewport
+  hitArea?: 'self' | 'root';   // 'root' = whole viewport (default); 'self' = source element bounds
   axis?: 'x' | 'y';            // restrict to one axis (for keyframeEffect only); default 'y'
 }
 ```
@@ -175,6 +177,7 @@ see `presets.md`) or a `customEffect`. A `keyframeEffect` only maps a single axi
 - `centeredToTarget: true` remaps progress so `0.5` = the target's center — use with `hitArea: 'root'` or when source ≠ target.
 - For independent 2-axis keyframe control, use two interactions (`axis: 'x'` and `axis: 'y'`) with `composite: 'add'`/`'accumulate'` on the second.
 - `transitionDuration` / `transitionEasing` smooth the follow so it doesn't snap to the cursor.
+- Under the default reduced-motion policy (`'collapse'`), `pointerMove` effects are dropped for users who prefer reduced motion — make sure the element's resting state looks complete without them.
 
 ```ts
 // 3D tilt-to-cursor across a grid of cards. One interaction keyed to the wrapper;
@@ -189,6 +192,58 @@ see `presets.md`) or a `customEffect`. A `keyframeEffect` only maps a single axi
     namedEffect: { type: 'Tilt3DMouse', angle: 8 },
   } },
   conditions: { hoverDevice: { type: 'media', predicate: '(hover: hover)' } } }
+```
+
+---
+
+## scrollState — enter/leave at a scroll position
+
+A discrete trigger, like `hover`: it **enters** once the scroller's scroll
+position passes `offset` and **leaves** when it scrolls back to `offset` or above.
+Use it for compact/hiding headers and back-to-top buttons — not for animation
+progress tied to scroll (that's `viewProgress`).
+
+```ts
+params?: {
+  offset?: number | LengthPercentage; // default 0; number = px; % = of the scroll range; non-negative
+  direction?: 'end' | 'start';        // also require the last scroll direction ('end' = down/right)
+  axis?: 'y' | 'x';                   // default 'y'
+  scroller?:                          // default 'root' (the page)
+    | 'root' | 'self' | 'nearest'
+    | { scrollerSelector: string; containerName?: string }  // CSS selector of the scroller element
+    | { scrollerSelector?: string; containerName: string }; // container-name the page sets on it
+}
+```
+
+Playback per effect: time effects → `triggerType` (default `'alternate'`); state
+effects → `stateAction` (default `'toggle'`). With `direction`, it stays inactive
+on load until the user scrolls.
+
+**Rules / gotchas:**
+
+- Prefer the default `scroller: 'root'`. If the page scrolls inside an element (e.g. `html, body { overflow: hidden }` with a scrolling `<main>`), `'root'` never activates — use `{ scrollerSelector: 'main' }`, which `generate()` renders in static CSS (`'nearest'` works too, but only at runtime).
+- A scroller object needs `scrollerSelector`, `containerName`, or both. `scrollerSelector` should match one element; `generate()` sets the scroller's `animation` (and, without `containerName`, its `container-name` / `container-type`) — don't animate it otherwise. Pass `containerName` when the page already names the scroller's container; then the page must also set `container-type: scroll-state` on it for `direction` or without `scrollerSelector`. Without `scrollerSelector`, the named container must be the source's nearest scroll container — time effects find it with `scroll(nearest)` from the source.
+- `'nearest'` counts `overflow: hidden` ancestors as scroll containers (like CSS `scroll(nearest)`) — a clipping wrapper between the source and the real scroller captures it. Use `overflow: clip` for clipping wrappers.
+- Use `fill: 'both'` on time effects so the end state holds while active.
+- **CSS vs runtime:** `generate()` renders state effects (`stateAction: 'toggle'`, with or without `direction`) and time effects **without** `direction` on the root or a `{ scrollerSelector }` scroller — state effects only on targets inside that scroller. `{ containerName }` alone renders time effects without `direction` (trigger on the source) and state effects at `offset: 0`. Time effects **with** `direction`, `'self'`/`'nearest'` scrollers, state effects past an offset on `{ containerName }` alone, sequences and `customEffect` run at runtime only. Why — these are CSS limitations, not bugs:
+  - container queries only reach ancestors, so a target outside the scroller can't react to it (the root is every element's ancestor);
+  - an element can't query its own scroll-state, and CSS can't select an element by its container name to put a threshold on it;
+  - CSS can't select the nearest scroll container, and global trigger names collide when a `scrollerSelector` matches several scrollers;
+  - a direction would mean switching triggers, which re-applies their play actions and (in current browsers) makes finished animations flicker.
+- `triggerType: 'once'` maps to the `play` action: the animation keeps its state, so it plays once unless reversed, reset or replayed.
+
+```ts
+// Compact header past 80px (static CSS), hidden while scrolling down past 120px (runtime).
+{ interactions: [
+    { key: 'header', trigger: 'scrollState', params: { offset: 80 },
+      effects: [{ effectId: 'compact' }] },
+    { key: 'header', trigger: 'scrollState', params: { offset: 120, direction: 'end' },
+      effects: [{ effectId: 'hide' }] } ],
+  effects: {
+    compact: { transition: { duration: 200, styleProperties: [{ name: 'padding-block', value: '8px' }] } },
+    hide: { duration: 300, fill: 'both', triggerType: 'alternate',
+      keyframeEffect: { name: 'header-hide', keyframes: [{ translate: '0 0' }, { translate: '0 -100%' }] } },
+  } }
 ```
 
 ---
@@ -220,7 +275,7 @@ spans (`.split-c`, `.split-w`, etc.) — use `$splitText` on the interaction, th
 { interactions: [{ key: 'features', trigger: 'viewEnter',
     sequences: [{ offset: 120, offsetEasing: 'quadOut',
       effects: [{ effectId: 'card-in', selector: '.feature-card' }] }] }],
-  effects: { 'card-in': { duration: 600, easing: 'ease-out', fill: 'backwards', namedEffect: { type: 'SlideIn', direction: 'bottom' }, triggerType: 'once' } } }
+  effects: { 'card-in': { duration: 600, easing: 'ease-out', fill: 'backwards', namedEffect: { type: 'SlideIn', from: 'bottom' }, triggerType: 'once' } } }
 ```
 
 - `offset` = ms between consecutive items' starts.
@@ -228,10 +283,11 @@ spans (`.split-c`, `.split-w`, etc.) — use `$splitText` on the interaction, th
 - `delay` = ms before the whole sequence starts.
 - Reusable sequences go in `config.sequences` and are referenced by `sequenceId`.
 - Set `triggerType` on the **sequence**, not on its child effects.
+- Under reduced motion the stagger (`offset`) collapses to 0 unless the sequence's `reducedMotionPolicy` is `'ignore'` (see "Reduced motion" in `config-schema.md`).
 
 **`selector` vs `listContainer` for groups of items** — pick by _who triggers_:
 
-- **One trigger fans an effect/sequence across many targets** (a single `viewEnter` staggering a row of cards): put **`selector`** on the effect to select the items. This is the sequence case above. Here source ≠ target, so `generate()` emits **no** FOUC-hiding rules for the items — set **`fill: 'backwards'`** on the effect so each target holds its first-keyframe state before the trigger fires (see [viewEnter](#viewenter) and “CSS generation & FOUC” in `config-schema.md`).
+- **One trigger fans an effect/sequence across many targets** (a single `viewEnter` staggering a row of cards): put **`selector`** on the effect to select the items. This is the sequence case above. Here source ≠ target, so `generate()` emits **no** FOUC-hiding rules for the items — set **`fill: 'backwards'`** on the effect so each target holds its first-keyframe state before the trigger fires (see [viewEnter](#viewenter--entrance-when-scrolled-into-view) and “CSS generation & FOUC” in `config-schema.md`).
 - **Each item needs its own trigger** (per-card `hover`/`pointerMove`, one tracker each): put **`listContainer`** on the interaction so each child becomes its own source.
 
 **Two rules that silently break list binding either way:**
