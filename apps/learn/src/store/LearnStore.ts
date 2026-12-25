@@ -1,0 +1,290 @@
+import type { InteractConfig } from '@wix/interact';
+import { getComponent } from '@wix/interact-scenes';
+import { getLesson, lessons, STEPS, type LessonDefinition, type StepId } from '../lessons';
+import { addEffect, addInteraction, type Edit, type Focus } from '../model/draft';
+import { isObj, type ConfigPath } from '../model/paths';
+import { parseConfigText } from '../model/validate';
+
+/** One lesson's work: its config and where the learner is in it. Kept per lesson. */
+export interface LessonDraft {
+  /** The config the preview runs and Copy exports. Always valid. */
+  config: InteractConfig;
+  step: StepId;
+  focus: Focus;
+  /** The fields the last edit wrote, which the JSON panel points at. */
+  lastEdit: ConfigPath[];
+  /** JSON typed in the editor that does not validate yet. The config keeps the last valid value. */
+  jsonText?: string;
+  jsonErrors?: string[];
+}
+
+export type JsonMode = 'field' | 'edit';
+
+export interface LearnState {
+  lessonId: string;
+  lesson: LessonDefinition | undefined;
+  draft: LessonDraft;
+  /** Whether the JSON panel shows. Preview settings like this one are not saved. */
+  codeOpen: boolean;
+  /** `field` shows the config with the last change marked; `edit` makes it editable. */
+  jsonMode: JsonMode;
+  forceReducedMotion: boolean;
+}
+
+/**
+ * What a change touched. Only `config` and `runtime` rebuild the preview, so moving between
+ * steps never restarts playback.
+ */
+export type ChangeKind = 'config' | 'step' | 'focus' | 'json' | 'view' | 'runtime' | 'lesson';
+
+export interface ChangeDetail {
+  kind: ChangeKind;
+}
+
+export const STORAGE_KEY = 'interact-learn:v1';
+
+function starterConfig(lessonId: string): InteractConfig {
+  const starter = getComponent(lessonId)?.starter;
+  return starter ? structuredClone(starter) : { interactions: [] };
+}
+
+function freshDraft(lessonId: string): LessonDraft {
+  return {
+    config: starterConfig(lessonId),
+    step: 'trigger',
+    focus: { interaction: 0, effect: 0 },
+    lastEdit: [],
+  };
+}
+
+function isDraft(value: unknown): value is LessonDraft {
+  if (!isObj(value) || !isObj(value.config) || !Array.isArray(value.config.interactions))
+    return false;
+  const focus = value.focus;
+  return (
+    STEPS.includes(value.step as StepId) &&
+    isObj(focus) &&
+    Number.isInteger(focus.interaction) &&
+    Number.isInteger(focus.effect) &&
+    Array.isArray(value.lastEdit)
+  );
+}
+
+/** Keeps the focus on an interaction and effect that exist, or on 0 when there are none. */
+function clampFocus(config: InteractConfig, focus: Focus): Focus {
+  const count = config.interactions.length;
+  const interaction = Math.min(Math.max(0, focus.interaction), Math.max(0, count - 1));
+  const effects = config.interactions[interaction]?.effects?.length ?? 0;
+  const effect = Math.min(Math.max(0, focus.effect), Math.max(0, effects - 1));
+  return interaction === focus.interaction && effect === focus.effect
+    ? focus
+    : { interaction, effect };
+}
+
+export class LearnStore extends EventTarget {
+  private state: LearnState;
+  private drafts = new Map<string, LessonDraft>();
+
+  constructor(private storage: Storage | null = null) {
+    super();
+    const saved = this.load();
+    const lessonId = getLesson(saved.lessonId ?? '') ? saved.lessonId! : lessons[0].id;
+    this.state = {
+      lessonId,
+      lesson: getLesson(lessonId),
+      draft: this.draftFor(lessonId),
+      codeOpen: true,
+      jsonMode: 'field',
+      forceReducedMotion: false,
+    };
+  }
+
+  getState(): Readonly<LearnState> {
+    return this.state;
+  }
+
+  private load(): { lessonId?: string } {
+    try {
+      const raw = this.storage?.getItem(STORAGE_KEY);
+      const saved = raw ? JSON.parse(raw) : undefined;
+      if (!isObj(saved)) return {};
+      for (const [id, draft] of Object.entries(isObj(saved.drafts) ? saved.drafts : {})) {
+        // A saved config runs straight away, so it gets the same check as typed JSON.
+        if (!getLesson(id) || !isDraft(draft)) continue;
+        if (!parseConfigText(JSON.stringify(draft.config)).ok) continue;
+        const pending =
+          typeof draft.jsonText === 'string' ? parseConfigText(draft.jsonText) : undefined;
+        this.drafts.set(id, {
+          ...draft,
+          focus: clampFocus(draft.config, draft.focus),
+          jsonText: pending && !pending.ok ? draft.jsonText : undefined,
+          jsonErrors: pending && !pending.ok ? pending.errors : undefined,
+        });
+      }
+      return { lessonId: typeof saved.lessonId === 'string' ? saved.lessonId : undefined };
+    } catch {
+      return {};
+    }
+  }
+
+  private save(): void {
+    try {
+      const drafts = Object.fromEntries(
+        [...this.drafts].map(([id, { jsonErrors: _errors, ...draft }]) => [id, draft]),
+      );
+      this.storage?.setItem(STORAGE_KEY, JSON.stringify({ lessonId: this.state.lessonId, drafts }));
+    } catch {
+      // Storage full or unavailable: edits still live for this visit.
+    }
+  }
+
+  private draftFor(lessonId: string): LessonDraft {
+    let draft = this.drafts.get(lessonId);
+    if (!draft) {
+      draft = freshDraft(lessonId);
+      this.drafts.set(lessonId, draft);
+    }
+    return draft;
+  }
+
+  private emit(kind: ChangeKind): void {
+    this.dispatchEvent(new CustomEvent<ChangeDetail>('change', { detail: { kind } }));
+  }
+
+  private setDraft(patch: Partial<LessonDraft>, kind: ChangeKind): void {
+    const draft = { ...this.state.draft, ...patch };
+    draft.focus = clampFocus(draft.config, draft.focus);
+    this.drafts.set(this.state.lessonId, draft);
+    this.state = { ...this.state, draft };
+    this.save();
+    this.emit(kind);
+  }
+
+  private setView(patch: Partial<LearnState>, kind: ChangeKind): void {
+    this.state = { ...this.state, ...patch };
+    this.emit(kind);
+  }
+
+  /** Opens a lesson where the learner left it. Its draft is never reset by switching. */
+  openLesson(id: string): void {
+    if (!getLesson(id) || id === this.state.lessonId) return;
+    this.state = { ...this.state, lessonId: id, lesson: getLesson(id), draft: this.draftFor(id) };
+    this.save();
+    this.emit('lesson');
+  }
+
+  goTo(step: StepId): void {
+    if (step !== this.state.draft.step) this.setDraft({ step }, 'step');
+  }
+
+  next(): void {
+    const i = STEPS.indexOf(this.state.draft.step);
+    if (i < STEPS.length - 1) this.goTo(STEPS[i + 1]);
+  }
+
+  back(): void {
+    const i = STEPS.indexOf(this.state.draft.step);
+    if (i > 0) this.goTo(STEPS[i - 1]);
+  }
+
+  setFocus(focus: Focus): void {
+    const next = clampFocus(this.state.draft.config, focus);
+    const { focus: current } = this.state.draft;
+    if (next.interaction !== current.interaction || next.effect !== current.effect)
+      this.setDraft({ focus: next }, 'focus');
+  }
+
+  /** Applies a guided edit. A pending invalid JSON text is kept, not overwritten. */
+  apply(edit: Edit, focus?: Focus): void {
+    if (edit.config === this.state.draft.config && !focus) return;
+    this.setDraft(
+      { config: edit.config, lastEdit: edit.paths, ...(focus ? { focus } : {}) },
+      'config',
+    );
+  }
+
+  /** JSON typed in the editor: applied when valid, otherwise kept aside with its errors. */
+  setJsonText(text: string): void {
+    const result = parseConfigText(text);
+    if (result.ok) {
+      this.setDraft(
+        { config: result.config, lastEdit: [], jsonText: undefined, jsonErrors: undefined },
+        'config',
+      );
+    } else {
+      this.setDraft({ jsonText: text, jsonErrors: result.errors }, 'json');
+    }
+  }
+
+  /** Drops JSON that did not validate and shows the config that is running again. */
+  discardJsonText(): void {
+    if (this.state.draft.jsonText !== undefined)
+      this.setDraft({ jsonText: undefined, jsonErrors: undefined }, 'json');
+  }
+
+  /** Back to the scene's starter config and the first step. Only on an explicit request. */
+  reset(): void {
+    this.setDraft(
+      { ...freshDraft(this.state.lessonId), jsonText: undefined, jsonErrors: undefined },
+      'config',
+    );
+  }
+
+  /** An empty config on the same scene, to build an interaction from nothing. */
+  startBlank(): void {
+    this.setDraft(
+      {
+        config: { interactions: [] },
+        step: 'trigger',
+        focus: { interaction: 0, effect: 0 },
+        lastEdit: [],
+        jsonText: undefined,
+        jsonErrors: undefined,
+      },
+      'config',
+    );
+  }
+
+  /** Appends an interaction and walks the steps through it from the start. */
+  addInteraction(): void {
+    const lesson = this.state.lesson;
+    if (!lesson) return;
+    const edit = addInteraction(this.state.draft.config, lesson);
+    if (!edit.paths.length) return;
+    this.setDraft(
+      { config: edit.config, lastEdit: edit.paths, focus: edit.focus, step: 'trigger' },
+      'config',
+    );
+  }
+
+  addEffect(): void {
+    const lesson = this.state.lesson;
+    if (!lesson) return;
+    const edit = addEffect(this.state.draft.config, this.state.draft.focus, lesson);
+    if (!edit.paths.length) return;
+    this.setDraft({ config: edit.config, lastEdit: edit.paths, focus: edit.focus }, 'config');
+  }
+
+  toggleCode(open = !this.state.codeOpen): void {
+    if (open !== this.state.codeOpen) this.setView({ codeOpen: open }, 'view');
+  }
+
+  setJsonMode(jsonMode: JsonMode): void {
+    if (jsonMode !== this.state.jsonMode) this.setView({ jsonMode, codeOpen: true }, 'view');
+  }
+
+  setReducedMotion(forceReducedMotion: boolean): void {
+    if (forceReducedMotion !== this.state.forceReducedMotion)
+      this.setView({ forceReducedMotion }, 'runtime');
+  }
+}
+
+function browserStorage(): Storage | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+export const store = new LearnStore(browserStorage());
