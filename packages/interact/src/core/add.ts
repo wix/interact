@@ -15,6 +15,7 @@ import type {
   AnimationOptions,
   ReducedMotionPolicy,
   TriggerLatch,
+  ScrollStateParams,
 } from '../types';
 import { PLUGIN_FIELD_PREFIX } from '../types';
 import {
@@ -33,6 +34,8 @@ import {
 import { effectToAnimationOptions } from '../handlers/utilities';
 import { Interact, getSelector } from './Interact';
 import TRIGGER_TO_HANDLER_MODULE_MAP from '../handlers';
+import { canUseNativeScrollStateCSS } from '../handlers/scrollState';
+import { isScrollStateEffectInCSS } from './css';
 import type { AnimationGroupArgs } from '@wix/motion';
 
 type InteractionsToApply = Array<
@@ -1344,6 +1347,30 @@ function addEffectsForTarget(
 }
 
 /**
+ * Whether the browser plays a scrollState effect by the generated CSS on the page, so the runtime would play it twice:
+ * the CSS wires the effect (e.g. not a time effect with a direction, see `isScrollStateEffectInCSS`), and the browser
+ * applies it on this target. Decided per resolved effect and target. A sequence needs its runtime, so its triggers are
+ * always attached (see `_attachSequenceTriggers`).
+ */
+function _isScrollStateInCSS(
+  target: HTMLElement,
+  effect: Effect,
+  params: ScrollStateParams,
+  hasGeneratedCSS: boolean,
+): boolean {
+  return (
+    hasGeneratedCSS &&
+    isScrollStateEffectInCSS(effect, params) &&
+    canUseNativeScrollStateCSS(
+      target,
+      params,
+      isTransitionEffect(effect),
+      (effect as { [STATE_GATE]?: string })[STATE_GATE],
+    )
+  );
+}
+
+/**
  * Registers a handler to an event on a given element.
  */
 function addInteraction<T extends TriggerType>(
@@ -1357,6 +1384,15 @@ function addInteraction<T extends TriggerType>(
   useFirstChild?: boolean,
   sourceKey?: string,
 ): void {
+  const hasGeneratedCSS = !!sourceKey && !!Interact.getInstance(sourceKey)?.hasGeneratedCSS;
+
+  if (
+    trigger === 'scrollState' &&
+    _isScrollStateInCSS(target, effect, (options || {}) as ScrollStateParams, hasGeneratedCSS)
+  ) {
+    return;
+  }
+
   let targetController;
 
   if (isTransitionEffect(effect)) {
@@ -1379,7 +1415,6 @@ function addInteraction<T extends TriggerType>(
     }
 
     const gate = (effect as { [STATE_GATE]?: string })[STATE_GATE];
-    const hasGeneratedCSS = !!sourceKey && Interact.getInstance(sourceKey)?.hasGeneratedCSS;
     // the generated state selectors already carry their gate, conditions and transition slots
     if (!gate || !hasGeneratedCSS) {
       targetController.renderStyle(createTransitionCSS(args));

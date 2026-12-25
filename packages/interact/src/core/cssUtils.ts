@@ -1,5 +1,11 @@
-import type { Condition, ListPropertyName, CSSRuleData } from '../types';
-import { escapeCSSIdentifier, toCSSPropertyName } from '@wix/motion';
+import type {
+  Condition,
+  ListPropertyName,
+  CSSRuleData,
+  ScrollStateParams,
+  ScrollStateScroller,
+} from '../types';
+import { escapeCSSIdentifier, getCssUnits, toCSSPropertyName } from '@wix/motion';
 import {
   roundNumber,
   getFullPredicateByType,
@@ -397,6 +403,64 @@ export function getScrollerContainerName(id: string): string {
 
 export function getScrollThresholdName(index: number, configIndex?: number): string {
   return getCustomPropName(SCROLL_THRESHOLD, index, false, configIndex);
+}
+
+type ScrollStateOffset = NonNullable<ScrollStateParams['offset']>;
+
+// a number is in pixels, and a percentage is of the scroller's scroll range, like fizban's
+export function getScrollStateOffsetCss(offset: ScrollStateOffset): string {
+  return typeof offset === 'number' ? `${offset}px` : `${offset.value}${getCssUnits(offset.unit)}`;
+}
+
+export function isZeroScrollStateOffset(offset: ScrollStateOffset): boolean {
+  return (typeof offset === 'number' ? offset : offset.value) === 0;
+}
+
+// active past the offset, with an unreachable after phase since a scroll timeline's progress is clamped
+export function getScrollStateRangeCss(offsetCss: string): string {
+  return `calc(${offsetCss} + 0.1px) max(calc(${offsetCss} + 1px), calc(100% + 1px))`;
+}
+
+// whether a scroller object names a container without a selector, so CSS can't select it
+function isNameOnlyScroller(scroller: ScrollStateScroller): boolean {
+  return typeof scroller === 'object' && !scroller.scrollerSelector;
+}
+
+/**
+ * Whether a toggled state effect queries a threshold of its scroller. A scroller past its start is scrollable towards
+ * it, so at offset 0 the effect queries that instead when it has a direction, or when its scroller is a container the
+ * page only names, which can't hold a threshold.
+ */
+export function usesScrollStateThreshold({
+  offset = 0,
+  direction,
+  scroller = 'root',
+}: ScrollStateParams): boolean {
+  return !(isZeroScrollStateOffset(offset) && (direction || isNameOnlyScroller(scroller)));
+}
+
+/**
+ * What generate() can wire of a scrollState interaction's effects (outside its sequences). CSS can't select an
+ * element's own or nearest scroll container, so neither is wired for `'self'` and `'nearest'`.
+ * - `trigger`: time effects, by a timeline trigger, unless they have a direction, since switching an animation
+ *   between triggers by the scroll direction re-applies their actions, which in current browsers rewinds an animation
+ *   that's already finished in its direction
+ * - `container`: toggled state effects, by a container query, unless the scroller is a container the page only names
+ *   and there's an offset, since such a container can't hold the offset's threshold
+ */
+export function getScrollStateCSSSupport({
+  offset = 0,
+  direction,
+  scroller = 'root',
+}: ScrollStateParams): { trigger: boolean; container: boolean } {
+  const hasHost =
+    scroller === 'root' ||
+    (typeof scroller === 'object' && !!(scroller.scrollerSelector || scroller.containerName));
+
+  return {
+    trigger: hasHost && !direction,
+    container: hasHost && (!isNameOnlyScroller(scroller) || isZeroScrollStateOffset(offset)),
+  };
 }
 
 // plays the triggered animations where triggers are supported

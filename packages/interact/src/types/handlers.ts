@@ -82,7 +82,10 @@ export type HandlerObject = {
 
 export type HandlerObjectMap = WeakMap<HTMLElement, Set<HandlerObject>>;
 
+// what an effect's handler reads of its trigger's event, which scrollState synthesizes
+export type TriggerEvent = Pick<Event, 'type'>;
+
 export type TimeEffectHandler = {
-  handler: (event: Event) => void;
+  handler: (event: TriggerEvent) => void;
   cleanup: () => void;
 };

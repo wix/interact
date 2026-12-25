@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Interact, add, generate, remove } from '../src';
 import { InteractionController } from '../src/core/InteractionController';
-import { createMediaQueryList } from './matchMedia';
+import { createMediaQueryList, withNoReducedMotionPreference } from './matchMedia';
 import type { InteractConfig } from '../src/types';
 
 describe('scrollState generated CSS detection', () => {
@@ -60,15 +60,14 @@ describe('scrollState generated CSS detection', () => {
   });
 });
 
-// TODO: unskip once the scrollState runtime handler lands (Phase 4, #442)
-describe.skip('scrollState cascade fallback', () => {
+describe('scrollState cascade fallback', () => {
   afterEach(() => {
     Interact.destroy();
     document.body.replaceChildren();
     vi.restoreAllMocks();
   });
 
-  function setup(desktop: boolean, marker?: string, forceReducedMotion = false) {
+  function setup(desktop: boolean, marker?: string, forceReducedMotion = false, mockMedia = true) {
     const config: InteractConfig = {
       effects: { subtle: { transitionProperties: [{ name: 'opacity', value: '0.5' }] } },
       conditions: { desktop: { type: 'media', predicate: 'min-width: 900px' } },
@@ -105,9 +104,11 @@ describe.skip('scrollState cascade fallback', () => {
     document.body.append(main);
     // jsdom doesn't evaluate container queries. Simulate the computed probe on the target.
     if (marker === '1') header.style.setProperty('--intrct-stt-c2-0-css', marker);
-    vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
-      createMediaQueryList(query, desktop),
-    );
+    if (mockMedia) {
+      vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+        createMediaQueryList(query, desktop),
+      );
+    }
     const render = vi
       .spyOn(InteractionController.prototype, 'renderStyle')
       .mockImplementation(() => {});
@@ -134,6 +135,49 @@ describe.skip('scrollState cascade fallback', () => {
     );
     remove('header');
     expect(header.dataset.interactEffect).toBe('');
+  });
+
+  it('safely drains a scroll frame queued before the last watcher is removed', async () => {
+    const { main, header } = setup(false, '0');
+    const frame = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1);
+    main.dispatchEvent(new Event('scroll'));
+    expect(frame).toHaveBeenCalledOnce();
+
+    remove('header');
+    // The last unsubscribe releases its watcher, then the group rebuild tears down fizban.
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(() => frame.mock.calls[0][0](0)).not.toThrow();
+    expect(header.dataset.interactEffect).toBe('');
+  });
+
+  it('switches the active state to the new winner while past the offset', () => {
+    let desktop = false;
+    const listeners = new Set<() => void>();
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+      ...createMediaQueryList(
+        query,
+        withNoReducedMotionPreference((q) => desktop && q.includes('900px'))(query),
+      ),
+      addEventListener: (_: string, listener: () => void) => {
+        if (query.includes('900px')) listeners.add(listener);
+      },
+      removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+    }));
+    const { header, render } = setup(false, '0', false, false);
+    expect(header.dataset.interactEffect).toBe('fade');
+
+    const change = (matches: boolean) => {
+      desktop = matches;
+      [...listeners].forEach((listener) => listener());
+    };
+
+    // the old winner's state is removed before the new one's is applied, in the same task
+    change(true);
+    expect(header.dataset.interactEffect).toBe('red');
+    change(false);
+    expect(header.dataset.interactEffect).toBe('fade');
+    expect(render).not.toHaveBeenCalled();
   });
 
   it('does not attach a listener or inject styles when the style query works', () => {

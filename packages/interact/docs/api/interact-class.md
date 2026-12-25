@@ -178,7 +178,7 @@ Call `Interact.setup()` before creating instances. Each supplied key replaces it
 
 **Parameters:**
 
-- `options.scrollOptionsGetter` - Optional callback returning default partial scroll config for `viewProgress` trigger
+- `options.scrollOptionsGetter` - Optional callback returning default partial scroll config for the `viewProgress` trigger. Runtime `scrollState` triggers take only `observeViewportResize`, `observeContentResize` and `velocityMax` from it
 - `options.pointerOptionsGetter` - Optional callback returning default partial pointer config for `pointerMove` trigger
 - `options.viewEnter` - Optional default partial `ViewEnterParams` (e.g. `threshold`, `inset`, `useSafeViewEnter`)
 - `options.allowA11yTriggers` - Defaults to `true`, so `click` also responds to keyboard activation (Enter/Space, like `activate`) and `hover` also responds to focus (like `interest`). Pass `false` to restrict them to pointer events
