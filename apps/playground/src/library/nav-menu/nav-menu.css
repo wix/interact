@@ -61,8 +61,19 @@
   transform-origin: left;
 }
 
-.nav-menu-item.active .nav-menu-underline {
-  transform: none;
+/* The current page keeps a quiet rule of its own, so the hover underline can animate over it. */
+.nav-menu-item.active::after {
+  content: '';
+  position: absolute;
+  inset-inline: 12px;
+  inset-block-end: 4px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--scene-line);
+}
+
+.nav-menu-underline {
+  z-index: 1;
 }
 
 .nav-cta {
@@ -94,4 +105,9 @@
   .nav-cta {
     margin-inline-start: auto;
   }
+}
+
+/* The menu scrolls sideways, which clips anything drawn outside it: keep the focus ring inside. */
+.nav-menu-item:focus-visible {
+  outline-offset: -2px;
 }

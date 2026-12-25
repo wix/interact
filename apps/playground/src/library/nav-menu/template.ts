@@ -23,6 +23,34 @@ export const navMenu: ComponentDefinition = {
   id: 'nav-menu',
   name: 'Navigation',
   description: 'Primary navigation with hints, active state and a call to action',
+  gesture: 'Hover or Tab through the links: each one draws its own underline.',
+  tryLabel: 'Try link highlight',
+  starter: {
+    interactions: [
+      {
+        key: 'nav-menu',
+        listContainer: '.nav-menu',
+        listItemSelector: '.nav-menu-item',
+        // Interest also answers keyboard focus, so Tab highlights links like hover does.
+        trigger: 'interest',
+        effects: [
+          {
+            key: 'nav-menu',
+            listContainer: '.nav-menu',
+            selector: '.nav-menu-underline',
+            triggerType: 'alternate',
+            duration: 320,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            fill: 'both',
+            keyframeEffect: {
+              name: 'underline-draw',
+              keyframes: [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }],
+            },
+          },
+        ],
+      },
+    ],
+  },
   keys: [
     { key: 'nav-menu', label: 'Nav (root)' },
     { ...items, key: 'nav-menu-item', label: 'Menu Item' },

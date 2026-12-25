@@ -7,23 +7,43 @@ import {
   resolveElements,
   type ComponentKey,
 } from '../../library';
-import { pauseInteract, refreshPreview, resumeInteract } from '../../interact/InteractManager';
+import {
+  isPreviewPaused,
+  pauseInteract,
+  refreshPreview,
+  resumeInteract,
+} from '../../interact/InteractManager';
 import { patch, select, setBottomPanel, setRuntime } from '../../store/actions';
 import { nodeKind, ownerInteraction, resolveNode, type Obj } from '../../model/entities';
+import { HIGHLIGHT_EVENT, type HighlightDetail } from '../inspector/match-note';
 
 const SCROLL_TRIGGERS = ['viewEnter', 'viewProgress'];
 
-/** Scroll triggers need a tall stage: the selected interaction's trigger decides, or any when none is selected. */
+/**
+ * Scroll triggers need a tall stage: the selected interaction's trigger decides, or any when none
+ * is selected. Items of a list that scrolls inside the scene (a carousel track) need none.
+ */
 function scrollMode(state: PlaygroundState): boolean {
+  const scroller = getComponent(state.activeComponentId)?.innerScroller;
+  const needsRoom = (i: PlaygroundState['config']['interactions'][number] | undefined) =>
+    !!i && SCROLL_TRIGGERS.includes(i.trigger) && !(scroller && i.listContainer === scroller);
   const owner = ownerInteraction(state.selection);
-  if (owner != null) return SCROLL_TRIGGERS.includes(state.config.interactions[owner]?.trigger);
-  return state.config.interactions.some((i) => SCROLL_TRIGGERS.includes(i.trigger));
+  if (owner != null) return needsRoom(state.config.interactions[owner]);
+  return state.config.interactions.some(needsRoom);
 }
 
 function selectedEffectPath(state: PlaygroundState) {
   const path = state.selection?.path;
   return path && nodeKind(path) === 'effect' && path[0] !== 'effects' ? path : null;
 }
+
+/** The docs' example-control glyphs (apps/docs/design-system/docs/docs-example-controls.js). */
+const ICONS = {
+  full: '<svg viewBox="0 0 10.344 10.344" width="10.344" height="10.344" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M0 2.586V0H2.586M0 7.758V10.344H2.586M7.758 10.344H10.344V7.758M10.344 2.586V0H7.758"/></svg>',
+  code: '<svg viewBox="0.674 0.335 10.383 7.624" width="10.383" height="7.624" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.61032 0.335333L11.0569 4.14725L7.61032 7.95917"/><path d="M4.12063 0.335333L0.674072 4.14725L4.12063 7.95917"/></svg>',
+  replay:
+    '<svg viewBox="0 0 12.912 10.974" width="12.912" height="10.974" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.087 3.025L12.087 0L6.042 0L0 0L0 1.316L0 7.947L4.029 7.903L12.912 7.816M9.798 4.658L12.912 7.816L9.798 10.974"/></svg>',
+};
 
 export class PgStage extends BaseComponent {
   private _activeComponentId: string | null = null;
@@ -34,6 +54,7 @@ export class PgStage extends BaseComponent {
   private picked?: ComponentKey;
   private pickedIndex = 0;
   private replayTimer?: ReturnType<typeof setTimeout>;
+  private onFullscreenChange = () => this._syncFullscreen();
 
   /** The list item the preview acts on: picked on the stage, or the first one. */
   get activeItem(): number {
@@ -48,6 +69,81 @@ export class PgStage extends BaseComponent {
         background: var(--pg-color-bg-primary);
         position: relative;
       }
+      /* Fallback where the element Fullscreen API is missing, e.g. iPhone Safari. */
+      :host(.fullscreen) {
+        position: fixed;
+        inset: 0;
+        z-index: var(--pg-z-modal);
+      }
+      :host([data-mode='try']) .controls,
+      :host([data-mode='try']) .selection { display: none; }
+
+      /* Full screen · Code · Replay, styled as on the docs' visual examples, in a row below the
+         scene so they never cover it. Fixed px keeps them legible and pressable at any size. */
+      .vx-controls {
+        --u: 1px;
+        flex-shrink: 0;
+        align-self: center;
+        display: flex;
+        flex-direction: column;
+        gap: calc(3 * var(--u));
+        padding-block: 10px 12px;
+      }
+      .vx-labels {
+        display: flex;
+        gap: calc(3 * var(--u));
+        align-items: center;
+        height: calc(20.87 * var(--u));
+        background: var(--pg-color-bg-primary);
+        border-radius: calc(3 * var(--u));
+      }
+      .vx-labels span {
+        width: calc(81.9 * var(--u));
+        text-align: center;
+        font-family: var(--pg-font-example);
+        font-size: calc(9.85 * var(--u));
+        line-height: 1.08;
+        letter-spacing: 0.02em;
+        color: var(--pg-color-accent);
+        white-space: nowrap;
+      }
+      .vx-buttons {
+        display: flex;
+        gap: calc(3 * var(--u));
+        pointer-events: auto;
+      }
+      .vx-buttons button {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: calc(81.9 * var(--u));
+        height: calc(20.87 * var(--u));
+        padding: 0;
+        border: none;
+        border-radius: calc(3 * var(--u));
+        background: var(--pg-color-accent-fill);
+        color: var(--pg-color-accent);
+        cursor: pointer;
+      }
+      .vx-buttons button:hover { background: var(--pg-color-accent-fill-hover); color: var(--pg-color-accent-hover); }
+      .vx-buttons button:active { background: #453b26; }
+      .vx-buttons button[aria-pressed='true'],
+      .vx-buttons button[aria-expanded='true'] { box-shadow: inset 0 0 0 1px var(--pg-color-accent); }
+      .vx-buttons button:focus-visible { outline: 2px solid var(--pg-color-accent); outline-offset: 2px; }
+      .vx-buttons svg { display: block; overflow: visible; width: calc(var(--w) * var(--u)); height: auto; }
+      .vx-buttons svg path { vector-effect: non-scaling-stroke; }
+      @media (pointer: coarse) {
+        /* A 44px target without widening the buttons, as in the docs. */
+        .vx-buttons button::after {
+          content: '';
+          position: absolute;
+          inset: calc((20.87 * var(--u) - 44px) / 2) 0;
+        }
+      }
+      @media (pointer: coarse) and (min-width: 360px) {
+        .vx-controls { --u: 1.2px; }
+      }
 
       .controls, .selection {
         display: flex;
@@ -61,6 +157,12 @@ export class PgStage extends BaseComponent {
         font-size: var(--pg-font-size-sm);
       }
       .controls button, .selection button { padding-inline: 8px; }
+      /* On a phone the stage is pinned at a fixed height: keep its tools to one scrolling row. */
+      @media (max-width: 900px) {
+        .controls { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
+        .controls > * { flex-shrink: 0; }
+        #size { display: none; }
+      }
       .controls label { display: flex; align-items: center; gap: 4px; }
       input { accent-color: var(--pg-color-accent); }
       .pg-select { width: auto; }
@@ -158,7 +260,6 @@ export class PgStage extends BaseComponent {
         <div class="controls">
           <button class="pg-button pg-button--secondary" id="pick" aria-pressed="false">Pick</button>
           <button class="pg-button pg-button--secondary" id="play" aria-pressed="true">Play</button>
-          <button class="pg-button pg-button--secondary" id="replay">Replay</button>
           <button class="pg-button pg-button--secondary" id="reset" title="Reset preview">Reset</button>
           <label>Stage width <select class="pg-select" id="width" aria-label="Stage width">
             <option value="800px">Auto</option><option value="100%">Fill</option><option>1024px</option><option>768px</option><option>600px</option><option>375px</option>
@@ -183,6 +284,14 @@ export class PgStage extends BaseComponent {
             <div class="stage-content"></div>
           </div>
         </div>
+        <div class="vx-controls">
+          <div class="vx-labels" aria-hidden="true"><span>Full screen</span><span>Code</span><span>Replay</span></div>
+          <div class="vx-buttons">
+            <button type="button" id="fullscreen" aria-label="Full screen preview" aria-pressed="false" style="--w:10.344">${ICONS.full}</button>
+            <button type="button" id="code" aria-label="Code" aria-expanded="false" style="--w:10.383">${ICONS.code}</button>
+            <button type="button" id="replay" aria-label="Replay" style="--w:12.912">${ICONS.replay}</button>
+          </div>
+        </div>
       `;
       this._bindControls();
       this._observeSize();
@@ -193,14 +302,86 @@ export class PgStage extends BaseComponent {
     this._syncScrollPreview(state);
   }
 
+  connectedCallback(): void {
+    super.connectedCallback();
+    document.addEventListener('fullscreenchange', this.onFullscreenChange);
+    document.addEventListener(HIGHLIGHT_EVENT, this.onHighlightAddress);
+  }
+
+  /** Outlines what an inspector address matches, in Pick mode, whether or not it is a library choice. */
+  private onHighlightAddress = (event: Event): void => {
+    const ref = (event as CustomEvent<HighlightDetail>).detail;
+    const key: ComponentKey = this.keys.find((k) => matchesKey(k, ref)) ?? {
+      key: '',
+      label: 'Custom',
+      parentKey: ref.key,
+      listContainer: ref.listContainer,
+      listItemSelector: ref.listItemSelector,
+      selector: ref.selector,
+    };
+    if (!this.picking) this._setPicking(true);
+    this._highlight(key);
+  };
+
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    document.removeEventListener('fullscreenchange', this.onFullscreenChange);
+    document.removeEventListener(HIGHLIGHT_EVENT, this.onHighlightAddress);
     this._sizeObserver?.disconnect();
     this._sceneCleanup?.();
   }
 
+  /** Plays the selected interaction again from a fresh preview, e.g. after opening the editor. */
+  replay(): void {
+    this._exitTimeline();
+    if (this.picking) this._setPicking(false);
+    else refreshPreview();
+    this._replay();
+  }
+
+  private _exitTimeline(): void {
+    if (this.store.getState().bottomPanel === 'timeline')
+      this.store.dispatch(setBottomPanel('none'));
+  }
+
+  get isFullscreen(): boolean {
+    return document.fullscreenElement === this || this.classList.contains('fullscreen');
+  }
+
+  toggleFullscreen(): void {
+    if (document.fullscreenElement === this) {
+      void document.exitFullscreen();
+    } else if (this.classList.contains('fullscreen')) {
+      this.classList.remove('fullscreen');
+      this._syncFullscreen();
+    } else if (document.fullscreenEnabled && this.requestFullscreen) {
+      this.requestFullscreen().catch(() => this._fallbackFullscreen());
+    } else {
+      this._fallbackFullscreen();
+    }
+  }
+
+  private _fallbackFullscreen(): void {
+    this.classList.add('fullscreen');
+    this._syncFullscreen();
+  }
+
+  private _syncFullscreen(): void {
+    const button = this.shadowRoot?.getElementById('fullscreen');
+    if (!button) return;
+    const wasOn = button.getAttribute('aria-pressed') === 'true';
+    const on = this.isFullscreen;
+    button.setAttribute('aria-pressed', String(on));
+    button.setAttribute('aria-label', on ? 'Exit full screen' : 'Full screen preview');
+    // Leaving full screen returns focus to the control that entered it.
+    if (wasOn && !on) button.focus({ preventScroll: true });
+  }
+
   private _syncRuntime(state: PlaygroundState): void {
     const root = this.shadowRoot!;
+    root
+      .getElementById('code')!
+      .setAttribute('aria-expanded', String(state.bottomPanel === 'json'));
     root.querySelector<HTMLInputElement>('#reduce')!.checked = state.runtime.forceReducedMotion;
     root.querySelector<HTMLSelectElement>('#policy')!.value = state.runtime.reducedMotionPolicy;
   }
@@ -209,10 +390,9 @@ export class PgStage extends BaseComponent {
     if (this._activeComponentId !== state.activeComponentId) {
       this._renderComponent(state.activeComponentId);
     }
+    // Selecting a node leaves the preview running; in Pick it moves the highlight (last branch).
     if (state.bottomPanel === 'timeline') {
       this._setPicking(false);
-    } else if (action.type === 'SELECT') {
-      this._setPicking(true);
     } else if (!this.picking && action.type === 'SET_BOTTOM_PANEL') {
       this._setPicking(false);
     } else if (
@@ -245,10 +425,7 @@ export class PgStage extends BaseComponent {
     const policy = root.querySelector<HTMLSelectElement>('#policy')!;
     const element = root.querySelector<HTMLSelectElement>('#element')!;
     const content = root.querySelector<HTMLElement>('.stage-content')!;
-    const exitTimeline = () => {
-      if (this.store.getState().bottomPanel === 'timeline')
-        this.store.dispatch(setBottomPanel('none'));
-    };
+    const exitTimeline = () => this._exitTimeline();
     root.getElementById('pick')!.onclick = () => {
       exitTimeline();
       this._setPicking(true);
@@ -257,12 +434,20 @@ export class PgStage extends BaseComponent {
       exitTimeline();
       this._setPicking(false);
     };
-    root.getElementById('replay')!.onclick = () => {
-      exitTimeline();
-      if (this.picking) this._setPicking(false);
-      else refreshPreview();
-      this._replay();
+    root.getElementById('replay')!.onclick = () => this.replay();
+    root.getElementById('fullscreen')!.onclick = () => this.toggleFullscreen();
+    root.getElementById('code')!.onclick = () => {
+      // The code panel sits beside the stage, so full screen would hide it.
+      if (this.isFullscreen) this.toggleFullscreen();
+      const open = this.store.getState().bottomPanel === 'json';
+      this.store.dispatch(setBottomPanel(open ? 'none' : 'json'));
     };
+    this.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && this.classList.contains('fullscreen')) {
+        event.stopPropagation();
+        this.toggleFullscreen();
+      }
+    });
     root.getElementById('reset')!.onclick = () => {
       clearTimeout(this.replayTimer);
       this.pickedIndex = 0;
@@ -405,7 +590,8 @@ export class PgStage extends BaseComponent {
     const interaction = config.interactions[ownerInteraction(state.selection) ?? 0];
     if (!interaction) return;
     if (SCROLL_TRIGGERS.includes(interaction.trigger)) {
-      this._replayScroll();
+      // Without scroll space the rebuilt preview replays whatever is in view on its own.
+      if (this.classList.contains('scroll-mode')) this._replayScroll();
       return;
     }
     if (!['hover', 'interest', 'click', 'activate'].includes(interaction.trigger)) return;
@@ -415,7 +601,8 @@ export class PgStage extends BaseComponent {
     const source = sources[this.pickedIndex] ?? sources[0];
     if (!source) return;
     if (interaction.trigger === 'click' || interaction.trigger === 'activate') {
-      source.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      // Interact skips clicks without a click count as keyboard-made; it handles keys itself.
+      source.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
       return;
     }
     source.dispatchEvent(new MouseEvent('mouseenter'));
@@ -494,6 +681,8 @@ export class PgStage extends BaseComponent {
     if (!definition) return;
     content.innerHTML = definition.html;
     this._sceneCleanup = definition.setup?.(content);
+    // Timeline and Pick show the scene without Interact, in the state that shows it best.
+    if (isPreviewPaused()) definition.still?.(content);
   }
 
   /**

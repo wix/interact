@@ -6,6 +6,35 @@ export const heroSection: ComponentDefinition = {
   id: 'hero-section',
   name: 'Campaign hero',
   description: 'Layered background and foreground photos with headline and call to action',
+  gesture: 'The headline rises in word by word as the hero scrolls into view.',
+  tryLabel: 'Try word reveal',
+  thumbnail: { width: 760 },
+  starter: {
+    effects: {
+      'word-rise': {
+        duration: 700,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        fill: 'both',
+        keyframeEffect: {
+          name: 'word-rise',
+          keyframes: [
+            { opacity: 0, transform: 'translateY(0.45em)', filter: 'blur(6px)' },
+            { opacity: 1, transform: 'none', filter: 'blur(0)' },
+          ],
+        },
+      },
+    },
+    interactions: [
+      {
+        key: 'hero',
+        trigger: 'viewEnter',
+        params: { threshold: 0.4 },
+        // The root keeps the headline inside the plugin's search: it splits descendants only.
+        $splitText: { container: '.hero-title', type: 'words', hideUntilReady: true },
+        sequences: [{ offset: 90, effects: [{ effectId: 'word-rise', selector: '.split-w' }] }],
+      },
+    ],
+  },
   keys: [
     { key: 'hero', label: 'Hero (root)' },
     { key: 'hero-image', label: 'Background' },

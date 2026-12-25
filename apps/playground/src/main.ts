@@ -9,6 +9,7 @@ import './styles/states.css';
 
 // Components
 import './components/app/pg-app';
+import './components/gallery/pg-gallery';
 import './components/toolbar/pg-toolbar';
 import './components/toolbar/pg-component-selector';
 import './components/sidebar/pg-sidebar';
@@ -36,6 +37,7 @@ import { initInteractManager, setStageElement } from './interact/InteractManager
 // Mount the app
 const app = document.createElement('pg-app');
 app.innerHTML = `
+  <pg-gallery></pg-gallery>
   <pg-toolbar>
     <pg-component-selector slot="component-selector"></pg-component-selector>
   </pg-toolbar>

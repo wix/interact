@@ -7,6 +7,8 @@ import { pathKey, setAt, startsWith, type ConfigPath } from '../../model/paths';
 import { esc } from '../../utils/dom';
 import type { Issue } from '../../model/validation';
 import { formStyles, type FieldMarker, type FormContext } from './form';
+import { groupStyles } from './groups';
+import { focusIssueField } from './issue-focus';
 
 /** What an inspector sub-editor needs to show and change the selected node. */
 export interface EditorBinding {
@@ -86,6 +88,21 @@ export const sectionStyles = /* css */ `
   [hidden] { display: none !important; }
   .section { padding-block: var(--pg-space-3); border-top: var(--pg-border-width) solid var(--pg-color-border); }
   .section:first-child { border-top: none; padding-top: 0; }
+  details.section > summary { cursor: pointer; list-style: none; margin-bottom: 0; justify-content: flex-start; }
+  details.section > summary::-webkit-details-marker { display: none; }
+  details.section > summary::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    flex-shrink: 0;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(-45deg);
+    transition: transform var(--pg-transition-fast);
+  }
+  details.section[open] > summary { margin-bottom: var(--pg-space-2); }
+  details.section[open] > summary::before { transform: rotate(45deg); }
+  details.section > summary:hover { color: var(--pg-color-text-primary); }
   .section-title {
     display: flex;
     align-items: center;
@@ -119,8 +136,8 @@ export const sectionStyles = /* css */ `
   }
   .segmented button:last-child { border-inline-end: none; }
   .segmented button[aria-pressed='true'] {
-    background: var(--pg-color-accent);
-    color: var(--pg-color-text-inverse);
+    background: var(--pg-color-accent-muted);
+    color: var(--pg-color-accent);
     font-weight: var(--pg-font-weight-medium);
   }
   .segmented button:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -137,6 +154,26 @@ export const sectionStyles = /* css */ `
   .callout.warning { border-color: var(--pg-color-warning); }
   .callout.info { border-color: var(--pg-color-accent); }
   .callout ul { margin: var(--pg-space-1) 0 0; padding-inline-start: var(--pg-space-4); }
+  .match-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--pg-space-2);
+    margin-top: var(--pg-space-2);
+    font-size: var(--pg-font-size-xs);
+    line-height: 1.45;
+    color: var(--pg-color-text-muted);
+  }
+  .match-note.warning, .match-note.info {
+    display: block;
+    padding: var(--pg-space-2);
+    border-radius: var(--pg-radius-sm);
+    background: var(--pg-color-bg-tertiary);
+    border-inline-start: 3px solid var(--pg-color-warning);
+    color: var(--pg-color-text-secondary);
+  }
+  .match-note.info { border-color: var(--pg-color-accent); }
+  .match-note code { font-family: var(--pg-font-mono); word-break: break-all; }
   .badge {
     display: inline-block;
     font-size: 10px;
@@ -209,6 +246,7 @@ export const sectionStyles = /* css */ `
   .issue-list code { font-family: var(--pg-font-mono); color: var(--pg-color-text-muted); }
   .issue-list .hint { color: var(--pg-color-text-muted); }
   ${formStyles}
+  ${groupStyles}
 `;
 
 /** Issues of the node (and its shared definition), with their location relative to it. */
@@ -242,22 +280,6 @@ export function renderNodeIssues(
     const root = host.getRootNode();
     if (link && root instanceof ShadowRoot) focusIssueField(root, link.dataset.issue!);
   };
-}
-
-/** Focuses the field showing the issue at `key`, searching nested editors' shadow roots. */
-function focusIssueField(root: ShadowRoot, key: string): boolean {
-  for (const issue of root.querySelectorAll<HTMLElement>('.field-issues [data-issue]')) {
-    if (issue.dataset.issue !== key) continue;
-    const field = issue.closest('.field');
-    const control = field?.querySelector<HTMLElement>('input, select, textarea');
-    field?.scrollIntoView({ block: 'center' });
-    control?.focus({ preventScroll: true });
-    return true;
-  }
-  for (const element of root.querySelectorAll('*')) {
-    if (element.shadowRoot && focusIssueField(element.shadowRoot, key)) return true;
-  }
-  return false;
 }
 
 /** A controlled inspector part: the owning editor passes a binding instead of it reading the store. */
