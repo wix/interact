@@ -1,0 +1,74 @@
+/* The learn app's own tokens. Values follow the playground (apps/playground/src/styles/theme.css),
+   which in turn follows the Interact site and docs: #111 page, warm charcoal surfaces, light text
+   and gold reserved for active and focused controls. Copied, not imported: each app builds alone. */
+@layer base, theme, components;
+
+@layer theme {
+  :root {
+    color-scheme: dark;
+    --learn-color-bg-primary: #111111;
+    --learn-color-bg-secondary: #1a1a19;
+    --learn-color-text-primary: #faf7f7;
+    --learn-color-text-secondary: #d9d6d2;
+    --learn-color-accent: #ffd882;
+    --learn-color-border: #34322e;
+
+    --learn-space-2: 8px;
+    --learn-space-4: 16px;
+    --learn-space-8: 32px;
+
+    --learn-font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    --learn-font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+    --learn-font-size-md: 15px;
+    --learn-font-size-xl: 28px;
+    --learn-line-height: 1.5;
+  }
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    min-height: 100vh;
+    font-family: var(--learn-font-family);
+    font-size: var(--learn-font-size-md);
+    line-height: var(--learn-line-height);
+    color: var(--learn-color-text-primary);
+    background: var(--learn-color-bg-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a {
+    color: var(--learn-color-accent);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--learn-color-accent);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  learn-app {
+    display: block;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: var(--learn-space-8) var(--learn-space-4);
+  }
+
+  learn-app h1 {
+    font-size: var(--learn-font-size-xl);
+    font-weight: 500;
+    margin-bottom: var(--learn-space-4);
+  }
+
+  learn-app p {
+    color: var(--learn-color-text-secondary);
+  }
+}
