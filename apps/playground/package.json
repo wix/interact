@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@wix/interact": "^2.8.10",
+    "@wix/interact-scenes": "workspace:*",
     "@wix/interact-validate": "^0.3.0",
     "@wix/motion-presets": "^1.1.1",
     "@wix/splittext": "^0.2.1"

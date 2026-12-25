@@ -1315,14 +1315,43 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@wix/interact-learn@workspace:apps/learn":
+  version: 0.0.0-use.local
+  resolution: "@wix/interact-learn@workspace:apps/learn"
+  dependencies:
+    "@wix/interact": "npm:^2.8.10"
+    "@wix/interact-scenes": "workspace:*"
+    "@wix/interact-validate": "npm:^0.3.0"
+    "@wix/motion-presets": "npm:^1.1.1"
+    "@wix/splittext": "npm:^0.2.1"
+    jsdom: "npm:^24.0.0"
+    typescript: "npm:^5.9.3"
+    vite: "npm:^7.2.2"
+    vitest: "npm:^4.0.14"
+  languageName: unknown
+  linkType: soft
+
 "@wix/interact-playground@workspace:apps/playground":
   version: 0.0.0-use.local
   resolution: "@wix/interact-playground@workspace:apps/playground"
   dependencies:
     "@wix/interact": "npm:^2.8.10"
+    "@wix/interact-scenes": "workspace:*"
     "@wix/interact-validate": "npm:^0.3.0"
     "@wix/motion-presets": "npm:^1.1.1"
     "@wix/splittext": "npm:^0.2.1"
+    jsdom: "npm:^24.0.0"
+    typescript: "npm:^5.9.3"
+    vite: "npm:^7.2.2"
+    vitest: "npm:^4.0.14"
+  languageName: unknown
+  linkType: soft
+
+"@wix/interact-scenes@workspace:*, @wix/interact-scenes@workspace:apps/scene-library":
+  version: 0.0.0-use.local
+  resolution: "@wix/interact-scenes@workspace:apps/scene-library"
+  dependencies:
+    "@wix/interact": "npm:^2.8.10"
     jsdom: "npm:^24.0.0"
     typescript: "npm:^5.9.3"
     vite: "npm:^7.2.2"

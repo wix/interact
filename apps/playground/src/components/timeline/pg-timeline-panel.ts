@@ -327,7 +327,7 @@ export class PgTimelinePanel extends BaseComponent {
     if (!this._active) return;
     this._active = false;
     if (this._debounceTimer) clearTimeout(this._debounceTimer);
-    this._engine?.destroyAnimations();
+    this._engine?.dispose();
     this._engine = null;
     resumeInteract();
   }

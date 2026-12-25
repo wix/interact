@@ -1,6 +1,6 @@
 import { BaseComponent } from '../base/BaseComponent';
 import type { PlaygroundState } from '../../types';
-import { components } from '../../library';
+import { components } from '@wix/interact-scenes';
 import { selectComponent } from '../../store/actions';
 
 export class PgComponentSelector extends BaseComponent {
@@ -25,14 +25,15 @@ export class PgComponentSelector extends BaseComponent {
 
       select {
         height: 30px;
-        width: clamp(110px, 18vw, 180px);
+        width: clamp(140px, 22vw, 220px);
         padding: 0 var(--pg-space-6) 0 var(--pg-space-2);
-        background: var(--pg-color-bg-tertiary);
-        border: var(--pg-border-width) solid var(--pg-color-border);
+        background: transparent;
+        border: var(--pg-border-width) solid transparent;
         border-radius: var(--pg-radius-sm);
         color: var(--pg-color-text-primary);
         font-family: var(--pg-font-family);
-        font-size: var(--pg-font-size-sm);
+        font-size: var(--pg-font-size-lg);
+        font-weight: var(--pg-font-weight-medium);
         cursor: pointer;
         appearance: none;
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 5l3 3 3-3' stroke='%23a0a0aa' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
@@ -41,6 +42,8 @@ export class PgComponentSelector extends BaseComponent {
         transition: border-color var(--pg-transition-fast);
       }
 
+      select:hover { border-color: var(--pg-color-border); }
+      option { background: var(--pg-color-bg-secondary); font-size: var(--pg-font-size-md); }
       select:focus-visible {
         outline: none;
         border-color: var(--pg-color-border-focus);
@@ -56,7 +59,7 @@ export class PgComponentSelector extends BaseComponent {
     }
 
     this.shadowRoot!.innerHTML = `
-      <select id="comp-select" aria-label="Component">
+      <select id="comp-select" aria-label="Example">
         ${components
           .map((c) => `<option value="${c.id}" title="${c.description}">${c.name}</option>`)
           .join('')}

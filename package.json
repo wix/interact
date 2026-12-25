@@ -14,6 +14,7 @@
     "build:docs": "yarn workspace @wix/interact-docs build",
     "test:docs": "yarn workspace @wix/interact-docs test",
     "dev:demo": "yarn workspace @wix/interact-demo run dev",
+    "dev:learn": "yarn workspace @wix/interact-learn run dev",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "serve": "npx http-server apps/website -l 3000",

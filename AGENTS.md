@@ -60,18 +60,19 @@ Lightweight, accessible text splitting utility. Splits element text into animata
 
 ## Repository Map
 
-| Path                 | What it is                                                                                                                                                                       |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/demo/`         | Vite workspace (`@wix/interact-demo`) for trying the packages locally.                                                                                                           |
-| `apps/docs/`         | Static documentation site: plain HTML, no build step and **not** a Yarn workspace. Read `apps/docs/README.md` and the visual-example rules in `apps/docs/.claude/skills/` first. |
-| `apps/playground/`   | Vite workspace (`@wix/interact-playground`), deployed to `/playground/`.                                                                                                         |
-| `apps/website/`      | Static landing and examples site (`@wix/interact-website`). See `apps/website/AGENTS.md`.                                                                                        |
-| `packages/*/docs/`   | Repository Markdown docs and API references for Interact and Motion. Separate from `apps/docs/`; neither generates the other.                                                    |
-| `packages/*/rules/`  | Agent rules (see below).                                                                                                                                                         |
-| `skills/interactor/` | The interactor agent skill (`SKILL.md`, references, examples, evals); `skills/interactor.skill` is its packaged archive.                                                         |
-| `docs/`              | Design notes (e.g. `reduced-motion-design.md`): historical rationale, not the API contract.                                                                                      |
-| `scripts/`           | `build-landing.sh` (website libs), `generate-llms.mjs` (`llms.txt` / `llms-full.txt`).                                                                                           |
-| `CHANGELOG.md`       | Single changelog with a section per package.                                                                                                                                     |
+| Path                  | What it is                                                                                                                                                                                 |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `apps/demo/`          | Vite workspace (`@wix/interact-demo`) for trying the packages locally.                                                                                                                     |
+| `apps/docs/`          | Static documentation site: plain HTML, no build step and **not** a Yarn workspace. Read `apps/docs/README.md` and the visual-example rules in `apps/docs/.claude/skills/` first.           |
+| `apps/playground/`    | Vite workspace (`@wix/interact-playground`), deployed to `/playground/`.                                                                                                                   |
+| `apps/scene-library/` | Example scenes (`@wix/interact-scenes`) shared by the playground and learn apps: templates, starters, assets, address helpers. Private, no build; consumed as source through a Vite alias. |
+| `apps/website/`       | Static landing and examples site (`@wix/interact-website`). See `apps/website/AGENTS.md`.                                                                                                  |
+| `packages/*/docs/`    | Repository Markdown docs and API references for Interact and Motion. Separate from `apps/docs/`; neither generates the other.                                                              |
+| `packages/*/rules/`   | Agent rules (see below).                                                                                                                                                                   |
+| `skills/interactor/`  | The interactor agent skill (`SKILL.md`, references, examples, evals); `skills/interactor.skill` is its packaged archive.                                                                   |
+| `docs/`               | Design notes (e.g. `reduced-motion-design.md`): historical rationale, not the API contract.                                                                                                |
+| `scripts/`            | `build-landing.sh` (website libs), `generate-llms.mjs` (`llms.txt` / `llms-full.txt`).                                                                                                     |
+| `CHANGELOG.md`        | Single changelog with a section per package.                                                                                                                                               |
 
 ### Rules Index
 

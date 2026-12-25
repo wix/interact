@@ -1,0 +1,22 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "noEmit": true,
+    "declarationMap": false,
+    "paths": {
+      "@/*": ["./src/*"],
+      "@wix/interact-scenes": ["../scene-library/src/index"],
+      "@wix/interact-validate/splittext": ["../../packages/interact-validate/src/splittext"],
+      "@wix/interact-validate": ["../../packages/interact-validate/src/index"],
+      "@wix/splittext/plugin": ["../../packages/splittext/src/plugin/index"],
+      "@wix/splittext": ["../../packages/splittext/src/index"],
+      "@wix/interact/web": ["../../packages/interact/src/web"],
+      "@wix/interact": ["../../packages/interact/src/index"],
+      "@wix/motion": ["../../packages/motion/src/index"],
+      "@wix/motion-presets": ["../../packages/motion-presets/src/index"]
+    }
+  },
+  "include": ["src"],
+  "exclude": ["dist"]
+}

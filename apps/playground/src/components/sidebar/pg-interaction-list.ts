@@ -1,6 +1,6 @@
 import { BaseComponent } from '../base/BaseComponent';
 import type { PlaygroundState } from '../../types';
-import { address, getComponent, matchesKey } from '../../library';
+import { address, getComponent, matchesKey } from '@wix/interact-scenes';
 import { insert, remove, select, setField } from '../../store/actions';
 import { esc } from '../../utils/dom';
 import {

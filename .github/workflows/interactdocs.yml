@@ -53,6 +53,11 @@ jobs:
         env:
           VITE_BASE: /interact/playground/
 
+      - name: Build learn app
+        run: yarn workspace @wix/interact-learn build
+        env:
+          VITE_BASE: /interact/learn/
+
       - name: Build and verify documentation
         run: yarn test:docs
 
@@ -69,12 +74,14 @@ jobs:
           # /assets/       -> landing + examples assets (includes lib/ from build-landing.sh)
           # /docs/         -> generated documentation
           # /playground/    -> playground app
+          # /learn/        -> guided learning app
           # /rules/        -> rules markdown files
           # /llms.txt      -> AI agent discovery index (llmstxt.org standard)
           # /llms-full.txt -> All rules concatenated for single-fetch consumption
 
           mkdir -p _site/docs
           mkdir -p _site/playground
+          mkdir -p _site/learn
           mkdir -p _site/rules
           mkdir -p _site/assets
 
@@ -88,6 +95,9 @@ jobs:
 
           # Copy playground app
           cp -r apps/playground/dist/* _site/playground/
+
+          # Copy learn app
+          cp -r apps/learn/dist/* _site/learn/
 
           # Copy rules from source (served at /rules/, not /docs/rules/)
           cp -r packages/interact/rules/* _site/rules/
