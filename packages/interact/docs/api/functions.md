@@ -245,6 +245,7 @@ The output covers every CSS-expressible aspect of the configuration:
 - **State selector rules** using `:state()`, `:--`, and `[data-interact-effect~=]` for state-driven style overrides.
 - **Coordinated-list aggregation rules** that combine animation/transition/trigger properties from multiple interactions targeting the same element, using CSS custom properties so they compose rather than override.
 - **FOUC-prevention initial rules** for `viewEnter` + `triggerType: 'once'` effects where source and target are the same element — these hide the target with `visibility: hidden` and neutral transform values until the animation starts (gated by `:not([data-interact-enter])`).
+- **Override gates** — effects of an interaction on the same target override each other, so each one's rules are wrapped in `@container style(...)` on a `:root` custom property naming the winner (see [Effects that override each other](#effects-that-override-each-other)).
 - **Part animation rules** — named effects that declare `parts` (such as the background-scroll presets) get their part animations written onto the target's `[data-motion-part~="<part>"]` descendants rather than the target itself.
 - **Reduced-motion variants** — every effect's normal and reduced-motion outcomes, under exclusive `(prefers-reduced-motion: no-preference)` and `(prefers-reduced-motion: reduce)` media queries (with `forceReducedMotion`, only the reduced outcome, without a media query; when the policy resolves to `'ignore'`, only the normal outcome, without a media query).
 - **Condition-gated rules** — `@media` wrappers for media-type conditions, and selector-based conditions appended to the element selector. Media conditions on an interaction gate its effects too; its selector conditions don't. Container conditions aren't supported yet, so don't rely on them.
@@ -312,6 +313,37 @@ Named effects can declare `parts`: named descendants that each get their own ani
 
 The markup must carry the matching attribute, e.g. `<div data-motion-part="MEDIA_WRAPPER">`. An effect without parts is written onto the target itself.
 
+### Effects that override each other
+
+Effects in one interaction's `effects` array that share a target are alternatives, as at runtime: the last one whose media conditions hold wins, and the others don't apply at all — not their other parts, custom properties, initial rules or states. `generate()` gives such a target a custom property on `:root`, which each effect sets to its own value under its media conditions, in order, and wraps each effect's rules in a style query of that value (excerpt):
+
+```css
+:root {
+  --intrct-stt-0: 1;
+}
+@container style(--intrct-stt-0: 1) {
+  [data-interact-key='card'] > :first-child {
+    --anm-0: slide 300ms 0ms linear 1 paused;
+  }
+}
+@media (min-width: 1024px) {
+  :root {
+    --intrct-stt-0: 2;
+  }
+}
+@media (min-width: 1024px) {
+  @container style(--intrct-stt-0: 2) {
+    [data-interact-key='card'] > :first-child {
+      --anm-0: fade 300ms 0ms linear 1 paused;
+    }
+  }
+}
+```
+
+Only media conditions choose the winner. Its selector and container conditions then filter its elements, without falling back to an earlier effect. An effect CSS can't express, like a `customEffect` or a `pointerMove` named effect, still wins over the earlier effects, so none of them applies. Sequences don't compete: each sequence plays alongside the interaction's effects and the other sequences, in its own list entry.
+
+A target with a single effect in the interaction has no gate. A gated target needs container style queries for custom properties (Chrome 111, Safari 18, Firefox 151); in browsers without them, none of its effects applies in CSS.
+
 ### Scroll-driven CSS (viewProgress)
 
 For `viewProgress` interactions, `generate()` emits `view-timeline` declarations and `animation-timeline`/`animation-range` custom properties. This produces fully native scroll-driven animations that work before JavaScript loads — the browser drives the animation based on the element's scroll position, with zero JS overhead.
@@ -336,9 +368,7 @@ A named view timeline is visible only to its source element and its descendants,
 
 The static path requires scroll-driven animations (`animation-timeline: scroll()`), container style queries for state effects, `scroll-state()` container queries for `direction` and named containers at `offset: 0`, and CSS animation triggers (`timeline-trigger` / `animation-trigger`) for time effects. For state effects, the generated CSS owns the scroller's `animation` and — unless `containerName` is given — its `container-name` and `container-type`, so don't set them on `:root` or on a `scrollerSelector` yourself. Time effects only set the scroller's `timeline-trigger` — or, for a scroller given only by `containerName`, the source's. The `triggerType` actions are `play-forwards play-backwards` for `'alternate'`, `play` for `'once'` (an animation keeps its state, so it plays once unless it's reversed, reset or replayed), `replay reset` for `'repeat'`, and `play pause` for `'state'`. Thresholds and triggers are shared between interactions with the same scroller, axis and offset, and concatenated across configs given their `configIndex`. Describe a scroller the same way in every interaction: the first description of a `scrollerSelector` wins.
 
-Effects on the same target in one interaction are alternatives. For example, if the default state sets `opacity` and a desktop override sets only `color`, the desktop state must not change `opacity`. When properties could leak this way, `generate()` writes a custom property identifying the winning effect on the wrapper. The first child queries that property with `@container style(...)`. If every override covers the earlier properties, ordinary CSS suffices.
-
-The winner flag requires `useFirstChild: true`, no explicit target selector or list, and only media conditions on the effects. Otherwise, or if the browser cannot evaluate the style query, `Interact.create()` toggles the state selected by the runtime's media conditions. Selector conditions stay on the target's generated style rules.
+Effects on the same target in one interaction are alternatives. For example, if the default state sets `opacity` and a desktop override sets only `color`, the desktop state must not change `opacity`. Their scroll-state rules are gated like the rest of their rules (see [Effects that override each other](#effects-that-override-each-other)). If the browser cannot evaluate the style query, `Interact.create()` toggles the state selected by the runtime's media conditions.
 
 The runtime renders a state the generated CSS already gates only when it doesn't know the CSS is on the page, so mark the generated stylesheet with `data-interact-style="<configIndex>"` (`"0"` without a `configIndex`), or pass [`Interact.create()`](./interact-class.md#interactcreateconfig-options) `hasGeneratedCSS: true`:
 

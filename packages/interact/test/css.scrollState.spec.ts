@@ -36,6 +36,11 @@ describe('css.generate scrollState', () => {
     cssRules.flatMap(({ declarations }) =>
       declarations.filter((declaration) => declaration.name === name),
     );
+  const gatesOf = (cssRules: CSSRuleData[]) =>
+    cssRules.filter(
+      ({ childSelector, declarations }) =>
+        childSelector === ':root' && declarations[0].name.startsWith('--intrct-stt-'),
+    );
   const listsSelectorsOf = (listsRule: string) =>
     listsRule.slice(0, listsRule.indexOf(' {')).split(', ');
 
@@ -245,9 +250,17 @@ describe('css.generate scrollState', () => {
       );
       const flag = '--intrct-stt-0';
       expect(cssRules.filter(({ declarations }) => declarations[0].name === flag)).toEqual([
-        { key: 'header', media: '', declarations: [{ name: flag, value: 1 }] },
-        { key: 'header', media: '(min-width: 600px)', declarations: [{ name: flag, value: 2 }] },
-        { key: 'header', media: '(min-width: 900px)', declarations: [{ name: flag, value: 3 }] },
+        { childSelector: ':root', media: '', declarations: [{ name: flag, value: 1 }] },
+        {
+          childSelector: ':root',
+          media: '(min-width: 600px)',
+          declarations: [{ name: flag, value: 2 }],
+        },
+        {
+          childSelector: ':root',
+          media: '(min-width: 900px)',
+          declarations: [{ name: flag, value: 3 }],
+        },
       ]);
       const threshold = '--intrct-rt style(--intrct-scrll-0: 1)';
       expect(containersOf(cssRules).filter(([first]) => first === threshold)).toEqual([
@@ -259,7 +272,7 @@ describe('css.generate scrollState', () => {
       expect(cssRules.some(({ media }) => media?.includes('not'))).toBe(false);
     });
 
-    it('uses direct CSS when later effects cover all earlier properties', () => {
+    it('gates effects on a target even when later ones cover all earlier properties', () => {
       const blue = {
         effectId: 'blue',
         transition: { duration: 200, styleProperties: [{ name: 'color', value: 'blue' }] },
@@ -268,18 +281,19 @@ describe('css.generate scrollState', () => {
         { interactions: [scrollState({ offset: 80 }, [color, blue])] },
         { reducedMotionPolicy: 'collapse' },
       );
-      const containerRules = cssRules.filter(({ containers }) => containers);
+      const scrollStateRules = cssRules.filter(({ containers }) => containers?.['--intrct-rt']);
 
-      expect(containerRules.every(({ containers }) => Object.keys(containers!).length === 1)).toBe(
-        true,
-      );
-      expect(containerRules.map(({ declarations }) => declarations[0].value)).toEqual([
-        'red',
-        'red',
-        'blue',
-        'blue',
+      expect(
+        scrollStateRules.map(({ containers, declarations }) => [
+          containers![''],
+          declarations[0].value,
+        ]),
+      ).toEqual([
+        ['style(--intrct-stt-0: 1)', 'red'],
+        ['style(--intrct-stt-0: 1)', 'red'],
+        ['style(--intrct-stt-0: 2)', 'blue'],
+        ['style(--intrct-stt-0: 2)', 'blue'],
       ]);
-      expect(declarationsNamed(cssRules, '--intrct-stt-0')).toEqual([]);
     });
 
     it('lets a non-state effect win, except where reduced motion cancels it', () => {
@@ -289,13 +303,19 @@ describe('css.generate scrollState', () => {
         },
         { ...options, configIndex: 2 },
       );
+      expect(css).toContain(':root {\n  --intrct-stt-c2-0: 1;');
       expect(css).toContain(
-        '@media (prefers-reduced-motion: no-preference) {\n[data-interact-key="header"] {\n  --intrct-stt-c2-0: 2;',
+        '@media (prefers-reduced-motion: no-preference) {\n:root {\n  --intrct-stt-c2-0: 2;',
+      );
+      expect(css).not.toContain(
+        '@media (prefers-reduced-motion: reduce) {\n:root {\n  --intrct-stt-c2-0: 2;',
       );
       expect(css).toContain(
         '@container style(--intrct-stt-c2-0: 1) {\n[data-interact-key="header"] > :first-child {\n  color: red;',
       );
-      expect(css).not.toContain('style(--intrct-stt-c2-0: 2)');
+      expect(css).toContain(
+        '@container style(--intrct-stt-c2-0: 2) {\n[data-interact-key="header"] > :first-child {\n  --anm-c2-0: slide',
+      );
     });
 
     it.each([
@@ -303,7 +323,7 @@ describe('css.generate scrollState', () => {
       [true, { selector: '.nested' }],
       [true, { listContainer: '.items' }],
     ] as const)(
-      'keeps only the runtime state selectors without a reliable wrapper (%s, %o)',
+      'applies the gated state in CSS on any target (%s, %o)',
       (useFirstChild, target) => {
         const { cssRules } = _generate(
           {
@@ -316,8 +336,11 @@ describe('css.generate scrollState', () => {
           },
           { ...options, useFirstChild },
         );
-        expect(containersOf(cssRules)).toEqual([]);
-        expect(cssRules.filter(({ states }) => states)).toHaveLength(2);
+        const threshold = '--intrct-rt style(--intrct-scrll-0: 1)';
+        expect(containersOf(cssRules).filter(([first]) => first === threshold)).toEqual([
+          [threshold, 'style(--intrct-stt-0: 1)'],
+          [threshold, 'style(--intrct-stt-0: 2)'],
+        ]);
       },
     );
 
@@ -327,7 +350,7 @@ describe('css.generate scrollState', () => {
         { transitionProperties: [{ name: 'opacity', value: '0' }] },
       ]);
       const { cssRules } = _generate({ interactions: [interaction, interaction] });
-      const flags = cssRules.filter(({ key, childSelector }) => key && !childSelector);
+      const flags = gatesOf(cssRules);
       expect(new Set(flags.map(({ declarations }) => declarations[0].name)).size).toBe(2);
       expect(flags.map(({ declarations }) => declarations[0].value)).toEqual([
         1, 1, 2, 2, 1, 1, 2, 2,
@@ -338,7 +361,7 @@ describe('css.generate scrollState', () => {
       ['a selector condition', { type: 'selector' as const, predicate: '.active' }],
       ['a container condition', { type: 'container' as const, predicate: '(min-width: 300px)' }],
     ])(
-      'leaves the state of an effect overridden by a later one with %s to the runtime',
+      'overrides the state of an effect by a later one with %s, which only filters its elements',
       (_, condition) => {
         const { cssRules } = _generate(
           {
@@ -358,11 +381,27 @@ describe('css.generate scrollState', () => {
         );
 
         expect(
-          cssRules.filter(({ containers }) =>
-            Object.values(containers || {}).some((query) => query.includes('scrl')),
-          ),
-        ).toHaveLength(0);
-        expect(cssRules.some(({ states }) => states?.includes('colored'))).toBe(true);
+          gatesOf(cssRules).map(({ media, declarations }) => [media, declarations[0].value]),
+        ).toEqual([
+          ['', 1],
+          ['', 2],
+        ]);
+        expect(
+          cssRules
+            .filter(({ containers }) => containers?.['--intrct-rt'])
+            .map(({ containers, selectorCondition }) => [
+              containers![''],
+              selectorCondition || undefined,
+            ]),
+        ).toEqual([
+          ['style(--intrct-stt-0: 1)', undefined],
+          [
+            condition.type === 'container'
+              ? '(((min-width: 300px))) and (style(--intrct-stt-0: 2))'
+              : 'style(--intrct-stt-0: 2)',
+            condition.type === 'selector' ? ':is(.active)' : undefined,
+          ],
+        ]);
       },
     );
 
@@ -481,8 +520,11 @@ describe('css.generate scrollState', () => {
         options,
       );
 
-      expect(containersOf(cssRules)).toEqual([
-        ['--intrct-rt style(--intrct-scrll-0: 1) and scroll-state(scrolled: block-end)'],
+      expect(containersOf(cssRules).filter(([first]) => first.startsWith('--intrct-rt'))).toEqual([
+        [
+          '--intrct-rt style(--intrct-scrll-0: 1) and scroll-state(scrolled: block-end)',
+          'style(--intrct-stt-0: 2)',
+        ],
       ]);
       expect(declarationsNamed(cssRules, '--anm-trggr-0')).toEqual([]);
     });
@@ -560,7 +602,7 @@ describe('css.generate scrollState', () => {
       );
     });
 
-    it('resets the trigger of an effect overridden by a runtime-only one', () => {
+    it('turns off the trigger of an effect overridden by a runtime-only one', () => {
       const { cssRules } = _generate(
         {
           conditions: { wide: { type: 'media', predicate: 'min-width: 800px' } },
@@ -574,10 +616,17 @@ describe('css.generate scrollState', () => {
         options,
       );
 
-      expect(cssRules.at(-1)!.declarations).toEqual([
-        { name: '--anm-0', value: 'none' },
-        { name: '--anm-trggr-0', value: 'none' },
+      expect(
+        gatesOf(cssRules).map(({ media, declarations }) => [media, declarations[0].value]),
+      ).toEqual([
+        ['', 1],
+        ['(min-width: 800px)', 2],
       ]);
+      expect(
+        cssRules
+          .filter(({ declarations }) => declarations.some(({ name }) => name === '--anm-trggr-0'))
+          .map(({ containers }) => containers?.['']),
+      ).toEqual(['style(--intrct-stt-0: 1)']);
     });
 
     it('leaves sequences to the runtime', () => {
@@ -915,10 +964,10 @@ describe('css.generate scrollState', () => {
       interactions: [{ key: 'card', trigger: 'hover', effects: [slide, color] }],
     });
 
-    expect(css).not.toContain('intrct');
+    expect(css).not.toMatch(/--intrct-(rt|scrll|trggr)/);
     expect(css).not.toContain('timeline-trigger');
     expect(css).not.toMatch(/--anm-trggr-\d+:/);
-    expect(css).not.toContain('@container');
+    expect(css).not.toContain('scroll-state');
     expect(css).not.toContain('@supports');
   });
 });

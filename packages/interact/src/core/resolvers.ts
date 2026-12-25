@@ -28,19 +28,6 @@ const TIME_TRIGGER_TO_DEFAULT_TYPE: Map<TriggerType, TimeAnimationTriggerType> =
   ['scrollState', 'alternate'],
 ]);
 
-// whether CSS has rules for the effect - a customEffect plays at runtime only, but falls back its list entries
-function hasCSSRules(
-  { namedEffect, keyframeEffect, customEffect }: FullEffect,
-  isPointerMove: boolean,
-): boolean {
-  if (namedEffect) {
-    // With the 2D nature of pointerMove namedEffects, there is no easy way to mimic the
-    // behavior with CSSAnimations.
-    return !isPointerMove && !!namedEffect.type;
-  }
-  return !!keyframeEffect || !(customEffect && isPointerMove);
-}
-
 // the effect with only the animation source CSS can express, if any
 function resolveBody(
   effect: FullEffect & Omit<ResolvedEffect, keyof EffectProperty>,
@@ -117,7 +104,7 @@ export function resolveEffectForCSS(
     keyframeEffect.name = canUseEffectId ? effectId : generateId();
   }
 
-  if (!hasCSSRules(fullEffect, isPointerMove)) {
+  if (namedEffect && !namedEffect.type) {
     return null;
   }
 
