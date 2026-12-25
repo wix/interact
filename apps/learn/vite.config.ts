@@ -11,6 +11,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, 'src'),
+      '@wix/interact-scenes': path.resolve(__dirname, '../scene-library/src/index'),
       '@wix/interact-validate/splittext': path.resolve(
         __dirname,
         '../../packages/interact-validate/src/splittext',

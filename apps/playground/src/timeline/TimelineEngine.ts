@@ -2,7 +2,12 @@ import type { InteractConfig, Interaction } from '@wix/interact';
 import { cssEasings, getJsEasing } from '@wix/motion';
 import { splitTextPlugin } from '@wix/splittext/plugin';
 import { getAllPresets, getPreset } from '../interact/preset-registry';
-import { keyElement, resolveElements, targetsForSource, type ElementAddress } from '../library';
+import {
+  keyElement,
+  resolveElements,
+  targetsForSource,
+  type ElementAddress,
+} from '@wix/interact-scenes';
 import { effectKind, resolveNode, type Obj, type Selection } from '../model/entities';
 import type { ConfigPath } from '../model/paths';
 import { SPLIT_TEXT_FIELD } from '../model/validation';

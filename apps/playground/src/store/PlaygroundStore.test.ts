@@ -4,7 +4,7 @@ import { toPlainConfig } from '../model/operations';
 import { hasErrors, parseConfigText } from '../model/validation';
 import { PlaygroundStore } from './PlaygroundStore';
 import { createComponentDraft, editedExamples } from './reducer';
-import { components } from '../library';
+import { components } from '@wix/interact-scenes';
 import {
   detach,
   duplicate,

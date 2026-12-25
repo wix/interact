@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import type { InteractConfig, Interaction } from '@wix/interact';
-import { getComponent } from '../library';
+import { getComponent } from '@wix/interact-scenes';
 import { createComponentDraft } from '../store/reducer';
 import { retargetSplitParts } from '../model/splitText';
 import { playbackNote, sequenceOffsets, TimelineEngine } from './TimelineEngine';

@@ -6,7 +6,7 @@ import {
   matchesKey,
   resolveElements,
   type ComponentKey,
-} from '../../library';
+} from '@wix/interact-scenes';
 import {
   isPreviewPaused,
   pauseInteract,

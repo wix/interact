@@ -107,8 +107,10 @@ drawn over the preview. `index.html` loads the three families.
 
 ## Scenes and addresses
 
-`src/library/` contains product card (`card`), editorial list (`card-list`),
-portfolio grid (`card-grid`), campaign hero (`hero-section`), captioned figure
+The scenes live in the shared `@wix/interact-scenes` workspace
+([`apps/scene-library/`](../scene-library/)), which this app and `apps/learn` consume as
+TypeScript source through a Vite alias. It contains product card (`card`), editorial list
+(`card-list`), portfolio grid (`card-grid`), campaign hero (`hero-section`), captioned figure
 (`figure`), site header (`header`), navigation (`nav-menu`) and horizontal
 carousel (`carousel`). Scenes use local assets and container-responsive CSS.
 Optional scene setup returns cleanup for controls such as carousel navigation.

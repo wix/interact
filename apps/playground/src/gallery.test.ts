@@ -9,7 +9,7 @@ import {
   keyElement,
   resolveElements,
   type ElementAddress,
-} from './library';
+} from '@wix/interact-scenes';
 import { createComponentDraft, hasStarter } from './store/reducer';
 import { validateConfig, hasErrors } from './model/validation';
 import { retargetSplitParts } from './model/splitText';

@@ -1,4 +1,4 @@
-import { getComponent } from './library';
+import { getComponent } from '@wix/interact-scenes';
 
 /** Try shows the scene alone; Edit adds the interaction list, settings and dock. */
 export type EditorMode = 'try' | 'edit';

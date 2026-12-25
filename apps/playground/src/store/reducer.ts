@@ -1,6 +1,5 @@
 import type { Action, ComponentDraft, PlaygroundConfig, PlaygroundState } from '../types';
-import { cards, imageZoom, images } from '../library/card-grid/targets';
-import { getComponent } from '../library';
+import { cardGridTargets, getComponent } from '@wix/interact-scenes';
 import { isRegistryPath, nodeKind, ownerInteraction, type Selection } from '../model/entities';
 import {
   getAt,
@@ -27,6 +26,7 @@ import {
 import { hasErrors, validateConfig } from '../model/validation';
 
 const EMPTY_CONFIG: PlaygroundConfig = { effects: {}, interactions: [] };
+const { cards, imageZoom, images } = cardGridTargets;
 
 function addCardHover(draft: ComponentDraft): ComponentDraft {
   const { effects, interactions } = draft.config;

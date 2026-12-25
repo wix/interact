@@ -1,6 +1,6 @@
 import { BaseComponent } from '../base/BaseComponent';
 import type { PlaygroundState } from '../../types';
-import { components, type ComponentDefinition } from '../../library';
+import { components, type ComponentDefinition } from '@wix/interact-scenes';
 import { createComponentDraft } from '../../store/reducer';
 import { esc } from '../../utils/dom';
 

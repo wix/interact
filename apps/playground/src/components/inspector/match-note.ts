@@ -1,4 +1,4 @@
-import { matchReport, type ElementAddress } from '../../library';
+import { matchReport, type ElementAddress } from '@wix/interact-scenes';
 import { esc } from '../../utils/dom';
 
 /** Asks the stage to outline the elements an address matches. */

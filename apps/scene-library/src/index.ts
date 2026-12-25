@@ -140,4 +140,6 @@ export function matchReport(componentId: string, ref: ElementAddress): MatchRepo
   return count ? { kind: 'matches', count } : { kind: 'unmatched' };
 }
 
-export type { ComponentDefinition, ComponentKey } from './types';
+export type { ComponentDefinition, ComponentKey, Thumbnail } from './types';
+/** The portfolio grid's addresses and photo zoom, shared by its starter and the playground's "Add hover zoom" shortcut. */
+export * as cardGridTargets from './card-grid/targets';

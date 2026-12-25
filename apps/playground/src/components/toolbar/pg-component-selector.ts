@@ -1,6 +1,6 @@
 import { BaseComponent } from '../base/BaseComponent';
 import type { PlaygroundState } from '../../types';
-import { components } from '../../library';
+import { components } from '@wix/interact-scenes';
 import { selectComponent } from '../../store/actions';
 
 export class PgComponentSelector extends BaseComponent {

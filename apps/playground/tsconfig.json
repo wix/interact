@@ -6,6 +6,7 @@
     "declarationMap": false,
     "paths": {
       "@/*": ["./src/*"],
+      "@wix/interact-scenes": ["../scene-library/src/index"],
       "@wix/interact-validate/splittext": ["../../packages/interact-validate/src/splittext"],
       "@wix/interact-validate": ["../../packages/interact-validate/src/index"],
       "@wix/splittext/plugin": ["../../packages/splittext/src/plugin/index"],

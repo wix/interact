@@ -12,7 +12,7 @@ import {
   setGroupMeta,
 } from './groups';
 import { playsSpec } from './pg-time-effect-editor';
-import { address, getComponent, matchesKey } from '../../library';
+import { address, getComponent, matchesKey } from '@wix/interact-scenes';
 import { store } from '../../store/PlaygroundStore';
 import { patch, setField } from '../../store/actions';
 import { editContext } from '../../model/editing';
