@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { address, components, resolveElements, targetsForSource } from './index';
+import { address, components, matchReport, resolveElements, targetsForSource } from './index';
 import type { ComponentKey } from './types';
 
 function render(html: string): HTMLElement {
@@ -21,6 +21,60 @@ function listOf(keys: ComponentKey[], key: ComponentKey): ComponentKey | undefin
 
 afterEach(() => {
   document.body.innerHTML = '';
+});
+
+describe('matchReport', () => {
+  it('counts what an address matches in the scene template', () => {
+    expect(matchReport('card-list', { key: 'card-list', listContainer: '.card-list' })).toEqual({
+      kind: 'matches',
+      count: 4,
+    });
+  });
+
+  it('reports an unmatched imported address without changing it', () => {
+    const ref = { key: 'card', selector: '.price-tag' };
+    expect(matchReport('card', ref)).toEqual({ kind: 'unmatched' });
+    expect(matchReport('card', { key: 'checkout' })).toEqual({ kind: 'unmatched' });
+    expect(ref).toEqual({ key: 'card', selector: '.price-tag' });
+  });
+
+  it('applies the list item selector the way Interact does', () => {
+    const items = { key: 'nav-menu', listContainer: '.nav-menu' };
+    expect(matchReport('nav-menu', { ...items, listItemSelector: '.nav-menu-item' })).toEqual({
+      kind: 'matches',
+      count: 5,
+    });
+    expect(matchReport('nav-menu', { ...items, listItemSelector: '.typo' })).toEqual({
+      kind: 'unmatched',
+    });
+    expect(
+      matchReport('nav-menu', {
+        ...items,
+        listItemSelector: '.typo',
+        selector: '.nav-menu-underline',
+      }),
+    ).toEqual({ kind: 'unmatched' });
+  });
+
+  it('defers SplitText parts to the running preview and ignores addresses without a key', () => {
+    expect(matchReport('hero-section', { key: 'hero', selector: '.split-w' })).toEqual({
+      kind: 'runtime',
+    });
+    expect(matchReport('hero-section', { selector: '.hero-title' })).toEqual({ kind: 'none' });
+  });
+});
+
+it('declares the carousel slide titles as a per-slide target', () => {
+  const carousel = components.find((c) => c.id === 'carousel')!;
+  const title = carousel.keys.find((k) => k.key === 'carousel-title')!;
+  const root = render(carousel.html);
+  const titles = resolveElements(root, address(title));
+  expect(titles.map((t) => t.textContent)).toEqual([
+    'Lily studies',
+    'Volcanic stone',
+    'Leaf skeletons',
+    'Spiral carvings',
+  ]);
 });
 
 describe.each(components.map((c) => [c.id, c] as const))('%s scene', (_id, component) => {

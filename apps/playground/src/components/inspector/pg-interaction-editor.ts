@@ -3,7 +3,16 @@ import type { PlaygroundState } from '../../types';
 import type { TriggerType } from '@wix/interact';
 import { createBinding, renderNodeIssues, sectionStyles, type SubEditor } from './binding';
 import { mountForm } from './form';
-import { conditionSpecs, targetSpecs, targetValues, writeElement } from './pg-effect-editor';
+import { targetSpecs, targetValues, writeElement } from './pg-effect-editor';
+import {
+  groupSection,
+  openGroup,
+  policyMeta,
+  rememberGroups,
+  renderConditions,
+  setGroupMeta,
+} from './groups';
+import { addressOf, renderMatchNote } from './match-note';
 import { effectItems, renderNodeList, sequenceItems, sharedEffectOptions } from './node-list';
 import { store } from '../../store/PlaygroundStore';
 import { changeTrigger, duplicate, insert, remove, setField } from '../../store/actions';
@@ -17,6 +26,16 @@ import {
   type EffectKind,
 } from '../../model/entities';
 import { esc } from '../../utils/dom';
+import type { PgPluginEditor } from './pg-plugin-editor';
+
+/** How a trigger reaches keyboard and touch users, for the Accessibility group. */
+const ACCESS_NOTES: Partial<Record<TriggerType, string>> = {
+  hover:
+    'Interact also runs hover on keyboard focus, unless the page sets allowA11yTriggers: false. Interest always does.',
+  click:
+    'Interact also runs click on Enter and Space, unless the page sets allowA11yTriggers: false. Activate always does.',
+  pointerMove: 'Pointer movement has no keyboard or touch equivalent. Keep this motion decorative.',
+};
 
 export class PgInteractionEditor extends BaseComponent {
   private index: number | null = null;
@@ -52,26 +71,37 @@ export class PgInteractionEditor extends BaseComponent {
           </div>
           <div class="issues" hidden></div>
         </div>
-        <div class="section"><div class="section-title">Trigger element</div><div class="form source"></div></div>
-        <div class="section">
-          <div class="section-title">Trigger</div>
-          <div class="form trigger"></div>
-          <pg-trigger-editor style="margin-top: var(--pg-space-3)"></pg-trigger-editor>
-        </div>
-        <div class="section">
-          <div class="section-title">Effects</div>
-          <div class="effects"></div>
-          <div class="add-row effect-add"></div>
-        </div>
-        <div class="section sequences-section">
-          <div class="section-title">Sequences</div>
-          <div class="sequences-note"></div>
-          <div class="sequences"></div>
-          <div class="add-row sequence-add"></div>
-        </div>
-        <div class="section"><div class="section-title">Conditions</div><div class="form conditions"></div></div>
-        <div class="section"><div class="section-title">Reduced motion</div><pg-policy-editor></pg-policy-editor></div>
-        <div class="section"><div class="section-title">Plugins</div><pg-plugin-editor></pg-plugin-editor></div>`;
+        ${groupSection(
+          'trigger',
+          `<div class="form trigger"></div>
+          <div class="subhead">Trigger element</div>
+          <div class="form source"></div><div class="match-note" role="status" hidden></div>
+          <pg-trigger-editor style="margin-top: var(--pg-space-3)"></pg-trigger-editor>`,
+        )}
+        ${groupSection(
+          'target',
+          `<p class="group-help">Effects animate the trigger element unless they set their own target.</p>
+          <div class="subhead">Text splitting and plugins</div>
+          <pg-plugin-editor></pg-plugin-editor>`,
+        )}
+        ${groupSection(
+          'motion',
+          `<div class="subhead">Effects</div>
+          <div class="effects"></div><div class="add-row effect-add"></div>
+          <div class="sequences-block">
+            <div class="subhead">Sequences</div>
+            <div class="sequences-note"></div>
+            <div class="sequences"></div>
+            <div class="add-row sequence-add"></div>
+          </div>`,
+        )}
+        ${groupSection('conditions', '<div class="conditions"></div>')}
+        ${groupSection(
+          'accessibility',
+          `<div class="access-note"></div>
+          <pg-policy-editor></pg-policy-editor>`,
+        )}`;
+      rememberGroups(root);
       if (!this.bound) {
         this.bound = true;
         root.addEventListener('click', (event) => this.onClick(event));
@@ -100,6 +130,11 @@ export class PgInteractionEditor extends BaseComponent {
         else store.dispatch(setField([...path, ...key], value));
       },
     });
+    renderMatchNote(
+      root.querySelector('.source + .match-note')!,
+      state.activeComponentId,
+      addressOf(values),
+    );
 
     mountForm(
       root.querySelector('.trigger')!,
@@ -139,7 +174,27 @@ export class PgInteractionEditor extends BaseComponent {
           : ''
       }`;
 
-    const sequencesSection = root.querySelector<HTMLElement>('.sequences-section')!;
+    const effectCount = Array.isArray(values.effects) ? values.effects.length : 0;
+    const sequenceCount = Array.isArray(values.sequences) ? values.sequences.length : 0;
+    setGroupMeta(root, 'trigger', trigger?.label ?? String(values.trigger ?? 'Not set'));
+    setGroupMeta(
+      root,
+      'motion',
+      [
+        `${effectCount} effect${effectCount === 1 ? '' : 's'}`,
+        sequenceCount ? `${sequenceCount} sequence${sequenceCount === 1 ? '' : 's'}` : '',
+      ]
+        .filter(Boolean)
+        .join(', '),
+    );
+    const splitText = values.$splitText as { type?: unknown } | undefined;
+    setGroupMeta(
+      root,
+      'target',
+      splitText ? `Split into ${[splitText.type].flat().filter(Boolean).join(', ') || '…'}` : '',
+    );
+
+    const sequencesSection = root.querySelector<HTMLElement>('.sequences-block')!;
     const hasSequences = Array.isArray(values.sequences) && values.sequences.length > 0;
     sequencesSection.hidden = !trigger?.sequences && !hasSequences;
     root.querySelector('.sequences-note')!.innerHTML =
@@ -158,7 +213,12 @@ export class PgInteractionEditor extends BaseComponent {
          ${sharedSequences.length ? `<select class="pg-select" data-add="shared-sequence" aria-label="Add a shared sequence"><option value="">Use shared sequence…</option>${sharedSequences.map((id) => `<option>${esc(id)}</option>`).join('')}</select>` : ''}`
       : '';
 
-    mountForm(root.querySelector('.conditions')!, conditionSpecs(state), binding.form());
+    setGroupMeta(root, 'conditions', renderConditions(root.querySelector('.conditions')!, binding));
+    setGroupMeta(root, 'accessibility', policyMeta(state, ctx));
+    const note = trigger ? ACCESS_NOTES[trigger.value] : undefined;
+    root.querySelector('.access-note')!.innerHTML = note
+      ? `<div class="callout info">${esc(note)}</div>`
+      : '';
     root
       .querySelectorAll<SubEditor>('pg-trigger-editor, pg-policy-editor, pg-plugin-editor')
       .forEach((editor) => {
@@ -168,6 +228,13 @@ export class PgInteractionEditor extends BaseComponent {
 
   private get path() {
     return ['interactions', this.index!] as const;
+  }
+
+  /** Opens Target and moves focus to SplitText's “Split into” choice, if the interaction splits text. */
+  revealSplitText(): boolean {
+    const target = openGroup(this.shadowRoot!, 'target');
+    const editor = target?.querySelector<PgPluginEditor>('pg-plugin-editor');
+    return !!editor && editor.focusSplitType();
   }
 
   private onClick(event: Event): void {

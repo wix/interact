@@ -36,6 +36,45 @@ export const cardList: ComponentDefinition = {
   id: 'card-list',
   name: 'Editorial list',
   description: 'Journal index with thumbnails, sections and excerpts',
+  gesture: 'Scroll the list into view and its rows rise in one after another.',
+  tryLabel: 'Try staggered rows',
+  thumbnail: { align: 'start' },
+  starter: {
+    effects: {
+      'row-rise': {
+        duration: 650,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        fill: 'backwards',
+        keyframeEffect: {
+          name: 'row-rise',
+          keyframes: [
+            { opacity: 0, transform: 'translateY(28px)' },
+            { opacity: 1, transform: 'none' },
+          ],
+        },
+      },
+    },
+    interactions: [
+      {
+        key: 'card-list',
+        trigger: 'viewEnter',
+        params: { threshold: 0.3 },
+        sequences: [
+          {
+            offset: 120,
+            effects: [
+              {
+                key: 'card-list',
+                listContainer: '.card-list',
+                listItemSelector: '.card-list-item',
+                effectId: 'row-rise',
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
   keys: [
     { key: 'card-list', label: 'List (root)' },
     { ...list, key: 'card-list-item', label: 'List Item' },

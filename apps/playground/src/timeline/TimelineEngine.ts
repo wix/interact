@@ -1,9 +1,11 @@
 import type { InteractConfig, Interaction } from '@wix/interact';
 import { cssEasings, getJsEasing } from '@wix/motion';
+import { splitTextPlugin } from '@wix/splittext/plugin';
 import { getAllPresets, getPreset } from '../interact/preset-registry';
-import { resolveElements, targetsForSource, type ElementAddress } from '../library';
+import { keyElement, resolveElements, targetsForSource, type ElementAddress } from '../library';
 import { effectKind, resolveNode, type Obj, type Selection } from '../model/entities';
 import type { ConfigPath } from '../model/paths';
+import { SPLIT_TEXT_FIELD } from '../model/validation';
 
 const cssEasingMap = cssEasings as Record<string, string>;
 
@@ -151,10 +153,49 @@ export function sequenceOffsets(count: number, offset: number, offsetEasing?: st
   return Array.from({ length: count }, (_, i) => (ease(i / last) * last * offset) | 0);
 }
 
+/** Interact's default `triggerType` for timed effects and sequences, per trigger. */
+const DEFAULT_TRIGGER_TYPE: Record<string, string> = {
+  viewEnter: 'once',
+  animationEnd: 'once',
+  hover: 'alternate',
+  click: 'alternate',
+  activate: 'alternate',
+  interest: 'alternate',
+};
+
+/**
+ * What one simulated pass leaves out for a timed effect or sequence: the timeline plays forward
+ * once from 0, while the live page may reverse, pause or replay it, or start it later.
+ */
+export function playbackNote(interaction: Interaction, triggerType: unknown): string | undefined {
+  const { trigger } = interaction;
+  if (trigger === 'animationEnd') {
+    const id = (interaction.params as Obj | undefined)?.effectId;
+    return `Starts when “${typeof id === 'string' && id ? id : '?'}” ends; 0 is that moment`;
+  }
+  const type = typeof triggerType === 'string' ? triggerType : DEFAULT_TRIGGER_TYPE[trigger];
+  if (type === 'alternate') {
+    const reverse =
+      trigger === 'click' || trigger === 'activate'
+        ? 'the next click plays it in reverse'
+        : trigger === 'viewEnter'
+          ? 'leaving view plays it in reverse'
+          : 'leaving plays it in reverse';
+    return `Forward pass only; ${reverse}`;
+  }
+  if (type === 'state') return 'One pass; the trigger pauses and resumes it live';
+  if (type === 'repeat')
+    return trigger === 'viewEnter'
+      ? 'Replays each time it enters view'
+      : 'Restarts each time the trigger fires';
+  return undefined;
+}
+
 function addressOf(node: Obj, fallbackKey?: string): ElementAddress {
   return {
     key: (node.key as string | undefined) || fallbackKey,
     listContainer: node.listContainer as string | undefined,
+    listItemSelector: node.listItemSelector as string | undefined,
     selector: node.selector as string | undefined,
   };
 }
@@ -166,9 +207,74 @@ export class TimelineEngine {
   private _rafId: number | null = null;
   private _tickCallback: TickCallback | null = null;
   private _playing = false;
+  /** Reverts the SplitText parts the timeline made, newest first. */
+  private _splitCleanups: (() => void)[] = [];
 
   constructor(stageRoot: ShadowRoot) {
     this._stageRoot = stageRoot;
+  }
+
+  /**
+   * Splits text the way the running preview would. The timeline runs on a paused scene, which
+   * Interact has restored to its original markup, so `.split-*` targets match nothing until the
+   * split is made again. Interact runs an interaction's `$splitText` on its source element and an
+   * effect's on its target element, before resolving targets; each value runs once per element.
+   */
+  private _applySplits(config: InteractConfig, interactionIndex: number): void {
+    this._revertSplits();
+    const interaction = config.interactions[interactionIndex] as Obj | undefined;
+    if (!interaction) return;
+    const done = new Map<Element, Set<unknown>>();
+    const run = (node: Obj, key: unknown) => {
+      const value = node[SPLIT_TEXT_FIELD];
+      const root = typeof key === 'string' && key ? keyElement(this._stageRoot, key) : undefined;
+      if (!value || typeof value !== 'object' || !root) return;
+      const applied = done.get(root) ?? new Set();
+      if (applied.has(value)) return;
+      applied.add(value);
+      done.set(root, applied);
+      try {
+        const cleanup = splitTextPlugin(value, { root: root as HTMLElement });
+        if (cleanup) this._splitCleanups.push(cleanup);
+      } catch {
+        // An invalid container selector splits nothing, as in the live page
+      }
+    };
+    const base: ConfigPath = ['interactions', interactionIndex];
+    run(interaction, interaction.key);
+    (interaction.effects as unknown[] | undefined)?.forEach((_, j) => {
+      const node = resolveNode(config, [...base, 'effects', j]);
+      if (node && !node.missingRef) run(node.merged, node.merged.key || interaction.key);
+    });
+    (interaction.sequences as unknown[] | undefined)?.forEach((_, j) => {
+      const seq = resolveNode(config, [...base, 'sequences', j]);
+      if (!seq || seq.missingRef) return;
+      const inSequence = (seq.merged.effects as Obj[] | undefined) ?? [];
+      inSequence.forEach((effect) => {
+        const shared =
+          typeof effect.effectId === 'string'
+            ? (config.effects?.[effect.effectId] as Obj | undefined)
+            : undefined;
+        const merged = { ...shared, ...effect };
+        run(merged, merged.key || interaction.key);
+      });
+    });
+  }
+
+  private _revertSplits(): void {
+    for (const cleanup of this._splitCleanups.splice(0).reverse()) {
+      try {
+        cleanup();
+      } catch {
+        /* the scene was remounted */
+      }
+    }
+  }
+
+  /** Cancels the simulated animations and restores the text SplitText changed. */
+  dispose(): void {
+    this.destroyAnimations();
+    this._revertSplits();
   }
 
   /**
@@ -180,7 +286,11 @@ export class TimelineEngine {
     this._tracks = tracks;
     const interaction =
       interactionIndex == null ? undefined : config.interactions[interactionIndex];
-    if (!interaction) return tracks;
+    if (!interaction) {
+      this._revertSplits();
+      return tracks;
+    }
+    this._applySplits(config, interactionIndex!);
     const base: ConfigPath = ['interactions', interactionIndex!];
     const source = addressOf(interaction as Obj);
     const scrub = interaction.trigger === 'viewProgress' || interaction.trigger === 'pointerMove';
@@ -203,7 +313,9 @@ export class TimelineEngine {
             ? `Progress is the pointer position along ${(interaction.params as Obj | undefined)?.axis ?? 'y'}`
             : interaction.trigger === 'viewProgress'
               ? 'Progress through the effect’s scroll range'
-              : undefined,
+              : effectKind(effect) === 'time'
+                ? playbackNote(interaction, effect.triggerType)
+                : undefined,
       });
     });
 
@@ -271,16 +383,32 @@ export class TimelineEngine {
       );
     });
 
+    // Interact builds a sequence only when every effect finds its elements.
+    if (empty.length) {
+      const live = `Interact skips this sequence: ${empty.map((e) => e.label).join(', ')} ${empty.length === 1 ? 'matches' : 'match'} no element on the stage.`;
+      const seen = new Set<Selection>();
+      for (const step of [...steps, ...empty]) {
+        if (seen.has(step.selection)) continue;
+        seen.add(step.selection);
+        const label = 'target' in step ? step.label.replace(/ · \d+$/, '') : step.label;
+        this._addTracks(tracks, step.selection, label, step.effect, [], {
+          mode: 'time',
+          group,
+          live,
+        });
+      }
+      return;
+    }
+
+    const note = playbackNote(interaction, seq.merged.triggerType);
     const offsets = sequenceOffsets(steps.length, Number(offset), offsetEasing);
     steps.forEach((step, i) =>
       this._addTracks(tracks, step.selection, step.label, step.effect, [step.target], {
         mode: 'time',
         extraDelay: Number(delay) + offsets[i],
         group,
+        note,
       }),
-    );
-    empty.forEach((step) =>
-      this._addTracks(tracks, step.selection, step.label, step.effect, [], { mode: 'time', group }),
     );
   }
 
