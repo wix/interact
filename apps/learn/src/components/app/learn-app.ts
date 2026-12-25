@@ -17,6 +17,7 @@ export class LearnApp extends HTMLElement {
   connectedCallback(): void {
     if (this.childElementCount === 0) {
       this.innerHTML = `
+        <a class="learn-skip" href="#learn-step-title">Skip to the current step</a>
         <header class="learn-header">
           <p class="learn-brand"><span>Interact</span> · Learn</p>
           <a class="learn-header-link" href="${PLAYGROUND_GALLERY}">Playground gallery</a>
@@ -36,11 +37,22 @@ export class LearnApp extends HTMLElement {
         </main>`;
     }
     this.store.addEventListener('change', this.onChange);
+    this.querySelector('.learn-skip')!.addEventListener('click', this.onSkip);
     this.renderHeading();
   }
 
+  /** Focuses the question without putting its id in the URL. */
+  private onSkip = (event: Event): void => {
+    event.preventDefault();
+    const question = document.getElementById('learn-step-title');
+    question?.focus({ preventScroll: true });
+    // To the top, so the explanation and controls under the question show too.
+    question?.scrollIntoView?.({ block: 'start' });
+  };
+
   disconnectedCallback(): void {
     this.store.removeEventListener('change', this.onChange);
+    this.querySelector('.learn-skip')?.removeEventListener('click', this.onSkip);
   }
 
   private renderHeading(): void {

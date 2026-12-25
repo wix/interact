@@ -219,4 +219,21 @@ describe('LearnStore', () => {
     expect(seen).toEqual(['runtime', 'view']);
     expect(store.getState().draft.config).toBe(config);
   });
+
+  it('picks only on the step it belongs to and stops when the step or focus moves', () => {
+    const store = new LearnStore();
+    store.setPicking('target');
+    expect(store.getState().picking).toBeNull();
+    store.setPicking('source');
+    expect(store.getState().picking).toBe('source');
+    store.apply(
+      setTarget(store.getState().draft.config, store.getState().draft.focus, 'card', 'card-title'),
+    );
+    expect(store.getState().picking).toBe('source');
+    store.goTo('target');
+    expect(store.getState().picking).toBeNull();
+    store.setPicking('target');
+    store.addInteraction();
+    expect(store.getState().picking).toBeNull();
+  });
 });

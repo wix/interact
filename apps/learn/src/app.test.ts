@@ -3,17 +3,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The preview runs Interact, which needs a real browser; these tests check the lesson around it.
 const runs = vi.hoisted(() => [] as unknown[]);
+const stops = vi.hoisted(() => ({ count: 0 }));
 vi.mock('./preview/Preview', () => ({
   Preview: class {
     run(config: unknown) {
       runs.push(config);
     }
-    stop() {}
+    stop() {
+      stops.count += 1;
+    }
   },
 }));
 
 const { LearnApp } = await import('./components/app/learn-app');
 const { store } = await import('./store/LearnStore');
+const { setTarget } = await import('./model/draft');
 
 function mountApp(): HTMLElement {
   return document.body.appendChild(document.createElement('learn-app'));
@@ -42,6 +46,7 @@ beforeEach(() => {
   store.setJsonMode('field');
   store.toggleCode(true);
   store.setReducedMotion(false);
+  store.setPicking(null);
 });
 
 afterEach(() => {
@@ -102,6 +107,9 @@ describe('the card lesson', () => {
     phrase('target-element').click();
     expect(store.getState().draft.step).toBe('target');
     expect(document.activeElement?.id).toBe('target-element');
+    expect(document.querySelector('#learn-step-announcer')!.textContent).toBe(
+      'Step 2 of 4: Target. Which element changes?',
+    );
     phrase('scale').click();
     expect(store.getState().draft.step).toBe('effect');
     expect(document.activeElement?.id).toBe('scale');
@@ -202,6 +210,179 @@ describe('the card lesson', () => {
     expect(document.querySelector<HTMLAnchorElement>('#choose-example')!.getAttribute('href')).toBe(
       '../playground/#/',
     );
+  });
+});
+
+describe('the shell', () => {
+  it('skips to the current question without changing the URL', () => {
+    mountApp();
+    const skip = document.querySelector<HTMLAnchorElement>('.learn-skip')!;
+    expect(skip.compareDocumentPosition(document.querySelector('learn-stage')!)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    skip.click();
+    expect(document.activeElement?.id).toBe('learn-step-title');
+    expect(location.hash).toBe('');
+  });
+
+  it('lets the keyboard scroll the example and names it', () => {
+    mountApp();
+    const viewport = document
+      .querySelector('learn-stage')!
+      .shadowRoot!.querySelector<HTMLElement>('.viewport')!;
+    expect(viewport.tabIndex).toBe(0);
+    expect(viewport.getAttribute('aria-label')).toBe('Live example');
+  });
+
+  it('keeps every step name for screen readers in the compact indicator', () => {
+    mountApp();
+    const names = [...document.querySelectorAll('.learn-step-button')].map(
+      (b) => b.querySelector('.learn-step-label')?.textContent,
+    );
+    expect(names).toEqual(['Trigger', 'Target', 'Effect', 'Test & export']);
+  });
+});
+
+describe('picking on the preview', () => {
+  function stage(): ShadowRoot {
+    return document.querySelector('learn-stage')!.shadowRoot!;
+  }
+
+  function scene(selector: string): HTMLElement {
+    return stage().querySelector<HTMLElement>(selector)!;
+  }
+
+  function marked(state: string): string[] {
+    return [...stage().querySelectorAll(`[data-learn-pick="${state}"]`)].map((el) => el.className);
+  }
+
+  it('picks the target with a click, then plays the result', () => {
+    mountApp();
+    click('[data-goto="target"]');
+    const pick = document.querySelector<HTMLButtonElement>('#pick')!;
+    expect(pick.getAttribute('aria-pressed')).toBe('false');
+    expect(document.querySelector('#target-element')!.getAttribute('aria-describedby')).toBe(
+      'pick-hint',
+    );
+
+    const stopped = stops.count;
+    pick.click();
+    expect(store.getState().picking).toBe('target');
+    expect(stops.count).toBeGreaterThan(stopped);
+    expect(document.querySelector('#pick')!.getAttribute('aria-pressed')).toBe('true');
+    expect(document.activeElement?.id).toBe('pick');
+    expect(document.querySelector('#learn-step-announcer')!.textContent).toContain(
+      'Picking the target',
+    );
+    expect(stage().querySelector('.stage-content')!.classList.contains('picking')).toBe(true);
+    expect(marked('current')).toEqual(['media']);
+    expect(marked('candidate')).toContain('card-title');
+    // The step's own outline gives way to Pick's.
+    expect(stage().querySelector('[data-learn-mark]')).toBeNull();
+
+    scene('.card-title').dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
+    expect(marked('hover')).toEqual(['card-title']);
+
+    const ran = runs.length;
+    scene('.card-title').click();
+    expect(store.getState().picking).toBeNull();
+    expect(store.getState().draft.config.interactions[0].effects![0]).toMatchObject({
+      key: 'card-title',
+    });
+    expect(document.querySelector('#learn-json-caption')!.textContent).toBe(
+      'Last change: interactions[0].effects[0].key',
+    );
+    expect(runs.length).toBeGreaterThan(ran);
+    expect(JSON.stringify(runs.at(-1))).toContain('"key":"card-title"');
+    expect(document.activeElement?.id).toBe('target-element');
+    expect(stage().querySelector('[data-learn-pick]')).toBeNull();
+    expect(stage().querySelector('[data-learn-mark="target"]')!.className).toBe('card-title');
+  });
+
+  it('picks the innermost candidate, so the photo wins over its frame', () => {
+    store.apply(
+      setTarget(store.getState().draft.config, { interaction: 0, effect: 0 }, 'card', 'card-title'),
+    );
+    mountApp();
+    click('[data-goto="target"]');
+    click('#pick');
+    scene('img.media').click();
+    expect(store.getState().draft.config.interactions[0].effects![0]).toMatchObject({
+      key: 'card-image',
+      selector: '.media',
+    });
+  });
+
+  it('offers only the lesson sources on the Trigger step', () => {
+    mountApp();
+    click('#pick');
+    expect(store.getState().picking).toBe('source');
+    expect(scene('.card-price').hasAttribute('data-learn-pick')).toBe(false);
+    expect(scene('.card-title').getAttribute('data-learn-pick')).toBe('candidate');
+    scene('.card-title').click();
+    expect(store.getState().draft.config.interactions[0].key).toBe('card-title');
+    expect(document.activeElement?.id).toBe('trigger-source');
+  });
+
+  it('ignores clicks that land on nothing it can pick', () => {
+    mountApp();
+    click('[data-goto="target"]');
+    click('#pick');
+    const before = store.getState().draft.config;
+    stage().querySelector<HTMLElement>('.stage-content')!.click();
+    expect(store.getState().draft.config).toBe(before);
+    expect(store.getState().picking).toBe('target');
+  });
+
+  it('keeps the preview paused while the list changes during Pick', async () => {
+    mountApp();
+    click('[data-goto="target"]');
+    click('#pick');
+    const ran = runs.length;
+    choose('#target-element', 'card-cta');
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(runs.length).toBe(ran);
+    expect(store.getState().picking).toBe('target');
+    expect(marked('current')).toEqual(['card-cta']);
+  });
+
+  it('stops with Escape, with the button, on another step and on Replay', () => {
+    mountApp();
+    click('[data-goto="target"]');
+    click('#pick');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(store.getState().picking).toBeNull();
+    expect(document.querySelector('#learn-step-announcer')!.textContent).toBe('Stopped picking.');
+
+    click('#pick');
+    click('#pick');
+    expect(store.getState().picking).toBeNull();
+
+    click('#pick');
+    click('#learn-next');
+    expect(store.getState().picking).toBeNull();
+    expect(document.querySelector('#pick')).toBeNull();
+
+    click('[data-goto="target"]');
+    click('#pick');
+    stage().getElementById('replay')!.click();
+    expect(store.getState().picking).toBeNull();
+
+    click('#pick');
+    const bar = stage().querySelector<HTMLElement>('.pick-bar')!;
+    expect(bar.hidden).toBe(false);
+    expect(bar.textContent).toContain('Picking the target');
+    stage().getElementById('stop-pick')!.click();
+    expect(store.getState().picking).toBeNull();
+    expect(bar.hidden).toBe(true);
+  });
+
+  it('is not offered on the Effect and Test steps', () => {
+    mountApp();
+    for (const step of ['effect', 'test']) {
+      click(`[data-goto="${step}"]`);
+      expect(document.querySelector('#pick')).toBeNull();
+    }
   });
 });
 

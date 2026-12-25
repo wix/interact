@@ -109,6 +109,24 @@
     min-height: 100vh;
   }
 
+  /* Most useful where the example stacks above the question and the question is a scroll away. */
+  .learn-skip {
+    position: absolute;
+    inset-block-start: var(--learn-space-2);
+    inset-inline-start: var(--learn-space-2);
+    z-index: 50;
+    padding: var(--learn-space-2) var(--learn-space-3);
+    border-radius: var(--learn-radius-md);
+    background: var(--learn-color-accent);
+    color: var(--learn-color-text-inverse);
+    font-weight: 500;
+    translate: 0 -200%;
+  }
+
+  .learn-skip:focus {
+    translate: none;
+  }
+
   .learn-header {
     display: flex;
     align-items: center;
@@ -265,6 +283,22 @@
     color: var(--learn-color-text-inverse);
   }
 
+  /* Phones: only the current step keeps its name on screen; the others keep it for screen readers. */
+  @media (max-width: 480px) {
+    .learn-step-button:not([aria-current='step']) {
+      padding-inline-end: var(--learn-space-1);
+    }
+
+    .learn-step-button:not([aria-current='step']) .learn-step-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
   .learn-lesson-body {
     display: flex;
     flex-direction: column;
@@ -350,6 +384,23 @@
     border-inline-start: 2px solid var(--learn-color-accent);
     background: var(--learn-color-accent-muted);
     border-radius: 0 var(--learn-radius-md) var(--learn-radius-md) 0;
+  }
+
+  .learn-pick {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--learn-space-2) var(--learn-space-3);
+  }
+
+  .learn-pick .learn-note {
+    flex: 1 1 16em;
+  }
+
+  .learn-pick [aria-pressed='true'] {
+    border-color: var(--learn-color-accent);
+    background: var(--learn-color-accent-muted);
+    color: var(--learn-color-accent);
   }
 
   .learn-row {

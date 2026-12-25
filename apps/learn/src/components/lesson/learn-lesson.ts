@@ -1,6 +1,6 @@
 import { getComponent } from '@wix/interact-scenes';
 import { STEPS, type StepId } from '../../lessons';
-import { store, type ChangeDetail, type LearnStore } from '../../store/LearnStore';
+import { store, type ChangeDetail, type LearnStore, type PickRole } from '../../store/LearnStore';
 import {
   EASINGS,
   LESSON_TRIGGERS,
@@ -38,11 +38,21 @@ export class LearnLesson extends HTMLElement {
   private copyStatus = '';
   private body!: HTMLElement;
   private announcer!: HTMLElement;
+  private picking: PickRole | null = null;
   private onChange = (event: Event) => {
     const { kind } = (event as CustomEvent<ChangeDetail>).detail;
     if (kind !== 'step') this.copyStatus = '';
     this.render();
     if (kind === 'step' || kind === 'lesson') this.announceStep();
+    const { picking } = this.store.getState();
+    if (picking !== this.picking) {
+      this.picking = picking;
+      if (picking)
+        this.announce(
+          `Picking the ${picking}. Select an element in the preview, or press Escape to stop.`,
+        );
+      else if (kind === 'view') this.announce('Stopped picking.');
+    }
   };
   private onOpenControl = (event: Event) => {
     const { step, control } = (event as CustomEvent<OpenControlDetail>).detail;
@@ -73,6 +83,8 @@ export class LearnLesson extends HTMLElement {
     this.store.goTo(step);
     const target = this.querySelector<HTMLElement>(`[id="${control}"]`);
     (target ?? this.querySelector<HTMLElement>('#learn-step-title'))?.focus();
+    // Focus skipped the heading, so the question is announced with the step instead.
+    if (target) this.announceStep(true);
   }
 
   private goTo(step: StepId): void {
@@ -80,12 +92,22 @@ export class LearnLesson extends HTMLElement {
     this.querySelector<HTMLElement>('#learn-step-title')?.focus();
   }
 
-  private announceStep(): void {
+  /**
+   * Names the step that opened. The question itself is the heading that receives focus, so it is
+   * not repeated here, where a screen reader would read it twice.
+   */
+  private announceStep(withQuestion = false): void {
     const { draft, lesson } = this.store.getState();
     const index = STEPS.indexOf(draft.step);
     const step = lesson?.steps[draft.step];
     if (step)
-      this.announcer.textContent = `Step ${index + 1} of ${STEPS.length}: ${step.title}. ${step.question}`;
+      this.announce(
+        `Step ${index + 1} of ${STEPS.length}: ${step.title}.${withQuestion ? ` ${step.question}` : ''}`,
+      );
+  }
+
+  private announce(text: string): void {
+    this.announcer.textContent = text;
   }
 
   private render(): void {
@@ -108,7 +130,7 @@ export class LearnLesson extends HTMLElement {
             (id, i) =>
               `<li><button type="button" class="learn-step-button" data-goto="${id}"${
                 id === draft.step ? ' aria-current="step"' : ''
-              }><span class="learn-step-number" aria-hidden="true">${i + 1}</span>${esc(lesson.steps[id].title)}</button></li>`,
+              }><span class="learn-step-number" aria-hidden="true">${i + 1}</span><span class="learn-step-label">${esc(lesson.steps[id].title)}</span></button></li>`,
           ).join('')}
         </ol>
       </nav>
@@ -183,8 +205,26 @@ export class LearnLesson extends HTMLElement {
       </div>
       <div class="learn-field">
         <label for="trigger-source">Source: the element that listens</label>
-        <select id="trigger-source">${sources.join('')}</select>
-      </div>`;
+        <select id="trigger-source" aria-describedby="pick-hint">${sources.join('')}</select>
+      </div>
+      ${this.pickControl('source')}`;
+  }
+
+  /**
+   * Picking on the preview, beside the list that makes the same choice. The list is the keyboard
+   * way to pick and needs no pointer; Pick is a shortcut for those who have one.
+   */
+  private pickControl(role: PickRole): string {
+    const on = this.store.getState().picking === role;
+    const what = role === 'source' ? 'the element that listens' : 'the element that changes';
+    return `<div class="learn-pick">
+      <button type="button" class="learn-button learn-button--secondary learn-button--small" id="pick" data-role="${role}" aria-pressed="${on}">${on ? 'Stop picking' : 'Pick on the preview'}</button>
+      <p class="learn-note" id="pick-hint">${
+        on
+          ? `Click ${what} in the preview. Esc stops; the preview plays again after.`
+          : 'Or point at it: Pick pauses the preview and lets you click an element. The list above does the same from the keyboard.'
+      }</p>
+    </div>`;
   }
 
   private targetControls(interaction: Obj): string {
@@ -246,8 +286,9 @@ export class LearnLesson extends HTMLElement {
     return `${picker}
       <div class="learn-field">
         <label for="target-element">Target: the element that changes</label>
-        <select id="target-element">${targets.join('')}</select>
+        <select id="target-element" aria-describedby="pick-hint">${targets.join('')}</select>
       </div>
+      ${this.pickControl('target')}
       ${suggest}`;
   }
 
@@ -341,6 +382,12 @@ export class LearnLesson extends HTMLElement {
     const goto = target.dataset.goto as StepId | undefined;
     if (goto) return this.goTo(goto);
     switch (target.id) {
+      case 'pick': {
+        const role = target.dataset.role as PickRole;
+        this.store.setPicking(state.picking === role ? null : role);
+        this.querySelector<HTMLElement>('#pick')?.focus();
+        return;
+      }
       case 'learn-back':
         return this.goTo(STEPS[Math.max(0, STEPS.indexOf(state.draft.step) - 1)]);
       case 'learn-next':

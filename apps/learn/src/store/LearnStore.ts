@@ -20,6 +20,12 @@ export interface LessonDraft {
 
 export type JsonMode = 'field' | 'edit';
 
+/** What a click on the preview picks while Pick is on: the source or the effect's target. */
+export type PickRole = 'source' | 'target';
+
+/** The step each pick role belongs to. Pick only runs on its own step. */
+export const PICK_STEP: Record<PickRole, StepId> = { source: 'trigger', target: 'target' };
+
 export interface LearnState {
   lessonId: string;
   lesson: LessonDefinition | undefined;
@@ -29,6 +35,8 @@ export interface LearnState {
   /** `field` shows the config with the last change marked; `edit` makes it editable. */
   jsonMode: JsonMode;
   forceReducedMotion: boolean;
+  /** Whether clicks on the preview pick an element, and for what. The preview pauses meanwhile. */
+  picking: PickRole | null;
 }
 
 /**
@@ -96,6 +104,7 @@ export class LearnStore extends EventTarget {
       codeOpen: true,
       jsonMode: 'field',
       forceReducedMotion: false,
+      picking: null,
     };
   }
 
@@ -155,7 +164,14 @@ export class LearnStore extends EventTarget {
     const draft = { ...this.state.draft, ...patch };
     draft.focus = clampFocus(draft.config, draft.focus);
     this.drafts.set(this.state.lessonId, draft);
-    this.state = { ...this.state, draft };
+    // Pick belongs to one step of one interaction; moving away from either ends it.
+    const { picking } = this.state;
+    const keepPicking =
+      picking &&
+      PICK_STEP[picking] === draft.step &&
+      draft.focus.interaction === this.state.draft.focus.interaction &&
+      draft.focus.effect === this.state.draft.focus.effect;
+    this.state = { ...this.state, draft, picking: keepPicking ? picking : null };
     this.save();
     this.emit(kind);
   }
@@ -168,7 +184,13 @@ export class LearnStore extends EventTarget {
   /** Opens a lesson where the learner left it. Its draft is never reset by switching. */
   openLesson(id: string): void {
     if (!getLesson(id) || id === this.state.lessonId) return;
-    this.state = { ...this.state, lessonId: id, lesson: getLesson(id), draft: this.draftFor(id) };
+    this.state = {
+      ...this.state,
+      lessonId: id,
+      lesson: getLesson(id),
+      draft: this.draftFor(id),
+      picking: null,
+    };
     this.save();
     this.emit('lesson');
   }
@@ -271,6 +293,12 @@ export class LearnStore extends EventTarget {
 
   setJsonMode(jsonMode: JsonMode): void {
     if (jsonMode !== this.state.jsonMode) this.setView({ jsonMode, codeOpen: true }, 'view');
+  }
+
+  /** Starts picking on the preview for the current step's role, or stops with `null`. */
+  setPicking(picking: PickRole | null): void {
+    if (picking && PICK_STEP[picking] !== this.state.draft.step) return;
+    if (picking !== this.state.picking) this.setView({ picking }, 'view');
   }
 
   setReducedMotion(forceReducedMotion: boolean): void {

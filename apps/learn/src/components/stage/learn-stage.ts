@@ -1,11 +1,20 @@
 import {
+  address,
   getComponent,
   resolveElements,
   targetsForSource,
+  type ComponentKey,
   type ElementAddress,
 } from '@wix/interact-scenes';
-import { store, type ChangeDetail, type LearnStore } from '../../store/LearnStore';
-import { effectEntry, interactionAt, resolvedEffect } from '../../model/draft';
+import { store, type ChangeDetail, type LearnStore, type PickRole } from '../../store/LearnStore';
+import {
+  effectEntry,
+  interactionAt,
+  resolvedEffect,
+  sceneKeyFor,
+  setSource,
+  setTarget,
+} from '../../model/draft';
 import type { Obj } from '../../model/paths';
 import { Preview } from '../../preview/Preview';
 
@@ -36,6 +45,7 @@ const STYLES = /* css */ `
   }
   .viewport {
     flex: 1;
+    position: relative;
     min-height: 0;
     overflow: auto;
     overscroll-behavior: contain;
@@ -60,6 +70,43 @@ const STYLES = /* css */ `
     outline-offset: 3px;
   }
   [data-learn-mark='source'] { outline-style: dashed; }
+  /* Inside the element, so a photo in a clipping frame still shows it, as in the playground. */
+  [data-learn-mark='target'],
+  .picking [data-learn-pick] { outline-offset: -3px; }
+
+  /* Pick: every element the step can choose is outlined thinly, the one under the pointer fully. */
+  .picking { cursor: crosshair; }
+  .picking [data-learn-pick] { outline: 1px dashed #ffd882; }
+  .picking [data-learn-pick='current'] { outline: 2px solid #ffd882; }
+  .picking [data-learn-pick='hover'] {
+    outline: 2px solid #ffe6ab;
+    background-color: rgb(255 216 130 / 0.12);
+  }
+  .viewport:focus-visible { outline: 2px solid #ffd882; outline-offset: -2px; }
+
+  /* Pick's instructions stay with the example, where touch users have no Escape key. */
+  .pick-bar {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 8px 12px 0;
+    font: 13px/1.3 'Inter', system-ui, sans-serif;
+    color: #ffd882;
+  }
+  .pick-bar[hidden] { display: none; }
+  .pick-bar button {
+    min-height: 28px;
+    padding: 0 12px;
+    border: 1px solid #ffd882;
+    border-radius: 999px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .pick-bar button:focus-visible { outline: 2px solid #ffd882; outline-offset: 2px; }
 
   .controls {
     flex-shrink: 0;
@@ -119,6 +166,10 @@ export class LearnStage extends HTMLElement {
   private sceneId: string | null = null;
   private debounce?: ReturnType<typeof setTimeout>;
   private replayTimers: ReturnType<typeof setTimeout>[] = [];
+  /** The role Pick is choosing for, while the preview is paused for it. */
+  private picking: PickRole | null = null;
+  /** The scene key under the pointer while picking. */
+  private hovered?: string;
   private onChange = (event: Event) =>
     this.update((event as CustomEvent<ChangeDetail>).detail.kind);
   private onFullscreenChange = () => this.syncFullscreen();
@@ -130,8 +181,12 @@ export class LearnStage extends HTMLElement {
       <style>${STYLES}</style>
       <style id="generated-css"></style>
       <style id="scene-css"></style>
-      <div class="viewport">
+      <div class="viewport" tabindex="0" role="region" aria-label="Live example">
         <div class="stage-canvas"><div class="stage-content"></div></div>
+      </div>
+      <div class="pick-bar" hidden>
+        <span></span>
+        <button type="button" id="stop-pick">Stop</button>
       </div>
       <div class="controls">
         <div class="labels" aria-hidden="true"><span>Full screen</span><span>Code</span><span>Replay</span></div>
@@ -158,17 +213,41 @@ export class LearnStage extends HTMLElement {
       this.store.toggleCode();
     });
     root.getElementById('replay')!.addEventListener('click', () => this.replay());
+    root.getElementById('stop-pick')!.addEventListener('click', () => this.store.setPicking(null));
     this.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && this.classList.contains('fullscreen')) {
         event.stopPropagation();
         this.toggleFullscreen();
       }
     });
-    // Scene links are placeholders; following them would change the app's URL.
-    root.querySelector('.stage-content')!.addEventListener('click', (event) => {
-      if ((event.target as Element).closest?.('a[href^="#"]')) event.preventDefault();
+    const content = root.querySelector('.stage-content')!;
+    // Captured, so while picking the scene never sees the click.
+    content.addEventListener(
+      'click',
+      (event) => {
+        if (this.picking) {
+          event.preventDefault();
+          event.stopPropagation();
+          this.pickAt(event.composedPath());
+          return;
+        }
+        // Scene links are placeholders; following them would change the app's URL.
+        if ((event.target as Element).closest?.('a[href^="#"]')) event.preventDefault();
+      },
+      true,
+    );
+    content.addEventListener('pointerover', (event) => {
+      if (this.picking) this.hoverAt(event.composedPath());
     });
+    content.addEventListener('pointerleave', () => this.hoverAt([]));
   }
+
+  private onPickKey = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || !this.picking) return;
+    // Escape ends Pick before it leaves the fallback full screen.
+    event.stopPropagation();
+    this.store.setPicking(null);
+  };
 
   private get content(): HTMLElement {
     return this.shadowRoot!.querySelector<HTMLElement>('.stage-content')!;
@@ -177,12 +256,14 @@ export class LearnStage extends HTMLElement {
   connectedCallback(): void {
     this.store.addEventListener('change', this.onChange);
     document.addEventListener('fullscreenchange', this.onFullscreenChange);
+    document.addEventListener('keydown', this.onPickKey, true);
     this.update('lesson');
   }
 
   disconnectedCallback(): void {
     this.store.removeEventListener('change', this.onChange);
     document.removeEventListener('fullscreenchange', this.onFullscreenChange);
+    document.removeEventListener('keydown', this.onPickKey, true);
     clearTimeout(this.debounce);
     this.replayTimers.forEach(clearTimeout);
     this.preview.stop();
@@ -195,6 +276,13 @@ export class LearnStage extends HTMLElement {
       this.preview.stop();
       this.showScene(state.lessonId);
     }
+    if (state.picking !== this.picking) {
+      const wasPicking = !!this.picking;
+      this.picking = state.picking;
+      this.syncPickBar();
+      if (!this.picking) this.resume();
+      else if (!wasPicking) this.pause();
+    }
     if (kind === 'config' || kind === 'runtime' || kind === 'lesson') {
       clearTimeout(this.debounce);
       this.debounce = setTimeout(() => this.run(), 100);
@@ -206,6 +294,8 @@ export class LearnStage extends HTMLElement {
   /** Runs the draft now. A config identical to the running one is left playing. */
   run(force = false): void {
     clearTimeout(this.debounce);
+    // Pick shows the scene at rest; the preview comes back when it ends.
+    if (this.picking) return;
     const { draft, forceReducedMotion } = this.store.getState();
     this.preview.run(draft.config, { forceReducedMotion }, force);
     this.mark();
@@ -225,6 +315,88 @@ export class LearnStage extends HTMLElement {
     const definition = getComponent(this.sceneId ?? '');
     this.content.innerHTML = definition?.html ?? '';
     if (definition) this.sceneCleanup = definition.setup?.(this.content);
+    // While picking, the scene shows its best state, e.g. a disclosure open, as in the gallery.
+    if (definition && this.picking) definition.still?.(this.content);
+  }
+
+  /**
+   * Stops the preview so hovering to pick plays nothing, and outlines what can be picked. Brings
+   * the example into view, since on narrow screens the Pick button sits below it.
+   */
+  private pause(): void {
+    clearTimeout(this.debounce);
+    this.replayTimers.forEach(clearTimeout);
+    this.preview.stop();
+    // stop() only remounts a scene the preview touched; Pick wants the still state either way.
+    this.mountScene();
+    this.content.classList.add('picking');
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    this.scrollIntoView?.({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+  }
+
+  private syncPickBar(): void {
+    const bar = this.shadowRoot!.querySelector<HTMLElement>('.pick-bar')!;
+    // Stopping from the bar hands focus back to the button that started Pick.
+    const fromBar = this.shadowRoot!.activeElement?.id === 'stop-pick';
+    bar.hidden = !this.picking;
+    bar.querySelector('span')!.textContent = this.picking
+      ? `Picking the ${this.picking}: click or tap an element.`
+      : '';
+    if (!this.picking && fromBar) document.getElementById('pick')?.focus();
+  }
+
+  private resume(): void {
+    this.content.classList.remove('picking');
+    this.mountScene();
+    this.run(true);
+  }
+
+  /** The scene keys the current step can pick, in the lesson's order of preference. */
+  private candidates(): ComponentKey[] {
+    const { lesson, lessonId } = this.store.getState();
+    const keys = getComponent(lessonId)?.keys ?? [];
+    const ids = (this.picking === 'source' ? lesson?.sources : lesson?.targets) ?? [];
+    if (!ids.length) return keys;
+    return ids.flatMap((id) => keys.filter((key) => key.key === id));
+  }
+
+  /** The candidate key an event path lands on: the innermost element that is a candidate. */
+  private keyAt(path: EventTarget[]): ComponentKey | undefined {
+    const candidates = this.candidates().map((key) => ({
+      key,
+      elements: resolveElements(this.shadowRoot!, address(key)),
+    }));
+    for (const node of path) {
+      if (node === this.content) break;
+      if (!(node instanceof Element)) continue;
+      const hit = candidates.find(({ elements }) => elements.includes(node));
+      if (hit) return hit.key;
+    }
+    return undefined;
+  }
+
+  private hoverAt(path: EventTarget[]): void {
+    const id = this.picking ? this.keyAt(path)?.key : undefined;
+    if (id !== this.hovered) {
+      this.hovered = id;
+      this.mark();
+    }
+  }
+
+  /** Sets the picked element as the source or target, then ends Pick and plays the result. */
+  private pickAt(path: EventTarget[]): void {
+    const key = this.keyAt(path);
+    if (!key || !this.picking) return;
+    const { draft, lessonId } = this.store.getState();
+    const role = this.picking;
+    const edit =
+      role === 'source'
+        ? setSource(draft.config, draft.focus, lessonId, key.key)
+        : setTarget(draft.config, draft.focus, lessonId, key.key);
+    this.store.apply(edit);
+    this.store.setPicking(null);
+    // Back to the list that makes the same choice, now showing what was picked.
+    document.getElementById(role === 'source' ? 'trigger-source' : 'target-element')?.focus();
   }
 
   /** The elements the focused interaction listens on. */
@@ -236,9 +408,12 @@ export class LearnStage extends HTMLElement {
 
   /** Outlines the source on the Trigger step and the target on the Target step. */
   private mark(): void {
-    this.content
-      .querySelectorAll('[data-learn-mark]')
-      .forEach((el) => el.removeAttribute('data-learn-mark'));
+    this.content.querySelectorAll('[data-learn-mark], [data-learn-pick]').forEach((el) => {
+      el.removeAttribute('data-learn-mark');
+      el.removeAttribute('data-learn-pick');
+    });
+    if (this.picking) return this.markCandidates();
+    this.hovered = undefined;
     const { draft } = this.store.getState();
     const interaction = interactionAt(draft.config, draft.focus);
     if (!interaction) return;
@@ -256,11 +431,32 @@ export class LearnStage extends HTMLElement {
     }
   }
 
+  /** Outlines what Pick can choose, the current choice and the one under the pointer. */
+  private markCandidates(): void {
+    const { draft, lessonId } = this.store.getState();
+    const ref =
+      this.picking === 'source'
+        ? interactionAt(draft.config, draft.focus)
+        : effectEntry(draft.config, draft.focus);
+    const current = sceneKeyFor(lessonId, ref);
+    for (const key of this.candidates()) {
+      const state =
+        key.key === this.hovered ? 'hover' : key.key === current?.key ? 'current' : 'candidate';
+      for (const el of resolveElements(this.shadowRoot!, address(key))) {
+        // An element two keys share keeps the stronger mark.
+        const had = el.getAttribute('data-learn-pick');
+        if (had !== 'hover' && had !== 'current') el.setAttribute('data-learn-pick', state);
+      }
+    }
+  }
+
   /**
    * Plays the focused interaction again without the gesture: enter then leave for hover and
    * interest, a click there and back for click and activate. Never required to move on.
    */
   replay(): void {
+    // Replay wants the preview, so it ends Pick, which runs the draft again.
+    if (this.picking) this.store.setPicking(null);
     this.replayTimers.forEach(clearTimeout);
     this.replayTimers = [];
     this.run();
