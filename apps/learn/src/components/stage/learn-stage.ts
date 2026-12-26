@@ -8,12 +8,13 @@ import {
 } from '@wix/interact-scenes';
 import { store, type ChangeDetail, type LearnStore, type PickRole } from '../../store/LearnStore';
 import {
-  effectEntry,
+  effectSlots,
   interactionAt,
   resolvedEffect,
   sceneKeyFor,
   setSource,
   setTarget,
+  targetRef,
 } from '../../model/draft';
 import type { Obj } from '../../model/paths';
 import { Preview } from '../../preview/Preview';
@@ -47,6 +48,8 @@ const STYLES = /* css */ `
     flex: 1;
     position: relative;
     min-height: 0;
+    /* Sizes the scroll run-up below to the visible height of the example. */
+    container-type: size;
     overflow: auto;
     overscroll-behavior: contain;
     background: radial-gradient(#ffffff14 1px, transparent 1px) center / 20px 20px;
@@ -57,6 +60,28 @@ const STYLES = /* css */ `
     align-items: center;
     justify-content: center;
     padding: clamp(16px, 3vw, 40px);
+  }
+  /* A viewport-height run-up before and after the scene, so it really enters and leaves view. */
+  :host(.scroll-mode) .stage-canvas { padding-block: 100cqh; }
+  .scroll-hint {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    height: 0;
+    display: none;
+    justify-content: center;
+    pointer-events: none;
+  }
+  :host(.scroll-mode) .scroll-hint { display: flex; }
+  .scroll-hint span {
+    height: max-content;
+    margin-top: 10px;
+    padding: 4px 10px;
+    border: 1px solid #34322e;
+    border-radius: 999px;
+    background: #1c1b19;
+    color: #c9c3b8;
+    font: 12px/1.3 'Inter', system-ui, sans-serif;
   }
   .stage-content {
     container: stage / inline-size;
@@ -154,6 +179,7 @@ const STYLES = /* css */ `
 
 const POINTER_TRIGGERS = new Set(['hover', 'interest']);
 const PRESS_TRIGGERS = new Set(['click', 'activate']);
+const SCROLL_TRIGGERS = new Set(['viewEnter', 'viewProgress']);
 
 /**
  * The live example: the lesson's scene in a shadow root, running the draft through Interact, with
@@ -182,6 +208,7 @@ export class LearnStage extends HTMLElement {
       <style id="generated-css"></style>
       <style id="scene-css"></style>
       <div class="viewport" tabindex="0" role="region" aria-label="Live example">
+        <div class="scroll-hint"><span>Scroll down inside the example to play it</span></div>
         <div class="stage-canvas"><div class="stage-content"></div></div>
       </div>
       <div class="pick-bar" hidden>
@@ -288,7 +315,27 @@ export class LearnStage extends HTMLElement {
       this.debounce = setTimeout(() => this.run(), 100);
     }
     this.shadowRoot!.getElementById('code')!.setAttribute('aria-expanded', String(state.codeOpen));
+    this.syncScrollMode();
     this.mark();
+  }
+
+  /**
+   * Scroll triggers get room to scroll: the scene starts below the fold and can scroll out of
+   * view again. A list inside a scene that scrolls itself, like the carousel track, needs none.
+   */
+  private syncScrollMode(): void {
+    const { draft, lessonId } = this.store.getState();
+    const scroller = getComponent(lessonId)?.innerScroller;
+    const on = draft.config.interactions.some(
+      (i) => SCROLL_TRIGGERS.has(i.trigger) && !(scroller && i.listContainer === scroller),
+    );
+    if (on === this.classList.contains('scroll-mode')) return;
+    this.classList.toggle('scroll-mode', on);
+    this.viewport.scrollTo?.({ top: 0 });
+  }
+
+  private get viewport(): HTMLElement {
+    return this.shadowRoot!.querySelector<HTMLElement>('.viewport')!;
   }
 
   /** Runs the draft now. A config identical to the running one is left playing. */
@@ -296,8 +343,8 @@ export class LearnStage extends HTMLElement {
     clearTimeout(this.debounce);
     // Pick shows the scene at rest; the preview comes back when it ends.
     if (this.picking) return;
-    const { draft, forceReducedMotion } = this.store.getState();
-    this.preview.run(draft.config, { forceReducedMotion }, force);
+    const { draft, forceReducedMotion, allowA11yTriggers } = this.store.getState();
+    this.preview.run(draft.config, { forceReducedMotion, allowA11yTriggers }, force);
     this.mark();
   }
 
@@ -420,7 +467,7 @@ export class LearnStage extends HTMLElement {
     if (draft.step === 'trigger') {
       this.sources().forEach((el) => el.setAttribute('data-learn-mark', 'source'));
     } else if (draft.step === 'target') {
-      const target = effectEntry(draft.config, draft.focus);
+      const target = targetRef(draft.config, draft.focus);
       if (!target) return;
       targetsForSource(
         this.shadowRoot!,
@@ -437,7 +484,7 @@ export class LearnStage extends HTMLElement {
     const ref =
       this.picking === 'source'
         ? interactionAt(draft.config, draft.focus)
-        : effectEntry(draft.config, draft.focus);
+        : targetRef(draft.config, draft.focus);
     const current = sceneKeyFor(lessonId, ref);
     for (const key of this.candidates()) {
       const state =
@@ -452,27 +499,30 @@ export class LearnStage extends HTMLElement {
 
   /**
    * Plays the focused interaction again without the gesture: enter then leave for hover and
-   * interest, a click there and back for click and activate. Never required to move on.
+   * interest, a click there and back for click and activate, a fresh run scrolled back into view
+   * for scroll triggers. Never required to move on.
    */
   replay(): void {
     // Replay wants the preview, so it ends Pick, which runs the draft again.
     if (this.picking) this.store.setPicking(null);
     this.replayTimers.forEach(clearTimeout);
     this.replayTimers = [];
-    this.run();
     const { draft } = this.store.getState();
     const interaction = interactionAt(draft.config, draft.focus);
+    const trigger = String(interaction?.trigger ?? '');
+    if (!POINTER_TRIGGERS.has(trigger) && !PRESS_TRIGGERS.has(trigger)) {
+      // A view trigger plays once per entry and a chain from its start: run everything afresh.
+      this.run(true);
+      if (this.classList.contains('scroll-mode')) this.replayScroll(trigger === 'viewProgress');
+      return;
+    }
+    this.run();
     const source = this.sources()[0];
     if (!interaction || !source) return;
-    const trigger = String(interaction.trigger);
-    const effects = Array.isArray(interaction.effects) ? interaction.effects : [];
     const longest = Math.max(
       0,
-      ...effects.map((_, effect) => {
-        const resolved = resolvedEffect(draft.config, {
-          interaction: draft.focus.interaction,
-          effect,
-        }) as Obj;
+      ...effectSlots(draft.config, draft.focus.interaction).map((slot) => {
+        const resolved = resolvedEffect(draft.config, slot) as Obj;
         return Number(resolved?.duration ?? 0) + Number(resolved?.delay ?? 0);
       }),
     );
@@ -482,7 +532,7 @@ export class LearnStage extends HTMLElement {
       later(() => {
         if (!source.matches(':hover')) source.dispatchEvent(new MouseEvent('mouseleave'));
       });
-    } else if (PRESS_TRIGGERS.has(trigger)) {
+    } else {
       // Interact skips clicks without a click count as keyboard-made; it handles keys itself.
       const click = () =>
         source.dispatchEvent(
@@ -491,6 +541,26 @@ export class LearnStage extends HTMLElement {
       click();
       later(click);
     }
+  }
+
+  /**
+   * Back above the scene, then scrolls it into view, or for a scroll-linked effect right
+   * through it, so the whole range plays.
+   */
+  private replayScroll(through: boolean): void {
+    const viewport = this.viewport;
+    viewport.scrollTo?.({ top: 0 });
+    this.replayTimers.push(
+      setTimeout(() => {
+        const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        const behavior: ScrollBehavior = reduce ? 'auto' : 'smooth';
+        const content = this.content;
+        const top = through
+          ? viewport.scrollHeight - viewport.clientHeight
+          : content.offsetTop + content.offsetHeight / 2 - viewport.clientHeight / 2;
+        viewport.scrollTo?.({ top: Math.max(0, top), behavior });
+      }, 300),
+    );
   }
 
   get isFullscreen(): boolean {

@@ -6,6 +6,13 @@ import { cardLesson } from '../lessons/card';
 import {
   addInteraction,
   effectEntry,
+  effectSlots,
+  readRange,
+  setRange,
+  setSequenceOffset,
+  setSplitType,
+  targetRef,
+  type Focus,
   plainConfig,
   readScale,
   resolvedEffect,
@@ -212,3 +219,121 @@ describe('formatJson', () => {
     );
   });
 });
+
+describe('effects by location', () => {
+  const scene = (id: string) => structuredClone(getComponent(id)!.starter!) as InteractConfig;
+
+  it('lists an interaction’s own effects, then those of its inline sequences', () => {
+    expect(effectSlots(scene('card'), 0)).toEqual([
+      { interaction: 0, effect: 0 },
+      { interaction: 0, effect: 1 },
+    ]);
+    expect(effectSlots(scene('header'), 0)).toEqual([
+      { interaction: 0, effect: 0, sequence: 0 },
+      { interaction: 0, effect: 1, sequence: 0 },
+    ]);
+    const referenced = {
+      interactions: [{ key: 'a', trigger: 'click', sequences: [{ sequenceId: 's' }] }],
+    };
+    expect(effectSlots(referenced as InteractConfig, 0)).toEqual([]);
+  });
+
+  it('edits an effect inside a sequence and names its stagger', () => {
+    const at = { interaction: 0, effect: 0, sequence: 0 };
+    const config = scene('header');
+    expect(stepFields(config, at, 'effect').map(pathLabel)).toContain(
+      'interactions[0].sequences[0].offset',
+    );
+    const { config: next, paths } = setSequenceOffset(config, at, 80);
+    expect(paths.map(pathLabel)).toEqual(['interactions[0].sequences[0].offset']);
+    expect(
+      sentence(next, undefined, 'header', at)
+        .map((p) => (typeof p === 'string' ? p : p.text))
+        .join(''),
+    ).toContain('80 ms apart');
+    expect(setDuration(next, at).paths.map(pathLabel)).toEqual([
+      'interactions[0].sequences[0].effects[0].duration',
+    ]);
+  });
+
+  it('gives an effect without a key the source’s key, as Interact does', () => {
+    const at = { interaction: 0, effect: 0, sequence: 0 };
+    expect(targetRef(scene('hero-section'), at)).toMatchObject({
+      key: 'hero',
+      selector: '.split-w',
+    });
+    expect(
+      matchReport('hero-section', targetRef(scene('hero-section'), at) as ElementAddress),
+    ).toEqual({
+      kind: 'runtime',
+    });
+  });
+
+  it('splits into other parts and points the effects at them', () => {
+    const at = { interaction: 0, effect: 0, sequence: 0 };
+    const { config, paths } = setSplitType(scene('hero-section'), at, 'chars');
+    expect(paths.map(pathLabel)).toEqual([
+      'interactions[0].$splitText.type',
+      'interactions[0].sequences[0].effects[0].selector',
+    ]);
+    expect(getAt(config, ['interactions', 0, 'sequences', 0, 'effects', 0, 'selector'])).toBe(
+      '.split-c',
+    );
+    expect(setSplitType(config, at, 'chars').paths).toEqual([]);
+  });
+
+  it('reads a scroll range and writes it as a percentage offset', () => {
+    const at = { interaction: 0, effect: 0 };
+    const config = scene('figure');
+    expect(readRange(resolvedEffect(config, at), 'rangeStart')).toEqual({
+      name: 'cover',
+      percent: 0,
+    });
+    const { config: next } = setRange(config, at, 'rangeEnd', { name: 'contain', percent: 80 });
+    expect(getAt(next, ['interactions', 0, 'effects', 0, 'rangeEnd'])).toEqual({
+      name: 'contain',
+      offset: { value: 80, unit: 'percentage' },
+    });
+    expect(
+      sentence(next, undefined, 'figure', at)
+        .map((p) => (typeof p === 'string' ? p : p.text))
+        .join(''),
+    ).toContain('from cover 0% to contain 80%');
+  });
+
+  it('calls only a transform that is nothing but scale() a scale', () => {
+    expect(
+      readScale(resolvedEffect(scene('figure'), { interaction: 0, effect: 0 })),
+    ).toBeUndefined();
+    expect(readScale(resolvedEffect(scene('card-grid'), { interaction: 0, effect: 0 }))).toBe(118);
+  });
+
+  it('says each trigger the lessons use in its own words', () => {
+    const say = (id: string, at: Focus = effectSlots(scene(id), 0)[0]) =>
+      sentence(scene(id), undefined, id, at)
+        .map((p) => (typeof p === 'string' ? p : p.text))
+        .join('');
+    expect(say('carousel')).toMatch(/^When Slide scrolls into view, /);
+    expect(say('figure')).toMatch(/^As Figure \(root\) scrolls past, animate /);
+    const chained = {
+      interactions: [
+        {
+          key: 'card',
+          trigger: 'animationEnd',
+          params: { effectId: 'photo-zoom' },
+          effects: [{ key: 'card-title', effectId: 'photo-zoom' }],
+        },
+      ],
+      effects: scene('card').effects,
+    } as InteractConfig;
+    expect(
+      sentence(chained, undefined, 'card', { interaction: 0, effect: 0 })
+        .map((p) => (typeof p === 'string' ? p : p.text))
+        .join(''),
+    ).toMatch(/^When photo-zoom ends on Card \(root\), /);
+  });
+});
+
+function setDuration(config: InteractConfig, at: Focus) {
+  return setEffectField(config, at, 'duration', 500);
+}

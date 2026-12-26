@@ -236,4 +236,60 @@ describe('LearnStore', () => {
     store.addInteraction();
     expect(store.getState().picking).toBeNull();
   });
+
+  it('makes and undoes a lesson exercise, focusing the effect it is about', () => {
+    const store = new LearnStore();
+    store.openLesson('carousel');
+    const seen = kinds(store);
+    expect(store.exercise('caption-after-image')).toBe(true);
+    const { draft } = store.getState();
+    expect(draft.focus).toEqual({ interaction: 1, effect: 0 });
+    expect(draft.config.interactions[1].trigger).toBe('animationEnd');
+    expect(draft.lastEdit.map(pathLabel)).toContain('effects["image-settle"]');
+    // Made already: making it again is refused and changes nothing.
+    expect(store.exercise('caption-after-image')).toBe(false);
+    expect(store.exercise('caption-after-image', true)).toBe(true);
+    expect(store.getState().draft.config).toEqual(getComponent('carousel')!.starter);
+    expect(store.getState().draft.focus).toEqual({ interaction: 0, effect: 0 });
+    expect(store.exercise('no-such-exercise')).toBe(false);
+    expect(seen).toEqual(['config', 'config']);
+  });
+
+  it('opens lessons whose starter runs a sequence on the sequence’s first effect', () => {
+    const store = new LearnStore();
+    store.openLesson('header');
+    expect(store.getState().draft.focus).toEqual({ interaction: 0, effect: 0, sequence: 0 });
+    store.setFocus({ interaction: 0, effect: 7, sequence: 0 });
+    expect(store.getState().draft.focus).toEqual({ interaction: 0, effect: 1, sequence: 0 });
+  });
+
+  it('moves a saved focus from before sequences onto an effect that exists', () => {
+    const storage = new MemoryStorage();
+    const config = getComponent('header')!.starter;
+    storage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        lessonId: 'header',
+        drafts: {
+          header: { config, step: 'target', focus: { interaction: 0, effect: 0 }, lastEdit: [] },
+        },
+      }),
+    );
+    const { draft } = new LearnStore(storage).getState();
+    expect(draft.step).toBe('target');
+    expect(draft.focus).toEqual({ interaction: 0, effect: 0, sequence: 0 });
+  });
+
+  it('simulates the page setting allowA11yTriggers, apart from the draft and per lesson', () => {
+    const store = new LearnStore();
+    const seen = kinds(store);
+    const config = store.getState().draft.config;
+    store.setA11yTriggers(false);
+    store.setA11yTriggers(false);
+    expect(store.getState().allowA11yTriggers).toBe(false);
+    expect(store.getState().draft.config).toBe(config);
+    store.openLesson('nav-menu');
+    expect(store.getState().allowA11yTriggers).toBe(true);
+    expect(seen).toEqual(['runtime', 'lesson']);
+  });
 });

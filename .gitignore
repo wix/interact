@@ -14,6 +14,7 @@ package-lock.json
 .yarn/
 tmp/
 tsconfig.tsbuildinfo
+*.swp
 
 # Generated llms.txt files (built by scripts/generate-llms.mjs)
 llms.txt

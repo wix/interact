@@ -1,27 +1,39 @@
-import { getComponent } from '@wix/interact-scenes';
-import { STEPS, type StepId } from '../../lessons';
+import { getComponent, matchReport, type ElementAddress } from '@wix/interact-scenes';
+import { lessons, STEPS, type Exercise, type StepId } from '../../lessons';
 import { store, type ChangeDetail, type LearnStore, type PickRole } from '../../store/LearnStore';
 import {
   EASINGS,
   LESSON_TRIGGERS,
-  effectEntry,
+  RANGE_NAMES,
+  SPLIT_CLASSES,
+  TRIGGER_INFO,
+  effectSlots,
   interactionAt,
+  isLessonTrigger,
   labelFor,
+  plainConfig,
+  readRange,
   readScale,
   resolvedEffect,
+  sameFocus,
   sceneKeyFor,
   sentence,
+  sequenceAt,
   setEffectField,
+  setRange,
   setScale,
+  setSequenceOffset,
   setSource,
+  setSplitType,
   setTarget,
   setTrigger,
   sharedEffectId,
+  splitTextAt,
   stepFields,
+  targetRef,
 } from '../../model/draft';
-import { pathLabel, type Obj } from '../../model/paths';
+import { getAt, pathLabel, type Obj } from '../../model/paths';
 import { copyText, esc, prose } from '../../utils/dom';
-import { plainConfig } from '../../model/draft';
 import { OPEN_CONTROL_EVENT, type OpenControlDetail } from './learn-sentence';
 
 function option(value: string, label: string, selected: boolean): string {
@@ -155,7 +167,8 @@ export class LearnLesson extends HTMLElement {
     const count = draft.config.interactions.length;
     if (count < 2) return '';
     const options = draft.config.interactions.map((_, i) => {
-      const words = sentence(draft.config, lesson, lessonId, { interaction: i, effect: 0 })
+      const first = effectSlots(draft.config, i)[0] ?? { interaction: i, effect: 0 };
+      const words = sentence(draft.config, lesson, lessonId, first)
         .map((part) => (typeof part === 'string' ? part : part.text))
         .join('');
       return option(String(i), `${i + 1}. ${words}`, i === draft.focus.interaction);
@@ -177,7 +190,7 @@ export class LearnLesson extends HTMLElement {
       case 'trigger':
         return this.triggerControls(interaction!);
       case 'target':
-        return this.targetControls(interaction!);
+        return this.targetControls();
       case 'effect':
         return this.effectControls();
       default:
@@ -188,9 +201,16 @@ export class LearnLesson extends HTMLElement {
   private triggerControls(interaction: Obj): string {
     const { lesson, lessonId } = this.store.getState();
     const trigger = String(interaction.trigger ?? '');
-    const events = LESSON_TRIGGERS.map((t) => option(t.value, t.label, t.value === trigger));
-    if (!LESSON_TRIGGERS.some((t) => t.value === trigger))
-      events.unshift(option(trigger, `${trigger} (edit in JSON)`, true));
+    // The four pointer and press triggers swap freely; the others need other effects.
+    const event = isLessonTrigger(trigger)
+      ? `<div class="learn-field">
+          <label for="trigger-event">Event</label>
+          <select id="trigger-event">${LESSON_TRIGGERS.map((t) => option(t.value, t.label, t.value === trigger)).join('')}</select>
+        </div>`
+      : `<div class="learn-field">
+          <p class="learn-label">Event</p>
+          <p class="learn-fixed" id="trigger-event" tabindex="-1">${prose(TRIGGER_INFO[trigger] ?? `\`${trigger}\`: change it in the JSON.`)}</p>
+        </div>`;
     const current = sceneKeyFor(lessonId, interaction)?.key;
     const ids = lesson?.sources ?? getComponent(lessonId)?.keys.map((k) => k.key) ?? [];
     const sources = ids.map((id) =>
@@ -199,15 +219,56 @@ export class LearnLesson extends HTMLElement {
     if (!current || !ids.includes(current))
       sources.unshift(option('', labelFor(lesson, lessonId, interaction), true));
     return `
-      <div class="learn-field">
-        <label for="trigger-event">Event</label>
-        <select id="trigger-event">${events.join('')}</select>
-      </div>
+      ${event}
       <div class="learn-field">
         <label for="trigger-source">Source: the element that listens</label>
-        <select id="trigger-source" aria-describedby="pick-hint">${sources.join('')}</select>
+        <select id="trigger-source" aria-describedby="source-match pick-hint">${sources.join('')}</select>
+        ${this.matchNote(interaction, 'source')}
       </div>
-      ${this.pickControl('source')}`;
+      ${this.pickControl('source')}
+      ${this.exercises('trigger')}`;
+  }
+
+  /**
+   * What an address matches in the example's markup, as the playground reports it. Nothing is
+   * repaired: an address that matches nothing may be right for the page the config is for.
+   */
+  private matchNote(ref: Obj | undefined, role: 'source' | 'target'): string {
+    const { lessonId } = this.store.getState();
+    const report = ref ? matchReport(lessonId, ref as ElementAddress) : { kind: 'none' as const };
+    let text = '';
+    if (report.kind === 'matches') {
+      text =
+        report.count === 1
+          ? 'Matches 1 element in this example.'
+          : `Matches ${report.count} elements in this example${role === 'source' ? ', and each one listens on its own' : ''}.`;
+    } else if (report.kind === 'runtime') {
+      text =
+        'SplitText makes these parts when the preview runs, so the example’s markup has none to count.';
+    } else if (report.kind === 'unmatched') {
+      text =
+        'Matches nothing in this example. That may be right for the page the config is for, so it stays as written; the preview just has nothing to animate here.';
+    }
+    return `<p class="learn-note learn-match" id="${role}-match">${esc(text)}</p>`;
+  }
+
+  /** The lesson's suggested edits on this step, each with the button that makes or undoes it. */
+  private exercises(step: StepId): string {
+    const { lesson, draft } = this.store.getState();
+    return (lesson?.exercises ?? [])
+      .filter((exercise) => exercise.step === step)
+      .map((exercise) => {
+        const done = exercise.done(draft.config);
+        const possible = done ? exercise.revert(draft.config) : exercise.apply(draft.config);
+        const button = possible
+          ? `<button type="button" class="learn-button learn-button--secondary" id="exercise-${esc(exercise.id)}" data-exercise="${esc(exercise.id)}" data-undo="${done}">${esc(done ? exercise.undo : exercise.action)}</button>`
+          : '<p class="learn-note">Your config no longer has what this changes. Reset the lesson to try it.</p>';
+        return `<div class="learn-try">
+          <p>${done ? prose(exercise.expected) : `<strong>Try it:</strong> ${prose(exercise.prompt)}`}</p>
+          ${button}
+        </div>`;
+      })
+      .join('');
   }
 
   /**
@@ -227,69 +288,76 @@ export class LearnLesson extends HTMLElement {
     </div>`;
   }
 
-  private targetControls(interaction: Obj): string {
+  private targetControls(): string {
     const { draft, lesson, lessonId } = this.store.getState();
-    const effects = Array.isArray(interaction.effects) ? (interaction.effects as Obj[]) : [];
-    if (!effects.length) {
+    const slots = effectSlots(draft.config, draft.focus.interaction);
+    if (!slots.length) {
       return `<p class="learn-note">This interaction has no effect yet.</p>
-        <button type="button" class="learn-button" id="add-effect">Add an effect</button>`;
+        <button type="button" class="learn-button" id="add-effect">Add an effect</button>
+        ${this.exercises('target')}`;
     }
     const picker =
-      effects.length > 1
+      slots.length > 1
         ? `<div class="learn-field">
             <label for="effect-select">Effect</label>
-            <select id="effect-select">${effects
-              .map((effect, i) => {
-                const resolved = resolvedEffect(draft.config, {
-                  interaction: draft.focus.interaction,
-                  effect: i,
-                });
+            <select id="effect-select">${slots
+              .map((slot, i) => {
+                const resolved = resolvedEffect(draft.config, slot);
                 const name =
-                  (resolved?.keyframeEffect as Obj | undefined)?.name ??
-                  (resolved?.namedEffect as Obj | undefined)?.type ??
-                  effect.effectId ??
+                  getAt(resolved, ['keyframeEffect', 'name']) ??
+                  getAt(resolved, ['namedEffect', 'type']) ??
+                  resolved?.effectId ??
                   'effect';
+                const where =
+                  slot.sequence === undefined ? '' : ` · in sequence ${slot.sequence + 1}`;
                 return option(
                   String(i),
-                  `${i + 1}. ${labelFor(lesson, lessonId, effect)} · ${String(name)}`,
-                  i === draft.focus.effect,
+                  `${i + 1}. ${labelFor(lesson, lessonId, targetRef(draft.config, slot))} · ${String(name)}${where}`,
+                  sameFocus(slot, draft.focus),
                 );
               })
               .join('')}</select>
           </div>`
         : '';
-    const entry = effectEntry(draft.config, draft.focus)!;
-    const current = sceneKeyFor(lessonId, entry)?.key;
+    const ref = targetRef(draft.config, draft.focus)!;
+    const current = sceneKeyFor(lessonId, ref)?.key;
     const ids = lesson?.targets ?? getComponent(lessonId)?.keys.map((k) => k.key) ?? [];
     const targets = ids.map((id) =>
       option(id, labelFor(lesson, lessonId, keyRef(lessonId, id)), id === current),
     );
     if (!current || !ids.includes(current))
-      targets.unshift(option('', labelFor(lesson, lessonId, entry), true));
-
-    const suggestion = lesson?.suggestedTarget;
-    let suggest = '';
-    if (suggestion && draft.focus.interaction === 0 && draft.focus.effect === 0) {
-      const toLabel = labelFor(lesson, lessonId, keyRef(lessonId, suggestion.to));
-      const fromLabel = labelFor(lesson, lessonId, keyRef(lessonId, suggestion.from));
-      suggest =
-        current === suggestion.to
-          ? `<div class="learn-try">
-              <p>${prose(suggestion.expected)}</p>
-              <button type="button" class="learn-button learn-button--secondary" id="suggested-target" data-key="${esc(suggestion.from)}">Back to the ${esc(fromLabel)}</button>
-            </div>`
-          : `<div class="learn-try">
-              <p><strong>Try it:</strong> point this effect at the ${esc(toLabel)}. The card still listens; only the element that moves changes.</p>
-              <button type="button" class="learn-button learn-button--secondary" id="suggested-target" data-key="${esc(suggestion.to)}">Target the ${esc(toLabel)}</button>
-            </div>`;
-    }
+      targets.unshift(option('', labelFor(lesson, lessonId, ref), true));
     return `${picker}
+      ${this.splitControl()}
       <div class="learn-field">
         <label for="target-element">Target: the element that changes</label>
-        <select id="target-element" aria-describedby="pick-hint">${targets.join('')}</select>
+        <select id="target-element" aria-describedby="target-match pick-hint">${targets.join('')}</select>
+        ${this.matchNote(ref, 'target')}
       </div>
       ${this.pickControl('target')}
-      ${suggest}`;
+      ${this.exercises('target')}`;
+  }
+
+  /** What SplitText splits the interaction's text into, when it uses the plugin. */
+  private splitControl(): string {
+    const { draft } = this.store.getState();
+    const split = splitTextAt(draft.config, draft.focus);
+    if (!split) return '';
+    const type = split.type;
+    if (typeof type !== 'string' || !SPLIT_CLASSES[type])
+      return `<p class="learn-note">${prose('This `$splitText` splits into several types at once; change it in the JSON.')}</p>`;
+    const names: Record<string, string> = {
+      chars: 'Characters',
+      words: 'Words',
+      lines: 'Lines',
+      sentences: 'Sentences',
+    };
+    return `<div class="learn-field">
+      <label for="split-type">SplitText: split the text into</label>
+      <select id="split-type">${Object.keys(SPLIT_CLASSES)
+        .map((value) => option(value, names[value], value === type))
+        .join('')}</select>
+    </div>`;
   }
 
   private effectControls(): string {
@@ -297,7 +365,8 @@ export class LearnLesson extends HTMLElement {
     const effect = resolvedEffect(draft.config, draft.focus);
     if (!effect) {
       return `<p class="learn-note">This interaction has no effect yet.</p>
-        <button type="button" class="learn-button" id="add-effect">Add an effect</button>`;
+        <button type="button" class="learn-button" id="add-effect">Add an effect</button>
+        ${this.exercises('effect')}`;
     }
     const scale = readScale(effect);
     const duration = effect.duration;
@@ -306,6 +375,8 @@ export class LearnLesson extends HTMLElement {
     if (easing && !EASINGS.includes(easing as (typeof EASINGS)[number]))
       easings.unshift(option(easing, easing, true));
     const shared = sharedEffectId(draft.config, draft.focus);
+    const sequence = sequenceAt(draft.config, draft.focus);
+    const scrub = interactionAt(draft.config, draft.focus)?.trigger === 'viewProgress';
     return `
       ${
         scale !== undefined
@@ -320,34 +391,76 @@ export class LearnLesson extends HTMLElement {
           ? `<div class="learn-field">
               <label for="duration">Duration, in ms</label>
               <input id="duration" type="number" inputmode="numeric" min="0" step="50" value="${duration}">
-            </div>
-            <div class="learn-field">
+            </div>`
+          : ''
+      }
+      ${
+        typeof duration === 'number' || easing
+          ? `<div class="learn-field">
               <label for="easing">Easing</label>
               <select id="easing">${easings.join('')}</select>
             </div>`
           : ''
       }
       ${
+        sequence
+          ? `<div class="learn-field">
+              <label for="sequence-offset">Stagger: ms between one part and the next</label>
+              <input id="sequence-offset" type="number" inputmode="numeric" min="0" step="10" value="${typeof sequence.offset === 'number' ? sequence.offset : 0}">
+            </div>`
+          : ''
+      }
+      ${scrub ? this.rangeControl(effect, 'rangeStart') + this.rangeControl(effect, 'rangeEnd') : ''}
+      ${
         shared
           ? `<p class="learn-note">${prose(`These values live in \`effects["${shared}"]\`, which the interaction references by \`effectId\`. Every interaction that references it changes with them.`)}</p>`
           : ''
-      }`;
+      }
+      ${this.exercises('effect')}`;
+  }
+
+  /** One end of a scroll effect's range: a named range and an offset in it. */
+  private rangeControl(effect: Obj, field: 'rangeStart' | 'rangeEnd'): string {
+    const id = field === 'rangeStart' ? 'range-start' : 'range-end';
+    const legend = field === 'rangeStart' ? 'Starts at' : 'Ends at';
+    const range = readRange(effect, field);
+    if (effect[field] !== undefined && !range)
+      return `<p class="learn-note">${prose(`\`${field}\` uses an offset this step cannot show; change it in the JSON.`)}</p>`;
+    const value = range ?? { name: 'cover', percent: field === 'rangeStart' ? 0 : 100 };
+    return `<fieldset class="learn-range">
+      <legend>${legend} <code>${field}</code></legend>
+      <div class="learn-field">
+        <label for="${id}-name">Range</label>
+        <select id="${id}-name">${RANGE_NAMES.map((name) => option(name, name, name === value.name)).join('')}</select>
+      </div>
+      <div class="learn-field">
+        <label for="${id}-offset">Offset, in %</label>
+        <input id="${id}-offset" type="number" inputmode="numeric" step="5" value="${value.percent}">
+      </div>
+    </fieldset>`;
   }
 
   private testControls(): string {
-    const { draft, lesson, lessonId, forceReducedMotion } = this.store.getState();
+    const { draft, lesson, lessonId, forceReducedMotion, allowA11yTriggers } =
+      this.store.getState();
     const interaction = interactionAt(draft.config, draft.focus);
-    const source = labelFor(lesson, lessonId, interaction).toLowerCase();
+    const trigger = String(interaction?.trigger ?? '');
+    const source = theLabel(labelFor(lesson, lessonId, interaction));
+    const waitsFor = getAt(interaction, ['params', 'effectId']);
     const gesture = !interaction
       ? 'Add an interaction to have something to try.'
       : ((
           {
-            hover: `Hover over the ${source}.`,
-            interest: `Hover over the ${source}, or move keyboard focus onto it.`,
-            click: `Click the ${source}. Click again to play it back.`,
-            activate: `Click the ${source}, or focus it and press Enter or Space.`,
+            hover: `Hover over ${source}.`,
+            interest: `Hover over ${source}, or move keyboard focus onto it.`,
+            click: `Click ${source}. Click again to play it back.`,
+            activate: `Click ${source}, or focus it and press Enter or Space.`,
+            viewEnter: `Scroll the example until ${source} comes into view.`,
+            viewProgress: `Scroll the example up and down past ${source}.`,
+            pointerMove: `Move the pointer over ${source}.`,
+            animationEnd: `Play what it waits for: ${typeof waitsFor === 'string' ? waitsFor : 'the effect it names'} has to finish first.`,
           } as Record<string, string>
-        )[String(interaction.trigger)] ?? 'Use the preview as the trigger describes.');
+        )[trigger] ?? 'Use the preview as the trigger describes.');
     return `
       <p class="learn-gesture">${esc(gesture)} Or press Replay.</p>
       <div class="learn-row">
@@ -361,10 +474,51 @@ export class LearnLesson extends HTMLElement {
             )
           : 'Turn on reduced motion to see what people who ask their system for less motion get.'
       }</p>
+      ${isLessonTrigger(trigger) ? this.a11yControl(trigger, allowA11yTriggers) : ''}
+      ${this.exercises('test')}
       <div class="learn-row">
         <button type="button" class="learn-button" id="copy-config">Copy config</button>
         <span class="learn-status" role="status">${esc(this.copyStatus)}</span>
-      </div>`;
+      </div>
+      ${this.nextLesson()}`;
+  }
+
+  /**
+   * The page setting the config cannot show. With it off, `hover` and `click` answer only the
+   * pointer, while `interest` and `activate` keep answering the keyboard.
+   */
+  private a11yControl(trigger: string, allow: boolean): string {
+    const notes: Record<string, [on: string, off: string]> = {
+      hover: [
+        'With the default setting, `hover` also answers keyboard focus, as `interest` does.',
+        'With `allowA11yTriggers: false`, `hover` answers only the pointer: keyboard focus starts nothing.',
+      ],
+      click: [
+        'With the default setting, `click` also answers Enter and Space, as `activate` does.',
+        'With `allowA11yTriggers: false`, `click` answers only the pointer: Enter and Space start nothing.',
+      ],
+      interest: [
+        '`interest` answers keyboard focus whatever the page sets. Turn the setting off to compare.',
+        '`interest` still answers keyboard focus: the config itself asks for it.',
+      ],
+      activate: [
+        '`activate` answers Enter and Space whatever the page sets. Turn the setting off to compare.',
+        '`activate` still answers Enter and Space: the config itself asks for it.',
+      ],
+    };
+    const [on, off] = notes[trigger];
+    return `<div class="learn-row">
+        <label class="learn-check"><input type="checkbox" id="a11y-off"${allow ? '' : ' checked'}> <span>Simulate a page that sets <code>allowA11yTriggers: false</code></span></label>
+      </div>
+      <p class="learn-note">${prose(allow ? on : off)}</p>`;
+  }
+
+  private nextLesson(): string {
+    const { lessonId } = this.store.getState();
+    const next = lessons[lessons.findIndex((l) => l.id === lessonId) + 1];
+    return next
+      ? `<p class="learn-next-lesson"><a href="#/${esc(next.id)}" data-lesson="${esc(next.id)}">Next lesson: ${esc(next.title)}</a></p>`
+      : '<p class="learn-next-lesson">That was the last lesson. The playground has every option, and Open in the playground takes this config there.</p>';
   }
 
   /** Names the config fields the current step reads and writes. */
@@ -379,6 +533,8 @@ export class LearnLesson extends HTMLElement {
     const target = (event.target as Element).closest<HTMLElement>('button');
     if (!target || !this.contains(target)) return;
     const state = this.store.getState();
+    if (target.dataset.exercise)
+      return this.runExercise(target.dataset.exercise, target.dataset.undo === 'true');
     const goto = target.dataset.goto as StepId | undefined;
     if (goto) return this.goTo(goto);
     switch (target.id) {
@@ -400,12 +556,6 @@ export class LearnLesson extends HTMLElement {
         this.store.addEffect();
         this.querySelector<HTMLElement>('#target-element')?.focus();
         return;
-      case 'suggested-target':
-        this.store.apply(
-          setTarget(state.draft.config, state.draft.focus, state.lessonId, target.dataset.key!),
-        );
-        this.querySelector<HTMLElement>('#suggested-target')?.focus();
-        return;
       case 'replay-test':
         document.querySelector<HTMLElement & { replay(): void }>('learn-stage')?.replay();
         return;
@@ -418,6 +568,26 @@ export class LearnLesson extends HTMLElement {
     }
   };
 
+  private runExercise(id: string, undo: boolean): void {
+    const exercise: Exercise | undefined = this.store
+      .getState()
+      .lesson?.exercises.find((e) => e.id === id);
+    if (!exercise || !this.store.exercise(id, undo)) return;
+    // The text beside the button changes to what to look for; say it too.
+    this.announce((undo ? `${exercise.undo}: done.` : exercise.expected).replace(/`/g, ''));
+    this.querySelector<HTMLElement>(`[id="exercise-${id}"]`)?.focus();
+  }
+
+  private changeRange(field: 'rangeStart' | 'rangeEnd'): void {
+    const prefix = field === 'rangeStart' ? 'range-start' : 'range-end';
+    const name = this.querySelector<HTMLSelectElement>(`#${prefix}-name`)?.value;
+    const offset = this.querySelector<HTMLInputElement>(`#${prefix}-offset`)?.value ?? '';
+    const percent = Number(offset);
+    if (!name || offset === '' || !Number.isFinite(percent)) return;
+    const { draft } = this.store.getState();
+    this.store.apply(setRange(draft.config, draft.focus, field, { name, percent }));
+  }
+
   private onControlChange = (event: Event): void => {
     const control = event.target as HTMLInputElement | HTMLSelectElement;
     const { draft, lessonId } = this.store.getState();
@@ -425,11 +595,26 @@ export class LearnLesson extends HTMLElement {
     switch (control.id) {
       case 'interaction-select':
         return this.store.setFocus({ interaction: Number(control.value), effect: 0 });
-      case 'effect-select':
-        return this.store.setFocus({
-          interaction: focus.interaction,
-          effect: Number(control.value),
-        });
+      case 'effect-select': {
+        const slot = effectSlots(config, focus.interaction)[Number(control.value)];
+        if (slot) this.store.setFocus(slot);
+        return;
+      }
+      case 'split-type':
+        return this.store.apply(setSplitType(config, focus, control.value));
+      case 'sequence-offset': {
+        const value = Number(control.value);
+        if (control.value !== '' && Number.isFinite(value) && value >= 0)
+          this.store.apply(setSequenceOffset(config, focus, value));
+        return;
+      }
+      case 'range-start-name':
+      case 'range-start-offset':
+      case 'range-end-name':
+      case 'range-end-offset':
+        return this.changeRange(control.id.startsWith('range-start') ? 'rangeStart' : 'rangeEnd');
+      case 'a11y-off':
+        return this.store.setA11yTriggers(!(control as HTMLInputElement).checked);
       case 'trigger-event':
         return this.store.apply(setTrigger(config, focus, control.value));
       case 'trigger-source':
@@ -456,6 +641,11 @@ export class LearnLesson extends HTMLElement {
         return this.store.setReducedMotion((control as HTMLInputElement).checked);
     }
   };
+}
+
+/** A label in running text: "the card", but "each link" and "the list" as they are. */
+function theLabel(label: string): string {
+  return /^(each|the) /.test(label) ? label : `the ${label.toLowerCase()}`;
 }
 
 /** The address object of a scene key id, for labelling it. */

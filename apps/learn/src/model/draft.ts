@@ -3,10 +3,14 @@ import { address, getComponent, matchesKey, type ComponentKey } from '@wix/inter
 import type { LessonDefinition, StepId } from '../lessons';
 import { getAt, isObj, setAt, type ConfigPath, type Obj } from './paths';
 
-/** The interaction and the effect in it that the steps are about. */
+/**
+ * The interaction and the effect in it that the steps are about. Without `sequence` the effect
+ * is `interactions[i].effects[effect]`; with it, `interactions[i].sequences[sequence].effects[effect]`.
+ */
 export interface Focus {
   interaction: number;
   effect: number;
+  sequence?: number;
 }
 
 /** A changed config and the fields the change wrote, for the JSON panel to point at. */
@@ -15,15 +19,54 @@ export interface Edit {
   paths: ConfigPath[];
 }
 
-const ADDRESS_FIELDS = ['key', 'listContainer', 'listItemSelector', 'selector'] as const;
+export const ADDRESS_FIELDS = ['key', 'listContainer', 'listItemSelector', 'selector'] as const;
 
-/** The triggers the first lesson offers, with how the sentence says them. */
+/**
+ * The pointer and press triggers, which all drive the same timed effects, so the Trigger step
+ * swaps between them freely. Other triggers need other effects and stay as the lesson sets them.
+ */
 export const LESSON_TRIGGERS = [
   { value: 'hover', label: 'Hover', verb: 'hover over' },
   { value: 'interest', label: 'Interest: hover or keyboard focus', verb: 'point at or focus' },
   { value: 'click', label: 'Click', verb: 'click' },
   { value: 'activate', label: 'Activate: click, Enter or Space', verb: 'activate' },
 ] as const;
+
+export function isLessonTrigger(trigger: unknown): boolean {
+  return LESSON_TRIGGERS.some((t) => t.value === trigger);
+}
+
+/** What the triggers outside the swappable four do, for the Trigger step to say. */
+export const TRIGGER_INFO: Record<string, string> = {
+  viewEnter:
+    '`viewEnter`: plays when the source scrolls into view. `params.threshold` is how much of it must show first.',
+  viewProgress:
+    '`viewProgress`: ties the effect to scrolling, so its progress follows the source through the viewport instead of a clock.',
+  pointerMove:
+    '`pointerMove`: ties the effect to the pointer, so its progress follows where the pointer is over the source.',
+  animationEnd:
+    '`animationEnd`: plays when another effect, named by `params.effectId`, finishes on the source.',
+};
+
+/** Named timeline ranges a scroll effect can start and end in. */
+export const RANGE_NAMES = [
+  'cover',
+  'contain',
+  'entry',
+  'exit',
+  'entry-crossing',
+  'exit-crossing',
+] as const;
+
+/** The class SplitText gives each part, by split type. */
+export const SPLIT_CLASSES: Record<string, string> = {
+  chars: '.split-c',
+  words: '.split-w',
+  lines: '.split-l',
+  sentences: '.split-s',
+};
+
+const SPLIT_PART = /\.split-[cwls]\b/g;
 
 export const EASINGS = [
   'ease-out',
@@ -37,8 +80,50 @@ function interactionPath(focus: Focus): ConfigPath {
   return ['interactions', focus.interaction];
 }
 
-function effectPath(focus: Focus): ConfigPath {
-  return ['interactions', focus.interaction, 'effects', focus.effect];
+export function sequencePath(focus: Focus): ConfigPath | undefined {
+  return focus.sequence === undefined
+    ? undefined
+    : ['interactions', focus.interaction, 'sequences', focus.sequence];
+}
+
+export function effectPath(focus: Focus): ConfigPath {
+  const sequence = sequencePath(focus);
+  return sequence
+    ? [...sequence, 'effects', focus.effect]
+    : ['interactions', focus.interaction, 'effects', focus.effect];
+}
+
+export function sameFocus(a: Focus, b: Focus): boolean {
+  return a.interaction === b.interaction && a.effect === b.effect && a.sequence === b.sequence;
+}
+
+/**
+ * Every effect an interaction runs, by location: its own `effects`, then the effects of each
+ * sequence written inline. A sequence referenced by `sequenceId` lives elsewhere and is left to
+ * the JSON.
+ */
+export function effectSlots(config: InteractConfig, interaction: number): Focus[] {
+  const node = getAt(config, ['interactions', interaction]);
+  if (!isObj(node)) return [];
+  const slots: Focus[] = [];
+  if (Array.isArray(node.effects))
+    node.effects.forEach((_, effect) => slots.push({ interaction, effect }));
+  if (Array.isArray(node.sequences)) {
+    node.sequences.forEach((sequence, index) => {
+      if (isObj(sequence) && Array.isArray(sequence.effects))
+        sequence.effects.forEach((_, effect) =>
+          slots.push({ interaction, effect, sequence: index }),
+        );
+    });
+  }
+  return slots;
+}
+
+/** The inline sequence the focused effect belongs to, if it belongs to one. */
+export function sequenceAt(config: InteractConfig, focus: Focus): Obj | undefined {
+  const path = sequencePath(focus);
+  const node = path ? getAt(config, path) : undefined;
+  return isObj(node) ? node : undefined;
 }
 
 export function interactionAt(config: InteractConfig, focus: Focus): Obj | undefined {
@@ -65,6 +150,18 @@ export function resolvedEffect(config: InteractConfig, focus: Focus): Obj | unde
   return { ...registryEntry(config, entry), ...entry };
 }
 
+/**
+ * The address the focused effect animates. An effect without its own `key` animates inside the
+ * interaction's source, as Interact does, so the source's key fills in.
+ */
+export function targetRef(config: InteractConfig, focus: Focus): Obj | undefined {
+  const entry = effectEntry(config, focus);
+  if (!entry) return undefined;
+  if (typeof entry.key === 'string' && entry.key) return entry;
+  const key = interactionAt(config, focus)?.key;
+  return typeof key === 'string' ? { ...entry, key } : entry;
+}
+
 /** Whether the focused effect's keyframes and timing live in the config's `effects` map. */
 export function sharedEffectId(config: InteractConfig, focus: Focus): string | undefined {
   const entry = effectEntry(config, focus);
@@ -83,13 +180,17 @@ export function effectFieldPath(config: InteractConfig, focus: Focus, field: str
 }
 
 const SCALE = /scale\(\s*(-?[\d.]+)\s*\)/;
+const ONLY_SCALE = /^\s*scale\(\s*(-?[\d.]+)\s*\)\s*$/;
 
-/** The scale an effect ends on, in percent, when its last keyframe sets a uniform `scale()`. */
+/**
+ * The scale an effect ends on, in percent, when its last keyframe's transform is nothing but a
+ * uniform `scale()`. A photo that also moves (`translateY(7%) scale(1.2)`) is not "a scale".
+ */
 export function readScale(effect: Obj | undefined): number | undefined {
   const frames = getAt(effect, ['keyframeEffect', 'keyframes']);
   if (!Array.isArray(frames) || !frames.length) return undefined;
   const transform = getAt(frames[frames.length - 1], ['transform']);
-  const match = typeof transform === 'string' ? SCALE.exec(transform) : null;
+  const match = typeof transform === 'string' ? ONLY_SCALE.exec(transform) : null;
   return match ? Math.round(parseFloat(match[1]) * 1000) / 10 : undefined;
 }
 
@@ -113,12 +214,80 @@ export function setScale(config: InteractConfig, focus: Focus, percent: number):
 export function setEffectField(
   config: InteractConfig,
   focus: Focus,
-  field: 'duration' | 'easing',
+  field: 'duration' | 'easing' | 'rangeStart' | 'rangeEnd',
   value: unknown,
 ): Edit {
   if (!effectEntry(config, focus)) return { config, paths: [] };
   const path = effectFieldPath(config, focus, field);
   return { config: setAt(config, path, value), paths: [path] };
+}
+
+/** How far apart a sequence starts its effects, in ms. */
+export function setSequenceOffset(config: InteractConfig, focus: Focus, offset: number): Edit {
+  const path = sequencePath(focus);
+  if (!path || !sequenceAt(config, focus) || !Number.isFinite(offset)) return { config, paths: [] };
+  return { config: setAt(config, [...path, 'offset'], offset), paths: [[...path, 'offset']] };
+}
+
+export interface RangeValue {
+  name: string;
+  /** The offset in percent of the range. */
+  percent: number;
+}
+
+/** A scroll range the Effect step can edit: a named range with a percentage offset, or none. */
+export function readRange(
+  effect: Obj | undefined,
+  field: 'rangeStart' | 'rangeEnd',
+): RangeValue | undefined {
+  const range = effect?.[field];
+  if (!isObj(range) || typeof range.name !== 'string') return undefined;
+  const offset = range.offset;
+  if (offset === undefined) return { name: range.name, percent: field === 'rangeStart' ? 0 : 100 };
+  if (!isObj(offset) || typeof offset.value !== 'number') return undefined;
+  if (offset.unit !== undefined && offset.unit !== 'percentage') return undefined;
+  return { name: range.name, percent: offset.value };
+}
+
+export function setRange(
+  config: InteractConfig,
+  focus: Focus,
+  field: 'rangeStart' | 'rangeEnd',
+  range: RangeValue,
+): Edit {
+  if (!Number.isFinite(range.percent)) return { config, paths: [] };
+  return setEffectField(config, focus, field, {
+    name: range.name,
+    offset: { value: range.percent, unit: 'percentage' },
+  });
+}
+
+/** The interaction's `$splitText` options, when it splits text with the plugin. */
+export function splitTextAt(config: InteractConfig, focus: Focus): Obj | undefined {
+  const node = interactionAt(config, focus)?.$splitText;
+  return isObj(node) ? node : undefined;
+}
+
+/**
+ * Splits the interaction's text into other parts. The effects that animate the old parts
+ * (`.split-w` for words) are pointed at the new ones too: changing only the type would leave
+ * them matching nothing.
+ */
+export function setSplitType(config: InteractConfig, focus: Focus, type: string): Edit {
+  const split = splitTextAt(config, focus);
+  const part = SPLIT_CLASSES[type];
+  if (!split || !part || split.type === type) return { config, paths: [] };
+  const typePath = ['interactions', focus.interaction, '$splitText', 'type'];
+  let next = setAt(config, typePath, type);
+  const paths: ConfigPath[] = [typePath];
+  for (const slot of effectSlots(config, focus.interaction)) {
+    const path = effectFieldPath(next, slot, 'selector');
+    const selector = getAt(next, path);
+    if (typeof selector !== 'string' || !selector.match(SPLIT_PART)) continue;
+    next = setAt(next, path, selector.replace(SPLIT_PART, part));
+    paths.push(path);
+  }
+  return { config: next, paths };
 }
 
 /** The scene element an address names, if it is one of the scene's own. */
@@ -138,6 +307,9 @@ export function labelFor(
 ): string {
   const key = sceneKeyFor(componentId, ref);
   if (key) return lesson?.labels?.[key.key] ?? key.label;
+  // Parts that only exist once the preview runs, such as the words SplitText makes.
+  const selector = typeof ref?.selector === 'string' ? ref.selector : '';
+  if (selector && lesson?.partLabels?.[selector]) return lesson.partLabels[selector];
   if (!ref?.key) return 'nothing';
   return [ref.key, ref.selector].filter(Boolean).join(' ');
 }
@@ -302,9 +474,11 @@ export function stepFields(config: InteractConfig, focus: Focus, step: StepId): 
       return present(effectPath(focus), entry, ADDRESS_FIELDS);
     case 'effect': {
       if (!entry) return [];
-      const fields = ['keyframeEffect', 'duration', 'easing'].map((field) =>
-        effectFieldPath(config, focus, field),
+      const fields = ['keyframeEffect', 'duration', 'easing', 'rangeStart', 'rangeEnd'].map(
+        (field) => effectFieldPath(config, focus, field),
       );
+      const sequence = sequencePath(focus);
+      if (sequence) fields.push([...sequence, 'offset']);
       return fields.filter((path) => getAt(config, path) !== undefined);
     }
     default:
@@ -320,6 +494,46 @@ export interface Phrase {
 }
 
 export type SentencePart = string | Phrase;
+
+function effectName(effect: Obj): string {
+  return String(
+    getAt(effect, ['keyframeEffect', 'name']) ??
+      getAt(effect, ['namedEffect', 'type']) ??
+      effect.effectId ??
+      'an effect',
+  );
+}
+
+/** How the sentence opens for each trigger: who does what to the source. */
+function opening(trigger: string, interaction: Obj, source: Phrase): SentencePart[] {
+  const event = (text: string): Phrase => ({ text, step: 'trigger', control: 'trigger-event' });
+  const pointerVerb = LESSON_TRIGGERS.find((t) => t.value === trigger)?.verb;
+  if (pointerVerb) return ['When I ', event(pointerVerb), ' ', source, ', '];
+  switch (trigger) {
+    case 'viewEnter':
+      return ['When ', source, ' ', event('scrolls into view'), ', '];
+    case 'viewProgress':
+      return ['As ', source, ' ', event('scrolls past'), ', '];
+    case 'pointerMove':
+      return ['As I ', event('move the pointer over'), ' ', source, ', '];
+    case 'animationEnd': {
+      const id = getAt(interaction, ['params', 'effectId']);
+      return [
+        'When ',
+        event(`${typeof id === 'string' ? id : 'an effect'} ends`),
+        ' on ',
+        source,
+        ', ',
+      ];
+    }
+    default:
+      return ['When ', event(trigger || 'its trigger'), ' fires on ', source, ', '];
+  }
+}
+
+function rangeText(range: RangeValue | undefined, fallback: string): string {
+  return range ? `${range.name} ${range.percent}%` : fallback;
+}
 
 /**
  * The focused interaction as a sentence, every choice in it a phrase that opens its control:
@@ -340,18 +554,11 @@ export function sentence(
     ];
   }
   const trigger = String(interaction.trigger ?? '');
-  const verb = LESSON_TRIGGERS.find((t) => t.value === trigger)?.verb ?? `${trigger} on`;
-  const parts: SentencePart[] = [
-    'When I ',
-    { text: verb, step: 'trigger', control: 'trigger-event' },
-    ' ',
-    {
-      text: labelFor(lesson, componentId, interaction),
-      step: 'trigger',
-      control: 'trigger-source',
-    },
-    ', ',
-  ];
+  const parts = opening(trigger, interaction, {
+    text: labelFor(lesson, componentId, interaction),
+    step: 'trigger',
+    control: 'trigger-source',
+  });
   const effect = resolvedEffect(config, focus);
   if (!effect) {
     parts.push('nothing changes yet. ', {
@@ -362,7 +569,7 @@ export function sentence(
     return parts;
   }
   const target: Phrase = {
-    text: labelFor(lesson, componentId, effectEntry(config, focus)),
+    text: labelFor(lesson, componentId, targetRef(config, focus)),
     step: 'target',
     control: 'target-element',
   };
@@ -370,18 +577,37 @@ export function sentence(
   if (scale !== undefined) {
     parts.push('scale ', target, ' to ', { text: `${scale}%`, step: 'effect', control: 'scale' });
   } else {
-    const name =
-      getAt(effect, ['keyframeEffect', 'name']) ??
-      getAt(effect, ['namedEffect', 'type']) ??
-      effect.effectId ??
-      'an effect';
     parts.push('animate ', target, ' with ', {
-      text: String(name),
+      text: effectName(effect),
       step: 'effect',
-      control: 'duration',
+      control: typeof effect.duration === 'number' ? 'duration' : 'easing',
     });
   }
-  const others = (Array.isArray(interaction.effects) ? interaction.effects.length : 0) - 1;
+  if (trigger === 'viewProgress' && (effect.rangeStart || effect.rangeEnd)) {
+    parts.push(
+      ' from ',
+      {
+        text: rangeText(readRange(effect, 'rangeStart'), 'its start'),
+        step: 'effect',
+        control: 'range-start-name',
+      },
+      ' to ',
+      {
+        text: rangeText(readRange(effect, 'rangeEnd'), 'its end'),
+        step: 'effect',
+        control: 'range-end-name',
+      },
+    );
+  }
+  const sequence = sequenceAt(config, focus);
+  if (sequence && typeof sequence.offset === 'number' && sequence.offset > 0) {
+    parts.push(', ', {
+      text: `${sequence.offset} ms apart`,
+      step: 'effect',
+      control: 'sequence-offset',
+    });
+  }
+  const others = effectSlots(config, focus.interaction).length - 1;
   if (others > 0) {
     parts.push(', ', {
       text: `and ${others} more ${others === 1 ? 'effect' : 'effects'}`,

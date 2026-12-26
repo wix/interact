@@ -139,6 +139,7 @@
   .learn-brand {
     color: var(--learn-color-text-secondary);
     font-size: var(--learn-font-size-sm);
+    white-space: nowrap;
   }
 
   .learn-brand span {
@@ -373,6 +374,132 @@
 
   .learn-field input {
     max-width: 10em;
+  }
+
+  .learn-label {
+    color: var(--learn-color-text-secondary);
+    font-size: var(--learn-font-size-sm);
+  }
+
+  /* A trigger the step explains but does not swap: changing it needs other effects. */
+  .learn-fixed {
+    padding: var(--learn-space-2) var(--learn-space-3);
+    border: 1px dashed var(--learn-color-border);
+    border-radius: var(--learn-radius-md);
+    color: var(--learn-color-text-secondary);
+    font-size: var(--learn-font-size-sm);
+  }
+
+  .learn-fixed:focus-visible {
+    outline: 2px solid var(--learn-color-accent);
+    outline-offset: 2px;
+  }
+
+  .learn-match:empty {
+    display: none;
+  }
+
+  .learn-range {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--learn-space-3);
+    margin: 0;
+    padding: var(--learn-space-2) var(--learn-space-3) var(--learn-space-3);
+    border: 1px solid var(--learn-color-border);
+    border-radius: var(--learn-radius-md);
+  }
+
+  .learn-range legend {
+    padding-inline: var(--learn-space-1);
+    color: var(--learn-color-text-secondary);
+    font-size: var(--learn-font-size-sm);
+  }
+
+  .learn-next-lesson {
+    padding-block-start: var(--learn-space-3);
+    border-block-start: 1px solid var(--learn-color-border);
+    color: var(--learn-color-text-secondary);
+    font-size: var(--learn-font-size-sm);
+  }
+
+  /* The lesson index: a short list that opens over the page from the header. */
+  learn-lessons {
+    position: relative;
+    margin-inline-end: auto;
+  }
+
+  .learn-lessons summary {
+    min-height: 32px;
+    padding: var(--learn-space-1) var(--learn-space-3);
+    border: 1px solid var(--learn-color-border);
+    border-radius: var(--learn-radius-pill);
+    color: var(--learn-color-text-secondary);
+    font-size: var(--learn-font-size-sm);
+    line-height: 22px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .learn-lessons summary:focus-visible {
+    outline: 2px solid var(--learn-color-accent);
+    outline-offset: 2px;
+  }
+
+  .learn-lessons[open] summary {
+    border-color: var(--learn-color-accent);
+    color: var(--learn-color-accent);
+  }
+
+  .learn-lessons nav {
+    position: absolute;
+    inset-block-start: calc(100% + var(--learn-space-2));
+    inset-inline-start: 0;
+    z-index: 30;
+    width: min(340px, calc(100vw - 2 * var(--learn-space-4)));
+    padding: var(--learn-space-3) var(--learn-space-4);
+    border: 1px solid var(--learn-color-border);
+    border-radius: var(--learn-radius-lg);
+    background: var(--learn-color-bg-secondary);
+    box-shadow: 0 16px 40px rgb(0 0 0 / 0.45);
+  }
+
+  .learn-lessons-group {
+    margin-block: var(--learn-space-2) var(--learn-space-1);
+    color: var(--learn-color-text-muted);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .learn-lessons ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .learn-lessons li a {
+    display: block;
+    padding: var(--learn-space-1) var(--learn-space-2);
+    border-radius: var(--learn-radius-sm);
+    color: var(--learn-color-text-primary);
+    font-size: var(--learn-font-size-sm);
+    text-decoration: none;
+  }
+
+  .learn-lessons li a:hover {
+    background: var(--learn-color-bg-hover);
+  }
+
+  .learn-lessons li a[aria-current='page'] {
+    color: var(--learn-color-accent);
+    box-shadow: inset 2px 0 0 var(--learn-color-accent);
+  }
+
+  .learn-lessons-more {
+    margin-block-start: var(--learn-space-3);
+    color: var(--learn-color-text-muted);
+    font-size: var(--learn-font-size-sm);
   }
 
   .learn-try {

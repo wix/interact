@@ -3,11 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The preview runs Interact, which needs a real browser; these tests check the lesson around it.
 const runs = vi.hoisted(() => [] as unknown[]);
+const runOptions = vi.hoisted(() => [] as { allowA11yTriggers?: boolean }[]);
 const stops = vi.hoisted(() => ({ count: 0 }));
 vi.mock('./preview/Preview', () => ({
   Preview: class {
-    run(config: unknown) {
+    run(config: unknown, options: { allowA11yTriggers?: boolean }) {
       runs.push(config);
+      runOptions.push(options);
     }
     stop() {
       stops.count += 1;
@@ -18,6 +20,7 @@ vi.mock('./preview/Preview', () => ({
 const { LearnApp } = await import('./components/app/learn-app');
 const { store } = await import('./store/LearnStore');
 const { setTarget } = await import('./model/draft');
+const { getComponent } = await import('@wix/interact-scenes');
 
 function mountApp(): HTMLElement {
   return document.body.appendChild(document.createElement('learn-app'));
@@ -42,6 +45,8 @@ function phrase(control: string): HTMLButtonElement {
 }
 
 beforeEach(() => {
+  history.replaceState(null, '', '#/card');
+  store.openLesson('card');
   store.reset();
   store.setJsonMode('field');
   store.toggleCode(true);
@@ -122,7 +127,7 @@ describe('the card lesson', () => {
     const stage = document.querySelector('learn-stage')!.shadowRoot!;
     expect(stage.querySelector('[data-learn-mark="target"]')!.className).toBe('media');
 
-    click('#suggested-target');
+    click('#exercise-source-target');
     expect(document.querySelector('.learn-sentence')!.textContent).toContain('scale Title to');
     expect(stage.querySelector('[data-learn-mark="target"]')!.className).toBe('card-title');
     expect(document.querySelector('#learn-json-caption')!.textContent).toBe(
@@ -222,7 +227,7 @@ describe('the shell', () => {
     );
     skip.click();
     expect(document.activeElement?.id).toBe('learn-step-title');
-    expect(location.hash).toBe('');
+    expect(location.hash).toBe('#/card');
   });
 
   it('lets the keyboard scroll the example and names it', () => {
@@ -262,7 +267,10 @@ describe('picking on the preview', () => {
     const pick = document.querySelector<HTMLButtonElement>('#pick')!;
     expect(pick.getAttribute('aria-pressed')).toBe('false');
     expect(document.querySelector('#target-element')!.getAttribute('aria-describedby')).toBe(
-      'pick-hint',
+      'target-match pick-hint',
+    );
+    expect(document.querySelector('#target-match')!.textContent).toBe(
+      'Matches 1 element in this example.',
     );
 
     const stopped = stops.count;
@@ -451,5 +459,116 @@ describe('the JSON panel', () => {
     expect(code.getAttribute('aria-expanded')).toBe('false');
     code.click();
     expect(json.hidden).toBe(false);
+  });
+});
+
+/** jsdom follows fragment links some tasks later; wait for the hashchange inside the test that made it. */
+const navigated = () =>
+  new Promise((resolve) => {
+    window.addEventListener('hashchange', resolve, { once: true });
+    setTimeout(resolve, 1000);
+  });
+
+describe('the lesson index', () => {
+  it('lists every lesson in its pair and opens one from its link', async () => {
+    mountApp();
+    const links = [...document.querySelectorAll<HTMLAnchorElement>('learn-lessons a[data-lesson]')];
+    expect(links).toHaveLength(8);
+    expect(
+      [...document.querySelectorAll('.learn-lessons-group')].map((h) => h.textContent),
+    ).toEqual(['Card and navigation', 'Header and carousel', 'List and grid', 'Hero and figure']);
+    expect(document.querySelector('learn-lessons summary')!.textContent).toBe('Lessons · 1 of 8');
+    expect(
+      document.querySelector('learn-lessons [aria-current="page"]')!.getAttribute('href'),
+    ).toBe('#/card');
+
+    links.find((a) => a.dataset.lesson === 'figure')!.click();
+    await navigated();
+    expect(document.querySelector('h1')!.textContent).toBe(
+      'Learn Interact: Drift a photo as the page scrolls',
+    );
+    expect(location.hash).toBe('#/figure');
+    expect(document.querySelector('learn-lessons summary')!.textContent).toBe('Lessons · 8 of 8');
+    expect(document.querySelector('learn-stage')!.classList.contains('scroll-mode')).toBe(true);
+  });
+
+  it('opens the lesson a link names, and follows the address as it changes', async () => {
+    history.replaceState(null, '', '#/header');
+    mountApp();
+    expect(store.getState().lessonId).toBe('header');
+    expect(document.querySelector('.learn-sentence')!.textContent).toBe(
+      'When I click Menu button, animate Menu panel with panel-unfold, 40 ms apart, and 1 more effect',
+    );
+    location.hash = '#/nav-menu';
+    await navigated();
+    expect(store.getState().lessonId).toBe('nav-menu');
+  });
+
+  it('offers the next lesson at the end of each one', async () => {
+    mountApp();
+    click('[data-goto="test"]');
+    click('.learn-next-lesson a');
+    await navigated();
+    expect(location.hash).toBe('#/nav-menu');
+    expect(store.getState().lessonId).toBe('nav-menu');
+  });
+});
+
+describe('lesson exercises', () => {
+  it('switches the menu to activate, says what to look for and puts it back', () => {
+    history.replaceState(null, '', '#/header');
+    mountApp();
+    click('#exercise-click-activate');
+    expect(document.querySelector('.learn-sentence')!.textContent).toMatch(/^When I activate Menu/);
+    expect(document.querySelector('#learn-step-announcer')!.textContent).toMatch(
+      /^Tab to Menu and press Enter/,
+    );
+    expect(document.activeElement!.id).toBe('exercise-click-activate');
+    expect(document.activeElement!.textContent).toBe('Back to click');
+    expect(document.querySelector('#learn-json-caption')!.textContent).toBe(
+      'Last change: interactions[0].trigger',
+    );
+    click('#exercise-click-activate');
+    expect(store.getState().draft.config).toEqual(getComponent('header')!.starter);
+    store.openLesson('card');
+  });
+
+  it('says when the draft no longer has what an exercise changes', () => {
+    mountApp();
+    store.apply(
+      setTarget(store.getState().draft.config, store.getState().draft.focus, 'card', 'card-cta'),
+    );
+    click('[data-goto="target"]');
+    expect(document.querySelector('#exercise-source-target')).toBeNull();
+    expect(document.querySelector('.learn-try')!.textContent).toContain(
+      'Reset the lesson to try it',
+    );
+  });
+
+  it('reports an address the example does not have, without changing it', () => {
+    mountApp();
+    const config = structuredClone(store.getState().draft.config);
+    config.interactions[0].key = 'not-in-this-example';
+    store.setJsonText(JSON.stringify(config));
+    click('[data-goto="trigger"]');
+    expect(document.querySelector('#source-match')!.textContent).toMatch(
+      /^Matches nothing in this example/,
+    );
+    expect(store.getState().draft.config.interactions[0].key).toBe('not-in-this-example');
+  });
+
+  it('simulates allowA11yTriggers: false in the preview only', async () => {
+    mountApp();
+    click('[data-goto="test"]');
+    const box = document.querySelector<HTMLInputElement>('#a11y-off')!;
+    box.click();
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(runOptions.at(-1)).toMatchObject({ allowA11yTriggers: false });
+    expect(JSON.stringify(store.getState().draft.config)).not.toContain('allowA11yTriggers');
+    expect(lesson().textContent).toContain(
+      'With allowA11yTriggers: false, hover answers only the pointer: keyboard focus starts nothing.',
+    );
+    document.querySelector<HTMLInputElement>('#a11y-off')!.click();
+    expect(store.getState().allowA11yTriggers).toBe(true);
   });
 });

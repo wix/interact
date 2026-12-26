@@ -1,7 +1,14 @@
 import type { InteractConfig } from '@wix/interact';
 import { getComponent } from '@wix/interact-scenes';
 import { getLesson, lessons, STEPS, type LessonDefinition, type StepId } from '../lessons';
-import { addEffect, addInteraction, type Edit, type Focus } from '../model/draft';
+import {
+  addEffect,
+  addInteraction,
+  effectSlots,
+  sameFocus,
+  type Edit,
+  type Focus,
+} from '../model/draft';
 import { isObj, type ConfigPath } from '../model/paths';
 import { parseConfigText } from '../model/validate';
 
@@ -35,6 +42,12 @@ export interface LearnState {
   /** `field` shows the config with the last change marked; `edit` makes it editable. */
   jsonMode: JsonMode;
   forceReducedMotion: boolean;
+  /**
+   * The page setting `Interact.allowA11yTriggers`, which runs `hover` as `interest` and `click`
+   * as `activate`. On by default; lessons turn it off to show what the config alone promises.
+   * A preview setting: it is never part of the config.
+   */
+  allowA11yTriggers: boolean;
   /** Whether clicks on the preview pick an element, and for what. The preview pauses meanwhile. */
   picking: PickRole | null;
 }
@@ -57,10 +70,12 @@ function starterConfig(lessonId: string): InteractConfig {
 }
 
 function freshDraft(lessonId: string): LessonDraft {
+  const config = starterConfig(lessonId);
   return {
-    config: starterConfig(lessonId),
+    config,
     step: 'trigger',
-    focus: { interaction: 0, effect: 0 },
+    // The first effect, wherever the starter keeps it: some run theirs in a sequence.
+    focus: clampFocus(config, { interaction: 0, effect: 0 }),
     lastEdit: [],
   };
 }
@@ -74,19 +89,27 @@ function isDraft(value: unknown): value is LessonDraft {
     isObj(focus) &&
     Number.isInteger(focus.interaction) &&
     Number.isInteger(focus.effect) &&
+    (focus.sequence === undefined || Number.isInteger(focus.sequence)) &&
     Array.isArray(value.lastEdit)
   );
 }
 
-/** Keeps the focus on an interaction and effect that exist, or on 0 when there are none. */
+/**
+ * Keeps the focus on an effect that exists: the same one, else the nearest in the same list
+ * (the interaction's `effects`, or the same sequence), else the interaction's first.
+ */
 function clampFocus(config: InteractConfig, focus: Focus): Focus {
   const count = config.interactions.length;
   const interaction = Math.min(Math.max(0, focus.interaction), Math.max(0, count - 1));
-  const effects = config.interactions[interaction]?.effects?.length ?? 0;
-  const effect = Math.min(Math.max(0, focus.effect), Math.max(0, effects - 1));
-  return interaction === focus.interaction && effect === focus.effect
-    ? focus
-    : { interaction, effect };
+  const slots = effectSlots(config, interaction);
+  const wanted = { ...focus, interaction };
+  if (slots.some((slot) => sameFocus(slot, wanted)))
+    return interaction === focus.interaction ? focus : wanted;
+  const group = slots.filter((slot) => slot.sequence === focus.sequence);
+  const next = group.length
+    ? group[Math.min(Math.max(0, focus.effect), group.length - 1)]
+    : (slots[0] ?? { interaction, effect: 0 });
+  return sameFocus(next, focus) ? focus : next;
 }
 
 export class LearnStore extends EventTarget {
@@ -104,6 +127,7 @@ export class LearnStore extends EventTarget {
       codeOpen: true,
       jsonMode: 'field',
       forceReducedMotion: false,
+      allowA11yTriggers: true,
       picking: null,
     };
   }
@@ -169,8 +193,7 @@ export class LearnStore extends EventTarget {
     const keepPicking =
       picking &&
       PICK_STEP[picking] === draft.step &&
-      draft.focus.interaction === this.state.draft.focus.interaction &&
-      draft.focus.effect === this.state.draft.focus.effect;
+      sameFocus(draft.focus, this.state.draft.focus);
     this.state = { ...this.state, draft, picking: keepPicking ? picking : null };
     this.save();
     this.emit(kind);
@@ -190,6 +213,8 @@ export class LearnStore extends EventTarget {
       lesson: getLesson(id),
       draft: this.draftFor(id),
       picking: null,
+      // A page setting one lesson turned off is not the next lesson's starting point.
+      allowA11yTriggers: true,
     };
     this.save();
     this.emit('lesson');
@@ -211,9 +236,7 @@ export class LearnStore extends EventTarget {
 
   setFocus(focus: Focus): void {
     const next = clampFocus(this.state.draft.config, focus);
-    const { focus: current } = this.state.draft;
-    if (next.interaction !== current.interaction || next.effect !== current.effect)
-      this.setDraft({ focus: next }, 'focus');
+    if (!sameFocus(next, this.state.draft.focus)) this.setDraft({ focus: next }, 'focus');
   }
 
   /** Applies a guided edit. A pending invalid JSON text is kept, not overwritten. */
@@ -223,6 +246,20 @@ export class LearnStore extends EventTarget {
       { config: edit.config, lastEdit: edit.paths, ...(focus ? { focus } : {}) },
       'config',
     );
+  }
+
+  /**
+   * Makes or undoes one of the lesson's exercises. An exercise the draft can no longer take
+   * (`undefined` from the lesson) changes nothing; the lesson says so.
+   */
+  exercise(id: string, undo = false): boolean {
+    const exercise = this.state.lesson?.exercises.find((e) => e.id === id);
+    if (!exercise) return false;
+    const { config } = this.state.draft;
+    const edit = undo ? exercise.revert(config) : exercise.apply(config);
+    if (!edit || !parseConfigText(JSON.stringify(edit.config)).ok) return false;
+    this.apply(edit, edit.focus);
+    return true;
   }
 
   /** JSON typed in the editor: applied when valid, otherwise kept aside with its errors. */
@@ -299,6 +336,11 @@ export class LearnStore extends EventTarget {
   setPicking(picking: PickRole | null): void {
     if (picking && PICK_STEP[picking] !== this.state.draft.step) return;
     if (picking !== this.state.picking) this.setView({ picking }, 'view');
+  }
+
+  setA11yTriggers(allowA11yTriggers: boolean): void {
+    if (allowA11yTriggers !== this.state.allowA11yTriggers)
+      this.setView({ allowA11yTriggers }, 'runtime');
   }
 
   setReducedMotion(forceReducedMotion: boolean): void {

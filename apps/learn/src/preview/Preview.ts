@@ -18,6 +18,8 @@ export interface PreviewHost {
 
 export interface PreviewOptions {
   forceReducedMotion: boolean;
+  /** `Interact.allowA11yTriggers`, a page-wide setting the config cannot carry. Default true. */
+  allowA11yTriggers?: boolean;
 }
 
 /**
@@ -75,7 +77,8 @@ export class Preview {
   run(config: InteractConfig, options: PreviewOptions, force = false): void {
     const plain = plainConfig(config);
     const runOptions = { forceReducedMotion: options.forceReducedMotion };
-    const signature = JSON.stringify([runOptions, plain]);
+    const allowA11yTriggers = options.allowA11yTriggers ?? true;
+    const signature = JSON.stringify([runOptions, allowA11yTriggers, plain]);
     if (!force && signature === this.signature) return;
     this.stop();
     this.signature = signature;
@@ -83,6 +86,8 @@ export class Preview {
 
     activeHost = this.host;
     ensureSetup();
+    // Read as handlers are added, so it is set before the instance binds anything.
+    Interact.allowA11yTriggers = allowA11yTriggers;
     // Both calls write into the config they get (ids, resolved sequences): give each a copy.
     const css = generate(structuredClone(plain), {
       useFirstChild: true,

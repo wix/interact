@@ -2,7 +2,9 @@ import '../stage/learn-stage';
 import '../lesson/learn-sentence';
 import '../lesson/learn-lesson';
 import '../lesson/learn-actions';
+import './learn-lessons';
 import '../json/learn-json';
+import { lessonFromHash, lessonHash } from './learn-lessons';
 import { store, type LearnStore } from '../../store/LearnStore';
 import { esc, PLAYGROUND_GALLERY } from '../../utils/dom';
 
@@ -12,7 +14,15 @@ import { esc, PLAYGROUND_GALLERY } from '../../utils/dom';
  */
 export class LearnApp extends HTMLElement {
   store: LearnStore = store;
-  private onChange = () => this.renderHeading();
+  private onChange = (event: Event) => {
+    this.renderHeading();
+    if ((event as CustomEvent<{ kind: string }>).detail.kind === 'lesson') this.syncHash();
+  };
+  /** A lesson link, Back or Forward, or a hash typed in the address bar. */
+  private onHashChange = () => {
+    const id = lessonFromHash(location.hash);
+    if (id) this.store.openLesson(id);
+  };
 
   connectedCallback(): void {
     if (this.childElementCount === 0) {
@@ -20,6 +30,7 @@ export class LearnApp extends HTMLElement {
         <a class="learn-skip" href="#learn-step-title">Skip to the current step</a>
         <header class="learn-header">
           <p class="learn-brand"><span>Interact</span> · Learn</p>
+          <learn-lessons></learn-lessons>
           <a class="learn-header-link" href="${PLAYGROUND_GALLERY}">Playground gallery</a>
         </header>
         <main class="learn-main">
@@ -37,8 +48,17 @@ export class LearnApp extends HTMLElement {
         </main>`;
     }
     this.store.addEventListener('change', this.onChange);
+    window.addEventListener('hashchange', this.onHashChange);
     this.querySelector('.learn-skip')!.addEventListener('click', this.onSkip);
+    // A link to a lesson opens it; otherwise the learner picks up where they left off.
+    this.onHashChange();
     this.renderHeading();
+  }
+
+  /** Keeps the address naming the open lesson, without adding a history entry for it. */
+  private syncHash(): void {
+    const hash = lessonHash(this.store.getState().lessonId);
+    if (location.hash !== hash) history.replaceState(history.state, '', hash);
   }
 
   /** Focuses the question without putting its id in the URL. */
@@ -52,6 +72,7 @@ export class LearnApp extends HTMLElement {
 
   disconnectedCallback(): void {
     this.store.removeEventListener('change', this.onChange);
+    window.removeEventListener('hashchange', this.onHashChange);
     this.querySelector('.learn-skip')?.removeEventListener('click', this.onSkip);
   }
 
