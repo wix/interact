@@ -572,3 +572,203 @@ describe('lesson exercises', () => {
     expect(store.getState().allowA11yTriggers).toBe(true);
   });
 });
+
+describe('the guided editor', () => {
+  function type(selector: string, value: string): void {
+    const input = document.querySelector<HTMLInputElement>(selector)!;
+    input.value = value;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  /** Opens an expandable section as a click on its summary would. */
+  function open(section: string): void {
+    const details = document.querySelector<HTMLDetailsElement>(`[data-section="${section}"]`)!;
+    details.open = true;
+    details.dispatchEvent(new Event('toggle'));
+  }
+
+  function config() {
+    return store.getState().draft.config;
+  }
+
+  /** The card's photo zoom, which lives in the config's `effects` map. */
+  function photo() {
+    return config().effects!['photo-zoom'] as unknown as {
+      rangeStart?: unknown;
+      delay?: number;
+      namedEffect?: unknown;
+      keyframeEffect: { keyframes: Record<string, unknown>[] };
+    };
+  }
+
+  it('switches between pointer and press triggers at once', () => {
+    mountApp();
+    choose('#trigger-event', 'click');
+    expect(config().interactions[0].trigger).toBe('click');
+    expect(document.querySelector('#trigger-confirm-text')).toBeNull();
+  });
+
+  it('explains what a switch to scrolling replaces before making it', () => {
+    mountApp();
+    const before = config();
+    choose('#trigger-event', 'viewProgress');
+    const confirm = document.querySelector('#trigger-confirm-text')!;
+    expect(confirm.textContent).toContain('Switch to Scroll position');
+    expect(document.querySelector('.learn-changes')!.textContent).toMatch(/drops .*duration/);
+    expect(document.activeElement).toBe(confirm);
+    expect(config()).toBe(before);
+
+    click('#trigger-cancel');
+    expect(config()).toBe(before);
+    expect(document.querySelector<HTMLSelectElement>('#trigger-event')!.value).toBe('hover');
+
+    choose('#trigger-event', 'viewProgress');
+    click('#trigger-apply');
+    expect(config().interactions[0].trigger).toBe('viewProgress');
+    expect(photo().rangeStart).toBeDefined();
+    expect(document.activeElement?.id).toBe('trigger-event');
+  });
+
+  it('edits trigger parameters, refusing values that do not validate', () => {
+    history.replaceState(null, '', '#/carousel');
+    mountApp();
+    click('[data-goto="trigger"]');
+    type('#param-threshold', '0.8');
+    expect(config().interactions[0].params).toEqual({ threshold: 0.8 });
+    type('#param-threshold', '5');
+    expect(config().interactions[0].params).toEqual({ threshold: 0.8 });
+    expect(document.querySelector('#edit-error')!.textContent).toContain('would not validate');
+    // The refused value stays where it was typed, marked as invalid.
+    const threshold = document.querySelector<HTMLInputElement>('#param-threshold')!;
+    expect(threshold.value).toBe('5');
+    expect(threshold.getAttribute('aria-invalid')).toBe('true');
+    expect(threshold.getAttribute('aria-describedby')).toContain('edit-error');
+    type('#param-threshold', '');
+    expect(config().interactions[0].params).toBeUndefined();
+    expect(document.querySelector('#edit-error')).toBeNull();
+  });
+
+  it('keeps sections open and half-typed rows filled across edits', () => {
+    mountApp();
+    click('[data-goto="effect"]');
+    open('timing');
+    open('motion');
+    const prop = document.querySelector<HTMLInputElement>('#kf-new-prop')!;
+    prop.value = 'rotate';
+    type('#delay', '120');
+    expect(photo().delay).toBe(120);
+    expect(document.querySelector<HTMLDetailsElement>('[data-section="timing"]')!.open).toBe(true);
+    expect(document.querySelector<HTMLInputElement>('#kf-new-prop')!.value).toBe('rotate');
+    expect(JSON.stringify(config())).not.toContain('rotate');
+  });
+
+  it('adds, edits and removes keyframe properties', () => {
+    mountApp();
+    click('[data-goto="effect"]');
+    open('motion');
+    document.querySelector<HTMLInputElement>('#kf-new-prop')!.value = 'filter';
+    document.querySelector<HTMLInputElement>('#kf-new-from')!.value = 'blur(2px)';
+    document.querySelector<HTMLInputElement>('#kf-new-to')!.value = 'blur(0)';
+    click('#kf-add');
+    const frames = () => photo().keyframeEffect.keyframes;
+    expect(frames().map((f) => f.filter)).toEqual(['blur(2px)', 'blur(0)']);
+    expect(document.querySelector<HTMLInputElement>('#kf-new-prop')!.value).toBe('');
+    type('[id="kf-1-filter"]', 'blur(1px)');
+    expect(frames()[1].filter).toBe('blur(1px)');
+    click('[id="kf-remove-filter"]');
+    expect(frames().some((f) => 'filter' in f)).toBe(false);
+  });
+
+  it('switches to a preset and edits its parameters from the schema', () => {
+    mountApp();
+    click('[data-goto="effect"]');
+    open('motion');
+    document.querySelector<HTMLInputElement>('#motion-preset')!.click();
+    expect(photo().namedEffect).toEqual({ type: 'FadeIn' });
+    choose('#preset-type', 'SlideIn');
+    choose('#preset-from', 'top');
+    expect(photo().namedEffect).toEqual({ type: 'SlideIn', from: 'top' });
+    // Only presets the trigger runs are offered.
+    const offered = [...document.querySelectorAll('#preset-type optgroup')].map((g) =>
+      g.getAttribute('label'),
+    );
+    expect(offered).toEqual(['Entrance', 'Ongoing']);
+  });
+
+  it('defines a media condition and applies it to the effect', () => {
+    mountApp();
+    click('[data-goto="effect"]');
+    open('conditions');
+    document.querySelector<HTMLInputElement>('#condition-new-name')!.value = 'wide';
+    document.querySelector<HTMLInputElement>('#condition-new-predicate')!.value =
+      '(min-width: 900px)';
+    click('#condition-add');
+    expect(config().conditions).toEqual({
+      wide: { type: 'media', predicate: '(min-width: 900px)' },
+    });
+    expect(config().interactions[0].effects![0].conditions).toEqual(['wide']);
+    const types = [...document.querySelectorAll('#condition-new-type option')].map(
+      (o) => o.textContent,
+    );
+    expect(types).toEqual(['media', 'selector']);
+    document.querySelector<HTMLInputElement>('#condition-0')!.click();
+    expect(config().interactions[0].effects![0].conditions).toBeUndefined();
+  });
+
+  it('sets the reduced-motion policy on the levels that take one and names the one that applies', () => {
+    mountApp();
+    click('[data-goto="effect"]');
+    open('policy');
+    choose('#policy-interaction', 'cancel');
+    expect(config().interactions[0].reducedMotionPolicy).toBe('cancel');
+    expect('reducedMotionPolicy' in config()).toBe(false);
+    expect(lesson().textContent).toContain('cancel applies, from the interaction');
+  });
+
+  it('edits SplitText options under Target', () => {
+    history.replaceState(null, '', '#/hero-section');
+    mountApp();
+    click('[data-goto="target"]');
+    open('splittext');
+    choose('#split-aria', 'none');
+    expect(config().interactions[0].$splitText).toMatchObject({ type: 'words', aria: 'none' });
+  });
+
+  it('names the setup a plugin field needs on the test step', () => {
+    history.replaceState(null, '', '#/hero-section');
+    mountApp();
+    click('[data-goto="test"]');
+    expect(document.querySelector('.learn-setup')!.textContent).toContain(
+      "Interact.use('splitText', splitTextPlugin);",
+    );
+  });
+
+  it('undoes from the button and the keyboard, but leaves typing in fields alone', () => {
+    mountApp();
+    const before = config();
+    choose('#trigger-event', 'click');
+    click('#undo');
+    expect(config()).toBe(before);
+    expect(document.querySelector('#learn-actions-status')!.textContent).toBe('Undone.');
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, shiftKey: true }),
+    );
+    expect(config().interactions[0].trigger).toBe('click');
+    const field = document.querySelector<HTMLSelectElement>('#trigger-event')!;
+    field.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true, composed: true }),
+    );
+    expect(config().interactions[0].trigger).toBe('click');
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true }),
+    );
+    expect(config()).toBe(before);
+  });
+
+  it('hands the config to the playground editor on the same scene', () => {
+    mountApp();
+    choose('#trigger-event', 'click');
+    const link = document.querySelector<HTMLAnchorElement>('#open-playground')!;
+    expect(link.getAttribute('href')).toMatch(/^\.\.\/playground\/#\/edit\/card\?config=[\w-]+$/);
+  });
+});

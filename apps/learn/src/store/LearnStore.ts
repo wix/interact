@@ -9,8 +9,8 @@ import {
   type Edit,
   type Focus,
 } from '../model/draft';
-import { isObj, type ConfigPath } from '../model/paths';
-import { parseConfigText } from '../model/validate';
+import { isObj, pathKey, type ConfigPath } from '../model/paths';
+import { checkConfig, parseConfigText } from '../model/validate';
 
 /** One lesson's work: its config and where the learner is in it. Kept per lesson. */
 export interface LessonDraft {
@@ -64,6 +64,30 @@ export interface ChangeDetail {
 
 export const STORAGE_KEY = 'interact-learn:v1';
 
+const MAX_UNDO = 100;
+/** Edits of the same fields closer together than this undo as one: typing, spinning a number. */
+export const COALESCE_MS = 800;
+
+/** What Undo puts back. The step is not part of it: undoing never moves the lesson. */
+interface Snapshot {
+  config: InteractConfig;
+  focus: Focus;
+  lastEdit: ConfigPath[];
+}
+
+/** One lesson's undo history. Kept for the visit only, never saved. */
+interface History {
+  undo: Snapshot[];
+  redo: Snapshot[];
+  lastKey?: string;
+  lastTime?: number;
+}
+
+/** How a config change enters the history: `key` coalesces repeats of the same edit. */
+interface UndoEntry {
+  key?: string;
+}
+
 function starterConfig(lessonId: string): InteractConfig {
   const starter = getComponent(lessonId)?.starter;
   return starter ? structuredClone(starter) : { interactions: [] };
@@ -115,6 +139,7 @@ function clampFocus(config: InteractConfig, focus: Focus): Focus {
 export class LearnStore extends EventTarget {
   private state: LearnState;
   private drafts = new Map<string, LessonDraft>();
+  private histories = new Map<string, History>();
 
   constructor(private storage: Storage | null = null) {
     super();
@@ -184,7 +209,52 @@ export class LearnStore extends EventTarget {
     this.dispatchEvent(new CustomEvent<ChangeDetail>('change', { detail: { kind } }));
   }
 
-  private setDraft(patch: Partial<LessonDraft>, kind: ChangeKind): void {
+  private get history(): History {
+    const id = this.state.lessonId;
+    let history = this.histories.get(id);
+    if (!history) {
+      history = { undo: [], redo: [] };
+      this.histories.set(id, history);
+    }
+    return history;
+  }
+
+  get canUndo(): boolean {
+    return !!this.histories.get(this.state.lessonId)?.undo.length;
+  }
+
+  get canRedo(): boolean {
+    return !!this.histories.get(this.state.lessonId)?.redo.length;
+  }
+
+  /**
+   * Notes the draft as it was before a config change. Changes that are not to the config
+   * (steps, focus, views) never enter the history, but they end coalescing, so the next edit
+   * of the same field undoes on its own.
+   */
+  private record(next: InteractConfig | undefined, record: UndoEntry | undefined): void {
+    const history = this.history;
+    const { config, focus, lastEdit } = this.state.draft;
+    if (!record || next === undefined || next === config) {
+      history.lastKey = undefined;
+      return;
+    }
+    const now = Date.now();
+    const coalesce =
+      record.key !== undefined &&
+      record.key === history.lastKey &&
+      now - (history.lastTime ?? 0) < COALESCE_MS;
+    if (!coalesce) {
+      history.undo.push({ config, focus, lastEdit });
+      if (history.undo.length > MAX_UNDO) history.undo.shift();
+    }
+    history.redo = [];
+    history.lastKey = record.key;
+    history.lastTime = now;
+  }
+
+  private setDraft(patch: Partial<LessonDraft>, kind: ChangeKind, record?: UndoEntry): void {
+    this.record(patch.config, record);
     const draft = { ...this.state.draft, ...patch };
     draft.focus = clampFocus(draft.config, draft.focus);
     this.drafts.set(this.state.lessonId, draft);
@@ -200,6 +270,7 @@ export class LearnStore extends EventTarget {
   }
 
   private setView(patch: Partial<LearnState>, kind: ChangeKind): void {
+    this.history.lastKey = undefined;
     this.state = { ...this.state, ...patch };
     this.emit(kind);
   }
@@ -207,6 +278,9 @@ export class LearnStore extends EventTarget {
   /** Opens a lesson where the learner left it. Its draft is never reset by switching. */
   openLesson(id: string): void {
     if (!getLesson(id) || id === this.state.lessonId) return;
+    this.history.lastKey = undefined;
+    const incoming = this.histories.get(id);
+    if (incoming) incoming.lastKey = undefined;
     this.state = {
       ...this.state,
       lessonId: id,
@@ -239,13 +313,49 @@ export class LearnStore extends EventTarget {
     if (!sameFocus(next, this.state.draft.focus)) this.setDraft({ focus: next }, 'focus');
   }
 
-  /** Applies a guided edit. A pending invalid JSON text is kept, not overwritten. */
-  apply(edit: Edit, focus?: Focus): void {
-    if (edit.config === this.state.draft.config && !focus) return;
+  /**
+   * Applies a guided edit when the result validates, and returns the validator's errors
+   * otherwise: the draft, and so the preview, keep the last valid config. Repeated edits of the
+   * same fields coalesce into one undo step. A pending invalid JSON text is kept, not overwritten.
+   */
+  apply(edit: Edit, focus?: Focus, record: UndoEntry = { key: editKey(edit) }): string[] {
+    if (edit.config === this.state.draft.config) {
+      if (focus) this.setFocus(focus);
+      return [];
+    }
+    const result = checkConfig(edit.config);
+    if (!result.ok) return result.errors;
     this.setDraft(
       { config: edit.config, lastEdit: edit.paths, ...(focus ? { focus } : {}) },
       'config',
+      record,
     );
+    return [];
+  }
+
+  /**
+   * Puts back the config before the last edit, with the effect it was about. The step stays:
+   * undo is about the config, not about where the learner is. JSON that did not validate is
+   * dropped with it, since it was typed over the config being undone.
+   */
+  undo(): void {
+    this.travel('undo');
+  }
+
+  redo(): void {
+    this.travel('redo');
+  }
+
+  private travel(direction: 'undo' | 'redo'): void {
+    const history = this.history;
+    const [from, to] =
+      direction === 'undo' ? [history.undo, history.redo] : [history.redo, history.undo];
+    const target = from.pop();
+    if (!target) return;
+    const { config, focus, lastEdit } = this.state.draft;
+    to.push({ config, focus, lastEdit });
+    history.lastKey = undefined;
+    this.setDraft({ ...target, jsonText: undefined, jsonErrors: undefined }, 'config');
   }
 
   /**
@@ -257,9 +367,8 @@ export class LearnStore extends EventTarget {
     if (!exercise) return false;
     const { config } = this.state.draft;
     const edit = undo ? exercise.revert(config) : exercise.apply(config);
-    if (!edit || !parseConfigText(JSON.stringify(edit.config)).ok) return false;
-    this.apply(edit, edit.focus);
-    return true;
+    if (!edit) return false;
+    return !this.apply(edit, edit.focus, {}).length;
   }
 
   /** JSON typed in the editor: applied when valid, otherwise kept aside with its errors. */
@@ -269,6 +378,7 @@ export class LearnStore extends EventTarget {
       this.setDraft(
         { config: result.config, lastEdit: [], jsonText: undefined, jsonErrors: undefined },
         'config',
+        { key: 'json' },
       );
     } else {
       this.setDraft({ jsonText: text, jsonErrors: result.errors }, 'json');
@@ -286,6 +396,7 @@ export class LearnStore extends EventTarget {
     this.setDraft(
       { ...freshDraft(this.state.lessonId), jsonText: undefined, jsonErrors: undefined },
       'config',
+      {},
     );
   }
 
@@ -301,6 +412,7 @@ export class LearnStore extends EventTarget {
         jsonErrors: undefined,
       },
       'config',
+      {},
     );
   }
 
@@ -313,6 +425,7 @@ export class LearnStore extends EventTarget {
     this.setDraft(
       { config: edit.config, lastEdit: edit.paths, focus: edit.focus, step: 'trigger' },
       'config',
+      {},
     );
   }
 
@@ -321,7 +434,7 @@ export class LearnStore extends EventTarget {
     if (!lesson) return;
     const edit = addEffect(this.state.draft.config, this.state.draft.focus, lesson);
     if (!edit.paths.length) return;
-    this.setDraft({ config: edit.config, lastEdit: edit.paths, focus: edit.focus }, 'config');
+    this.setDraft({ config: edit.config, lastEdit: edit.paths, focus: edit.focus }, 'config', {});
   }
 
   toggleCode(open = !this.state.codeOpen): void {
@@ -347,6 +460,12 @@ export class LearnStore extends EventTarget {
     if (forceReducedMotion !== this.state.forceReducedMotion)
       this.setView({ forceReducedMotion }, 'runtime');
   }
+}
+
+/** Edits that write the same fields share a key, so typing in one field undoes as one step. */
+function editKey(edit: Edit): string | undefined {
+  // A removal writes no field to point at: two removals in a row are two steps.
+  return edit.paths.length ? `edit:${edit.paths.map(pathKey).join('|')}` : undefined;
 }
 
 function browserStorage(): Storage | null {

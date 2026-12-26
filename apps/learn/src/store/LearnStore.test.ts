@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getComponent } from '@wix/interact-scenes';
-import { LearnStore, STORAGE_KEY, type ChangeKind } from './LearnStore';
-import { setScale, setTarget } from '../model/draft';
+import { COALESCE_MS, LearnStore, STORAGE_KEY, type ChangeKind } from './LearnStore';
+import { readScale, resolvedEffect, setScale, setTarget } from '../model/draft';
+import { changeTrigger, setField } from '../model/options';
 import { pathLabel } from '../model/paths';
 
 class MemoryStorage implements Storage {
@@ -291,5 +292,140 @@ describe('LearnStore', () => {
     store.openLesson('nav-menu');
     expect(store.getState().allowA11yTriggers).toBe(true);
     expect(seen).toEqual(['runtime', 'lesson']);
+  });
+});
+
+describe('undo', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function scale(store: LearnStore): number | undefined {
+    const { draft } = store.getState();
+    return readScale(resolvedEffect(draft.config, draft.focus));
+  }
+
+  function setPercent(store: LearnStore, percent: number) {
+    const { draft } = store.getState();
+    store.apply(setScale(draft.config, draft.focus, percent));
+  }
+
+  it('undoes and redoes guided edits, keeping the step', () => {
+    const store = new LearnStore();
+    const starter = store.getState().draft.config;
+    expect(store.canUndo).toBe(false);
+    retarget(store);
+    store.goTo('effect');
+    store.undo();
+    expect(store.getState().draft.config).toBe(starter);
+    expect(store.getState().draft.step).toBe('effect');
+    expect(store.canRedo).toBe(true);
+    store.redo();
+    expect(store.getState().draft.config.interactions[0].effects![0].key).toBe('card-title');
+    expect(store.canRedo).toBe(false);
+  });
+
+  it('undoes a run of edits to one field as one step, and separate runs separately', () => {
+    vi.useFakeTimers();
+    const store = new LearnStore();
+    setPercent(store, 110);
+    vi.advanceTimersByTime(COALESCE_MS / 2);
+    setPercent(store, 115);
+    vi.advanceTimersByTime(COALESCE_MS * 2);
+    setPercent(store, 120);
+    store.undo();
+    expect(scale(store)).toBe(115);
+    store.undo();
+    expect(scale(store)).toBe(108);
+    expect(store.canUndo).toBe(false);
+  });
+
+  it('never spends history on moving around the lesson', () => {
+    vi.useFakeTimers();
+    const store = new LearnStore();
+    setPercent(store, 110);
+    store.next();
+    store.back();
+    store.toggleCode(false);
+    store.setReducedMotion(true);
+    store.setFocus({ interaction: 0, effect: 1 });
+    store.setFocus({ interaction: 0, effect: 0 });
+    // Moving around ends the run: the next edit of the same field undoes on its own.
+    setPercent(store, 120);
+    store.undo();
+    expect(scale(store)).toBe(110);
+    store.undo();
+    expect(scale(store)).toBe(108);
+    expect(store.canUndo).toBe(false);
+  });
+
+  it('keeps one history per lesson', () => {
+    const store = new LearnStore();
+    retarget(store);
+    store.openLesson('figure');
+    expect(store.canUndo).toBe(false);
+    store.openLesson('card');
+    expect(store.canUndo).toBe(true);
+  });
+
+  it('undoes resets, blank starts and exercises', () => {
+    const store = new LearnStore();
+    retarget(store);
+    const edited = store.getState().draft.config;
+    store.startBlank();
+    store.undo();
+    expect(store.getState().draft.config).toBe(edited);
+    store.reset();
+    store.undo();
+    expect(store.getState().draft.config).toBe(edited);
+  });
+
+  it('drops JSON that did not validate when undoing over it', () => {
+    const store = new LearnStore();
+    retarget(store);
+    store.setJsonText('{ nope');
+    store.undo();
+    expect(store.getState().draft.jsonText).toBeUndefined();
+  });
+
+  it('refuses an edit that would not validate, keeping the last valid config', () => {
+    const store = new LearnStore();
+    const before = store.getState().draft.config;
+    const seen = kinds(store);
+    const errors = store.apply(setField(before, ['interactions', 0, 'trigger'], 'wiggle'));
+    expect(errors.length).toBeGreaterThan(0);
+    expect(store.getState().draft.config).toBe(before);
+    expect(store.canUndo).toBe(false);
+    expect(seen).toEqual([]);
+  });
+
+  it('undoes a trigger switch that converted effects in one step', () => {
+    const store = new LearnStore();
+    const { draft } = store.getState();
+    const before = draft.config;
+    const change = changeTrigger(before, draft.focus, 'viewProgress');
+    expect(store.apply(change)).toEqual([]);
+    store.undo();
+    expect(store.getState().draft.config).toBe(before);
+  });
+
+  it('undoes two quick removals as two steps', () => {
+    vi.useFakeTimers();
+    const store = new LearnStore();
+    const { focus } = store.getState().draft;
+    const path = ['effects', 'photo-zoom'];
+    store.apply(setField(store.getState().draft.config, [...path, 'delay'], 100));
+    store.apply(setField(store.getState().draft.config, [...path, 'iterations'], 2));
+    vi.advanceTimersByTime(COALESCE_MS * 2);
+    store.apply(setField(store.getState().draft.config, [...path, 'delay'], undefined), focus);
+    store.apply(setField(store.getState().draft.config, [...path, 'iterations'], undefined), focus);
+    store.undo();
+    expect(store.getState().draft.config.effects!['photo-zoom']).toMatchObject({ iterations: 2 });
+    expect(store.getState().draft.config.effects!['photo-zoom']).not.toHaveProperty('delay');
+    store.undo();
+    expect(store.getState().draft.config.effects!['photo-zoom']).toMatchObject({
+      delay: 100,
+      iterations: 2,
+    });
   });
 });

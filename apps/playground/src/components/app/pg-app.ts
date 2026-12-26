@@ -3,7 +3,7 @@ import type { PlaygroundState, Action } from '../../types';
 import { redo, remove, resetConfig, selectComponent, undo } from '../../store/actions';
 import { editedExamples } from '../../store/reducer';
 import { setPreviewSuspended } from '../../interact/InteractManager';
-import { importConfigFile } from '../../utils/files';
+import { importConfigFile, loadConfigText } from '../../utils/files';
 import type { PgGallery } from '../gallery/pg-gallery';
 import type { PgStage } from '../stage/pg-stage';
 import type { PgInteractionEditor } from '../inspector/pg-interaction-editor';
@@ -245,6 +245,13 @@ export class PgApp extends BaseComponent {
     if (toolbar) toolbar.dataset.mode = route.mode;
     const switched = this.store.getState().activeComponentId !== route.id;
     if (switched) this.store.dispatch(selectComponent(route.id));
+    if (route.config !== undefined) {
+      // A config handed over in the address (from the learn app) loads once, like an imported
+      // file, then leaves the address so a reload or Back does not load it again.
+      loadConfigText(this.store, route.config);
+      this.route = { view: 'editor', id: route.id, mode: route.mode };
+      history.replaceState(null, '', routeHash(this.route));
+    }
     setPreviewSuspended(false);
 
     if (previous.view === 'gallery' || switched) {

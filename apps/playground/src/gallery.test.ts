@@ -14,7 +14,9 @@ import { createComponentDraft, hasStarter } from './store/reducer';
 import { validateConfig, hasErrors } from './model/validation';
 import { retargetSplitParts } from './model/splitText';
 import { toPlainConfig } from './model/operations';
-import { parseRoute, routeHash } from './router';
+import { decodeConfigPayload, parseRoute, routeHash } from './router';
+import { PlaygroundStore } from './store/PlaygroundStore';
+import { loadConfigText } from './utils/files';
 import { ensurePresetsRegistered } from './interact/preset-registry';
 
 afterEach(() => {
@@ -190,5 +192,68 @@ describe('routes', () => {
   it('round-trips', () => {
     for (const hash of ['#/', '#/try/hero-section', '#/edit/carousel'])
       expect(routeHash(parseRoute(hash))).toBe(hash);
+  });
+});
+
+/** What the learn app writes: UTF-8, then base64url. */
+function payload(text: string): string {
+  const binary = String.fromCharCode(...new TextEncoder().encode(text));
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+describe('handed-over configs', () => {
+  const config = {
+    interactions: [
+      { key: 'card', trigger: 'hover', effects: [{ key: 'card-title', effectId: 'é→✓' }] },
+    ],
+  };
+  const json = JSON.stringify(config);
+
+  it('reads a config from an edit route, any character included', () => {
+    expect(parseRoute(`#/edit/card?config=${payload(json)}`)).toEqual({
+      view: 'editor',
+      id: 'card',
+      mode: 'edit',
+      config: json,
+    });
+    expect(decodeConfigPayload(payload('✓'))).toBe('✓');
+  });
+
+  it('opens the example alone when the payload does not decode', () => {
+    expect(parseRoute('#/edit/card?config=@@')).toEqual({ view: 'gallery' });
+    expect(parseRoute('#/edit/card?config=_w')).toEqual({
+      view: 'editor',
+      id: 'card',
+      mode: 'edit',
+    });
+  });
+
+  it('takes a config only on edit routes of known examples', () => {
+    expect(parseRoute(`#/try/card?config=${payload(json)}`)).toEqual({ view: 'gallery' });
+    expect(parseRoute(`#/edit/missing?config=${payload(json)}`)).toEqual({ view: 'gallery' });
+  });
+
+  it('never writes the config back into the address', () => {
+    expect(routeHash(parseRoute(`#/edit/card?config=${payload(json)}`))).toBe('#/edit/card');
+  });
+
+  it('loads a valid config undoably and opens invalid text in the JSON panel', () => {
+    const store = new PlaygroundStore();
+    const valid = JSON.stringify({
+      interactions: [
+        {
+          key: 'card-grid',
+          trigger: 'click',
+          effects: [{ duration: 300, keyframeEffect: { name: 'x', keyframes: [{ opacity: 0 }] } }],
+        },
+      ],
+    });
+    expect(loadConfigText(store, valid)).toBe(true);
+    expect(store.getState().config.interactions[0].trigger).toBe('click');
+    expect(store.canUndo).toBe(true);
+    expect(loadConfigText(store, '{"interactions": 3}')).toBe(false);
+    expect(store.getState().jsonDraft?.text).toBe('{"interactions": 3}');
+    expect(store.getState().bottomPanel).toBe('json');
+    expect(store.getState().config.interactions[0].trigger).toBe('click');
   });
 });

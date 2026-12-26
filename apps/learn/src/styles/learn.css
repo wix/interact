@@ -381,16 +381,8 @@
     font-size: var(--learn-font-size-sm);
   }
 
-  /* A trigger the step explains but does not swap: changing it needs other effects. */
-  .learn-fixed {
-    padding: var(--learn-space-2) var(--learn-space-3);
-    border: 1px dashed var(--learn-color-border);
-    border-radius: var(--learn-radius-md);
-    color: var(--learn-color-text-secondary);
-    font-size: var(--learn-font-size-sm);
-  }
-
-  .learn-fixed:focus-visible {
+  /* A confirmation's text takes focus when it opens, so it is read before its buttons. */
+  .learn-confirm p:focus-visible {
     outline: 2px solid var(--learn-color-accent);
     outline-offset: 2px;
   }
@@ -745,5 +737,210 @@
 
   .learn-error {
     color: var(--learn-color-danger);
+  }
+
+  /* Options past the step's main question: closed sections, opened one at a time. */
+  .learn-more-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--learn-space-2);
+  }
+
+  .learn-more {
+    border: 1px solid var(--learn-color-border);
+    border-radius: var(--learn-radius-md);
+    background: var(--learn-color-bg-secondary);
+  }
+
+  .learn-more > summary {
+    padding: var(--learn-space-2) var(--learn-space-3);
+    border-radius: var(--learn-radius-md);
+    color: var(--learn-color-text-secondary);
+    font-size: var(--learn-font-size-sm);
+    cursor: pointer;
+  }
+
+  .learn-more > summary:hover {
+    color: var(--learn-color-text-primary);
+  }
+
+  .learn-more[open] > summary {
+    color: var(--learn-color-accent);
+  }
+
+  .learn-more-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--learn-space-3);
+    padding: 0 var(--learn-space-3) var(--learn-space-3);
+  }
+
+  .learn-hint {
+    color: var(--learn-color-text-muted);
+    font-size: var(--learn-font-size-sm);
+  }
+
+  .learn-field input.learn-mono {
+    max-width: none;
+    font-family: var(--learn-font-mono);
+    font-size: var(--learn-font-size-sm);
+  }
+
+  .learn-choice,
+  .learn-add-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--learn-space-2) var(--learn-space-3);
+    margin: 0;
+    padding: var(--learn-space-2) var(--learn-space-3) var(--learn-space-3);
+    border: 1px solid var(--learn-color-border);
+    border-radius: var(--learn-radius-md);
+  }
+
+  .learn-choice {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .learn-choice legend,
+  .learn-add-row legend,
+  .learn-keyframes caption {
+    padding-inline: var(--learn-space-1);
+    color: var(--learn-color-text-secondary);
+    font-size: var(--learn-font-size-sm);
+    text-align: start;
+  }
+
+  .learn-choice label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--learn-space-2);
+  }
+
+  .learn-add-row .learn-field {
+    flex: 1 1 7em;
+  }
+
+  .learn-add-row .learn-field input {
+    width: 100%;
+    max-width: none;
+  }
+
+  .learn-keyframes {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--learn-font-size-sm);
+  }
+
+  .learn-keyframes th,
+  .learn-keyframes td {
+    padding: var(--learn-space-1);
+    text-align: start;
+    vertical-align: middle;
+  }
+
+  .learn-keyframes thead th {
+    color: var(--learn-color-text-muted);
+    font-weight: normal;
+  }
+
+  .learn-keyframes input {
+    width: 100%;
+    min-height: 32px;
+    padding: var(--learn-space-1) var(--learn-space-2);
+    border: 1px solid var(--learn-color-border);
+    border-radius: var(--learn-radius-sm);
+    background: var(--learn-color-bg-primary);
+    font-family: var(--learn-font-mono);
+  }
+
+  .learn-style-rows,
+  .learn-checks,
+  .learn-changes {
+    display: flex;
+    flex-direction: column;
+    gap: var(--learn-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .learn-changes {
+    flex-basis: 100%;
+    padding-inline-start: var(--learn-space-4);
+    list-style: disc;
+    font-size: var(--learn-font-size-sm);
+  }
+
+  .learn-style-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--learn-space-2);
+    padding-block-end: var(--learn-space-2);
+    border-block-end: 1px solid var(--learn-color-border);
+  }
+
+  .learn-icon-button {
+    min-height: 32px;
+    padding: var(--learn-space-1) var(--learn-space-2);
+    border: 1px solid var(--learn-color-border);
+    border-radius: var(--learn-radius-md);
+    color: var(--learn-color-text-secondary);
+    font-size: var(--learn-font-size-sm);
+  }
+
+  .learn-icon-button:hover {
+    color: var(--learn-color-text-primary);
+    background: var(--learn-color-bg-hover);
+  }
+
+  .learn-link-button[aria-disabled='true'] {
+    color: var(--learn-color-text-muted);
+    cursor: default;
+  }
+
+  .learn-actions-status:empty {
+    display: none;
+  }
+
+  .learn-setup {
+    display: flex;
+    flex-direction: column;
+    gap: var(--learn-space-2);
+    color: var(--learn-color-text-secondary);
+    font-size: var(--learn-font-size-sm);
+  }
+
+  .learn-setup ul {
+    display: flex;
+    flex-direction: column;
+    gap: var(--learn-space-2);
+    margin: 0;
+    padding-inline-start: var(--learn-space-4);
+  }
+
+  .learn-snippet {
+    margin: var(--learn-space-1) 0 0;
+    padding: var(--learn-space-2);
+    overflow-x: auto;
+    border-radius: var(--learn-radius-sm);
+    background: var(--learn-color-bg-primary);
+    font-family: var(--learn-font-mono);
+    white-space: pre;
+  }
+
+  div.learn-error {
+    padding: var(--learn-space-2) var(--learn-space-3);
+    border: 1px solid var(--learn-color-danger);
+    border-radius: var(--learn-radius-md);
+    font-size: var(--learn-font-size-sm);
+  }
+
+  div.learn-error ul {
+    margin: var(--learn-space-1) 0 0;
+    padding-inline-start: var(--learn-space-4);
   }
 }

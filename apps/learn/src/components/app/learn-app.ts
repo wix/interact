@@ -24,6 +24,32 @@ export class LearnApp extends HTMLElement {
     if (id) this.store.openLesson(id);
   };
 
+  /**
+   * Undo and Redo from the keyboard, anywhere but in a field: there the browser's own undo of
+   * the typing comes first.
+   */
+  private onKeyDown = (event: KeyboardEvent): void => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+    const key = event.key.toLowerCase();
+    const redo = (key === 'z' && event.shiftKey) || (key === 'y' && !event.shiftKey);
+    if (!redo && !(key === 'z' && !event.shiftKey)) return;
+    const typing = event
+      .composedPath()
+      .some(
+        (node) =>
+          node instanceof HTMLElement &&
+          (node.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(node.tagName)),
+      );
+    if (typing) return;
+    const actions = this.querySelector<HTMLElement & { undo(): void; redo(): void }>(
+      'learn-actions',
+    );
+    if (!actions) return;
+    event.preventDefault();
+    if (redo) actions.redo();
+    else actions.undo();
+  };
+
   connectedCallback(): void {
     if (this.childElementCount === 0) {
       this.innerHTML = `
@@ -49,6 +75,7 @@ export class LearnApp extends HTMLElement {
     }
     this.store.addEventListener('change', this.onChange);
     window.addEventListener('hashchange', this.onHashChange);
+    document.addEventListener('keydown', this.onKeyDown);
     this.querySelector('.learn-skip')!.addEventListener('click', this.onSkip);
     // A link to a lesson opens it; otherwise the learner picks up where they left off.
     this.onHashChange();
@@ -73,6 +100,7 @@ export class LearnApp extends HTMLElement {
   disconnectedCallback(): void {
     this.store.removeEventListener('change', this.onChange);
     window.removeEventListener('hashchange', this.onHashChange);
+    document.removeEventListener('keydown', this.onKeyDown);
     this.querySelector('.learn-skip')?.removeEventListener('click', this.onSkip);
   }
 

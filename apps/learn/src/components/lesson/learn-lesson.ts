@@ -3,7 +3,6 @@ import { lessons, STEPS, type Exercise, type StepId } from '../../lessons';
 import { store, type ChangeDetail, type LearnStore, type PickRole } from '../../store/LearnStore';
 import {
   EASINGS,
-  LESSON_TRIGGERS,
   RANGE_NAMES,
   SPLIT_CLASSES,
   TRIGGER_INFO,
@@ -23,17 +22,51 @@ import {
   setRange,
   setScale,
   setSequenceOffset,
+  effectPath,
   setSource,
   setSplitType,
   setTarget,
-  setTrigger,
   sharedEffectId,
   splitTextAt,
   stepFields,
   targetRef,
 } from '../../model/draft';
 import { getAt, pathLabel, type Obj } from '../../model/paths';
+import {
+  TRIGGERS,
+  addKeyframeProperty,
+  addTransitionRow,
+  changeTrigger,
+  defineCondition,
+  removeKeyframeProperty,
+  removeTransitionRow,
+  setField,
+  setKeyframeValue,
+  setMotionSource,
+  setPreset,
+  setTransitionFormat,
+  toggleCondition,
+  type MotionSource,
+  type TransitionFormat,
+  type TriggerChange,
+} from '../../model/options';
+import type { Edit, Focus } from '../../model/draft';
 import { copyText, esc, prose } from '../../utils/dom';
+import { readField, readPath } from './fields';
+import {
+  addressSection,
+  conditionsSection,
+  motionSection,
+  pointerSection,
+  policySection,
+  sequenceSection,
+  setupNote,
+  splitTextSection,
+  timingSection,
+  triggerConfirm,
+  triggerParams,
+  type SectionContext,
+} from './sections';
 import { OPEN_CONTROL_EVENT, type OpenControlDetail } from './learn-sentence';
 
 function option(value: string, label: string, selected: boolean): string {
@@ -51,9 +84,17 @@ export class LearnLesson extends HTMLElement {
   private body!: HTMLElement;
   private announcer!: HTMLElement;
   private picking: PickRole | null = null;
+  /** Expandable sections the learner opened. A view setting: never saved, never undone. */
+  private openSections = new Set<string>();
+  /** A trigger switch that replaces more than the trigger, waiting for the learner to confirm. */
+  private pendingTrigger: { trigger: string; change: TriggerChange; focus: Focus } | null = null;
+  /** Why the last edit was not made: the validator's words, under the control that made it. */
+  private editError: { control: string; errors: string[]; value?: string } | null = null;
   private onChange = (event: Event) => {
     const { kind } = (event as CustomEvent<ChangeDetail>).detail;
     if (kind !== 'step') this.copyStatus = '';
+    if (kind !== 'view' && kind !== 'runtime') this.editError = null;
+    if (kind === 'config' || kind === 'lesson' || kind === 'focus') this.pendingTrigger = null;
     this.render();
     if (kind === 'step' || kind === 'lesson') this.announceStep();
     const { picking } = this.store.getState();
@@ -79,6 +120,8 @@ export class LearnLesson extends HTMLElement {
       this.announcer = this.querySelector('#learn-step-announcer')!;
       this.addEventListener('click', this.onClick);
       this.addEventListener('change', this.onControlChange);
+      // `toggle` does not bubble: listen while it passes down to the details element.
+      this.addEventListener('toggle', this.onToggle, true);
     }
     this.store.addEventListener('change', this.onChange);
     document.addEventListener(OPEN_CONTROL_EVENT, this.onOpenControl);
@@ -134,6 +177,14 @@ export class LearnLesson extends HTMLElement {
         : '';
     const index = STEPS.indexOf(draft.step);
     const step = lesson.steps[draft.step];
+    // Half-typed rows (a property with no value yet) live in their inputs, never in the config:
+    // carry them over the re-render.
+    const kept = new Map(
+      [...this.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-keep]')].map((el) => [
+        el.id,
+        el.value,
+      ]),
+    );
 
     this.body.innerHTML = `
       <nav class="learn-steps" aria-label="Lesson steps">
@@ -152,6 +203,7 @@ export class LearnLesson extends HTMLElement {
         <h2 id="learn-step-title" tabindex="-1">${esc(step.question)}</h2>
         <p class="learn-explain">${prose(step.explanation)}</p>
         ${this.stepControls(draft.step)}
+        ${this.errorNote()}
         ${this.writes()}
         <div class="learn-nav">
           <button type="button" class="learn-button learn-button--secondary" id="learn-back"${index === 0 ? ' hidden' : ''}>Back</button>
@@ -159,7 +211,38 @@ export class LearnLesson extends HTMLElement {
         </div>
       </section>
     `;
+    for (const [id, value] of kept) {
+      const el = this.querySelector<HTMLInputElement | HTMLSelectElement>(`[id="${id}"]`);
+      if (el) el.value = value;
+    }
+    // A refused value stays in its control, marked, so the learner can correct it.
+    const refused = this.editError;
+    const control = refused
+      ? this.querySelector<HTMLInputElement | HTMLSelectElement>(`[id="${refused.control}"]`)
+      : null;
+    if (control) {
+      if (refused!.value !== undefined && control.tagName === 'INPUT')
+        control.value = refused!.value;
+      control.setAttribute('aria-invalid', 'true');
+      control.setAttribute(
+        'aria-describedby',
+        [control.getAttribute('aria-describedby'), 'edit-error'].filter(Boolean).join(' '),
+      );
+    }
     if (focusedId) this.querySelector<HTMLElement>(`[id="${focusedId}"]`)?.focus();
+  }
+
+  private context(): SectionContext {
+    const { draft } = this.store.getState();
+    return { config: draft.config, focus: draft.focus, open: this.openSections };
+  }
+
+  private errorNote(): string {
+    if (!this.editError) return '';
+    return `<div class="learn-error" role="alert" id="edit-error">
+      <p>That change was not made: the config would not validate. The preview keeps the last valid one.</p>
+      <ul>${this.editError.errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>
+    </div>`;
   }
 
   private interactionPicker(): string {
@@ -201,16 +284,24 @@ export class LearnLesson extends HTMLElement {
   private triggerControls(interaction: Obj): string {
     const { lesson, lessonId } = this.store.getState();
     const trigger = String(interaction.trigger ?? '');
-    // The four pointer and press triggers swap freely; the others need other effects.
-    const event = isLessonTrigger(trigger)
-      ? `<div class="learn-field">
-          <label for="trigger-event">Event</label>
-          <select id="trigger-event">${LESSON_TRIGGERS.map((t) => option(t.value, t.label, t.value === trigger)).join('')}</select>
-        </div>`
-      : `<div class="learn-field">
-          <p class="learn-label">Event</p>
-          <p class="learn-fixed" id="trigger-event" tabindex="-1">${prose(TRIGGER_INFO[trigger] ?? `\`${trigger}\`: change it in the JSON.`)}</p>
-        </div>`;
+    const known = TRIGGERS.some((t) => t.value === trigger);
+    const groups = [...new Set(TRIGGERS.map((t) => t.group))]
+      .map(
+        (group) =>
+          `<optgroup label="${esc(group)}">${TRIGGERS.filter((t) => t.group === group)
+            .map((t) => option(t.value, t.label, t.value === trigger))
+            .join('')}</optgroup>`,
+      )
+      .join('');
+    const pending = this.pendingTrigger;
+    // The pointer and press triggers swap freely; switching families asks first.
+    const event = `<div class="learn-field">
+        <label for="trigger-event">Event</label>
+        <select id="trigger-event"${TRIGGER_INFO[trigger] ? ' aria-describedby="trigger-info"' : ''}>${known ? '' : option(trigger, `${trigger} (edit it in the JSON)`, true)}${groups}</select>
+        ${TRIGGER_INFO[trigger] ? `<p class="learn-hint" id="trigger-info">${prose(TRIGGER_INFO[trigger])}</p>` : ''}
+      </div>
+      ${pending ? triggerConfirm(pending.trigger, pending.change.notes, pending.change.blocked) : ''}
+      ${triggerParams(this.context())}`;
     const current = sceneKeyFor(lessonId, interaction)?.key;
     const ids = lesson?.sources ?? getComponent(lessonId)?.keys.map((k) => k.key) ?? [];
     const sources = ids.map((id) =>
@@ -226,6 +317,7 @@ export class LearnLesson extends HTMLElement {
         ${this.matchNote(interaction, 'source')}
       </div>
       ${this.pickControl('source')}
+      ${addressSection(this.context(), 'source', ['interactions', this.store.getState().draft.focus.interaction])}
       ${this.exercises('trigger')}`;
   }
 
@@ -329,12 +421,14 @@ export class LearnLesson extends HTMLElement {
       targets.unshift(option('', labelFor(lesson, lessonId, ref), true));
     return `${picker}
       ${this.splitControl()}
+      ${splitTextSection(this.context())}
       <div class="learn-field">
         <label for="target-element">Target: the element that changes</label>
         <select id="target-element" aria-describedby="target-match pick-hint">${targets.join('')}</select>
         ${this.matchNote(ref, 'target')}
       </div>
       ${this.pickControl('target')}
+      ${addressSection(this.context(), 'target', effectPath(draft.focus))}
       ${this.exercises('target')}`;
   }
 
@@ -384,7 +478,7 @@ export class LearnLesson extends HTMLElement {
               <label for="scale">Scale at the end, in %</label>
               <input id="scale" type="number" inputmode="decimal" min="50" max="200" step="1" value="${scale}">
             </div>`
-          : '<p class="learn-note">These keyframes do more than scale; change them in the JSON.</p>'
+          : ''
       }
       ${
         typeof duration === 'number'
@@ -416,7 +510,19 @@ export class LearnLesson extends HTMLElement {
           ? `<p class="learn-note">${prose(`These values live in \`effects["${shared}"]\`, which the interaction references by \`effectId\`. Every interaction that references it changes with them.`)}</p>`
           : ''
       }
-      ${this.exercises('effect')}`;
+      ${this.exercises('effect')}
+      <div class="learn-more-group" role="group" aria-label="More options">
+        ${[
+          motionSection,
+          timingSection,
+          pointerSection,
+          sequenceSection,
+          conditionsSection,
+          policySection,
+        ]
+          .map((section) => section(this.context()))
+          .join('')}
+      </div>`;
   }
 
   /** One end of a scroll effect's range: a named range and an offset in it. */
@@ -476,6 +582,7 @@ export class LearnLesson extends HTMLElement {
       }</p>
       ${isLessonTrigger(trigger) ? this.a11yControl(trigger, allowA11yTriggers) : ''}
       ${this.exercises('test')}
+      ${setupNote(draft.config)}
       <div class="learn-row">
         <button type="button" class="learn-button" id="copy-config">Copy config</button>
         <span class="learn-status" role="status">${esc(this.copyStatus)}</span>
@@ -533,6 +640,7 @@ export class LearnLesson extends HTMLElement {
     const target = (event.target as Element).closest<HTMLElement>('button');
     if (!target || !this.contains(target)) return;
     const state = this.store.getState();
+    if (target.dataset.action) return this.runAction(target);
     if (target.dataset.exercise)
       return this.runExercise(target.dataset.exercise, target.dataset.undo === 'true');
     const goto = target.dataset.goto as StepId | undefined;
@@ -585,13 +693,178 @@ export class LearnLesson extends HTMLElement {
     const percent = Number(offset);
     if (!name || offset === '' || !Number.isFinite(percent)) return;
     const { draft } = this.store.getState();
-    this.store.apply(setRange(draft.config, draft.focus, field, { name, percent }));
+    this.edit(`${prefix}-name`, setRange(draft.config, draft.focus, field, { name, percent }));
+  }
+
+  /** Applies an edit, or keeps the validator's reasons beside the control that asked for it. */
+  private edit(control: string, edit: Edit, focus?: Focus): void {
+    if (!edit.paths.length && edit.config === this.store.getState().draft.config) return;
+    const errors = this.store.apply(edit, focus);
+    if (!errors.length) return;
+    const el = this.querySelector<HTMLInputElement>(`[id="${control}"]`);
+    this.editError = { control, errors, value: el?.value };
+    this.render();
+    this.announce('That change was not made: the config would not validate.');
+  }
+
+  private onToggle = (event: Event): void => {
+    const section = event.target as HTMLDetailsElement;
+    const id = section.dataset?.section;
+    if (!id) return;
+    if (section.open) this.openSections.add(id);
+    else this.openSections.delete(id);
+  };
+
+  /** A trigger switch: made at once when only the trigger changes, confirmed first otherwise. */
+  private chooseTrigger(trigger: string): void {
+    const { draft, lesson, lessonId } = this.store.getState();
+    const change = changeTrigger(
+      draft.config,
+      draft.focus,
+      trigger,
+      (slot) =>
+        `The effect on ${theLabel(labelFor(lesson, lessonId, targetRef(draft.config, slot)))}`,
+    );
+    if (change.blocked || change.notes.length) {
+      this.pendingTrigger = { trigger, change, focus: draft.focus };
+      this.render();
+      this.querySelector<HTMLElement>('#trigger-confirm-text')?.setAttribute('tabindex', '-1');
+      this.querySelector<HTMLElement>('#trigger-confirm-text')?.focus();
+      return;
+    }
+    this.edit('trigger-event', change);
+  }
+
+  /** The structural edits: switching sources, adding and removing rows, conditions. */
+  private runAction(control: HTMLElement): void {
+    const { draft } = this.store.getState();
+    const { config, focus } = draft;
+    const value = (id: string) =>
+      this.querySelector<HTMLInputElement | HTMLSelectElement>(`#${id}`)?.value ?? '';
+    const clear = (...ids: string[]) =>
+      ids.forEach((id) => {
+        const el = this.querySelector<HTMLInputElement>(`#${id}`);
+        if (el) el.value = '';
+      });
+    switch (control.dataset.action) {
+      case 'trigger-apply': {
+        const pending = this.pendingTrigger;
+        this.pendingTrigger = null;
+        if (pending) this.edit('trigger-event', pending.change);
+        this.querySelector<HTMLElement>('#trigger-event')?.focus();
+        return;
+      }
+      case 'trigger-cancel':
+        this.pendingTrigger = null;
+        this.render();
+        this.querySelector<HTMLElement>('#trigger-event')?.focus();
+        return;
+      case 'motion-source':
+        return this.edit(
+          control.id,
+          setMotionSource(config, focus, (control as HTMLInputElement).value as MotionSource),
+        );
+      case 'preset-type':
+        return this.edit(
+          control.id,
+          setPreset(config, focus, (control as HTMLSelectElement).value),
+        );
+      case 'transition-format':
+        return this.edit(
+          control.id,
+          setTransitionFormat(
+            config,
+            focus,
+            (control as HTMLInputElement).value as TransitionFormat,
+          ),
+        );
+      case 'kf-value':
+        return this.edit(
+          control.id,
+          setKeyframeValue(
+            config,
+            focus,
+            Number(control.dataset.frame),
+            control.dataset.prop ?? '',
+            (control as HTMLInputElement).value,
+          ),
+        );
+      case 'kf-remove':
+        this.edit(control.id, removeKeyframeProperty(config, focus, control.dataset.prop ?? ''));
+        this.querySelector<HTMLElement>('#kf-new-prop')?.focus();
+        return;
+      case 'kf-add': {
+        const edit = addKeyframeProperty(
+          config,
+          focus,
+          value('kf-new-prop'),
+          value('kf-new-from'),
+          value('kf-new-to'),
+        );
+        if (!edit.paths.length) return this.announce('Give the property a name and a To value.');
+        clear('kf-new-prop', 'kf-new-from', 'kf-new-to');
+        return this.edit(control.id, edit);
+      }
+      case 'style-remove':
+        this.edit(control.id, removeTransitionRow(config, focus, Number(control.dataset.index)));
+        this.querySelector<HTMLElement>('#style-new-name')?.focus();
+        return;
+      case 'style-add': {
+        const edit = addTransitionRow(
+          config,
+          focus,
+          value('style-new-name'),
+          value('style-new-value'),
+        );
+        if (!edit.paths.length) return this.announce('Give the property a name and a value.');
+        clear('style-new-name', 'style-new-value');
+        return this.edit(control.id, edit);
+      }
+      case 'condition-toggle':
+        return this.edit(
+          control.id,
+          toggleCondition(
+            config,
+            focus,
+            control.dataset.name ?? '',
+            (control as HTMLInputElement).checked,
+          ),
+        );
+      case 'condition-add': {
+        const name = value('condition-new-name');
+        if (config.conditions?.[name.trim()])
+          return this.announce(`A condition named ${name} exists already: tick it in the list.`);
+        const edit = defineCondition(
+          config,
+          focus,
+          name,
+          value('condition-new-type'),
+          value('condition-new-predicate'),
+        );
+        if (!edit.paths.length) return this.announce('Give the condition a name and a predicate.');
+        clear('condition-new-name', 'condition-new-predicate');
+        return this.edit(control.id, edit);
+      }
+    }
   }
 
   private onControlChange = (event: Event): void => {
     const control = event.target as HTMLInputElement | HTMLSelectElement;
     const { draft, lessonId } = this.store.getState();
     const { config, focus } = draft;
+    // Buttons run their actions on click; radios, checkboxes, selects and cells on change.
+    if (control.dataset.action && control.tagName !== 'BUTTON') return this.runAction(control);
+    if (control.dataset.path) {
+      const path = readPath(control);
+      const read = readField(control);
+      if (!path) return;
+      if (!read.ok) {
+        this.editError = { control: control.id, errors: [read.error], value: control.value };
+        this.render();
+        return;
+      }
+      return this.edit(control.id, setField(config, path, read.value));
+    }
     switch (control.id) {
       case 'interaction-select':
         return this.store.setFocus({ interaction: Number(control.value), effect: 0 });
@@ -601,11 +874,11 @@ export class LearnLesson extends HTMLElement {
         return;
       }
       case 'split-type':
-        return this.store.apply(setSplitType(config, focus, control.value));
+        return this.edit(control.id, setSplitType(config, focus, control.value));
       case 'sequence-offset': {
         const value = Number(control.value);
         if (control.value !== '' && Number.isFinite(value) && value >= 0)
-          this.store.apply(setSequenceOffset(config, focus, value));
+          this.edit(control.id, setSequenceOffset(config, focus, value));
         return;
       }
       case 'range-start-name':
@@ -616,27 +889,27 @@ export class LearnLesson extends HTMLElement {
       case 'a11y-off':
         return this.store.setA11yTriggers(!(control as HTMLInputElement).checked);
       case 'trigger-event':
-        return this.store.apply(setTrigger(config, focus, control.value));
+        return this.chooseTrigger(control.value);
       case 'trigger-source':
-        if (control.value) this.store.apply(setSource(config, focus, lessonId, control.value));
+        if (control.value) this.edit(control.id, setSource(config, focus, lessonId, control.value));
         return;
       case 'target-element':
-        if (control.value) this.store.apply(setTarget(config, focus, lessonId, control.value));
+        if (control.value) this.edit(control.id, setTarget(config, focus, lessonId, control.value));
         return;
       case 'scale': {
         const value = Number(control.value);
         if (control.value !== '' && Number.isFinite(value) && value > 0)
-          this.store.apply(setScale(config, focus, value));
+          this.edit(control.id, setScale(config, focus, value));
         return;
       }
       case 'duration': {
         const value = Number(control.value);
         if (control.value !== '' && Number.isFinite(value) && value >= 0)
-          this.store.apply(setEffectField(config, focus, 'duration', value));
+          this.edit(control.id, setEffectField(config, focus, 'duration', value));
         return;
       }
       case 'easing':
-        return this.store.apply(setEffectField(config, focus, 'easing', control.value));
+        return this.edit(control.id, setEffectField(config, focus, 'easing', control.value));
       case 'reduced-motion':
         return this.store.setReducedMotion((control as HTMLInputElement).checked);
     }

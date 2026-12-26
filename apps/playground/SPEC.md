@@ -11,6 +11,12 @@ The playground opens on a gallery of the library's scenes and edits one of them 
 example; anything else shows the gallery. Opening an example adds a history entry, so
 Back returns to the gallery. Try → Customize replaces the entry.
 
+`#/edit/<id>?config=<payload>` is how the learn app's **Open in the playground** hands a
+config over: the payload is the config JSON as UTF-8 in base64url. It loads once into that
+example's draft, as an imported file does: a valid config is one undoable edit, and invalid
+text opens in the JSON panel. The address then drops the payload (`#/edit/<id>`), so a reload
+or Back does not load it again. A payload that does not decode opens the example as it is.
+
 - **Gallery** (`pg-gallery`): the Interact header, then **Resume** (after the editor was
   opened this session), **Start blank** (the current example with an empty config, an
   undoable edit) and **Import JSON**. Trigger filters come from each example's starter.
@@ -349,7 +355,8 @@ Vitest covers:
   without interactions, an invalid effect or an interaction without motion opens in the JSON
   panel and leaves the config alone.
 - Timeline resolution (split targets, sequences, notes), the header's still state, issue links,
-  split retargeting, focus kept through a form rebuild, and routes.
+  split retargeting, focus kept through a form rebuild, and routes, including handed-over
+  configs (`gallery.test.ts`).
 
 In a browser, also check:
 
