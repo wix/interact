@@ -5,16 +5,24 @@ import { validateSplitTextPluginConfig } from '@wix/interact-validate/splittext'
 import * as presets from '@wix/motion-presets';
 import { isObj, pathLabel, type ConfigPath } from './paths';
 
+/** One reason a config was refused, with where in the config it is when the validator knows. */
+export interface ConfigIssue {
+  /** The message with its location, as the panels list it. */
+  text: string;
+  /** Empty for text that is not JSON, or a problem with the whole config. */
+  path: ConfigPath;
+}
+
 export type ParseResult =
   | { ok: true; config: InteractConfig; warnings: ValidationError[] }
-  | { ok: false; errors: string[] };
+  | { ok: false; errors: string[]; issues: ConfigIssue[] };
 
 let presetsRegistered = false;
 
 /**
  * Registers the presets on Interact, so the validator checks `namedEffect` parameters against
- * their schemas: it only checks presets registered in the same process. The preview registers
- * the same table; registering twice is harmless.
+ * their schemas: it only checks presets registered in the same process. The preview runs on
+ * this same registration (`@wix/interact/web` exports the same `Interact`).
  */
 export function ensurePresetsRegistered(): void {
   if (presetsRegistered) return;
@@ -22,33 +30,37 @@ export function ensurePresetsRegistered(): void {
   presetsRegistered = true;
 }
 
-function describe(path: ConfigPath, message: string): string {
-  return path.length ? `${pathLabel(path)}: ${message}` : message;
+function issue(path: ConfigPath, message: string): ConfigIssue {
+  return { text: path.length ? `${pathLabel(path)}: ${message}` : message, path };
+}
+
+function refused(issues: ConfigIssue[]): ParseResult {
+  return { ok: false, errors: issues.map((i) => i.text), issues };
 }
 
 /** Every `$splitText` the config carries, by location, checked against the plugin's schema. */
-function splitTextErrors(value: unknown): string[] {
-  const errors: string[] = [];
+function splitTextIssues(value: unknown): ConfigIssue[] {
+  const issues: ConfigIssue[] = [];
   const interactions = isObj(value) && Array.isArray(value.interactions) ? value.interactions : [];
   interactions.forEach((interaction, i) => {
     if (!isObj(interaction) || interaction.$splitText === undefined) return;
     const result = validateSplitTextPluginConfig(interaction.$splitText);
     if (result.ok) return;
     for (const error of result.errors)
-      errors.push(describe(['interactions', i, '$splitText', ...error.path], error.message));
+      issues.push(issue(['interactions', i, '$splitText', ...error.path], error.message));
   });
-  return errors;
+  return issues;
 }
 
 /** Checks a config value as the preview would run it. */
 export function checkConfig(value: unknown): ParseResult {
   ensurePresetsRegistered();
   const result = validateInteractConfig(value);
-  const errors = result.errors
+  const issues = result.errors
     .filter((e) => e.severity === 'error')
-    .map((e) => describe(e.path, e.message));
-  errors.push(...splitTextErrors(value));
-  if (errors.length) return { ok: false, errors };
+    .map((e) => issue(e.path, e.message));
+  issues.push(...splitTextIssues(value));
+  if (issues.length) return refused(issues);
   return {
     ok: true,
     config: value as InteractConfig,
@@ -66,7 +78,7 @@ export function parseConfigText(text: string): ParseResult {
   try {
     value = JSON.parse(text);
   } catch (error) {
-    return { ok: false, errors: [`Not valid JSON: ${(error as Error).message}`] };
+    return refused([issue([], `Not valid JSON: ${(error as Error).message}`)]);
   }
   return checkConfig(value);
 }

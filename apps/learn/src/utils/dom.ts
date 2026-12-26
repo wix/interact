@@ -40,3 +40,19 @@ export async function copyText(text: string): Promise<boolean> {
 
 /** Where "Choose another example" and the header link send people: the playground gallery. */
 export const PLAYGROUND_GALLERY = '../playground/#/';
+
+/** Asks for a JSON file and resolves with its text, or `undefined` when none was chosen. */
+export function pickJsonFile(): Promise<string | undefined> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json,application/json';
+    input.addEventListener('cancel', () => resolve(undefined));
+    input.addEventListener('change', () => {
+      const file = input.files?.[0];
+      if (!file) return resolve(undefined);
+      file.text().then(resolve, () => resolve(undefined));
+    });
+    input.click();
+  });
+}

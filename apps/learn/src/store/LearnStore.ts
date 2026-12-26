@@ -10,7 +10,7 @@ import {
   type Focus,
 } from '../model/draft';
 import { isObj, pathKey, type ConfigPath } from '../model/paths';
-import { checkConfig, parseConfigText } from '../model/validate';
+import { checkConfig, parseConfigText, type ConfigIssue } from '../model/validate';
 
 /** One lesson's work: its config and where the learner is in it. Kept per lesson. */
 export interface LessonDraft {
@@ -23,6 +23,8 @@ export interface LessonDraft {
   /** JSON typed in the editor that does not validate yet. The config keeps the last valid value. */
   jsonText?: string;
   jsonErrors?: string[];
+  /** The same problems with where they are, so the lesson can send each to its step. */
+  jsonIssues?: ConfigIssue[];
 }
 
 export type JsonMode = 'field' | 'edit';
@@ -177,6 +179,7 @@ export class LearnStore extends EventTarget {
           focus: clampFocus(draft.config, draft.focus),
           jsonText: pending && !pending.ok ? draft.jsonText : undefined,
           jsonErrors: pending && !pending.ok ? pending.errors : undefined,
+          jsonIssues: pending && !pending.ok ? pending.issues : undefined,
         });
       }
       return { lessonId: typeof saved.lessonId === 'string' ? saved.lessonId : undefined };
@@ -188,7 +191,10 @@ export class LearnStore extends EventTarget {
   private save(): void {
     try {
       const drafts = Object.fromEntries(
-        [...this.drafts].map(([id, { jsonErrors: _errors, ...draft }]) => [id, draft]),
+        [...this.drafts].map(([id, { jsonErrors: _errors, jsonIssues: _issues, ...draft }]) => [
+          id,
+          draft,
+        ]),
       );
       this.storage?.setItem(STORAGE_KEY, JSON.stringify({ lessonId: this.state.lessonId, drafts }));
     } catch {
@@ -355,7 +361,10 @@ export class LearnStore extends EventTarget {
     const { config, focus, lastEdit } = this.state.draft;
     to.push({ config, focus, lastEdit });
     history.lastKey = undefined;
-    this.setDraft({ ...target, jsonText: undefined, jsonErrors: undefined }, 'config');
+    this.setDraft(
+      { ...target, jsonText: undefined, jsonErrors: undefined, jsonIssues: undefined },
+      'config',
+    );
   }
 
   /**
@@ -372,29 +381,52 @@ export class LearnStore extends EventTarget {
   }
 
   /** JSON typed in the editor: applied when valid, otherwise kept aside with its errors. */
-  setJsonText(text: string): void {
+  setJsonText(text: string, record: UndoEntry = { key: 'json' }): boolean {
     const result = parseConfigText(text);
     if (result.ok) {
       this.setDraft(
-        { config: result.config, lastEdit: [], jsonText: undefined, jsonErrors: undefined },
+        {
+          config: result.config,
+          lastEdit: [],
+          jsonText: undefined,
+          jsonErrors: undefined,
+          jsonIssues: undefined,
+        },
         'config',
-        { key: 'json' },
+        record,
       );
-    } else {
-      this.setDraft({ jsonText: text, jsonErrors: result.errors }, 'json');
+      return true;
     }
+    this.setDraft({ jsonText: text, jsonErrors: result.errors, jsonIssues: result.issues }, 'json');
+    return false;
+  }
+
+  /**
+   * A config from a file, checked as typed JSON is: a valid one replaces the draft as one undo
+   * step of its own; one that does not validate opens in Edit JSON with its problems, and the
+   * preview keeps the config it runs.
+   */
+  importJson(text: string): boolean {
+    const ok = this.setJsonText(text, {});
+    if (!ok) this.setJsonMode('edit');
+    return ok;
   }
 
   /** Drops JSON that did not validate and shows the config that is running again. */
   discardJsonText(): void {
     if (this.state.draft.jsonText !== undefined)
-      this.setDraft({ jsonText: undefined, jsonErrors: undefined }, 'json');
+      this.setDraft({ jsonText: undefined, jsonErrors: undefined, jsonIssues: undefined }, 'json');
   }
 
   /** Back to the scene's starter config and the first step. Only on an explicit request. */
   reset(): void {
     this.setDraft(
-      { ...freshDraft(this.state.lessonId), jsonText: undefined, jsonErrors: undefined },
+      {
+        ...freshDraft(this.state.lessonId),
+        jsonText: undefined,
+        jsonErrors: undefined,
+        jsonIssues: undefined,
+      },
       'config',
       {},
     );
@@ -410,6 +442,7 @@ export class LearnStore extends EventTarget {
         lastEdit: [],
         jsonText: undefined,
         jsonErrors: undefined,
+        jsonIssues: undefined,
       },
       'config',
       {},

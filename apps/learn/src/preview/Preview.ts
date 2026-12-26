@@ -1,9 +1,9 @@
 import { Interact } from '@wix/interact/web';
 import { generate } from '@wix/interact';
 import type { InteractConfig, InteractPlugin, InteractPluginStyleGenerator } from '@wix/interact';
-import * as presets from '@wix/motion-presets';
 import { splitTextPlugin, splitTextStyle } from '@wix/splittext/plugin';
 import { plainConfig } from '../model/draft';
+import { ensurePresetsRegistered } from '../model/validate';
 
 /** The stage a preview runs on. The scene lives in its shadow root, with the generated CSS. */
 export interface PreviewHost {
@@ -42,7 +42,8 @@ let setupDone = false;
 
 function ensureSetup(): void {
   if (setupDone) return;
-  Interact.registerEffects(presets as unknown as Parameters<typeof Interact.registerEffects>[0]);
+  // The same registration the validator checks `namedEffect` parameters against.
+  ensurePresetsRegistered();
   for (const [name, { runtime }] of Object.entries(PLUGINS)) Interact.use(name, runtime);
   Interact.setup({
     scrollOptionsGetter: () => {

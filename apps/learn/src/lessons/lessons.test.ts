@@ -5,7 +5,17 @@ import { validateInteractConfig } from '@wix/interact-validate';
 import { validateSplitTextPluginConfig } from '@wix/interact-validate/splittext';
 import { components, getComponent, matchReport, type ElementAddress } from '@wix/interact-scenes';
 import { lessons } from '.';
-import { effectSlots, plainConfig, sentence, targetRef, type Focus } from '../model/draft';
+import {
+  effectSlots,
+  labelFor,
+  plainConfig,
+  sceneKeyFor,
+  sentence,
+  setSource,
+  setTarget,
+  targetRef,
+  type Focus,
+} from '../model/draft';
 import { getAt } from '../model/paths';
 import { LearnStore } from '../store/LearnStore';
 
@@ -77,6 +87,30 @@ describe('the lessons', () => {
         const source = matchReport(id, config.interactions[i] as ElementAddress);
         expect(source.kind).toBe('matches');
       });
+    });
+
+    it('moves to every target and source it offers, with a valid config the scene matches', () => {
+      const config = starter(id);
+      const focus = effectSlots(config, 0)[0];
+      const targets = lesson.targets ?? keys;
+      const sources = lesson.sources ?? keys;
+      for (const key of targets) {
+        const edit = setTarget(config, focus, id, key);
+        expect(errors(edit.config), key).toEqual([]);
+        const ref = targetRef(edit.config, focus)!;
+        expect(sceneKeyFor(id, ref)?.key, key).toBe(key);
+        expect(matchReport(id, ref as ElementAddress).kind, key).toBe('matches');
+        expect(words(edit.config, id, focus), key).toContain(labelFor(lesson, id, ref));
+        // The field the step writes is what the JSON panel marks.
+        for (const path of edit.paths) expect(getAt(edit.config, path), key).toBeDefined();
+      }
+      for (const key of sources) {
+        const edit = setSource(config, focus, id, key);
+        expect(errors(edit.config), key).toEqual([]);
+        const ref = edit.config.interactions[0] as unknown as Record<string, unknown>;
+        expect(matchReport(id, ref as ElementAddress).kind, key).toBe('matches');
+        expect(words(edit.config, id, focus), key).toContain(labelFor(lesson, id, ref));
+      }
     });
 
     it.each(lesson.exercises.map((e) => [e.id, e] as const))(

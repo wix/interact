@@ -2,7 +2,9 @@ import { store, type ChangeDetail, type LearnStore } from '../../store/LearnStor
 import { plainConfig, stepFields } from '../../model/draft';
 import { formatJson, tokenizeJson, type TextRange } from '../../model/json';
 import { pathKey, pathLabel, type ConfigPath } from '../../model/paths';
+import { routeIssues } from '../../model/routing';
 import { copyText, esc } from '../../utils/dom';
+import { OPEN_CONTROL_EVENT, type OpenControlDetail } from '../lesson/learn-sentence';
 
 const TYPING_DELAY = 400;
 
@@ -80,6 +82,8 @@ export class LearnJson extends HTMLElement {
         if (this.typing) this.commitText();
       });
       this.addEventListener('click', (event) => {
+        const issue = (event.target as Element).closest<HTMLElement>('[data-issue]');
+        if (issue) return this.goToIssue(Number(issue.dataset.issue));
         if ((event.target as Element).closest('#json-discard')) {
           this.store.discardJsonText();
           this.editor.focus();
@@ -141,7 +145,7 @@ export class LearnJson extends HTMLElement {
       if (!this.applyingOwnText && this.editor.value !== text) this.editor.value = text;
       status.innerHTML = draft.jsonErrors?.length
         ? `<p class="learn-error">The preview keeps the last valid config until this is fixed:</p>
-           <ul>${draft.jsonErrors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>
+           <ul>${this.issueItems()}</ul>
            <button type="button" class="learn-button learn-button--small learn-button--secondary" id="json-discard">Discard JSON changes</button>`
         : esc(this.copyStatus);
       return;
@@ -169,6 +173,35 @@ export class LearnJson extends HTMLElement {
         0,
         first.offsetTop - 2 * parseFloat(getComputedStyle(pre).lineHeight || '19'),
       );
+  }
+
+  /** Each problem, with a way to the step that teaches its field when there is one. */
+  private issueItems(): string {
+    const { draft, lesson } = this.store.getState();
+    if (!draft.jsonIssues)
+      return (draft.jsonErrors ?? []).map((e) => `<li>${esc(e)}</li>`).join('');
+    return routeIssues(draft.jsonText, draft.jsonIssues)
+      .map(({ text, route }, i) => {
+        const title = route && lesson?.steps[route.step].title;
+        const go = title
+          ? ` <button type="button" class="learn-link-button" data-issue="${i}">Go to ${esc(title)}</button>`
+          : '';
+        return `<li>${esc(text)}${go}</li>`;
+      })
+      .join('');
+  }
+
+  /** Opens the step and control a problem's field is taught in. */
+  private goToIssue(index: number): void {
+    const { draft } = this.store.getState();
+    const route = routeIssues(draft.jsonText, draft.jsonIssues)[index]?.route;
+    if (!route) return;
+    this.dispatchEvent(
+      new CustomEvent<OpenControlDetail>(OPEN_CONTROL_EVENT, {
+        bubbles: true,
+        detail: { step: route.step, control: route.control ?? '', focus: route.focus },
+      }),
+    );
   }
 
   private ranges(ranges: Map<string, TextRange>, paths: ConfigPath[]) {

@@ -64,6 +64,7 @@ Lightweight, accessible text splitting utility. Splits element text into animata
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `apps/demo/`          | Vite workspace (`@wix/interact-demo`) for trying the packages locally.                                                                                                                     |
 | `apps/docs/`          | Static documentation site: plain HTML, no build step and **not** a Yarn workspace. Read `apps/docs/README.md` and the visual-example rules in `apps/docs/.claude/skills/` first.           |
+| `apps/learn/`         | Vite workspace (`@wix/interact-learn`), deployed to `/learn/`: the guided first interaction, one lesson per scene. Read `apps/learn/SPEC.md` first.                                        |
 | `apps/playground/`    | Vite workspace (`@wix/interact-playground`), deployed to `/playground/`.                                                                                                                   |
 | `apps/scene-library/` | Example scenes (`@wix/interact-scenes`) shared by the playground and learn apps: templates, starters, assets, address helpers. Private, no build; consumed as source through a Vite alias. |
 | `apps/website/`       | Static landing and examples site (`@wix/interact-website`). See `apps/website/AGENTS.md`.                                                                                                  |
@@ -97,6 +98,7 @@ yarn lint              # eslint, zero warnings allowed
 yarn format            # prettier --write
 yarn format:check      # prettier --check (apps/docs is excluded)
 yarn dev:demo          # demo app (Vite)
+yarn dev:learn         # guided learning app on http://localhost:4176
 yarn dev:docs          # static docs site on http://localhost:4173
 yarn dev:website       # website on http://localhost:3000
 yarn serve             # website via http-server on port 3000 (serve:public binds 0.0.0.0)

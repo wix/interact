@@ -68,6 +68,7 @@ import {
   type SectionContext,
 } from './sections';
 import { OPEN_CONTROL_EVENT, type OpenControlDetail } from './learn-sentence';
+import { routeIssues, type RoutedIssue } from '../../model/routing';
 
 function option(value: string, label: string, selected: boolean): string {
   return `<option value="${esc(value)}"${selected ? ' selected' : ''}>${esc(label)}</option>`;
@@ -108,7 +109,8 @@ export class LearnLesson extends HTMLElement {
     }
   };
   private onOpenControl = (event: Event) => {
-    const { step, control } = (event as CustomEvent<OpenControlDetail>).detail;
+    const { step, control, focus } = (event as CustomEvent<OpenControlDetail>).detail;
+    if (focus) this.store.setFocus(focus);
     this.openControl(step as StepId, control);
   };
 
@@ -137,6 +139,12 @@ export class LearnLesson extends HTMLElement {
   openControl(step: StepId, control: string): void {
     this.store.goTo(step);
     const target = this.querySelector<HTMLElement>(`[id="${control}"]`);
+    // A control in a closed section opens it, as the learner would, so it can take focus.
+    const section = target?.closest<HTMLDetailsElement>('details[data-section]');
+    if (section && !section.open) {
+      section.open = true;
+      this.openSections.add(section.dataset.section!);
+    }
     (target ?? this.querySelector<HTMLElement>('#learn-step-title'))?.focus();
     // Focus skipped the heading, so the question is announced with the step instead.
     if (target) this.announceStep(true);
@@ -177,6 +185,7 @@ export class LearnLesson extends HTMLElement {
         : '';
     const index = STEPS.indexOf(draft.step);
     const step = lesson.steps[draft.step];
+    const issueSteps = new Set(this.jsonIssues().map(({ route }) => route?.step));
     // Half-typed rows (a property with no value yet) live in their inputs, never in the config:
     // carry them over the re-render.
     const kept = new Map(
@@ -193,7 +202,11 @@ export class LearnLesson extends HTMLElement {
             (id, i) =>
               `<li><button type="button" class="learn-step-button" data-goto="${id}"${
                 id === draft.step ? ' aria-current="step"' : ''
-              }><span class="learn-step-number" aria-hidden="true">${i + 1}</span><span class="learn-step-label">${esc(lesson.steps[id].title)}</span></button></li>`,
+              }><span class="learn-step-number" aria-hidden="true">${i + 1}</span><span class="learn-step-label">${esc(lesson.steps[id].title)}</span>${
+                issueSteps.has(id)
+                  ? '<span class="learn-step-issue" aria-hidden="true">!</span><span class="learn-visually-hidden">, has a JSON error</span>'
+                  : ''
+              }</button></li>`,
           ).join('')}
         </ol>
       </nav>
@@ -204,6 +217,7 @@ export class LearnLesson extends HTMLElement {
         <p class="learn-explain">${prose(step.explanation)}</p>
         ${this.stepControls(draft.step)}
         ${this.errorNote()}
+        ${this.jsonIssueNote(draft.step)}
         ${this.writes()}
         <div class="learn-nav">
           <button type="button" class="learn-button learn-button--secondary" id="learn-back"${index === 0 ? ' hidden' : ''}>Back</button>
@@ -242,6 +256,26 @@ export class LearnLesson extends HTMLElement {
     return `<div class="learn-error" role="alert" id="edit-error">
       <p>That change was not made: the config would not validate. The preview keeps the last valid one.</p>
       <ul>${this.editError.errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>
+    </div>`;
+  }
+
+  /** The JSON editor's pending problems, each with the step that teaches its field. */
+  private jsonIssues(): RoutedIssue[] {
+    const { draft } = this.store.getState();
+    return routeIssues(draft.jsonText, draft.jsonIssues);
+  }
+
+  /**
+   * JSON typed in the editor that does not validate, when its problem is in a field this step
+   * teaches. The controls still show the running config; the note says what the JSON wants.
+   */
+  private jsonIssueNote(step: StepId): string {
+    const here = this.jsonIssues().filter(({ route }) => route?.step === step);
+    if (!here.length) return '';
+    return `<div class="learn-error" id="json-issue-note">
+      <p>Your JSON edit is not applied: it has a problem in this step. The controls show the config the preview runs.</p>
+      <ul>${here.map(({ text }) => `<li>${esc(text)}</li>`).join('')}</ul>
+      <button type="button" class="learn-button learn-button--small learn-button--secondary" id="json-issue-edit">Fix it in Edit JSON</button>
     </div>`;
   }
 
@@ -663,6 +697,10 @@ export class LearnLesson extends HTMLElement {
       case 'add-effect':
         this.store.addEffect();
         this.querySelector<HTMLElement>('#target-element')?.focus();
+        return;
+      case 'json-issue-edit':
+        this.store.setJsonMode('edit');
+        document.getElementById('json-editor')?.focus();
         return;
       case 'replay-test':
         document.querySelector<HTMLElement & { replay(): void }>('learn-stage')?.replay();

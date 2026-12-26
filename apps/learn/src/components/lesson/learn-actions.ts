@@ -1,6 +1,6 @@
 import { store, type LearnStore } from '../../store/LearnStore';
 import { playgroundHandoff } from '../../model/handoff';
-import { copyText, esc, PLAYGROUND_GALLERY } from '../../utils/dom';
+import { copyText, esc, pickJsonFile, PLAYGROUND_GALLERY } from '../../utils/dom';
 
 type Confirming = 'reset' | 'blank' | null;
 
@@ -47,6 +47,7 @@ export class LearnActions extends HTMLElement {
         <button type="button" class="learn-link-button" id="start-blank">Start blank</button>
         <button type="button" class="learn-link-button" id="reset-lesson">Reset lesson</button>
         <button type="button" class="learn-link-button" id="edit-json">Edit JSON</button>
+        <button type="button" class="learn-link-button" id="import-json">Import JSON</button>
         <a class="learn-link-button" id="open-playground" href="#">Open in the playground</a>
       </div>
       <p class="learn-status learn-actions-status" role="status" id="learn-actions-status">${esc(this.status)}</p>
@@ -140,6 +141,16 @@ export class LearnActions extends HTMLElement {
     });
   }
 
+  /** Loads a config from a file's text; one that does not validate opens in Edit JSON. */
+  importText(text: string): void {
+    if (this.store.importJson(text)) {
+      this.setStatus('Imported the config. Undo puts back the one before.');
+      return this.focusQuestion();
+    }
+    this.setStatus('That config does not validate, so it opened in Edit JSON with its problems.');
+    document.getElementById('json-editor')?.focus();
+  }
+
   private onClick = (event: Event): void => {
     const link = (event.target as Element).closest<HTMLAnchorElement>('#open-playground');
     if (link) {
@@ -170,6 +181,11 @@ export class LearnActions extends HTMLElement {
         else this.store.startBlank();
         return this.focusQuestion();
       }
+      case 'import-json':
+        void pickJsonFile().then((text) => {
+          if (text !== undefined) this.importText(text);
+        });
+        return;
       case 'edit-json':
         this.store.setJsonMode('edit');
         document.getElementById('json-editor')?.focus();

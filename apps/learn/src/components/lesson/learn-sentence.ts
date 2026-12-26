@@ -1,3 +1,4 @@
+import type { Focus } from '../../model/draft';
 import { store, type LearnStore } from '../../store/LearnStore';
 import { sentence } from '../../model/draft';
 import { esc } from '../../utils/dom';
@@ -7,6 +8,8 @@ export const OPEN_CONTROL_EVENT = 'learn-open-control';
 export interface OpenControlDetail {
   step: string;
   control: string;
+  /** The interaction and effect to show first, when the control is about a particular one. */
+  focus?: Focus;
 }
 
 /**
