@@ -19,24 +19,24 @@ Declarative, configuration-driven interaction library — web-native, AI-ready, 
 - **Preset ecosystem** — Plug in [`@wix/motion-presets`](https://github.com/wix/interact/tree/master/packages/motion-presets) for 63 ready-made effects.
 - **Accessible** — `click` and `hover` respond to keyboard and focus by default, and every effect respects `prefers-reduced-motion` through [`reducedMotionPolicy`](#reduced-motion)
 
-## Coding-agent skill: Interactor
+## Make It Move: the coding-agent skill for Interact
 
-Working with an AI coding agent (Claude Code, Cursor, and others)? Install the **Interactor** skill so your agent can install, wire up, and configure `@wix/interact` for you — creating beautiful interactions and validating them before shipping.
+**Describe the motion. Your agent builds it.** Make It Move teaches your AI coding agent (Claude Code, Cursor, Codex, and others) to install, wire up, and configure `@wix/interact`, and to validate interactions before shipping. Its technical name is `interactor`.
 
 ### Install
 
 Install it via the [`skills`](https://www.npmjs.com/package/skills) CLI (runs through `npx`, nothing to install globally):
 
 ```bash
-npx skills add wix/interact               # add to the current project
-npx skills add wix/interact --global     # or install for every project
+npx skills add wix/interact --skill interactor           # add to the current project
+npx skills add wix/interact --skill interactor --global  # or install for every project
 ```
 
 Run interactively, the CLI prompts for the agent and scope; pass `-a cursor` (also `claude-code`, `opencode`, or `-a '*'` for all) to pick up-front.
 
 ### Use it
 
-In **Cursor** or **Claude Code**, invoke the skill from chat with `/interactor` and describe what you want:
+In **Cursor** or **Claude Code**, run Make It Move from chat with `/interactor` and describe what you want:
 
 ```
 /interactor fade the hero in when it scrolls into view

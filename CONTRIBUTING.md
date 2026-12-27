@@ -119,7 +119,7 @@ yarn workspace @wix/interact-demo dev
 | `apps/website/`               | Landing site and examples gallery (`@wix/interact-website`)  |
 | `apps/playground/`            | Interactive playground (`@wix/interact-playground`)          |
 | `apps/demo/`                  | Demo app (`@wix/interact-demo`)                              |
-| `skills/interactor/`          | The Interactor coding-agent skill                            |
+| `skills/interactor/`          | The Make It Move (`interactor`) coding-agent skill           |
 | `docs/`                       | Design notes (e.g. `reduced-motion-design.md`)               |
 | `scripts/`                    | Repo scripts (website build, `generate-llms.mjs`)            |
 

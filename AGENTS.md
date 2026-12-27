@@ -68,7 +68,7 @@ Lightweight, accessible text splitting utility. Splits element text into animata
 | `apps/website/`      | Static landing and examples site (`@wix/interact-website`). See `apps/website/AGENTS.md`.                                                                                        |
 | `packages/*/docs/`   | Repository Markdown docs and API references for Interact and Motion. Separate from `apps/docs/`; neither generates the other.                                                    |
 | `packages/*/rules/`  | Agent rules (see below).                                                                                                                                                         |
-| `skills/interactor/` | The interactor agent skill (`SKILL.md`, references, examples, evals); `skills/interactor.skill` is its packaged archive.                                                         |
+| `skills/interactor/` | The Make It Move (`interactor`) agent skill (`SKILL.md`, references, examples, evals); `skills/interactor.skill` is its packaged archive.                                        |
 | `docs/`              | Design notes (e.g. `reduced-motion-design.md`): historical rationale, not the API contract.                                                                                      |
 | `scripts/`           | `build-landing.sh` (website libs), `generate-llms.mjs` (`llms.txt` / `llms-full.txt`).                                                                                           |
 | `CHANGELOG.md`       | Single changelog with a section per package.                                                                                                                                     |

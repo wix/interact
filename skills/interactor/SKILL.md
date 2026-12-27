@@ -1,9 +1,11 @@
 ---
 name: interactor
-description: 'Use when user asks to add/edit motion without specific library, or with @wix/interact - hover, click, view/scroll triggered, scroll-driven, and pointer-driven animations for web. Wire animations to user interactions; install or set up @wix/interact; edit an existing interact config. Do NOT use for other animation libraries.'
+description: 'Use when user asks to add/edit motion without specific library, or with @wix/interact - hover, click, view/scroll triggered, scroll-driven, and pointer-driven animations for web. Wire animations to user interactions; install or set up @wix/interact; edit an existing interact config. Also known as Make It Move. Do NOT use for other animation libraries.'
 ---
 
-# Interactor — build interactions with @wix/interact
+# Make It Move — build interactions with @wix/interact
+
+_Make It Move is the public name of the `interactor` skill._
 
 This skill installs, wires up, and configures motion interactions so you can
 add or edit interactions on any webpage or web app. It is **interact-first**: you

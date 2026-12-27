@@ -38,9 +38,11 @@ Web-native animation and interaction libraries — declarative, AI-ready, framew
 @wix/splittext (standalone — pairs with @wix/motion for staggered animations)
 ```
 
-## Coding-agent skill: Interactor
+## Make It Move: the coding-agent skill for Interact
 
-Building with Interact through an AI coding agent (Claude Code, Cursor, and others)? Install the **Interactor** skill — it teaches your agent to install, wire up, and configure `@wix/interact` end to end, and validate before shipping.
+**Describe the motion. Your agent builds it.** Make It Move teaches your AI coding agent (Claude Code, Cursor, Codex, and others) to add hover, click, scroll, and pointer animations with `@wix/interact`, from install to validated config.
+
+The skill's technical name is `interactor`: that is what you will see in install output and what you type to run it.
 
 ### Install
 
@@ -48,21 +50,32 @@ Install it with the [`skills`](https://www.npmjs.com/package/skills) CLI — not
 
 ```bash
 # Add to the current project (e.g. ./.claude/skills/interactor for Claude Code)
-npx skills add wix/interact
+npx skills add wix/interact --skill interactor
 
 # ...or install for every project (e.g. ~/.cursor/skills/interactor)
-npx skills add wix/interact --global
+npx skills add wix/interact --skill interactor --global
 ```
 
 Run interactively, the CLI detects your installed agents and asks which to target; pass `-a` to pick up-front (and for use in scripts):
 
 ```bash
-npx skills add wix/interact -a cursor        # also: -a claude-code, -a opencode, -a '*' for all
+npx skills add wix/interact --skill interactor -a cursor        # also: -a claude-code, -a opencode, -a '*' for all
+```
+
+Or paste this into your coding agent and let it do the setup:
+
+```text
+Install the Make It Move skill for @wix/interact in this project:
+
+1. From the project root, run: npx -y skills add wix/interact --skill interactor -y
+2. Find the installed interactor/SKILL.md (under .agents/skills/ or .claude/skills/) and read it.
+3. Follow its Install and Integrate steps to set up @wix/interact for this project's stack.
+4. Tell me what you set up, then ask me what I'd like to animate.
 ```
 
 ### Use it
 
-In **Cursor** or **Claude Code**, invoke the skill from chat with `/interactor` and describe what you want:
+In **Cursor** or **Claude Code**, run Make It Move from chat with `/interactor` and describe what you want:
 
 ```
 /interactor fade the hero in when it scrolls into view
