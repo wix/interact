@@ -435,6 +435,12 @@ export function getSelector(
   return useFirstChild ? (asCombinator ? '> :first-child' : ':scope > :first-child') : '';
 }
 
+export function getListItemStateSelector(d: Interaction | Effect, effectId: string): string {
+  const item = `${d.listItemSelector || ''}[data-interact-effect~="${effectId}"]`;
+
+  return `${d.listContainer} > ${item}${d.selector ? ` ${d.selector}` : ''}`;
+}
+
 /**
  * Parses the config object and caches interactions, effects, and conditions
  */

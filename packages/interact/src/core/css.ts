@@ -23,7 +23,7 @@ import {
   withContainerQuery,
   getSelectorCondition,
 } from '../utils';
-import { Interact, getSelector } from './Interact';
+import { Interact, getListItemStateSelector, getSelector } from './Interact';
 import { resolveEffectForCSS, resolveSequenceForCSS } from './resolvers';
 import { getElementHash } from './utilities';
 import { isReducedMotionVariant, withReducedMotionConditions } from './reducedMotion';
@@ -808,12 +808,20 @@ function effectToCSS(
     }
 
     // adding state rule
-    rules.push({
-      ...scope,
-      childSelector,
-      states: [effectId],
-      declarations: properties,
-    });
+    rules.push(
+      effect.listContainer
+        ? {
+            ...scope,
+            childSelector: getListItemStateSelector(effect, effectId),
+            declarations: properties,
+          }
+        : {
+            ...scope,
+            childSelector,
+            states: [effectId],
+            declarations: properties,
+          },
+    );
 
     // a state that's only added or removed on enter isn't a function of the scroll-state, so it's set at runtime,
     // and a container the page only names can't hold the threshold animation of an offset
