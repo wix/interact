@@ -18,6 +18,8 @@
     "format:check": "prettier . --check",
     "serve": "npx http-server apps/website -l 3000",
     "serve:public": "npx http-server apps/website -l tcp://0.0.0.0:3000",
+    "sync:skills": "node scripts/sync-interactor-skill.mjs",
+    "check:skills": "node scripts/sync-interactor-skill.mjs --check",
     "generate:llms": "node scripts/generate-llms.mjs"
   },
   "repository": {

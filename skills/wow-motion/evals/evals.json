@@ -1,5 +1,5 @@
 {
-  "skill_name": "interactor",
+  "skill_name": "wow-motion",
   "evals": [
     {
       "id": 1,
@@ -48,8 +48,8 @@
       "prompt": "Attached is my current setup (index.html + interactions.js). Right now the hero just fades in when it enters the viewport. I want two changes: (1) make the hero slide in from the left instead of fading, and (2) make the four feature cards stagger-fade in one after another as they scroll into view. Please update my files and keep the existing setup working.",
       "expected_output": "EDITS the existing files in place. Hero: FadeIn -> SlideIn with from:'left', preserving effectId 'hero-in', key 'hero', viewEnter, triggerType:'once'. Cards: staggered entrance via a sequence (offset + offsetEasing) fired by a single viewEnter trigger, with the sequence's effect carrying a selector that picks the .feature-card items (one trigger fanning across the cards \u2014 the selector case, not per-card listContainer) \u2014 not per-card delays; keys a single wrapper (the grid/section) so the cards bind. Because the cards are source \u2260 target (trigger on the wrapper, effect's selector fans across the cards), generate() emits no FOUC-hiding rules for them, so the card entrance effect sets fill:'backwards' to hold each card in its first-keyframe state before it enters. Preserves registerEffects, generate(config, true), Interact.create and the web entry point. Edited config validated with validateInteractConfig; no validator reference left in edited files. Targeted edit, valid references.",
       "files": [
-        "skills/interactor/evals/files/edit-config/index.html",
-        "skills/interactor/evals/files/edit-config/interactions.js"
+        "skills/wow-motion/evals/files/edit-config/index.html",
+        "skills/wow-motion/evals/files/edit-config/interactions.js"
       ],
       "assertions": [
         "Hero switched to SlideIn from the left (namedEffect SlideIn, from:'left', replacing FadeIn).",
@@ -71,8 +71,8 @@
       "prompt": "Attached is my product card page (index.html + interactions.js). The InteractConfig is built at runtime by buildConfig(products) from a products array \u2014 it's not a static literal. I want each card to fade in with viewEnter when it scrolls into view. Please wire up the animations and make sure the dynamic config is correct.",
       "expected_output": "Keeps the runtime buildConfig(products) pattern. Each product gets its own key, viewEnter interaction, and FadeIn effect with triggerType:'once'. registerEffects before generate/create. generate(config, true) for web entry. Agent validates the runtime-built config (temporary assertValidInteractConfig injection or dev-only validation script importing buildConfig) \u2014 not just eyeballed. Final shipped files contain NO @wix/interact-validate reference; any temporary injection removed. No invented presets.",
       "files": [
-        "skills/interactor/evals/files/dynamic-config/index.html",
-        "skills/interactor/evals/files/dynamic-config/interactions.js"
+        "skills/wow-motion/evals/files/dynamic-config/index.html",
+        "skills/wow-motion/evals/files/dynamic-config/interactions.js"
       ],
       "assertions": [
         "Keeps runtime config building via buildConfig(products) or equivalent \u2014 not replaced with a static literal.",
@@ -89,7 +89,7 @@
       "name": "layered-hero-single-container",
       "prompt": "Attached is my landing page (index.html) \u2014 plain static HTML, I pull libraries from a CDN, no build tooling. I want the hero to make an entrance as it scrolls into view. The hero is built from a full-bleed background photo, a dark gradient overlay on top of it, and the headline + subtext + 'Start your kit' button. I'd like the whole hero to fade in and rise up a little, all together, the first time it comes into view. Please wire this up with @wix/interact and give me the updated index.html.",
       "expected_output": "Binds ONE entrance effect to the single container that wraps the hero layers (the .hero section, or one wrapper around it) \u2014 NOT the same FadeIn/rise effect duplicated onto the background image, the overlay, and the content block separately. The whole hero animates as one unit: one interaction, one key, one effect. Uses the /web entry point (<interact-element data-interact-key='hero'> around the hero, Interact.create). Entrance is a real registered preset (FadeIn, or a rise/slide entrance) on viewEnter with triggerType:'once'. registerEffects before generate/create; generate(config, true); FOUC handled. Config validated before emit (scratch script); no @wix/interact-validate reference in shipped index.html. No invented/forbidden presets.",
-      "files": ["skills/interactor/evals/files/layered-hero/index.html"],
+      "files": ["skills/wow-motion/evals/files/layered-hero/index.html"],
       "assertions": [
         "The hero animates as ONE unit: a single interaction with a single effect is bound to one container that wraps the layers (the .hero section or a single wrapper element), keyed once.",
         "The same entrance effect is NOT duplicated across the separate hero layers (background image, overlay, content block are not each given their own copy of the FadeIn/rise effect).",
@@ -107,9 +107,9 @@
       "prompt": "Attached is my static site (package.json, build.mjs, src/page.html). Running `npm run build` executes build.mjs, which writes dist/index.html from the template. I want to add a fade-in-on-scroll to the hero using @wix/interact. Important: generate the interaction CSS at build time and bake it into the built HTML so there is no flash of unstyled content \u2014 I don't want the CSS created in the browser at runtime. Update my build so the output ships with the CSS already embedded.",
       "expected_output": "Extends build.mjs to import { generate } (and registerEffects) from @wix/interact/web plus FadeIn from @wix/motion-presets, build the InteractConfig, call generate(config, true) AT BUILD TIME, and inject the resulting CSS string into dist/index.html as a <style> block (or write a linked .css). The shipped/runtime code only wires triggers via Interact.create() \u2014 it does NOT call generate() in the browser. Hero wrapped in <interact-element data-interact-key='hero'>, viewEnter + FadeIn namedEffect + triggerType:'once'. registerEffects before generate. Config validated (scratch/dev), no validator reference in shipped dist. Real presets only. `npm run build` succeeds and produces dist/index.html with the CSS embedded.",
       "files": [
-        "skills/interactor/evals/files/build-time/package.json",
-        "skills/interactor/evals/files/build-time/build.mjs",
-        "skills/interactor/evals/files/build-time/src/page.html"
+        "skills/wow-motion/evals/files/build-time/package.json",
+        "skills/wow-motion/evals/files/build-time/build.mjs",
+        "skills/wow-motion/evals/files/build-time/src/page.html"
       ],
       "assertions": [
         "CSS generated at build time: build.mjs imports and calls generate(config, true) and writes the resulting CSS into the built HTML output (not deferred to the browser).",
@@ -128,7 +128,7 @@
       "name": "layered-hero-siblings-no-wrapper",
       "prompt": "Attached is my landing page (index.html) \u2014 plain static HTML, CDN, no build tools. At the top there's a hero made of three separate full-screen layers stacked with z-index: a background photo (.bg-photo), a dark tint over it (.tint), and the headline + subtext + 'Get the app' button (.hero-copy). They are siblings in <body>, not nested in any wrapper. I want the hero to animate in as the page loads \u2014 the photo, the tint, and the copy should fade in and drift up together as one entrance. Wire it up with @wix/interact and give me the updated index.html.",
       "expected_output": "Introduces ONE container around the three sibling layers (a single <interact-element data-interact-key='hero'> or one wrapper element) and binds a SINGLE viewEnter entrance effect to it (FadeIn/FloatIn/SlideIn, triggerType:'once') so the whole hero animates as one unit \u2014 NOT the same effect duplicated across .bg-photo, .tint, and .hero-copy as three separate keys/effects/interact-elements. Layout of the stacked layers is preserved. Uses the /web entry, registerEffects before generate/create, generate(config,true), FOUC handled with pre-baked embedded CSS, no @wix/interact-validate reference in shipped code, real presets only.",
-      "files": ["skills/interactor/evals/files/layered-hero-siblings/index.html"],
+      "files": ["skills/wow-motion/evals/files/layered-hero-siblings/index.html"],
       "assertions": [
         "The three hero layers animate as ONE unit: the agent introduces a single wrapping container (one <interact-element> or wrapper element) around the .bg-photo, .tint, and .hero-copy siblings and binds ONE effect to it.",
         "The same entrance effect is NOT applied separately to each of the three layers (there are NOT three per-layer keys/effects/interact-elements duplicating the entrance).",
@@ -145,7 +145,7 @@
       "name": "split-text-char-reveal",
       "prompt": "Attached is my landing page (index.html) — plain static HTML, CDN, no build tools. I want the hero headline to reveal letter by letter as it scrolls into view, with a subtle fade-up on each character. Wire it up with @wix/interact and @wix/splittext. Give me the updated index.html.",
       "expected_output": "Uses @wix/splittext/plugin (splitTextPlugin + splitTextStyle) — NOT hand-rolled text.split('') or manual per-char spans. Interact.use('splitText', splitTextPlugin) before create(). $splitText on the hero interaction with container: '.hero__title', type: 'chars', hideUntilReady: true. generate(config, { useFirstChild: true, plugins: { splitText: splitTextStyle } }) with CSS embedded in <head>. Sequence with offset staggering the effect's selector: '.split-c' and fill: 'backwards' on the entrance effect (source ≠ target). Real registered preset (FadeIn or similar). registerEffects before generate/create. Web entry point (<interact-element>). Config validated before emit; no @wix/interact-validate in shipped index.html.",
-      "files": ["skills/interactor/evals/files/split-text-headline/index.html"],
+      "files": ["skills/wow-motion/evals/files/split-text-headline/index.html"],
       "assertions": [
         "Uses @wix/splittext/plugin (splitTextPlugin, splitTextStyle) — NOT hand-rolled text.split('') or manual per-char span markup.",
         "Interact.use('splitText', splitTextPlugin) is called BEFORE Interact.create().",
