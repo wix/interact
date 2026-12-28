@@ -113,7 +113,7 @@ Interact.use('myPlugin', myPlugin);
 Interact.use('myPlugin', prepare, { schema: mySchema });
 ```
 
-Interact never reads the schema. It is kept for [@wix/interact-validate](#validation) and `Interact.getPluginSchema(name)`. Use the keywords that zod's `z.fromJSONSchema` supports: conditional keywords (`if` / `then` / `else`) are not supported, `minItems` / `maxItems` apply only next to `items`, and `required` only to keys listed in `properties`. Prefer one object with `additionalProperties: false` to `allOf`, where unknown properties go unreported. Give fields a `description`: the validator returns it as the `hint` of an invalid value. Shipped plugins carry theirs, for example `splitTextPlugin.schema` (`@wix/splittext/plugin`).
+Interact never reads the schema. It is kept for [@wix/interact-validate](#validation) and `Interact.getPluginSchema(name)`. Use the keywords that zod's `z.fromJSONSchema` supports: conditional keywords (`if` / `then` / `else`) are not supported, `minItems` / `maxItems` apply only next to `items`, and `required` only to keys listed in `properties`. Prefer one object with `additionalProperties: false` to `allOf`, where unknown properties go unreported. Give fields a `description`: the validator returns it as the `hint` of an invalid value. Shipped plugins carry theirs: `splitTextPlugin.schema` (`@wix/splittext/plugin`) and `canvasPlugin.schema` (`@wix/interact-canvas`).
 
 ## When plugins run {#when}
 
@@ -353,4 +353,5 @@ declare module '@wix/interact' {
 - [The config object](config-object.md)
 - [HTML integration: preventing FOUC](../getting-started/html-integration.md#fouc)
 - [@wix/splittext](https://github.com/wix/interact/tree/master/packages/splittext)
+- [@wix/interact-canvas](https://github.com/wix/interact/tree/master/packages/interact-canvas)
 - [@wix/interact-validate](https://github.com/wix/interact/tree/master/packages/interact-validate)

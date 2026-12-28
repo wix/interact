@@ -136,9 +136,11 @@ const ExperienceSchema = z.object({
 ```ts
 import { Interact } from '@wix/interact';
 import { splitTextPlugin } from '@wix/splittext/plugin';
+import { canvasPlugin } from '@wix/interact-canvas';
 import { validateInteractConfig } from '@wix/interact-validate';
 
 Interact.use('splitText', splitTextPlugin); // carries its `$splitText` schema
+Interact.use('canvas', canvasPlugin); // carries its `$canvas` schema
 Interact.use('myPlugin', myPlugin, { schema: myPluginSchema }); // a plugin without its own
 
 const { errors } = validateInteractConfig(config);
