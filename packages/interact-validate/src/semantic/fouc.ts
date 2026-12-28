@@ -29,7 +29,9 @@ export function checkSameElementRetrigger(
   if (!owner || owner.trigger !== 'viewEnter') return [];
   if (!item.triggerType || !RETRIGGER_TYPES.includes(item.triggerType)) return [];
   const items = (item as AnySequence).effects || [item];
-  if (items.some((i: AnyEffect) => targetsSameElementAsSource(owner, i))) {
+  const changesElement = (i: AnyEffect) =>
+    typeof (i as { customEffect?: unknown }).customEffect !== 'object';
+  if (items.some((i: AnyEffect) => changesElement(i) && targetsSameElementAsSource(owner, i))) {
     return [
       {
         code: 'custom',
