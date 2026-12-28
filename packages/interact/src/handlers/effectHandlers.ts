@@ -8,7 +8,7 @@ import type {
   EventTriggerConfigEnterLeave,
   TimeEffectHandler,
 } from '../types';
-import { effectToAnimationOptions } from './utilities';
+import { createEndAnnouncer, effectToAnimationOptions } from './utilities';
 import fastdom from 'fastdom';
 
 export function createTimeEffectHandler(
@@ -26,6 +26,7 @@ export function createTimeEffectHandler(
     return null;
   }
 
+  const announceEnd = createEndAnnouncer(animation);
   let initialPlay = true;
   let isActive = false;
   const type = effect.triggerType || 'alternate';
@@ -51,14 +52,14 @@ export function createTimeEffectHandler(
       if (type === 'alternate' || type === 'state') {
         if (initialPlay) {
           initialPlay = false;
-          animation.play();
+          animation.play(announceEnd);
         } else if (type === 'alternate') {
-          animation.reverse();
+          animation.reverse(announceEnd);
         } else if (type === 'state') {
           if (animation.playState === 'running') {
             animation.pause();
           } else if (animation.playState !== 'finished') {
-            animation.play();
+            animation.play(announceEnd);
           }
         }
       } else {
@@ -74,14 +75,14 @@ export function createTimeEffectHandler(
           animation.onFinish(setEnterDone);
           animation.onAbort(setEnterDone);
         }
-        animation.play();
+        animation.play(announceEnd);
       }
       return;
     }
 
     if (isLeave) {
       if (type === 'alternate') {
-        animation.reverse();
+        animation.reverse(announceEnd);
       } else if (type === 'repeat') {
         animation.cancel();
         fastdom.mutate(() => {
