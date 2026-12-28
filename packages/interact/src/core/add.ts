@@ -720,6 +720,10 @@ function _addInteraction(
   const interactionsToApply: InteractionsToApply = [];
 
   prepared.effects.forEach(({ interactionId, effectOptions, target, targetController }) => {
+    // An item pass only extends an attached effect. Until then it attaches to every item at once —
+    // marking it added for the new items alone would make the full pass skip the others (e.g. the
+    // one about to resume once an async plugin settled).
+    const items = instance.addedInteractions[interactionId] ? elements : undefined;
     const [sourceElements, targetElements] = _getInteractionElements(
       interaction,
       effectOptions,
@@ -727,10 +731,10 @@ function _addInteraction(
       sourceController.useFirstChild,
       targetController.element,
       targetController.useFirstChild,
-      // An item pass only extends an attached effect. Until then it attaches to every item at once —
-      // marking it added for the new items alone would make the full pass skip the others (e.g. the
-      // one about to resume once an async plugin settled).
-      instance.addedInteractions[interactionId] ? elements : undefined,
+      items,
+      // An effect with a list is on the interaction's own list (see `Interact`), and sources pair with
+      // targets by index, so its targets are the new items too, each paired with itself.
+      effectOptions.listContainer ? items : undefined,
     );
 
     if (!sourceElements || !targetElements) {

@@ -1418,6 +1418,49 @@ describe('interact (web)', () => {
         );
         expect(css).not.toContain('[data-interact-effect~="item-state"] .list');
       });
+
+      it('should keep a list effect state on a newly added item when the interaction and effect share the list', () => {
+        Interact.create(
+          {
+            effects: {
+              'item-state': {
+                transition: { duration: 300, styleProperties: [{ name: 'opacity', value: '0.5' }] },
+              },
+            },
+            interactions: [
+              {
+                key: 'added-list',
+                trigger: 'click',
+                listContainer: '.list',
+                effects: [{ key: 'added-list', listContainer: '.list', effectId: 'item-state' }],
+              },
+            ],
+          },
+          { useCustomElement: true },
+        );
+
+        element = document.createElement('interact-element') as IInteractElement;
+        element.dataset.interactKey = 'added-list';
+        const ul = document.createElement('ul');
+        ul.className = 'list';
+        const items = [0, 1].map(() => ul.appendChild(document.createElement('li')));
+        element.append(ul);
+        vi.spyOn(InteractionController.prototype, 'renderStyle').mockImplementation(() => {});
+
+        add(element, 'added-list');
+
+        const li3 = ul.appendChild(document.createElement('li'));
+        addListItems(Interact.getController('added-list')!, '.list', [li3]);
+
+        li3.dispatchEvent(new PointerEvent('click', { bubbles: true, pointerType: 'mouse' }));
+        expect(li3.dataset.interactEffect).toBe('item-state');
+        expect(items[0].dataset.interactEffect).toBeUndefined();
+        expect(items[1].dataset.interactEffect).toBeUndefined();
+
+        items[0].dispatchEvent(new PointerEvent('click', { bubbles: true, pointerType: 'mouse' }));
+        expect(items[0].dataset.interactEffect).toBe('item-state');
+        expect(li3.dataset.interactEffect).toBe('item-state');
+      });
     });
   });
 
