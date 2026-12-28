@@ -85,7 +85,9 @@ The cascading logic works as follows:
 
 1. Effects that are grouped in the same `effects` array under the same interaction
 2. Effects that share the same `key`
-3. Last effect in the `effects` array wins - just like in CSS
+3. Last effect in the `effects` array whose media conditions hold wins - just like in CSS
+
+Only media conditions choose the winner. The winner's selector and container conditions then filter the elements it applies to, and elements they exclude get none of the effects, not an earlier one. Sequences don't take part: they play alongside the interaction's effects.
 
 ### Example
 
