@@ -4,6 +4,7 @@ import type { AnimationEndParams, TimeEffect, HandlerObjectMap, InteractOptions 
 import {
   effectToAnimationOptions,
   addHandlerToMap,
+  createEndAnnouncer,
   removeElementFromHandlerMap,
 } from './utilities';
 
@@ -109,24 +110,11 @@ function addAnimationEndHandler(
     );
   };
 
-  let isAwaitingEnd = false;
-
-  // `onFinish` dispatches the `animationend` of a WAAPI animation, which the next step of a chain waits for.
-  // It is called once playing, since until then a replayed animation still reports its previous end.
-  const play = () => {
-    animation.play(() => {
-      if (isAwaitingEnd) return;
-
-      isAwaitingEnd = true;
-      animation.onFinish(() => {
-        isAwaitingEnd = false;
-      });
-    });
-  };
+  const announceEnd = createEndAnnouncer(animation);
 
   const handler = (event: Event) => {
     if (matches(event)) {
-      play();
+      animation.play(announceEnd);
     }
   };
 
@@ -144,7 +132,7 @@ function addAnimationEndHandler(
   // The source's animation ended while this trigger was held back (see `latchAnimationEnd`) — that
   // event is gone, so play now if one of them would have triggered it.
   if (getLatchedEvents(source).some(matches)) {
-    play();
+    animation.play(announceEnd);
   }
 }
 

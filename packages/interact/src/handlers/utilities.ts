@@ -1,3 +1,4 @@
+import type { AnimationGroup } from '@wix/motion';
 import type {
   TimeEffect,
   ScrubEffect,
@@ -53,6 +54,33 @@ export function effectToAnimationOptions(effect: TimeEffect | ScrubEffect) {
     endOffset,
     ...rest,
   } as AnimationOptions<'scrub'>;
+}
+
+/**
+ * Returns a callback for `play()` and `reverse()` that makes a WAAPI animation dispatch `animationend` when it
+ * completes, as `animationEnd` triggers expect. The browser does so itself for CSS animations.
+ * Call it once playing, since until then a replayed animation still reports its previous end.
+ */
+export function createEndAnnouncer(animation: AnimationGroup): () => Promise<void> {
+  let isAwaitingEnd = false;
+
+  return async () => {
+    if (animation.isCSS || isAwaitingEnd) return;
+
+    isAwaitingEnd = true;
+    try {
+      await animation.finished;
+    } catch {
+      return; // cancelled
+    } finally {
+      isAwaitingEnd = false;
+    }
+
+    // played backwards, the effect was undone rather than completed
+    if (animation.animations[0]?.playbackRate > 0) {
+      await animation.onFinish(() => {});
+    }
+  };
 }
 
 export function addHandlerToMap(
