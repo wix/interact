@@ -2,7 +2,7 @@
 DOCS TODO / PLACEHOLDER BACKLOG
 Written down 19 Aug 2026 so these could be deleted from the chapters and picked
 up again in the next phase of the design. Chapters are the Markdown files in
-content/; the build generates chapters-v2/<slug>.html from them.
+content/; the build generates <slug>.html from them.
 
 Scope: every TODO marker and every unbuilt-example placeholder in the chapters. Complete as of 19 Aug 2026 — verified by element count, not
 by eye: 5 x class="todo-tag", 1 x class="ph-slot", 0 x class="todo" cards,
@@ -193,7 +193,7 @@ These were checked and are NOT todos or placeholders:
 
   · .todo card component (docs-chapter.css) — 0 uses in the documentation. The
     component still exists for editorial gaps; nothing currently uses it.
-  · .ph-slot component (docs-chapter-v2.css) — still exists, 0 uses after this
+  · .ph-slot component (docs-components.css) — still exists, 0 uses after this
     cleanup. Keep it: it is how the next unbuilt slot gets marked.
   · introduction.md and first-interaction.md — both had placeholders in the
     first v2 batch. Both now carry real examples (index-mobile.html and

@@ -103,7 +103,7 @@
   }
 }
 @media (min-width: 901px) {
-  .docs-nav-v2 .docs-nav-rail {
+  .docs-nav .docs-nav-rail {
     padding: 58px 0 12px;
     gap: clamp(3px, calc(10vh - 70px), 21px);
     justify-content: safe center;

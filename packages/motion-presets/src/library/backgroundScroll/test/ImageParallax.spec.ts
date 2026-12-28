@@ -58,6 +58,15 @@ describe('ImageParallax', () => {
 
       expect(result).toMatchObject(expectedResult);
     });
+
+    test('page range ends at a valid length before the site is measured', () => {
+      const [effect] = ImageParallax.web({
+        ...baseMockOptions,
+        namedEffect: { isPage: true, type: 'ImageParallax' } as ImageParallaxType,
+      });
+
+      expect(effect.endOffsetAdd).toBe('0px');
+    });
   });
 
   describe('style', () => {

@@ -3,7 +3,7 @@
   const input = dialog.querySelector('input');
   const status = dialog.querySelector('[role="status"]');
   const results = dialog.querySelector('.search-results');
-  const url = '../search.json' + new URL(document.currentScript.src).search;
+  const url = 'search.json' + new URL(document.currentScript.src).search;
   let index;
 
   function update() {
