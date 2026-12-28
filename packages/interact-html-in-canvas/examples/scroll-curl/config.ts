@@ -18,7 +18,6 @@ export const config: InteractConfig = {
       },
       effects: [
         {
-          sceneId: 'sheet',
           rangeStart: percentage('contain', 10),
           rangeEnd: percentage('contain', 90),
           fill: 'both',
@@ -32,7 +31,6 @@ export const config: InteractConfig = {
       $htmlInCanvas: { sceneId: 'strips', effect: 'slices', source: '.card' },
       effects: [
         {
-          sceneId: 'strips',
           rangeStart: percentage('cover', 50),
           rangeEnd: percentage('cover', 90),
           fill: 'both',

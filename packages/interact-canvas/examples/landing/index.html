@@ -730,7 +730,7 @@
             three stops interpolated by Interact.
           </p>
 <pre><code>{
-  <span class="k">sceneId</span>: <span class="s">'scrub'</span>,
+  <span class="k">key</span>: <span class="s">'scrub-stage'</span>,
   rangeStart: { name: <span class="s">'contain'</span> },
   rangeEnd: { name: <span class="s">'contain'</span> },
   <span class="k">customEffect</span>: {
@@ -763,7 +763,6 @@
   trigger: <span class="s">'pointerMove'</span>,
   params: { hitArea: <span class="s">'self'</span> },
   effects: [{
-    <span class="k">sceneId</span>: <span class="s">'prism'</span>,
     <span class="k">customEffect</span>: {
       <span class="k">x</span>: { redX: [-0.03, 0.03], blueX: [0.03, -0.03] },
       <span class="k">y</span>: { redY: [-0.03, 0.03], blueY: [0.03, -0.03] },
@@ -794,7 +793,6 @@
   trigger: <span class="s">'pointerMove'</span>,
   params: { hitArea: <span class="s">'self'</span>, <span class="k">axis</span>: <span class="s">'x'</span> },
   effects: [{
-    <span class="k">sceneId</span>: <span class="s">'grade'</span>,
     <span class="k">customEffect</span>: { hue: [-180, 180] },
   }],
 }</code></pre>
@@ -866,11 +864,11 @@
 <pre><code>{
   trigger: <span class="s">'pointerMove'</span>,
   params: { hitArea: <span class="s">'self'</span>, <span class="k">axis</span>: <span class="s">'x'</span> },
-  effects: [{ <span class="k">sceneId</span>: <span class="s">'ascii'</span>, <span class="k">customEffect</span>: { split: [0, 1] } }],
+  effects: [{ <span class="k">customEffect</span>: { split: [0, 1] } }],
 },
 {
   trigger: <span class="s">'viewProgress'</span>,
-  effects: [{ <span class="k">sceneId</span>: <span class="s">'ascii'</span>, <span class="k">customEffect</span>: { columns: [170, 36] } }],
+  effects: [{ <span class="k">customEffect</span>: { columns: [170, 36] } }],
 }</code></pre>
       </div>
     </section>
@@ -986,7 +984,6 @@
   trigger: <span class="s">'click'</span>,
   <span class="k">$canvas</span>: { sceneId: <span class="s">'spin'</span>, effect: <span class="s">'kaleidoscope'</span> },
   effects: [{
-    <span class="k">sceneId</span>: <span class="s">'spin'</span>,
     triggerType: <span class="s">'state'</span>,
     duration: 600000,
     easing: <span class="s">'linear'</span>,
@@ -1017,7 +1014,6 @@
   trigger: <span class="s">'viewEnter'</span>,
   params: { threshold: 0.6 },
   effects: [{
-    <span class="k">sceneId</span>: <span class="s">'intro'</span>,
     duration: 2400,
     <span class="k">customEffect</span>: { saturation: [0, 1], hue: [140, 0] },
     <span class="k">$canvas</span>: { sceneId: <span class="s">'intro'</span> },
@@ -1204,7 +1200,6 @@ createKamposEffects(
   trigger: <span class="s">'pointerMove'</span>,
   params: { hitArea: <span class="s">'self'</span> },
   effects: [{
-    <span class="k">sceneId</span>: <span class="s">'hero'</span>,
     <span class="k">customEffect</span>: {
       <span class="k">x</span>: { trailX: [0, 1] },
       <span class="k">y</span>: { trailY: [0, 1] },

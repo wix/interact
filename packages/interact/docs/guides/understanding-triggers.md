@@ -1,23 +1,22 @@
 # Understanding Triggers
 
-Triggers are the heart of `@wix/interact` - they define when an interaction should start. This guide covers the eight trigger types and how to use them effectively.
+Triggers are the heart of `@wix/interact` - they define when an interaction should start. This guide covers the nine trigger types and how to use them effectively.
 
 ## Overview of Trigger Types
 
-| Trigger        | Description                                        | Use Cases                         |
-| -------------- | -------------------------------------------------- | --------------------------------- |
-| `hover`        | Mouse enter/leave events (plus focus by default)   | Button highlights, image overlays |
-| `click`        | Click events (plus Enter/Space by default)         | Toggles, state changes, menus     |
-| `interest`     | Hover plus focus events, always                    | Tooltips, previews                |
-| `activate`     | Click plus keyboard Enter/Space, always            | Toggles, disclosure widgets       |
-| `viewEnter`    | Element enters viewport                            | Entrance animations, lazy loading |
-| `animationEnd` | Previous animation completes                       | Animation sequences, chaining     |
-| `viewProgress` | Scroll progress through element                    | Parallax, progress bars           |
-| `pointerMove`  | Pointer movement across the viewport or an element | Interactive cards, 3D effects     |
+| Trigger        | Description                                        | Use Cases                                   |
+| -------------- | -------------------------------------------------- | ------------------------------------------- |
+| `hover`        | Mouse enter/leave events (plus focus by default)   | Button highlights, image overlays           |
+| `click`        | Click events (plus Enter/Space by default)         | Toggles, state changes, menus               |
+| `interest`     | Hover plus focus events, always                    | Tooltips, previews                          |
+| `activate`     | Click plus keyboard Enter/Space, always            | Toggles, disclosure widgets                 |
+| `viewEnter`    | Element enters viewport                            | Entrance animations, lazy loading           |
+| `animationEnd` | Previous animation completes                       | Animation sequences, chaining               |
+| `viewProgress` | Scroll progress through element                    | Parallax, progress bars                     |
+| `pointerMove`  | Pointer movement across the viewport or an element | Interactive cards, 3D effects               |
+| `scrollState`  | Scroll position passes an offset (or direction)    | Compact/hiding headers, back-to-top buttons |
 
 > **Accessible by default:** `Interact.allowA11yTriggers` defaults to `true`, so `click` behaves like `activate` (also responds to Enter/Space) and `hover` behaves like `interest` (also responds to focus). `Interact.setup({ allowA11yTriggers: false })` restricts `click` and `hover` to pointer events; `activate` and `interest` keep their keyboard and focus behavior either way.
->
-> The exported `TriggerType` also lists `scrollState`, which has no runtime support yet. Don't use it in configs.
 
 ## 1. Hover Trigger
 
@@ -608,6 +607,68 @@ const loadingSequence = [
   },
 ];
 ```
+
+## 9. ScrollState Trigger
+
+The `scrollState` trigger enters once a scroller's scroll position passes `offset`, and leaves when it scrolls back to `offset` or above. With `direction`, it's active only while the last scroll direction also matches — it stays inactive on load until the user scrolls. Like `hover`, playback is set on each effect: `triggerType` on time effects (default `'alternate'`) and `stateAction` on state effects (default `'toggle'`).
+
+### Basic Usage
+
+```typescript
+{
+    key: 'site-header',
+    trigger: 'scrollState',
+    params: { offset: 80 },
+    effects: [
+        {
+            transition: {
+                duration: 200,
+                styleProperties: [{ name: 'padding-block', value: '8px' }]
+            }
+        }
+    ]
+}
+```
+
+### Params
+
+- `offset` - Scroll offset past which the trigger is active (default `0`). A number is pixels; a percentage is of the scroll range.
+- `direction` - `'end'` (scrolling down/right) or `'start'` (scrolling up/left)
+- `axis` - `'y'` (default) or `'x'`
+- `scroller` - `'root'` (default, the page), `'self'` (the source element), `'nearest'` (the source's nearest scroll container, including `overflow: hidden` ancestors), or an object describing a scroller element: `{ scrollerSelector }` (a CSS selector matching it), `{ containerName }` (a `container-name` the page already sets on it, which must be the source's nearest scroll container when there's no `scrollerSelector`), or both. If the page scrolls inside an element instead of the document, prefer `{ scrollerSelector }` over `'nearest'` — it's rendered in static CSS.
+
+```typescript
+{
+    key: 'site-header',
+    trigger: 'scrollState',
+    params: { offset: 80, scroller: { scrollerSelector: '#app-main' } },
+    effects: [/* ... */]
+}
+```
+
+### Real-World Example: Hide the Header While Scrolling Down
+
+```typescript
+{
+    key: 'site-header',
+    trigger: 'scrollState',
+    params: { offset: 120, direction: 'end' },
+    effects: [
+        {
+            keyframeEffect: {
+                name: 'header-hide',
+                keyframes: [{ translate: '0 0' }, { translate: '0 -100%' }]
+            },
+            duration: 300,
+            fill: 'both'
+        }
+    ]
+}
+```
+
+### CSS Generation
+
+[`generate()`](../api/functions.md#scroll-state-css-scrollstate) renders `scrollState` in static CSS for the root scroller and scrollers given by `scrollerSelector`, for state effects with `stateAction: 'toggle'` and time effects without `direction`. A scroller given only by `containerName` is rendered for time effects without `direction` — their trigger is on the source, by its nearest scroll container, which must be the named container — and for state effects at `offset: 0`. Time effects with `direction` (like the example above), `scroller: 'self'` / `'nearest'`, sequences and `customEffect` are played at runtime. See [Limitations of the CSS path](../api/functions.md#limitations-of-the-css-path) for why.
 
 ## Combining Triggers
 

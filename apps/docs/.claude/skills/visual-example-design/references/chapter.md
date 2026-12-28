@@ -17,7 +17,7 @@ hand-authored per page:
 - **`design-system/docs/docs-example-controls.js`** finds every `.tg-preview` whose iframe
   `src` contains `visual-examples/`, injects the panel over it, and injects one shared modal.
   It is a **no-op** on a page with no such iframe, so it is safe to keep everywhere (it is in
-  the chapter `_TEMPLATE.html` already).
+  `templates/chapter.ejs` already).
 - Styles are `.vx-controls*` in **`docs-chapter.css`**. The icons are the exact Figma glyphs
   (`Rectangle 405` / `Group 510` / `Vector 45`), each at its own design box; `overflow: visible`
   on the `svg` so the 1px non-scaling stroke is not clipped at the viewBox.
@@ -174,7 +174,7 @@ the scrubbed keyframes are in `docs-motion-config.js`; the build generates their
 
 Until 17 Aug the rig was an ~80-line IIFE **pasted into every header chapter**, and this reference
 said "copy one of them rather than re-deriving it." Ten copies. They were behaviourally identical
-except for one line: `chapters/config-object.html` still computed its banner height as
+except for one line: the config-object chapter still computed its banner height as
 `flow.offsetWidth * 0.625` — an 8:5 of the *article column* — while the other nine used the height
 law below. That is invisible until you resize the window, and then the banner **scales down in both
 dimensions** instead of only narrowing: 513 tall at 1600 but 292 at 900, against a correct 474.
@@ -204,7 +204,7 @@ with the article column** — that last part is the whole point.
 variation A's keyframes read it as a custom property. A JS copy of the formula is precisely the drift that was removed — do not
 reintroduce one, and if you need the number in a test, measure it.
 
-Current, and identical on all twelve header pages (v1 and v2), at a 900-tall window:
+Current, and identical on all twelve header pages, at a 900-tall window:
 
 ```
 @1600 1435×513   @1440 1275×513   @1280 1115×513   @1100 935×513

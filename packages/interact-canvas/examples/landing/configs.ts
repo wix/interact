@@ -99,8 +99,7 @@ export const landingScenes: Record<string, KamposSceneDefinition> = {
   },
 };
 
-const clock = (sceneId: string, values: Record<string, number[]>) => ({
-  sceneId,
+const clock = (values: Record<string, number[]>) => ({
   duration: 600000,
   easing: 'linear',
   fill: 'both' as const,
@@ -111,46 +110,42 @@ export const RACK_SIZE = 12;
 
 export const landingConfig: InteractConfig = {
   effects: {
-    'hero-clock': clock('hero', { time: [0, 1200000], seconds: [0, 600] }),
+    'hero-clock': clock({ time: [0, 1200000], seconds: [0, 600] }),
     'hero-calm': {
-      sceneId: 'hero',
       rangeStart: { name: 'exit', offset: { value: 0, unit: 'percentage' } },
       rangeEnd: { name: 'exit', offset: { value: 100, unit: 'percentage' } },
       fill: 'both',
       customEffect: { dispX: [0.06, 0.2], dispY: [-0.06, -0.2] },
     },
-    'scrub-clock': clock('scrub', { time: [0, 1200000] }),
+    'scrub-clock': clock({ time: [0, 1200000] }),
     'scrub-ripples': {
-      sceneId: 'scrub',
+      key: 'scrub-stage',
       rangeStart: { name: 'contain', offset: { value: 0, unit: 'percentage' } },
       rangeEnd: { name: 'contain', offset: { value: 100, unit: 'percentage' } },
       fill: 'both',
       customEffect: { dispX: [0, 0.14, 0], dispY: [0, -0.14, 0] },
     },
-    'prism-frames': clock('prism', { frame: [0, 600] }),
-    'grade-frames': clock('grade', { frame: [0, 600] }),
-    'spin-clock': clock('spin', { rotation: [0, 36000] }),
-    'intro-frames': clock('intro', { frame: [0, 600] }),
-    'trail-clock': clock('trail', { seconds: [0, 600] }),
-    'ascii-frames': clock('ascii', { frame: [0, 600] }),
+    'prism-frames': clock({ frame: [0, 600] }),
+    'grade-frames': clock({ frame: [0, 600] }),
+    'spin-clock': clock({ rotation: [0, 36000] }),
+    'intro-frames': clock({ frame: [0, 600] }),
+    'trail-clock': clock({ seconds: [0, 600] }),
+    'ascii-frames': clock({ frame: [0, 600] }),
     'ascii-density': {
-      sceneId: 'ascii',
       rangeStart: { name: 'cover', offset: { value: 0, unit: 'percentage' } },
       rangeEnd: { name: 'cover', offset: { value: 100, unit: 'percentage' } },
       fill: 'both',
       customEffect: { columns: [170, 36] },
     },
-    'mosaic-clock': clock('mosaic', { shift: [0, 150], hue: [0, 36000] }),
-    'voxel-clock': clock('voxels', { time: [0, 600] }),
+    'mosaic-clock': clock({ shift: [0, 150], hue: [0, 36000] }),
+    'voxel-clock': clock({ time: [0, 600] }),
     'voxel-scatter': {
-      sceneId: 'voxels',
       rangeStart: { name: 'cover', offset: { value: 0, unit: 'percentage' } },
       rangeEnd: { name: 'cover', offset: { value: 100, unit: 'percentage' } },
       fill: 'both',
       customEffect: { explode: [1, 0, 0, 1] },
     },
     'mosaic-zoom': {
-      sceneId: 'mosaic',
       rangeStart: { name: 'cover', offset: { value: 0, unit: 'percentage' } },
       rangeEnd: { name: 'cover', offset: { value: 100, unit: 'percentage' } },
       fill: 'both',
@@ -173,9 +168,7 @@ export const landingConfig: InteractConfig = {
       key: 'hero',
       trigger: 'pointerMove',
       params: { hitArea: 'self' },
-      effects: [
-        { sceneId: 'hero', customEffect: { x: { trailX: [0, 1] }, y: { trailY: [0, 1] } } },
-      ],
+      effects: [{ customEffect: { x: { trailX: [0, 1] }, y: { trailY: [0, 1] } } }],
     },
     {
       key: 'hero',
@@ -210,7 +203,6 @@ export const landingConfig: InteractConfig = {
       },
       effects: [
         {
-          sceneId: 'prism',
           customEffect: {
             x: { redX: [-0.03, 0.03], blueX: [0.03, -0.03] },
             y: { redY: [-0.03, 0.03], blueY: [0.03, -0.03] },
@@ -233,7 +225,7 @@ export const landingConfig: InteractConfig = {
         container: '.media',
         params: { source: 'video' },
       },
-      effects: [{ sceneId: 'grade', customEffect: { hue: [-180, 180] } }],
+      effects: [{ customEffect: { hue: [-180, 180] } }],
     },
     {
       key: 'grade-stage',
@@ -250,9 +242,7 @@ export const landingConfig: InteractConfig = {
         container: '.media',
         params: { source: 'video' },
       },
-      effects: [
-        { sceneId: 'trail', customEffect: { x: { trailX: [0, 1] }, y: { trailY: [0, 1] } } },
-      ],
+      effects: [{ customEffect: { x: { trailX: [0, 1] }, y: { trailY: [0, 1] } } }],
     },
     {
       key: 'trail-stage',
@@ -269,7 +259,7 @@ export const landingConfig: InteractConfig = {
         container: '.media',
         params: { source: 'video' },
       },
-      effects: [{ sceneId: 'ascii', customEffect: { split: [0, 1] } }],
+      effects: [{ customEffect: { split: [0, 1] } }],
     },
     {
       key: 'ascii-stage',
@@ -303,7 +293,6 @@ export const landingConfig: InteractConfig = {
       params: { hitArea: 'self' },
       effects: [
         {
-          sceneId: 'mosaic',
           customEffect: {
             x: { redX: [-0.02, 0.02], blueX: [0.02, -0.02] },
             y: { redY: [-0.02, 0.02], blueY: [0.02, -0.02] },
@@ -333,7 +322,6 @@ export const landingConfig: InteractConfig = {
       params: { hitArea: 'self' },
       effects: [
         {
-          sceneId: 'voxels',
           customEffect: { x: { tiltY: [-0.55, 0.55] }, y: { tiltX: [-0.4, 0.4] } },
         },
       ],
@@ -361,7 +349,6 @@ export const landingConfig: InteractConfig = {
       },
       effects: [
         {
-          sceneId: 'intro',
           duration: 2400,
           easing: 'ease-in-out',
           fill: 'both',
@@ -377,7 +364,7 @@ export const landingConfig: InteractConfig = {
       $canvas: { sceneId: `tile-${index}`, effect: 'noise', container: '.media' },
       effects: [
         {
-          ...clock(`tile-${index}`, { time: [index * 90000, index * 90000 + 1200000] }),
+          ...clock({ time: [index * 90000, index * 90000 + 1200000] }),
           selector: '.media',
           triggerType: 'state' as const,
         },

@@ -27,6 +27,12 @@
         min-height: 200vh;
       }
 
+      .range-target {
+        width: 200px;
+        height: 200px;
+        background: #4a90d9;
+      }
+
       #view-progress-target {
         width: 200px;
         height: 200px;
@@ -110,6 +116,12 @@
         <div id="scrub-card-1" class="scrub-card" data-testid="scrub-card-1">Card 1</div>
         <div id="scrub-card-2" class="scrub-card" data-testid="scrub-card-2">Card 2</div>
         <div id="scrub-card-3" class="scrub-card" data-testid="scrub-card-3">Card 3</div>
+      </div>
+
+      <!-- View-progress ranges with a viewport unit, and with percentages only -->
+      <div class="scroll-section scroll-section--tall">
+        <div id="viewport-range-target" class="range-target">Viewport Range</div>
+        <div id="percentage-range-target" class="range-target">Percentage Range</div>
       </div>
     </div>
 

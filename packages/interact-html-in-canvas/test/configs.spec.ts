@@ -45,7 +45,6 @@ describe('the $htmlInCanvas schema', () => {
           $htmlInCanvas: value,
           effects: [
             {
-              sceneId: 'card',
               duration: 100,
               fill: 'both',
               customEffect: { blur: [0, 1] },

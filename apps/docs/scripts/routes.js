@@ -41,6 +41,10 @@ const guideAnchors = {
   'guides/sequences#stagger-in-generated-css': 'using-sequences#generated-css',
 };
 
+export function chapterUrl(id) {
+  return id === 'introduction' ? './' : id + '.html';
+}
+
 function toHtml(target) {
   return target.replace(/^[\w-]+/, '$&.html');
 }
@@ -52,7 +56,7 @@ export function redirects(pages) {
     targets[name === 'README' ? 'api' : `api/${name}`] = page.id;
   }
   return Object.fromEntries(
-    Object.entries(targets).map(([route, target]) => [route, 'chapters-v2/' + toHtml(target)]),
+    Object.entries(targets).map(([route, target]) => [route, toHtml(target)]),
   );
 }
 
@@ -65,7 +69,7 @@ export function chapterHref(href, source) {
   const name = posix.basename(path, '.md');
   const fragment = anchor ? '#' + anchor : '';
   if (posix.dirname(path) === apiDir) return apiSlug(name) + '.html' + fragment;
-  if (path.startsWith('content/')) return name + '.html' + fragment;
+  if (path.startsWith('content/')) return chapterUrl(name) + fragment;
   const route = posix.relative(packageDocs, path).replace(/(?:\/README)?\.md$/, '');
   const target = anchor ? guideAnchors[route + fragment] : legacyRoutes[route];
   if (!target) throw new Error(`Unknown package link: ${href}`);

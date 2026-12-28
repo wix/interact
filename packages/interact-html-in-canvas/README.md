@@ -31,7 +31,6 @@ Interact.create({
       $htmlInCanvas: { sceneId: 'card', effect: 'filter', source: '.card' },
       effects: [
         {
-          sceneId: 'card',
           duration: 400,
           fill: 'both',
           triggerType: 'alternate',
@@ -45,8 +44,10 @@ Interact.create({
 
 The effects are ordinary
 [value effects](../interact-canvas/README.md#sending-values):
-any trigger, anywhere on the page, can send numbers to the scene. A scene also shares the context
-limit of `@wix/interact-canvas`, 8 by default.
+any trigger, anywhere on the page, can send numbers to the scene by targeting the keyed element
+that declares it (`key`), or its `container`. Not the `source`: it is drawn inside the canvas, so
+it doesn't contain the scene. A scene also shares the context limit of `@wix/interact-canvas`, 8 by
+default.
 
 ### `$htmlInCanvas`
 

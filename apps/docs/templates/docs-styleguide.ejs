@@ -31,9 +31,9 @@
        example-control labels are set in it (see §2) -->
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@100;200;300;400;500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="docs-tokens.css?v=<%= version %>" />
-  <link rel="stylesheet" href="docs-nav-v2.css?v=<%= version %>" />
+  <link rel="stylesheet" href="docs-nav.css?v=<%= version %>" />
   <link rel="stylesheet" href="docs-chapter.css?v=<%= version %>" />
-  <link rel="stylesheet" href="docs-chapter-v2.css?v=<%= version %>" />
+  <link rel="stylesheet" href="docs-components.css?v=<%= version %>" />
 
   <style>
     /* ── THE STYLEGUIDE'S OWN CHROME. Not part of the design system. ──────────────────────────
@@ -128,13 +128,10 @@
     three faces: Inter for the page, JetBrains Mono for code, Geist on anything drawn over a visual
     example.</p>
   <p class="sg-intro">This page <b>loads the real stylesheets and uses the real class names</b> —
-    <span class="sg-mono">docs-tokens.css</span> → <span class="sg-mono">docs-nav-v2.css</span> →
-    <span class="sg-mono">docs-chapter.css</span> → <span class="sg-mono">docs-chapter-v2.css</span>,
+    <span class="sg-mono">docs-tokens.css</span> → <span class="sg-mono">docs-nav.css</span> →
+    <span class="sg-mono">docs-chapter.css</span> → <span class="sg-mono">docs-components.css</span>,
     the same four a chapter loads, in the same order. Nothing below is a mock-up. If a component
     renders wrong here, it renders wrong in every chapter.</p>
-  <p class="sg-intro">The current documentation is <b>chapters-v2/</b>. Components that only the
-    previous version used have been removed rather than documented — see
-    <span class="sg-mono">DOCS-DESIGN-SYSTEM.md</span> for what went and why.</p>
 
   <!-- ═══ 1. COLOUR ═══════════════════════════════════════════════════════════════════════ -->
   <section class="sg-sec">
@@ -409,7 +406,7 @@
       </div>
     </div>
 
-    <h3 class="sg-sub">Policy: Note and Tip stay inline <span class="sg-note">— because the rewrite carries 101 callouts</span></h3>
+    <h3 class="sg-sub">Policy: Note and Tip stay inline <span class="sg-note">— because the docs carry 101 callouts</span></h3>
     <p class="sg-p">Only <b>Warning</b> and <b>Critical</b> become cards. Note and Tip are
       <code>p.note-line</code> with a leading <code>&lt;b&gt;</code>. The card is the interruption,
       so it has to stay rare — 101 cards would make the pages unreadable.</p>
@@ -419,9 +416,7 @@
     </div>
 
     <h3 class="sg-sub">p.result <span class="sg-note">— 77 of these in the current documentation</span></h3>
-    <p class="sg-p">The most repeated element in the rewrite, and in the previous version it was
-      <code>p.body</code> with a <code>&lt;b&gt;</code> that didn't brighten — so the outcome of every
-      example read as ordinary prose. A rule down its left edge makes it scannable: on a long
+    <p class="sg-p">The most repeated element in the docs. A rule down its left edge makes it scannable: on a long
       reference page you can find every result without reading around it. The rule is
       <code>--doc-hairline</code>, <b>not gold</b>; the accent is the brightened label alone.</p>
     <div class="sg-demo">
@@ -635,7 +630,7 @@
 
   <!-- ═══ 12. NAV ════════════════════════════════════════════════════════════════════════ -->
   <section class="sg-sec">
-    <div class="sg-sh"><h2>12 · Navigation menu</h2><span class="sg-tag">docs-nav-v2 · desktop + mobile</span></div>
+    <div class="sg-sh"><h2>12 · Navigation menu</h2><span class="sg-tag">docs-nav · desktop + mobile</span></div>
     <p class="sg-p">The always-visible <b>icon rail</b> (101px, <code>--doc-nav-rail-bg</code>) holds
       the top-level sections, each a rounded chip with an Iconoir line glyph and a 12px label; the
       active or hovered chip goes gold, marked by a sliding rail indicator. The <b>chapter panel</b>
@@ -726,9 +721,9 @@
 
 <!-- the real navigation menu -->
 <script src="docs-highlights.js?v=<%= version %>"></script>
-<script src="docs-nav-v2.js?v=<%= version %>"></script>
+<script src="docs-nav.js?v=<%= version %>"></script>
 <script>
-  mountDocsNavV2(document.getElementById('sgNav'));
+  mountDocsNav(document.getElementById('sgNav'));
 </script>
 <!-- the real example-control injector: finds the .tg-preview in §9 and draws the cluster + modal.
      Loaded last, after the preview it enhances, exactly as a chapter loads it. -->
