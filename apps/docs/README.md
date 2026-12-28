@@ -134,8 +134,8 @@ controls still work without the CDN.
   touch scrolling and example controls. [The design guide](design-system/docs/DOCS-DESIGN-SYSTEM.md)
   describes the layout. The build generates one cache version from the assets and applies it to
   chapter resources, iframe URLs and the shared resources inside the examples.
-- GitHub Pages publishes `dist/` under `/interact/docs/`. The root redirects to the first chapter.
-  Existing `chapters-v2/<slug>.html` URLs stay valid. [Route mappings](scripts/routes.js) resolve old hash links before the fallback redirect.
+- GitHub Pages publishes `dist/` under `/interact/docs/`. The root renders Introduction directly. Other chapters use `<slug>.html`.
+  Existing `chapters-v2/<slug>.html` URLs redirect to the new pages. [Route mappings](scripts/routes.js) resolve old hash links.
   Search loads `search.json` on demand. Open it with the Search button or Ctrl/⌘ + K. Generated files are ignored by Git.
 
 ## What it fetches at runtime

@@ -24,14 +24,14 @@ import {
   generateId,
   isTransitionEffect,
 } from '../utils';
-import { getInterpolatedKey } from './utilities';
+import { getInterpolatedKey, STATE_GATE } from './utilities';
 import {
   REDUCED_MOTION_REDUCE,
   getReducedMotionPolicy,
   getReducedMotionVariants,
 } from './reducedMotion';
 import { effectToAnimationOptions } from '../handlers/utilities';
-import { Interact, getSelector } from './Interact';
+import { Interact, getListItemStateSelector, getSelector } from './Interact';
 import TRIGGER_TO_HANDLER_MODULE_MAP from '../handlers';
 import type { AnimationGroupArgs } from '@wix/motion';
 
@@ -1370,6 +1370,9 @@ function addInteraction<T extends TriggerType>(
         addItemFilter: true,
         useFirstChild,
       }),
+      listItemStateSelector: effect.listContainer
+        ? getListItemStateSelector(effect, (effect as Effect).effectId!)
+        : undefined,
       selectorCondition,
     };
 
@@ -1378,7 +1381,12 @@ function addInteraction<T extends TriggerType>(
       return;
     }
 
-    targetController.renderStyle(createTransitionCSS(args));
+    const gate = (effect as { [STATE_GATE]?: string })[STATE_GATE];
+    const hasGeneratedCSS = !!sourceKey && Interact.getInstance(sourceKey)?.hasGeneratedCSS;
+    // the generated state selectors already carry their gate, conditions and transition slots
+    if (!gate || !hasGeneratedCSS) {
+      targetController.renderStyle(createTransitionCSS(args));
+    }
   }
 
   let sourceAnimationOptions;

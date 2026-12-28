@@ -178,7 +178,7 @@ export function renderArticle(page, section, render, icon) {
     }
     return render('demo', {
       kind,
-      link: { ...link, href: '../' + posix.join(posix.dirname(page.source), link.href) },
+      link: { ...link, href: posix.join(posix.dirname(page.source), link.href) },
       previewId: ids[0],
       frameId: ids[1],
       before: blocks(children.slice(0, index)),
