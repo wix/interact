@@ -26,7 +26,12 @@
     "build": "rimraf dist && vite build && npm run build:types",
     "build:types": "tsc -p tsconfig.build.json",
     "lint": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "INTERACT_BROWSER_TESTS=1 vitest run --config e2e/vitest.config.ts",
+    "spike": "node --experimental-strip-types e2e/spike.ts",
+    "examples": "vite --config examples/vite.config.ts",
+    "examples:build": "vite build --config examples/vite.config.ts",
+    "examples:preview": "vite preview --config examples/vite.config.ts"
   },
   "keywords": [
     "animation",

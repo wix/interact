@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="data:," />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>kampos over HTML — HTML in canvas</title>
+    <link rel="stylesheet" href="../shared/style.css" />
+    <style>
+      .hero {
+        height: 100vh;
+      }
+      .panel {
+        display: grid;
+        align-content: center;
+        justify-items: start;
+        height: 100%;
+        padding: 10vw;
+        color: #fdf6e8;
+        background: radial-gradient(circle at 75% 30%, #f08a4b, #7a2a6b 45%, #17132f);
+      }
+      h1 {
+        max-width: 9ch;
+        margin: 0;
+        font-size: clamp(3rem, 10vw, 8rem);
+        line-height: 0.95;
+      }
+      .panel a {
+        padding: 0.75rem 1.25rem;
+        border-radius: 2rem;
+        color: #17132f;
+        background: #ffd166;
+      }
+    </style>
+  </head>
+  <body>
+    <section class="hero" data-interact-key="hero">
+      <div class="panel">
+        <h1>Headline in, ripples out</h1>
+        <p>A kampos effect written for video, running over live HTML.</p>
+        <a href="#start">Start here</a>
+      </div>
+    </section>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

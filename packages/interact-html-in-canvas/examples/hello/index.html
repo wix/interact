@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="data:," />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Filter — HTML in canvas</title>
+    <link rel="stylesheet" href="../shared/style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>A form, drawn by a canvas</h1>
+      <p class="note">
+        The card is drawn with <code>drawElementImage()</code> through a canvas filter. It is still
+        a form: type in it, tab through it, select its text.
+      </p>
+      <section class="roomy" data-interact-key="card">
+        <form class="card" onsubmit="return false;">
+          <h2>Stay in touch</h2>
+          <p>We write about once a season.</p>
+          <input id="email" type="email" aria-label="Email" placeholder="you@example.com" />
+          <button id="send" type="button">Sign up</button>
+        </form>
+      </section>
+      <p><button type="button" data-interact-key="frost">Frost it</button></p>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
