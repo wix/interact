@@ -42,7 +42,42 @@ Interact.use('<plugin-name>', (value, context) => {
   right away. A rejection is logged and the held-back parts apply without the
   plugin.
 
-- `Interact.getPlugin(name)` / `Interact.getPluginsNames()` inspect the registry.
+- `Interact.getPlugin(name)` / `Interact.getPluginsNames()` inspect the registry;
+  `Interact.getPluginSchema(name)` returns a plugin's value schema.
+
+### Value schemas (validation)
+
+A plugin can carry a **JSON Schema** of its `$<name>` value as `plugin.schema` —
+shipped plugins do (`splitTextPlugin`, `canvasPlugin`) — or get one at
+registration: `Interact.use(name, plugin, { schema })`. Interact never reads it;
+`@wix/interact-validate` checks every `$<name>` value against it, the way it
+checks `namedEffect` params against registered effects.
+
+- **Register plugins before validating** (in the scratch validation script too).
+  An unregistered plugin's value is not checked (`PLUGIN_NOT_REGISTERED`, info).
+- A hand-rolled plugin **SHOULD** pass a schema: one object with
+  `additionalProperties: false` (unknown options become `PLUGIN_UNKNOWN_PROPERTY`),
+  `required`, `enum`, `anyOf`, `minimum`, `pattern`, and a `description` per field
+  (returned as the `hint` of an invalid value). No `if`/`then`; no `allOf` around
+  `additionalProperties: false` (unknown properties go unreported there).
+
+```ts
+Interact.use('reveal', revealPlugin, {
+  schema: {
+    type: 'object',
+    required: ['container'],
+    additionalProperties: false,
+    properties: {
+      container: {
+        type: 'string',
+        minLength: 1,
+        description: 'Selector of the element to reveal.',
+      },
+      from: { enum: ['top', 'bottom'] },
+    },
+  },
+});
+```
 
 ### Deferring until hydration (or any event)
 
@@ -331,6 +366,19 @@ Match the selector to the class the chosen `type` produces: `.split-c` for
 `chars`, `.split-w` for `words`, `.split-l` for `lines`, `.split-s` for
 `sentences`.
 
+## Other plugin — `@wix/interact-canvas`
+
+`$canvas` declares canvas/WebGL scenes and drives them with `customEffect` value stops. It is
+**runtime-only** — there is no SSR generator, so nothing goes into `generate()`'s `plugins`
+option for it. Full wiring, templates and failure modes: `canvas.md`.
+
+## Other plugin — `@wix/interact-html-in-canvas`
+
+`$htmlInCanvas` draws an element of the page through a canvas effect, on top of `$canvas`: register
+it as `Interact.use('htmlInCanvas', createHtmlInCanvasPlugin(canvasPlugin))` next to the canvas
+plugin. **Runtime-only**, and Chrome-only: elsewhere it does nothing and holds nothing back. Full
+wiring, effects and rules: `html-in-canvas.md`.
+
 ## Failure modes
 
 Most plugin mistakes are silent at runtime; the exceptions are noted below.
@@ -357,8 +405,9 @@ Most plugin mistakes are silent at runtime; the exceptions are noted below.
 10. **Long per-character copy** — N characters create N animation targets; prefer
     word splitting for longer passages and keep the accessibility defaults.
 
-`@wix/interact-validate` treats `$` fields as opaque, so it does not validate
-`container`, `type`, or other plugin-specific values. TypeScript augmentation
-provides static checking. At runtime, an invalid `container` selector throws a
-`DOMException`, and multi-type splitting with explicit `nested: 'preserve'` or a
+With `splitTextPlugin` registered, `@wix/interact-validate` checks `$splitText`
+values against its schema: a missing `container`, an unknown `type`, a bad enum or
+a misspelled option is reported. It does not check that `container` matches an
+element, or the multi-type rule: at runtime, an invalid `container` selector throws
+a `DOMException`, and multi-type splitting with explicit `nested: 'preserve'` or a
 numeric nesting depth throws an error.
