@@ -1,10 +1,12 @@
 // Triggers
 export type {
   TriggerType,
+  Axis,
   PointerMoveAxis,
   ScrollDirection,
   ScrollStateAxis,
   ScrollStateScroller,
+  ScrollStateScrollerContainer,
   EventTriggerParams,
   ViewEnterParams,
   PointerMoveParams,
@@ -28,7 +30,7 @@ export type {
   Effect,
   CustomEffectStops,
   CustomEffectValues,
-  SceneEventDetail,
+  CustomEffectEventDetail,
 } from './effects';
 
 // Config

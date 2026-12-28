@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { effectToAnimationOptions } from '../src/handlers/utilities';
-import { SCENE_EVENT } from '../src';
-import type { SceneEventDetail, ScrubEffect, TimeEffect } from '../src';
+import { CUSTOM_EFFECT_EVENT } from '../src';
+import type { CustomEffectEventDetail, ScrubEffect, TimeEffect } from '../src';
 
 const resolveCustomEffect = (effect: TimeEffect | ScrubEffect, axis?: 'x' | 'y') =>
   effectToAnimationOptions(effect, axis).customEffect as (
@@ -10,13 +10,14 @@ const resolveCustomEffect = (effect: TimeEffect | ScrubEffect, axis?: 'x' | 'y')
   ) => void;
 
 const listen = () => {
-  const details: SceneEventDetail[] = [];
-  const listener = (event: Event) => details.push((event as CustomEvent<SceneEventDetail>).detail);
-  document.addEventListener(SCENE_EVENT, listener);
-  return { details, stop: () => document.removeEventListener(SCENE_EVENT, listener) };
+  const details: CustomEffectEventDetail[] = [];
+  const listener = (event: Event) =>
+    details.push((event as CustomEvent<CustomEffectEventDetail>).detail);
+  document.addEventListener(CUSTOM_EFFECT_EVENT, listener);
+  return { details, stop: () => document.removeEventListener(CUSTOM_EFFECT_EVENT, listener) };
 };
 
-describe('scene customEffect values', () => {
+describe('customEffect values', () => {
   let stop = () => {};
 
   afterEach(() => {
@@ -24,19 +25,18 @@ describe('scene customEffect values', () => {
     document.body.innerHTML = '';
   });
 
-  it('turns customEffect values into a callback that sends them to the scene', () => {
+  it('turns customEffect values into a callback that dispatches them', () => {
     const listener = listen();
     stop = listener.stop;
     const element = document.body.appendChild(document.createElement('div'));
     const customEffect = resolveCustomEffect({
-      sceneId: 'swirl',
       duration: 1000,
       customEffect: { time: [0, 10] },
     } as TimeEffect);
 
     customEffect(element, 0.5);
 
-    expect(listener.details).toEqual([{ sceneId: 'swirl', values: { time: 5 } }]);
+    expect(listener.details).toEqual([{ values: { time: 5 } }]);
   });
 
   it('interpolates evenly spaced stops and holds single values', () => {
@@ -44,7 +44,6 @@ describe('scene customEffect values', () => {
     stop = listener.stop;
     const element = document.body.appendChild(document.createElement('div'));
     const customEffect = resolveCustomEffect({
-      sceneId: 'swirl',
       rangeStart: { name: 'cover' },
       rangeEnd: { name: 'cover' },
       customEffect: { position: [-10, 10], strength: [0, 1, 0], hue: [120] },
@@ -63,9 +62,8 @@ describe('scene customEffect values', () => {
   it('dispatches on the effect target so the event bubbles from it', () => {
     const element = document.body.appendChild(document.createElement('div'));
     const onTarget = vi.fn();
-    element.addEventListener(SCENE_EVENT, onTarget);
+    element.addEventListener(CUSTOM_EFFECT_EVENT, onTarget);
     const customEffect = resolveCustomEffect({
-      sceneId: 'swirl',
       duration: 1000,
       customEffect: { time: [0, 1] },
     } as TimeEffect);
@@ -81,7 +79,6 @@ describe('scene customEffect values', () => {
     stop = listener.stop;
     const element = document.body.appendChild(document.createElement('div'));
     const customEffect = resolveCustomEffect({
-      sceneId: 'swirl',
       duration: 1000,
       customEffect: { time: [0, 1] },
     } as TimeEffect);
@@ -106,7 +103,7 @@ describe('scene customEffect values', () => {
       const listener = listen();
       stop = listener.stop;
       const element = document.body.appendChild(document.createElement('div'));
-      const effect = { sceneId: 'orb', customEffect: { rotation: [0, 360] } } as ScrubEffect;
+      const effect = { customEffect: { rotation: [0, 360] } } as ScrubEffect;
 
       resolveCustomEffect(effect, 'x')(element, pointer);
       resolveCustomEffect(effect, 'y')(element, pointer);
@@ -123,7 +120,6 @@ describe('scene customEffect values', () => {
       const element = document.body.appendChild(document.createElement('div'));
       const customEffect = resolveCustomEffect(
         {
-          sceneId: 'orb',
           customEffect: { x: { tiltY: [-20, 20] }, y: { tiltX: [20, -20], glow: [0, 1, 0] } },
         } as ScrubEffect,
         'y',
@@ -131,9 +127,7 @@ describe('scene customEffect values', () => {
 
       customEffect(element, pointer);
 
-      expect(listener.details).toEqual([
-        { sceneId: 'orb', values: { tiltY: -10, tiltX: -10, glow: 0.5 } },
-      ]);
+      expect(listener.details).toEqual([{ values: { tiltY: -10, tiltX: -10, glow: 0.5 } }]);
     });
 
     it('reads a single axis group alone', () => {
@@ -142,7 +136,6 @@ describe('scene customEffect values', () => {
       const element = document.body.appendChild(document.createElement('div'));
 
       resolveCustomEffect({
-        sceneId: 'orb',
         customEffect: { x: { pan: [0, 100] } },
       } as ScrubEffect)(element, pointer);
 

@@ -67,8 +67,12 @@ function measure(target: HTMLElement | null): MeasureCallback {
   return (fn) => fastdom.measure(() => fn(target));
 }
 
+function mutateAfterMeasure(fn: () => void) {
+  fastdom.measure(() => fastdom.mutate(fn));
+}
+
 function mutate(target: HTMLElement | null): MeasureCallback {
-  return (fn) => fastdom.mutate(() => fn(target));
+  return (fn) => mutateAfterMeasure(() => fn(target));
 }
 
 function getNamedEffect(animation: AnimationOptions) {
@@ -153,6 +157,7 @@ export {
   getEffectsData,
   measure,
   mutate,
+  mutateAfterMeasure,
   getDirection,
   getLength,
   getRanges,

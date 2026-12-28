@@ -49,7 +49,7 @@
   /* RESERVED, DELIBERATELY UNUSED. It was the gold tint behind the NOTE card; the callout is
      neutral now and must stay that way (the designer, 16 Aug 2026: "i dont want the gold at all"). Kept
      as the token to reach for IF a callout variant is ever approved — see the callout block in
-     docs-chapter-v2.css, which cites this line. Do not wire it up without asking. */
+     docs-components.css, which cites this line. Do not wire it up without asking. */
   --doc-gold-05:       rgba(255, 216, 130, 0.05);
 
   /* ---------------------------------------------------------------------

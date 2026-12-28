@@ -20,7 +20,6 @@ Interact.create({
       $canvas: { sceneId: 'hero', effect: 'ripples', container: '.media' },
       effects: [
         {
-          sceneId: 'hero',
           rangeStart: { name: 'contain', offset: { value: 0, unit: 'percentage' } },
           rangeEnd: { name: 'contain', offset: { value: 100, unit: 'percentage' } },
           fill: 'both',
@@ -143,9 +142,7 @@ Interact.create({
       trigger: 'pointerMove',
       params: { hitArea: 'self' },
       $canvas: { sceneId: 'card', effect: 'spotlight', container: '.media' },
-      effects: [
-        { sceneId: 'card', fill: 'both', customEffect: { x: { x: [0, 1] }, y: { y: [0, 1] } } },
-      ],
+      effects: [{ fill: 'both', customEffect: { x: { x: [0, 1] }, y: { y: [0, 1] } } }],
     },
   ],
 });
@@ -158,7 +155,7 @@ The `as unknown as …` cast on `CustomMouse` is only for TypeScript: its type d
 
 ## How it works
 
-There are three parts, and they meet at a **scene id**.
+There are three parts, and they meet at the **scene's element**.
 
 1. **A canvas effect** is the drawing code. It is registered by name with
    `registerCanvasEffects({ name: effect })`. Its `setup` receives a context and returns a renderer
@@ -166,23 +163,32 @@ There are three parts, and they meet at a **scene id**.
 2. **A scene** is one instance of a canvas effect on the page. You declare it with a `$canvas` field
    on an interaction: `{ sceneId, effect, container?, params? }`. The plugin adds a canvas to the
    `container` (or to the keyed element), sized to it.
-3. **Value effects** are ordinary Interact effects with a `sceneId` and a `customEffect` of value
-   stops, such as `{ time: [0, 600] }`. As the effect plays or scrubs, Interact interpolates the
-   stops and sends `{ sceneId, values }` to the scene. The scene calls `render(values)` on the next
-   animation frame.
+3. **Value effects** are ordinary Interact effects that **target the scene's element**, with a
+   `customEffect` of value stops, such as `{ time: [0, 600] }`. As the effect plays or scrubs,
+   Interact interpolates the stops and dispatches them from the effect's target as an
+   `interact:customeffect` event. The scene calls `render(values)` on the next animation frame.
 
 ```
-  trigger ──► effect { sceneId: 'hero', customEffect: { glow: [0, 1] } }
-                 │  interpolated values, as an `interact:scene` DOM event
+  trigger ──► effect { key: 'hero', customEffect: { glow: [0, 1] } }
+                 │  interpolated values, as an `interact:customeffect` DOM event on 'hero'
                  ▼
-  scene 'hero' (declared by $canvas) ── render({ glow: 0.42, … }) ──► canvas
+  scene declared by $canvas on 'hero' ── render({ glow: 0.42, … }) ──► canvas
 ```
+
+A scene receives the values of every effect whose target is its `container`, or an element that
+contains the container inside the keyed element that declares it (the keyed element itself
+included). So:
+
+- An effect on the interaction that declares the scene reaches it with no `key`: its target is
+  already the keyed element. Add `selector: '<container>'` to reach only that scene when the keyed
+  element hosts several.
+- An effect on any other element reaches it with `key: '<keyed element>'` (plus `selector` for a
+  container).
 
 Value effects don't have to be on the element that declares the scene. A button's `click`, a card's
-`hover`, a section's `viewEnter` and the page's `pointerMove` can all drive the same scene. Each
-value effect sends its values from its own target, and the scene picks them up by `sceneId`. This is
-the main pattern for immersive pages: one scene, with each trigger placed on the content that
-motivates it.
+`hover`, a section's `viewEnter` and the page's `pointerMove` can all drive the same scene by
+targeting it. This is the main pattern for immersive pages: one scene, with each trigger placed on
+the content that motivates it.
 
 ### The render model
 
@@ -515,7 +521,7 @@ Your own kampos-style effects work too: merge them into the module's `effects` b
 A value effect is a normal Interact effect whose `customEffect` is an object of number lists:
 
 ```ts
-{ sceneId: 'hero', duration: 1200, easing: 'ease-out', fill: 'both', customEffect: { reveal: [0, 1], hue: [120, 0] } }
+{ key: 'hero', duration: 1200, easing: 'ease-out', fill: 'both', customEffect: { reveal: [0, 1], hue: [120, 0] } }
 ```
 
 - Stops are spread evenly over the effect's progress and interpolated linearly. `[0, 1, 0]` rises
@@ -535,10 +541,10 @@ Values can follow one axis or both:
 
 ```ts
 { key: 'card', trigger: 'pointerMove', params: { hitArea: 'self', axis: 'x' },
-  effects: [{ sceneId: 'card', fill: 'both', customEffect: { hue: [-30, 30] } }] }
+  effects: [{ fill: 'both', customEffect: { hue: [-30, 30] } }] }
 
 { key: 'card', trigger: 'pointerMove', params: { hitArea: 'self' },
-  effects: [{ sceneId: 'card', fill: 'both', customEffect: { x: { tiltY: [-20, 20] }, y: { tiltX: [20, -20] } } }] }
+  effects: [{ fill: 'both', customEffect: { x: { tiltY: [-20, 20] }, y: { tiltX: [20, -20] } } }] }
 ```
 
 - Flat values follow `params.axis` (default `'y'`).
@@ -552,7 +558,6 @@ Continuous motion comes from a long, linear value effect:
 
 ```ts
 {
-  sceneId: 'hero',
   selector: '.media',
   triggerType: 'state',
   duration: 600000,
@@ -569,8 +574,9 @@ Continuous motion comes from a long, linear value effect:
 - `duration: Infinity` does not work: the effect's progress stays at 0.
 - On `viewEnter` with `triggerType: 'state'` the clock plays while the element is in view and pauses
   when it fully leaves. On `click` with `'state'` it toggles.
-- A `viewEnter` clock needs a target other than its source, such as `selector: '.media'`, or the
-  validator warns with `SAME_ELEMENT_RETRIGGER`.
+- A `viewEnter` clock needs a target other than its source, or the validator warns with
+  `SAME_ELEMENT_RETRIGGER`. On the element that declares the scene, give the scene a `container`
+  and target it with `selector`, as above.
 - A paused clock sends nothing, so the scene simply stops redrawing.
 
 ### Scroll paths with holds
@@ -591,7 +597,7 @@ const legs = Array.from({ length: STATIONS - 1 }, (_, index) => ({
   trigger: 'viewProgress' as const,
   effects: [
     {
-      sceneId: 'world',
+      key: 'world',
       rangeStart: at(2 * index + 1),
       rangeEnd: at(2 * index + 2),
       easing: 'ease-in-out',
@@ -602,6 +608,7 @@ const legs = Array.from({ length: STATIONS - 1 }, (_, index) => ({
 }));
 ```
 
+- `world` is the keyed element that declares the scene; the legs run on the `story` runway.
 - Each move has its own range, easing and value name (`leg1`, `leg2`, …), and the scene adds them
   up: `travel = leg1 + leg2`. Holds are the gaps between ranges, so they can be any length.
 - Each leg is in its **own interaction**. Effects in one interaction that share a target compete,
@@ -628,7 +635,7 @@ A heavy scene can take a while to build. To start an effect only once the scene 
   trigger: 'viewEnter',
   effects: [
     {
-      sceneId: 'world',
+      key: 'world',
       duration: 2600,
       easing: 'ease-out',
       fill: 'both',
@@ -698,34 +705,35 @@ Plan pages around it:
 
 ## Rules that fail silently
 
-| Symptom                                             | Cause and fix                                                                                                                                                                                                                |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Only the last of several value effects runs         | Effects in **one interaction** that share a target compete; the last one whose conditions hold wins. Give each value effect its own interaction (same key and trigger are fine), or a different target via `selector`/`key`. |
-| Nothing renders, no canvas appears                  | `Interact.use('canvas', …)` or `registerCanvasEffects(…)` ran after `Interact.create()`, the `effect` name isn't registered, or `container` matches nothing (logged as an error).                                            |
-| `pointerMove` does nothing                          | `CustomMouse` isn't registered with `Interact.registerEffects()`.                                                                                                                                                            |
-| A clock never moves                                 | `duration: Infinity`. Use a long finite duration with a linear easing.                                                                                                                                                       |
-| A value snaps back after the effect ends            | Missing `fill: 'both'`.                                                                                                                                                                                                      |
-| The first frame is wrong (things visible too early) | The value hasn't been sent yet. Set a starting value for everything in `setup` or as a `render` default.                                                                                                                     |
-| A video scene freezes                               | Nothing is sending values. Run a clock on it.                                                                                                                                                                                |
-| A visible scene is blank                            | More scenes want contexts than the limit allows. See [Contexts](#contexts); keep a visible fallback under the canvas.                                                                                                        |
-| Two scenes show the same thing, or one is empty     | Two `$canvas` declarations share a `sceneId`.                                                                                                                                                                                |
-| A WebGL scene draws garbage after scrolling back    | It relied on state left from `setup` in a reused context, or `destroy` didn't free resources. Set state explicitly; three.js needs `renderer.resetState()`.                                                                  |
-| The scene is blurry or wrong-sized after a resize   | The canvas is sized once, when mounted. Follow resizes in the effect (`ResizeObserver`).                                                                                                                                     |
-| A kampos value does nothing                         | The value name has no entry in the scene's `bindings`, or the binding path is wrong.                                                                                                                                         |
-| WebGL refuses the video or image                    | Cross-origin media without CORS. Serve it with CORS headers and use `crossorigin="anonymous"`.                                                                                                                               |
+| Symptom                                             | Cause and fix                                                                                                                                                                     |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Only the last of several value effects runs         | Effects in **one interaction** that share a target compete; the last one whose conditions hold wins. Give each value effect its own interaction (same key and trigger are fine).  |
+| A value effect never reaches its scene              | Its target is not the scene's keyed element, its `container`, or an element between them. Target the scene with `key` (and `selector` for a container).                           |
+| Nothing renders, no canvas appears                  | `Interact.use('canvas', …)` or `registerCanvasEffects(…)` ran after `Interact.create()`, the `effect` name isn't registered, or `container` matches nothing (logged as an error). |
+| `pointerMove` does nothing                          | `CustomMouse` isn't registered with `Interact.registerEffects()`.                                                                                                                 |
+| A clock never moves                                 | `duration: Infinity`. Use a long finite duration with a linear easing.                                                                                                            |
+| A value snaps back after the effect ends            | Missing `fill: 'both'`.                                                                                                                                                           |
+| The first frame is wrong (things visible too early) | The value hasn't been sent yet. Set a starting value for everything in `setup` or as a `render` default.                                                                          |
+| A video scene freezes                               | Nothing is sending values. Run a clock on it.                                                                                                                                     |
+| A visible scene is blank                            | More scenes want contexts than the limit allows. See [Contexts](#contexts); keep a visible fallback under the canvas.                                                             |
+| Two scenes show the same thing, or one is empty     | Two `$canvas` declarations share a `sceneId`.                                                                                                                                     |
+| A WebGL scene draws garbage after scrolling back    | It relied on state left from `setup` in a reused context, or `destroy` didn't free resources. Set state explicitly; three.js needs `renderer.resetState()`.                       |
+| The scene is blurry or wrong-sized after a resize   | The canvas is sized once, when mounted. Follow resizes in the effect (`ResizeObserver`).                                                                                          |
+| A kampos value does nothing                         | The value name has no entry in the scene's `bindings`, or the binding path is wrong.                                                                                              |
+| WebGL refuses the video or image                    | Cross-origin media without CORS. Serve it with CORS headers and use `crossorigin="anonymous"`.                                                                                    |
 
 Two names written by two interactions into one scene also overwrite each other silently: all of a
 scene's values share one namespace. Name each value after the interaction that owns it.
 
-`@wix/interact-validate` checks value stops and `sceneId`, and — once `canvasPlugin` is registered
+`@wix/interact-validate` checks value stops, and — once `canvasPlugin` is registered
 with `Interact.use('canvas', canvasPlugin)` — each `$canvas` value against `canvasPluginSchema`
 (required `sceneId`, field types, misspelled fields, `prepareMargin` format). It does not catch
 competing effects, an unregistered `effect` name, or missing `CustomMouse`.
 
 ## Testing
 
-- **Values prove the wiring.** Record `interact:scene` events (`SCENE_EVENT`) in an init script,
-  and read scene states from `contextManager`.
+- **Values prove the wiring.** Record `interact:customeffect` events (`CUSTOM_EFFECT_EVENT` from
+  `@wix/interact`) in an init script, and read scene states from `contextManager`.
 - **Pixels prove the effect.** A value check can pass while the effect is invisible (too subtle on
   bright footage). Take one screenshot per scene too.
 - **Test in Firefox and Safari**, not only Chromium. Firefox has no `ViewTimeline` and scrubs
@@ -747,13 +755,12 @@ competing effects, an unregistered `effect` name, or missing `CustomMouse`.
 | `canvasPluginSchema`             | JSON Schema of the `$canvas` value, carried by every plugin as `schema` (read by interact-validate).  |
 | `ContextManager`                 | `new ContextManager({ maxContexts = 8, maxFailures = 3 })`.                                           |
 | `contextManager`                 | The default manager.                                                                                  |
-| `SCENE_EVENT`                    | `'interact:scene'`, the event that carries `{ sceneId, values }`.                                     |
 
 ### `$canvas` (`CanvasSceneConfig`)
 
 | Field           | Type                      | Description                                                                                 |
 | --------------- | ------------------------- | ------------------------------------------------------------------------------------------- |
-| `sceneId`       | `string`                  | Required. Unique per page. Value effects with the same `sceneId` drive this scene.          |
+| `sceneId`       | `string`                  | Required. Unique per page. Names the scene, for waiting on it and for `contextManager`.     |
 | `effect`        | `string`                  | A registered canvas effect name. With it, the field declares a scene; without it, it waits. |
 | `container`     | `string`                  | Selector inside the keyed element for the canvas' parent. Defaults to the keyed element.    |
 | `params`        | `Record<string, unknown>` | Passed to `setup` as `options.params` (kampos reads `source` from it).                      |
@@ -761,10 +768,11 @@ competing effects, an unregistered `effect` name, or missing `CustomMouse`.
 
 ### Value effect fields (`@wix/interact`)
 
-| Field          | Type                                                             | Description                                          |
-| -------------- | ---------------------------------------------------------------- | ---------------------------------------------------- |
-| `sceneId`      | `string`                                                         | The scene that receives the values.                  |
-| `customEffect` | `Record<string, number[]>` or `{ x?: Record<…>, y?: Record<…> }` | Value stops; the second form for `pointerMove` only. |
+| Field          | Type                                                             | Description                                                                       |
+| -------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `key`          | `string`                                                         | The keyed element that declares the scene. Defaults to the interaction's element. |
+| `selector`     | `string`                                                         | The scene's `container`, to reach only that scene.                                |
+| `customEffect` | `Record<string, number[]>` or `{ x?: Record<…>, y?: Record<…> }` | Value stops; the second form for `pointerMove` only.                              |
 
 ### `@wix/interact-canvas/kampos`
 

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { BaseFixturePage } from './base-fixture-page';
+import type { RangeTargetId, RangeTargetState } from '../types';
 import {
   scrollTo,
   scrollElementIntoView,
@@ -14,6 +15,7 @@ type FixtureWindow = {
   getScrollProgress(): number;
   getScrubSceneMode(): 'native' | 'polyfill';
   getNativeCustomValues(): { progress: number; shift: number };
+  getRangeTargetState(id: RangeTargetId): RangeTargetState;
 };
 
 export class ScrollPage extends BaseFixturePage {
@@ -59,6 +61,19 @@ export class ScrollPage extends BaseFixturePage {
 
   getNativeCustomValues() {
     return this.page.evaluate(() => (window as unknown as FixtureWindow).getNativeCustomValues());
+  }
+
+  getRangeTargetState(id: RangeTargetId) {
+    return this.page.evaluate(
+      (id_) => (window as unknown as FixtureWindow).getRangeTargetState(id_),
+      id,
+    );
+  }
+
+  async scrollToHalfOfViewportRange() {
+    const { top } = await this.getRangeTargetState('viewport-range-target');
+    const viewportHeight = await this.page.evaluate(() => window.innerHeight);
+    await this.scrollTo(top - viewportHeight / 2);
   }
 
   getElementVisualState(selector: string) {

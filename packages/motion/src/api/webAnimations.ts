@@ -17,12 +17,13 @@ import {
   getElementMotionPart,
   measure,
   mutate,
+  mutateAfterMeasure,
   getRanges,
   getNamedEffect,
   getEffectsData,
   isNotAScrubTrigger,
 } from './common';
-import fastdom from 'fastdom';
+import { setViewProgressRanges } from './viewProgressAnimation';
 
 function getWebAnimationEffect(
   preset: AnimationEffectAPI<any> | WebAnimationEffectFactory<any> | null,
@@ -127,13 +128,15 @@ function getWebAnimation(
   }
 
   // generate an Animation object for each data object
-  const animations = data.map(({ effect, options: effectOptions, id, part }) => {
+  const animations: Animation[] = [];
+
+  data.forEach(({ effect, options: effectOptions, id, part }, index) => {
     const effectTarget = part ? getElementMotionPart(element, part) : element;
 
     const keyframeEffect = new KeyframeEffect(effectTarget || null, [], effectOptions);
 
     // set the keyframes for the KeyframeEffect after measurements and mutations
-    fastdom.mutate(() => {
+    mutateAfterMeasure(() => {
       if ('timing' in effect) {
         keyframeEffect.updateTiming(effect.timing as OptionalEffectTiming);
       }
@@ -155,27 +158,30 @@ function getWebAnimation(
           ) as Animation)
         : new Animation(keyframeEffect, timingOptions.timeline);
 
+    if (id) {
+      animation.id = id;
+    }
+
+    animations[index] = animation;
+
     // if this is a ScrubAnimation with view-progress trigger and the browser supports the ViewTimeline API
     if (isViewProgress) {
       if (timeline) {
         // set the ranges for the animation after measurements and mutations
-        fastdom.mutate(() => {
+        mutateAfterMeasure(() => {
           // An effect with a missing target throws on a CSS-text range, and there is nothing to animate anyway.
           if (effectTarget) {
             const { start, end } = getRanges(effect as AnimationDataForScrub);
-            // @ts-expect-error
-            animation.rangeStart = start;
-            // @ts-expect-error
-            animation.rangeEnd = end;
+            animations[index] = setViewProgressRanges(animation, start, end);
           }
 
-          animation.play();
+          animations[index].play();
         });
       } else {
         const { startOffset, endOffset } = animationOptions as ScrubAnimationOptions;
 
         // set the ranges for the animation after measurements and mutations
-        fastdom.mutate(() => {
+        mutateAfterMeasure(() => {
           const startOffsetToWrite = (effect as AnimationDataForScrub).startOffset || startOffset;
           const endOffsetToWrite = (effect as AnimationDataForScrub).endOffset || endOffset;
 
@@ -194,12 +200,6 @@ function getWebAnimation(
         });
       }
     }
-
-    if (id) {
-      animation.id = id;
-    }
-
-    return animation;
   });
 
   // layers of the same effect always cover the ones below them, which the browser would remove once they finish
@@ -212,7 +212,7 @@ function getWebAnimation(
     ...animationOptions,
     trigger: { ...(trigger || ({} as Partial<TriggerVariant>)) },
     // make sure the group is ready after all animation targets are measured and mutated
-    measured: new Promise((resolve) => fastdom.mutate(resolve)),
+    measured: new Promise((resolve) => mutateAfterMeasure(resolve)),
   });
 }
 

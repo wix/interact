@@ -352,7 +352,7 @@ function MyComponent() {
 
 ### `TriggerType`
 
-Union type of the eight implemented trigger types.
+Union type of the nine trigger types.
 
 ```typescript
 type TriggerType =
@@ -363,10 +363,11 @@ type TriggerType =
   | 'viewEnter'
   | 'animationEnd'
   | 'viewProgress'
-  | 'pointerMove';
+  | 'pointerMove'
+  | 'scrollState';
 ```
 
-> **Note:** The exported `TriggerType` also includes `'scrollState'` (with its `ScrollStateParams`), but that trigger has no runtime support yet and `@wix/interact-validate` rejects it. Don't use it in configs.
+> **Note:** `@wix/interact-validate` doesn't support `'scrollState'` yet and rejects configs that use it.
 
 ### Trigger Parameters
 
@@ -408,7 +409,8 @@ const paramsWithMargin: ViewEnterParams = {
 Parameters for pointer/mouse movement triggers.
 
 ```typescript
-type PointerMoveAxis = 'x' | 'y';
+type Axis = 'x' | 'y';
+type PointerMoveAxis = Axis;
 
 type PointerMoveParams = {
   hitArea?: 'root' | 'self';
@@ -450,6 +452,47 @@ type AnimationEndParams = {
 ```typescript
 const chainedAnimation: AnimationEndParams = {
   effectId: 'entrance-animation', // Trigger when entrance completes
+};
+```
+
+#### `ScrollStateParams`
+
+Parameters for scroll-state triggers (`scrollState`), which enter once a scroller's scroll position passes `offset` and leave when it scrolls back. Playback is configured on the effect: `triggerType` on a [TimeEffect](#timeeffect) (default `'alternate'`) or `stateAction` on a [StateEffect](#stateeffect) (default `'toggle'`).
+
+```typescript
+type ScrollDirection = 'end' | 'start';
+type ScrollStateAxis = Axis;
+type ScrollStateScrollerContainer =
+  | { scrollerSelector: string; containerName?: string }
+  | { scrollerSelector?: string; containerName: string };
+type ScrollStateScroller = 'root' | 'self' | 'nearest' | ScrollStateScrollerContainer;
+
+type ScrollStateParams = {
+  offset?: number | LengthPercentage;
+  direction?: ScrollDirection;
+  axis?: ScrollStateAxis;
+  scroller?: ScrollStateScroller;
+};
+```
+
+**Properties:**
+
+- `offset` - Scroll offset past which the trigger is active (default `0`). A number is pixels; a percentage is of the scroll range. Must be non-negative.
+- `direction` - When set, the trigger is also active only while the last scroll direction matches (`'end'` = down/right, `'start'` = up/left). It stays inactive on load until the user scrolls.
+- `axis` - `'y'` (default) or `'x'`
+- `scroller` - `'root'` (default, the page), `'self'` (the source element), `'nearest'` (the source's nearest scroll container, including `overflow: hidden` ancestors), or a scroller element described by an object with at least one of:
+  - `scrollerSelector` - A CSS selector matching the scroller, which should be a single element. `generate()` sets the threshold animations and timeline triggers on it, and state effects apply in CSS only to targets inside it.
+  - `containerName` - The `container-name` the page already sets on the scroller. Targets query it, and `generate()` sets neither the scroller's `container-name` nor its `container-type`, so with `direction` or without a `scrollerSelector` the page must also set `container-type: scroll-state` on it. Without a `scrollerSelector`, time effects find the scroller as the source's nearest scroll container, so the named container must be it. Without `containerName`, `generate()` names the container itself.
+
+[`generate()`](./functions.md#scroll-state-css-scrollstate) renders the root scroller and scrollers given by `scrollerSelector` in static CSS. A scroller given only by `containerName` is rendered for time effects, and for state effects at `offset: 0`. `'self'` / `'nearest'` and time effects with `direction` are always played at runtime.
+
+**Example:**
+
+```typescript
+// Active past 80px while scrolling down - e.g. hide a header
+const hideOnScrollDown: ScrollStateParams = {
+  offset: 80,
+  direction: 'end',
 };
 ```
 
@@ -747,7 +790,7 @@ type EffectProperty =
 
 - `keyframeEffect` - Raw keyframe animation definition
 - `namedEffect` - Pre-built animations from `@wix/motion-presets`
-- `customEffect` - Either a function `(element: Element, progress: number) => void` for custom scrub/behavior, or **value stops** (`CustomEffectValues`) that send interpolated numbers to a canvas scene named by the effect's `sceneId` (see below)
+- `customEffect` - Either a function `(element: Element, progress: number) => void` for custom scrub/behavior, or **value stops** (`CustomEffectValues`) that Interact interpolates and dispatches as an event (see below)
 
 **Value stops:**
 
@@ -759,18 +802,16 @@ type CustomEffectValues = CustomEffectStops | { x?: CustomEffectStops; y?: Custo
 
 Each list of numbers is spread evenly over the effect's progress and interpolated linearly
 (`[0, 1, 0]` rises then falls; `[42]` is a constant). On each update Interact dispatches an
-`interact:scene` event (exported as `SCENE_EVENT`) from the effect's target, with
-`detail: SceneEventDetail`:
+`interact:customeffect` event (exported as `CUSTOM_EFFECT_EVENT`) from the effect's target, with
+`detail: CustomEffectEventDetail`:
 
 ```typescript
-type SceneEventDetail = { sceneId?: string; values: Record<string, number> };
+type CustomEffectEventDetail = { values: Record<string, number> };
 ```
 
-The event bubbles and is `composed`. `@wix/interact-canvas` listens for it and renders the matching
-scene. The `{ x, y }` form is for `pointerMove`: each group follows its own pointer axis. Flat values
-on `pointerMove` follow `params.axis` (default `'y'`).
-
-Every effect accepts a `sceneId?: string` field, which is only meaningful with value stops.
+The event bubbles and is `composed`, so a listener on the target or any ancestor receives it. The
+`{ x, y }` form is for `pointerMove`: each group follows its own pointer axis. Flat values on
+`pointerMove` follow `params.axis` (default `'y'`).
 
 **Examples:**
 
@@ -798,9 +839,8 @@ const customEffect = {
   },
 };
 
-// Value stops for a canvas scene
-const sceneValues = {
-  sceneId: 'hero',
+// Value stops, dispatched from the target as `interact:customeffect` events
+const customEffectValues = {
   fill: 'both',
   customEffect: { glow: [0, 1], hue: [120, 0] },
 };
@@ -985,7 +1025,7 @@ type InteractionParamsTypes = {
   animationEnd: AnimationEndParams;
   viewProgress: ViewEnterParams;
   pointerMove: PointerMoveParams;
-  scrollState: ScrollStateParams; // typed only; no runtime support yet
+  scrollState: ScrollStateParams;
 };
 ```
 
@@ -996,7 +1036,7 @@ type InteractionParamsTypes = {
 Union type of all trigger parameter types.
 
 ```typescript
-type TriggerParams = ViewEnterParams | PointerMoveParams | AnimationEndParams | ScrollStateParams; // typed only; no runtime support yet
+type TriggerParams = ViewEnterParams | PointerMoveParams | AnimationEndParams | ScrollStateParams;
 ```
 
 ## Plugin Types
