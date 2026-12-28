@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Condition, ReducedMotionPolicy } from './primitives';
+import { Condition, LengthPercentage, ReducedMotionPolicy } from './primitives';
 import {
   Effect,
   ViewProgressEffect,
@@ -28,6 +28,7 @@ export const TriggerType = z.enum([
   'viewProgress',
   'pointerMove',
   'animationEnd',
+  'scrollState',
 ]);
 
 export const ViewEnterParams = z
@@ -51,7 +52,58 @@ export const AnimationEndParams = z
   })
   .strict();
 
-export const TriggerParams = z.union([ViewEnterParams, PointerMoveParams, AnimationEndParams]);
+export const ScrollDirection = z.enum(['end', 'start']);
+
+// a length or a percentage, split by unit like @wix/motion's `Length | Percentage`
+const ScrollStateOffset = z
+  .union([
+    z.number(),
+    z.discriminatedUnion('unit', [
+      LengthPercentage.extend({ unit: LengthPercentage.shape.unit.exclude(['percentage']) }),
+      LengthPercentage.extend({ unit: z.literal('percentage') }),
+    ]),
+  ])
+  .superRefine((offset, ctx) => {
+    if ((typeof offset === 'number' ? offset : offset.value) < 0) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'scrollState offset must be non-negative',
+        params: { domainCode: 'NEGATIVE_OFFSET' },
+      } as any);
+    }
+  });
+
+export const ScrollStateScroller = z.union(
+  [
+    z.enum(['root', 'self', 'nearest']),
+    z
+      .object({ scrollerSelector: z.string().min(1), containerName: z.string().min(1).optional() })
+      .strict(),
+    z
+      .object({ scrollerSelector: z.string().min(1).optional(), containerName: z.string().min(1) })
+      .strict(),
+  ],
+  {
+    error:
+      "scroller must be 'root', 'self', 'nearest', or an object with a non-empty scrollerSelector, containerName, or both",
+  },
+);
+
+export const ScrollStateParams = z
+  .object({
+    offset: ScrollStateOffset.optional(),
+    direction: ScrollDirection.optional(),
+    axis: z.enum(['x', 'y']).optional(),
+    scroller: ScrollStateScroller.optional(),
+  })
+  .strict();
+
+export const TriggerParams = z.union([
+  ViewEnterParams,
+  PointerMoveParams,
+  AnimationEndParams,
+  ScrollStateParams,
+]);
 
 const InteractionBase = {
   key: z.string().min(1),
@@ -140,12 +192,31 @@ export const DiscreteInteraction = withPluginFields(
   }
 });
 
+export const ScrollStateInteraction = withPluginFields(
+  z.object({
+    ...InteractionBase,
+    trigger: z.literal('scrollState'),
+    params: ScrollStateParams.optional(),
+    effects: z.array(z.union([TimeEffect, TimeEffectRef, StateEffect, StateEffectRef])).optional(),
+    sequences: z.array(z.union([SequenceConfig, SequenceConfigRef])).optional(),
+  }),
+).superRefine((interaction, ctx) => {
+  if (!hasEffectsOrSequences(interaction)) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'Interaction must have at least one effect or sequence',
+      params: { domainCode: 'INTERACTION_EMPTY' },
+    } as any);
+  }
+});
+
 export const Interaction = z.discriminatedUnion('trigger', [
   AnimationEndInteraction,
   ViewEnterInteraction,
   ViewProgressInteraction,
   PointerMoveInteraction,
   DiscreteInteraction,
+  ScrollStateInteraction,
 ]);
 
 function validateEffectSource(ctx: z.RefinementCtx, path: Path, effect: any): void {

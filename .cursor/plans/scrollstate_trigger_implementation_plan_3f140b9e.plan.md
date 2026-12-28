@@ -12,13 +12,13 @@ todos:
     content: Implement scrollState and container condition CSS rendering in packages/interact/src/core/cssUtils.ts and css.ts through the list and slot mechanism (thresholds and timeline-triggers as scroller list entries, animation-trigger list property, global play-state @supports, configIndex support)
     status: completed
   - id: interact-runtime-handler
-    content: 'Ported the handler and runtime tests from #442 (ed578aa9) onto master instead of rebasing, and rebuilt the native CSS guard on Phase 3 (shared predicates in cssUtils, hasGeneratedCSS, target gate probe, strict-descendant query container). Real-browser verification still open.'
+    content: "Ported the handler and runtime tests from #442 (ed578aa9) onto master instead of rebasing, and rebuilt the native CSS guard on Phase 3 (shared predicates in cssUtils, hasGeneratedCSS, target gate probe, strict-descendant query container). Real-browser verification still open."
     status: in_progress
   - id: interact-validate-schema
-    content: Not started. Add scrollState schema (incl. scroller objects), non-negative offset validation, containerName-only offset warning, RECOMMENDED_FILL_BOTH semantic check, extend the drift guard to cover TriggerType and trigger params (it currently passes without scrollState), and write the validate docs (rules/validate.md, skills validate.md, interact-validate README)
-    status: pending
+    content: "Done: scrollState schema (scroller objects, non-negative offset), SCROLL_STATE_NAME_ONLY_OFFSET info, RECOMMENDED_FILL_BOTH default 'alternate', drift guard now type-checked by vitest and covering TriggerType / TriggerParams / scrollState params, validate docs updated"
+    status: completed
   - id: interact-tests-verify
-    content: 'Keep Phase 3 generation tests. Extend the existing runtime tests in PR #442 with the Phase 4 parity cases, then verify the monorepo build, typecheck and tests.'
+    content: "Keep Phase 3 generation tests. Extend the existing runtime tests in PR #442 with the Phase 4 parity cases, then verify the monorepo build, typecheck and tests."
     status: pending
   - id: docs-rules-skills
     content: First pass done in 44dd6bee - rules/scrollstate.md (new), full-lean.md, integration.md, root + interact READMEs, docs/api/types.md + functions.md, docs/guides/understanding-triggers.md, skills/interactor SKILL.md + triggers.md + config-schema.md, generate-llms.mjs ordering. They document the final generate() split and the runtime contract up front
@@ -41,7 +41,7 @@ Branch `scrollstate-trigger-phase-3`, PR [#441](https://github.com/wix/interact/
 | 2. Types, conditions, resolvers | Done.                                                                                                                                                                                                                                         |
 | 3. `generate()` static CSS      | Done, with tests, and restructured onto the list and slot mechanism after the #441 review.                                                                                                                                                    |
 | 4. Runtime                      | Done on `scrollstate-trigger-phase-4-second-try`: #442's handler and tests ported onto master, native CSS guard rebuilt on Phase 3. Real-browser check open.                                                                                  |
-| 5. `@wix/interact-validate`     | Not started. No changes in the package.                                                                                                                                                                                                       |
+| 5. `@wix/interact-validate`     | Done (Dec 28): schema, semantic checks, an effective drift guard, and the validator docs.                                                                                                                                                     |
 | 6. Tests                        | `generate()` tests done. Runtime tests in [#442](https://github.com/wix/interact/pull/442) need the Phase 4 parity cases below.                                                                                                               |
 | 6. Docs, rules, skills          | First pass done, ahead of the runtime: the docs already describe the runtime's behavior (see "Runtime contract already documented" in Phase 4). What's left is a validation and alignment pass after Phases 4 and 5, plus the validator docs. |
 
@@ -271,7 +271,16 @@ Extend `test/scrollState.spec.ts` and its existing fizban mocks after the rebase
 
 ## Phase 5: Static Validation in `@wix/interact-validate`
 
-**Status:** not started. Nothing in `packages/interact-validate` has changed. Today a `scrollState` interaction fails validation with `SCHEMA_INVALID_UNION`. The drift guard (`test/type-parity.spec.ts`) still passes, because it only covers conditions, top-level config fields, `reducedMotionPolicy`, and plugin keys, not `TriggerType` or trigger params. So it didn't catch Phase 2 adding `'scrollState'` to interact.
+**Status (Dec 28, 2026):** done. Differences from the sketch below:
+
+- **The drift guard never ran.** `tsconfig.json` only includes `src/` and vitest had no typecheck mode, so `expectTypeOf` was a no-op; type-checked, two existing `reducedMotionPolicy` assertions failed. `vitest.config.ts` now type-checks `test/type-parity.spec.ts` with `tsconfig.test.json`, so `yarn test` (and CI) runs it. `withPluginFields` took `<T extends z.ZodObject<any>>`, which erased every interaction and effect shape to `ZodObject<any>`; it's now generic over the shape.
+- **Offset** is `number | Length | Percentage` (a discriminated union on `unit`, so it's type-identical to `@wix/motion`), with a custom `NEGATIVE_OFFSET` at `params.offset`.
+- **Scroller objects** are a union of two strict objects (type-identical to `ScrollStateScrollerContainer`); an empty object is `SCHEMA_INVALID_UNION` with a custom message.
+- **The containerName-only check is `SCROLL_STATE_NAME_ONLY_OFFSET`, severity `info`** (category `SCROLL_STATE`), not a warning: the runtime handles the case, it's only missing from `generate()`. It mirrors `getScrollStateCSSSupport` (toggled state effects outside sequences, nonzero offset).
+- **`RECOMMENDED_FILL_BOTH`** defaults a `scrollState` time effect outside a sequence to `'alternate'`. `hover` / `click` / `activate` / `interest` default to `'alternate'` too but are still only checked on an explicit `triggerType`.
+- The guard also compares the whole `TriggerParams` union.
+
+_Original plan:_ Today a `scrollState` interaction fails validation with `SCHEMA_INVALID_UNION`. The drift guard (`test/type-parity.spec.ts`) still passes, because it only covers conditions, top-level config fields, `reducedMotionPolicy`, and plugin keys, not `TriggerType` or trigger params. So it didn't catch Phase 2 adding `'scrollState'` to interact.
 
 - **Schema (`[packages/interact-validate/src/schema/interactions.ts](packages/interact-validate/src/schema/interactions.ts)` & `[packages/interact-validate/src/types.ts](packages/interact-validate/src/types.ts)`):**
   - Add `'scrollState'` to `TriggerType`.

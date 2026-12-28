@@ -112,6 +112,12 @@ Interact.create(config);
 
 Install as devDependency: `npm install -D @wix/interact-validate`.
 
+**`scrollState`:** `params.offset` must be non-negative pixels or a `LengthPercentage` (not a CSS
+string), and a scroller object needs a non-empty `scrollerSelector`, `containerName`, or both.
+`SCROLL_STATE_NAME_ONLY_OFFSET` (info) flags a toggled state on a `{ containerName }`-only scroller
+with an offset: `generate()` can't pre-render it, so add `scrollerSelector` when it must appear before
+`Interact.create()` runs.
+
 **Plugin fields:** only `$`-prefixed keys on an interaction/effect pass through as
 opaque plugin config. A non-prefixed unknown key is rejected as an unrecognized
 field — so a mistyped plugin field name (e.g. `splitText` instead of `$splitText`)

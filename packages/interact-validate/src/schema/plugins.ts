@@ -16,7 +16,10 @@ export function isPluginKey(key: string): boolean {
  * `$splitText`) are accepted with opaque values (validate never inspects plugin config); every
  * other unknown key is still reported as `SCHEMA_UNRECOGNIZED_KEYS`, preserving typo detection.
  */
-export function withPluginFields<T extends z.ZodObject<any>>(schema: T) {
+export function withPluginFields<
+  Shape extends z.ZodRawShape,
+  Config extends z.core.$ZodObjectConfig,
+>(schema: z.ZodObject<Shape, Config>) {
   const knownKeys = new Set(Object.keys(schema.shape));
 
   const keyCheck = z.check<Record<string, unknown>>((input) => {

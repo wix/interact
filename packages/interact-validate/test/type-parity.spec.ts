@@ -1,7 +1,22 @@
 import { describe, expectTypeOf, it } from 'vitest';
 import type { z } from 'zod';
-import type { InteractConfig, Condition as ConditionDef } from '@wix/interact';
-import { InteractConfigSchema, Condition } from '../src/schema';
+import type {
+  InteractConfig,
+  Condition as ConditionDef,
+  TriggerType as TriggerTypeDef,
+  TriggerParams as TriggerParamsDef,
+  ScrollDirection as ScrollDirectionDef,
+  ScrollStateParams as ScrollStateParamsDef,
+  ScrollStateScroller as ScrollStateScrollerDef,
+} from '@wix/interact';
+import {
+  InteractConfigSchema,
+  Condition,
+  TriggerParams,
+  ScrollDirection,
+  ScrollStateParams,
+  ScrollStateScroller,
+} from '../src/schema';
 
 type InferredConfig = z.infer<typeof InteractConfigSchema>;
 type InferredCondition = z.infer<typeof Condition>;
@@ -68,5 +83,20 @@ describe('schema type parity (drift guard)', () => {
     type CanonicalInteraction = InteractConfig['interactions'][number];
     expectTypeOf<InferredInteraction['$anyPlugin']>().toMatchTypeOf<unknown>();
     expectTypeOf<CanonicalInteraction['$anyPlugin']>().toMatchTypeOf<unknown>();
+  });
+
+  it('interaction trigger union is identical to TriggerType', () => {
+    type InferredTrigger = InferredConfig['interactions'][number]['trigger'];
+    expectTypeOf<InferredTrigger>().toEqualTypeOf<TriggerTypeDef>();
+  });
+
+  it('TriggerParams schema is identical to TriggerParams', () => {
+    expectTypeOf<z.infer<typeof TriggerParams>>().toEqualTypeOf<TriggerParamsDef>();
+  });
+
+  it('scrollState param schemas are identical to ScrollStateParams, ScrollStateScroller and ScrollDirection', () => {
+    expectTypeOf<z.infer<typeof ScrollStateParams>>().toEqualTypeOf<ScrollStateParamsDef>();
+    expectTypeOf<z.infer<typeof ScrollStateScroller>>().toEqualTypeOf<ScrollStateScrollerDef>();
+    expectTypeOf<z.infer<typeof ScrollDirection>>().toEqualTypeOf<ScrollDirectionDef>();
   });
 });
