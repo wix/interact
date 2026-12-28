@@ -9,12 +9,21 @@ class FakeAnimation {
   ready = Promise.resolve();
   finished!: Promise<void>;
   plays = 0;
-  effect: { target: HTMLElement; getComputedTiming: () => { endTime: number } };
+  playbackRate = 1;
+  effect: {
+    target: HTMLElement;
+    getComputedTiming: () => { endTime: number };
+    getTiming: () => { duration: number; iterations: number };
+  };
   private settle!: { resolve: () => void; reject: (error: Error) => void };
 
   constructor(target: HTMLElement, id: string) {
     this.id = id;
-    this.effect = { target, getComputedTiming: () => ({ endTime: 100 }) };
+    this.effect = {
+      target,
+      getComputedTiming: () => ({ endTime: 100 }),
+      getTiming: () => ({ duration: 100, iterations: 1 }),
+    };
     this.renewFinished();
   }
 
@@ -31,9 +40,19 @@ class FakeAnimation {
     this.playState = 'running';
   }
 
+  reverse() {
+    this.playbackRate = -this.playbackRate;
+    this.play();
+  }
+
   finish() {
     this.playState = 'finished';
     this.settle.resolve();
+  }
+
+  // `progress(0)` reads the timing and writes the current time
+  set currentTime(_time: number) {
+    if (this.playState === 'finished') this.renewFinished();
   }
 
   cancel() {
@@ -189,5 +208,61 @@ describe('animationEnd chains', () => {
     await announceEnd(a, 'first');
     expect(second.plays).toBe(1);
     expect(third.plays).toBe(0);
+  });
+
+  describe('started by a click', () => {
+    const click = (element: HTMLElement) => {
+      element.dispatchEvent(new MouseEvent('click', { detail: 1 }));
+      return settle();
+    };
+
+    it('plays every step in order', async () => {
+      Interact.create(chain(['a', 'b', 'c']));
+      const [a] = attach(['a', 'b', 'c']);
+
+      await click(a);
+      expect(animations.second.plays).toBe(0);
+
+      await end('first');
+      expect(animations.second.plays).toBe(1);
+
+      await end('second');
+      expect(animations.third.plays).toBe(1);
+    });
+
+    it('does not continue the chain when a click plays the first step backwards', async () => {
+      Interact.create(chain(['a', 'b', 'c']));
+      const [a] = attach(['a', 'b', 'c']);
+
+      await click(a);
+      await click(a);
+      await end('first');
+      expect(animations.second.plays).toBe(0);
+
+      await click(a);
+      await end('first');
+      expect(animations.second.plays).toBe(1);
+    });
+
+    it('continues the chain after an earlier run was cancelled', async () => {
+      const config = chain(['a', 'b', 'c']);
+      config.interactions[0].trigger = 'hover';
+      Object.assign(config.interactions[0].effects![0], { triggerType: 'repeat' });
+      Interact.create(config);
+      const [a] = attach(['a', 'b', 'c']);
+      const point = async (type: string) => {
+        a.dispatchEvent(new MouseEvent(type));
+        await settle();
+      };
+
+      await point('mouseenter');
+      await point('mouseleave');
+      expect(animations.first.playState).toBe('idle');
+      expect(animations.second.plays).toBe(0);
+
+      await point('mouseenter');
+      await end('first');
+      expect(animations.second.plays).toBe(1);
+    });
   });
 });
