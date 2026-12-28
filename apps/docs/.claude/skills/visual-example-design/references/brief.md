@@ -46,7 +46,7 @@ the thing to check, not the drawing** — the drawing is hers and is already rig
 
 **"configuration: simple animation of a few object each one got a name, that i can see in
 the code to reference."**
-▸ [config-object.html](../../../../chapters/config-object.html) · **not started**
+▸ [config-object.md](../../../../content/guides/config-object.md) · **not started**
 The point is the *naming*, not the motion: several objects, each labelled, so the reader can
 match a name in the visual to a `key` in the code beside it. Keep the animation deliberately
 plain — the code panel is the subject. This is the cheapest place to establish a shared
@@ -110,11 +110,8 @@ and the source now also carries `cursor: pointer`, `-webkit-tap-highlight-color:
 
 The designer delivered the file already built; it was refitted onto the shared design system — it had
 arrived using `container-type: inline-size` + `cqw` and its own shell, field and tag rules. K = 1.35.
-The legacy `examples/first-interaction-hover-scale.html` is now unreachable: `chapters/` redirects to
-`chapters-v2/`, so nothing a reader can open still points at it.
-
 **"final result: example with the full code shown. doesnt need to be too compicated."**
-▸ [final-result.html](../../../../chapters/final-result.html) · **not started**
+▸ [final-result.md](../../../../content/getting-started/final-result.md) · **not started**
 Deliberately modest. Its job is completeness of *code*, so the visual should not introduce
 anything not already taught.
 
@@ -122,7 +119,7 @@ anything not already taught.
 
 **"VIEWENTER: new example - SHOW THESE - show one element with all trigger enter types."**
 (pinned to a screenshot of the chapter's `triggerType` table)
-▸ [viewenter.html](../../../../chapters/viewenter.html) · **section 1 of 4 built** ·
+▸ [viewenter.md](../../../../content/guides/viewenter.md) · **section 1 of 4 built** ·
 `viewenter-triangles.html`
 
 The structural blocker is resolved, and the design resolved it: **one scrolling canvas with
@@ -156,17 +153,17 @@ on load, since it is in view at scroll 0, so the reader may need Replay to catch
 
 **"new example - header - view enter with multiple elements trigerred by it, add delayes and
 longer timlines for animation"**
-▸ [viewenter.html](../../../../chapters/viewenter.html) · **not started**
+▸ [viewenter.md](../../../../content/guides/viewenter.md) · **not started**
 One trigger, several targets, staggered — a `sequence`, per invariant 10. "Longer timelines"
 is an explicit licence to exceed the `BEAT * 2` gesture budget here; the subject is the
 stagger, which needs room to be seen.
 
 **"EXAMPLE 3 - COUNTER"**
-▸ [viewenter.html](../../../../chapters/viewenter.html) · **not started**
+▸ [viewenter.md](../../../../content/guides/viewenter.md) · **not started**
 A number counting up on entry. Needs a `customEffect` — the count is not a CSS property.
 
 **"click and hover: new example1 - like view enter"**
-▸ [click-hover.html](../../../../chapters/click-hover.html) · **partially done**
+▸ [click-hover.md](../../../../content/guides/click-hover.md) · **partially done**
 `click-hexagon.html` covers the four click `triggerType`s and is embedded as the sticky hero
 of the Click section. "Like view enter" reads as *also* wanting the multiple-targets-from-one-
 trigger treatment — confirm whether the hexagon satisfies this or a second example is wanted.
@@ -255,14 +252,12 @@ it are the designer's to overrule:
   three; the render measures 82 in all four, with the centre at the group's reported `x` rather than
   `x + w/2`. The group carries a transform its box does not describe, so the render won.
 - It is **embedded** as the Hover section's worked example in
-  [click-hover.html](../../../../chapters/click-hover.html) — a plain `.example-block`, **not** a
+  [click-hover.md](../../../../content/guides/click-hover.md) — a plain `.example-block`, **not** a
   sticky hero (the designer, 9 Aug 2026: "this example does not have a sticky scroll"), so the only chapter
   CSS it needs is `#hoverLayersPreview { aspect-ratio: 1 / 1 }` overriding `.example-media`'s 8:5
   default. The Full screen / Code / Replay panel is injected automatically, because
   `docs-example-controls.js` keys off `visual-examples/` appearing in the iframe `src`.
   Its code block is four tabs — Config / Effects / Markup / CSS, the scrollytelling convention.
-  It replaced the legacy `examples/click-hover-product-card.html`, which is now **unreferenced**
-  and can be deleted whenever the designer wants.
 
 **"product card example - not needed"** / **"mobile menu not needed"** / **"cart drawer not
 needed"**
@@ -277,7 +272,7 @@ about source ≠ target.
 **"view progress: example 1 - needs to show several effects happening from same trigger of
 scroll, should be way more fun and creative. - right now showing digit change and scroll bar.
 no sticky"**
-▸ [viewprogress.html](../../../../chapters/viewprogress.html) · **done — verify against the
+▸ [viewprogress.md](../../../../content/guides/viewprogress.md) · **done — verify against the
 brief**
 Superseded by `viewprogress-reading-bar.html`, built after this note: two `customEffect`s off
 one `viewProgress` trigger (the meter/readout and the circle deck), and it is now the sticky
@@ -288,7 +283,7 @@ sticky hero was built and approved afterwards, so it is treated as satisfied.
 
 **"scrolly telling - change name to sticky lists and position: example - do a sticky example
 which is way more engaging than a simple horizontal scroll."**
-▸ [viewprogress.html](../../../../chapters/viewprogress.html) `#scrolly` · **example done;
+▸ [viewprogress.md](../../../../content/guides/viewprogress.md) `#scrolly` · **example done;
 rename still open**
 Two separate jobs. (1) **Rename** the section — the heading is still "Scrolly-telling with
 lists and position: sticky"; the brief wants it led by *sticky lists and position*. This also
@@ -320,7 +315,7 @@ sticky demo end at a code block rather than at its start.
 
 **"pointer move: example 1 - named effect, not sure if needed, maybe showing a different
 one."**
-▸ [pointermove.html](../../../../chapters/pointermove.html) · **built** ·
+▸ [pointermove.md](../../../../content/guides/pointermove.md) · **built** ·
 `pointermove-named-ellipse-stack-no-custom-effect.html`
 
 The brief's doubt is resolved by the design existing: Figma node **1826:33297**, the NAMED EFFECT
@@ -349,8 +344,7 @@ the dot is `--vx-dot` rather than the opaque `#887449` the file had computed by 
 transforms are **byte-identical before and after** at both the centre and the corner, which is what
 says the conversion was cosmetic.
 
-**Embedded as the chapter's HEADER on 11 Aug 2026**, replacing the legacy
-`examples/pointermove-tilt-card.html` under "Example: named effect". Header here means the set's one
+**Embedded as the chapter's HEADER on 11 Aug 2026.** Header here means the set's one
 header component — the wide banner that morphs into the rail square and then pins; see *"HEADER
 MEANS ONE SPECIFIC THING"* in [chapter.md](chapter.md), which exists because I built a plain sticky
 rail demo twice before the designer spelled it out. Measured on the built page: 1275×453 at scroll 0, square
@@ -390,7 +384,7 @@ second plate either names a mode or tells you what to do.
 should show one element that has two property changes - x axis mouse movement change color
 for eg, y axis mouse movement change scale for eg. maybe show numbers that represent location
 on screen."**
-▸ [pointermove.html](../../../../chapters/pointermove.html) · **not started**
+▸ [pointermove.md](../../../../content/guides/pointermove.md) · **not started**
 The most fully specified item in the brief. One object, **two axes → two different
 properties**, so the mapping is inferable by moving the cursor. The numeric readout is
 "maybe" — but it is the same device as the reading bar's percentage, and it is what makes the
@@ -399,12 +393,12 @@ Watch invariant 6: if the effect scales the object, the hit area shifts — keep
 a stable parent and target a child.
 
 **"example 2 - show better custom effect, could be anything."**
-▸ [pointermove.html](../../../../chapters/pointermove.html) · **not started**
+▸ [pointermove.md](../../../../content/guides/pointermove.md) · **not started**
 Open brief. `customEffect` on `pointerMove` receives progress per axis.
 
 **"animation end: example - show animation 'timeline' showing one animation ending and
 another begins a few times."**
-▸ [animationend.html](../../../../chapters/animationend.html) · **not started**
+▸ [animationend.md](../../../../content/guides/animationend.md) · **not started**
 "A few times" means a **chain of at least three** links, so the reader sees the handoff
 recur rather than reading it as one composite animation. `params.effectId` names the
 preceding effect. A literal timeline drawn as part of the object would make the joins
@@ -415,7 +409,7 @@ explicit — worth proposing.
 **"EFFECTS: ONE EXAMPLE FOR EACH"** (pinned to a screenshot of the chapter's table: Time
 Effect / Scrub Effect / State Effect, with their "driven by" and "used with triggers"
 columns)
-▸ [what-are-effects.html](../../../../chapters/what-are-effects.html) · **not started**
+▸ [what-are-effects.md](../../../../content/guides/what-are-effects.md) · **not started**
 "Each" = the **three effect kinds** in that table, not the preset catalogue. Three small
 examples, or one object shown three ways. The latter is stronger: same object, three
 drives — fixed duration, scroll progress, state toggle — which is exactly the distinction
@@ -517,20 +511,20 @@ Two decisions inside it worth carrying to the next multi-family example:
   the box to the designs, not to a device.
 
 **"KEYFRAME EFFECT: EXAMPLE- BASICALY GO WILD!! it could be anything."**
-▸ [keyframe-effects.html](../../../../chapters/keyframe-effects.html) · **not started**
+▸ [keyframe-effects.md](../../../../content/guides/keyframe-effects.md) · **not started**
 Explicit licence to be expressive. Still inside the design system — the palette, the dot
 field, the plates and the movement vocabulary in [motion.md](motion.md) all still hold. "Go
 wild" is about the choreography, not the visual language.
 
 **"TRANSITION EFFECTS: BASICALY TOGGLE - STATE 1 STATE 2. IS AND ISNT."**
-▸ [transition-effects.html](../../../../chapters/transition-effects.html) · **not started**
+▸ [transition-effects.md](../../../../content/guides/transition-effects.md) · **not started**
 `stateAction`, not `triggerType` — never both on one effect. "Is and isn't" wants the two
 states equally weighted, neither reading as the default, so the reader sees a toggle rather
 than an action and an undo.
 
 **"CUSTOM EFFECTS: THINGS YOU CANT DO WITH REGULAR CSS PROPERTIES. JAVASCRIPT, SHADERS,
 STORKE FILL ON TIME..."**
-▸ [custom-effects.html](../../../../chapters/custom-effects.html) · **not started**
+▸ [custom-effects.md](../../../../content/guides/custom-effects.md) · **not started**
 The selection criterion is the whole point: it must be something CSS genuinely cannot do.
 "Stroke fill on time" — animating an SVG path's fill along its length — is a good candidate
 and stays inside the set's geometric vocabulary. Shaders would be the first thing in the set
@@ -540,25 +534,25 @@ that is not geometric line work; raise before pursuing.
 
 **"WHAT IS INTERACTION: EXAMPLE - CHOOSE ONE TYPE OF INTERACTION SHOW IT IN A COOL WAY
 (COULD BE MORE THAN ONE TARGET)."**
-▸ [what-is-an-interaction.html](../../../../chapters/what-is-an-interaction.html) · **not
+▸ [what-is-an-interaction.md](../../../../content/guides/what-is-an-interaction.md) · **not
 started**
 Free choice of trigger. Its job is to make the *shape* of an interaction legible —
 source + trigger + effects — so it should probably not reuse a trigger that already has a
 strong example.
 
 **"SOURCE AND TARGETING: ALL THE WAYS TO SHOW HOW AN ELEMENT CAN BE REACHED. NOT FOR NOW."**
-▸ [source-target.html](../../../../chapters/source-target.html) · **deferred by the brief.**
+▸ [source-target.md](../../../../content/guides/source-target.md) · **deferred by the brief.**
 Do not build until asked.
 
 **"EFFECT ARRAYS: EXAMPLE 1 - ONE TRIGGER MANY TARGETS"**
-▸ [effects-array.html](../../../../chapters/effects-array.html) · **not started**
+▸ [effects-array.md](../../../../content/guides/effects-array.md) · **not started**
 One keyed source, several effects with different `selector`s. Distinct from the viewEnter
 header item, which staggers *one* effect across many targets — here the targets get
 *different* effects. Worth making that contrast visible.
 
 **"MULTI INTERACTION COMP: EXAMPLE 2 - MULTIPLE EFFECTS FROM DIFFERENT TRIGGERS ON ONE
 TARGET"**
-▸ [multi-interaction.html](../../../../chapters/multi-interaction.html) · **not started**
+▸ [multi-interaction.md](../../../../content/guides/multi-interaction.md) · **not started**
 The mirror of the above: several interactions, different triggers, converging on one keyed
 element. The interesting and hard part is what happens when two fire at once — that is the
 "cascading logic" the chapter is named for.
@@ -566,12 +560,12 @@ element. The interesting and hard part is what happens when two fire at once —
 ## Lists
 
 **"LISTS: EXAMPLE 1 - WORKS BETTER WITH VIEWPROGRESS - CHANGE LAYOUT TO SHOW IT."**
-▸ [what-is-a-list.html](../../../../chapters/what-is-a-list.html) · **not started**
+▸ [what-is-a-list.md](../../../../content/guides/what-is-a-list.md) · **not started**
 Rebuild the existing list example on `viewProgress` instead of its current trigger, and
 change the layout so the scroll drive is legible.
 
 **"EXAMPLE 2 - ADDING AN ELEMENT SHOWS IT GETS SAME ANIMATION FROM THE LIST."**
-▸ [using-lists.html](../../../../chapters/using-lists.html) · **not started**
+▸ [using-lists.md](../../../../content/guides/using-lists.md) · **not started**
 The payoff of lists: a *new* item, added after setup, inherits the interaction. Needs a real
 "add" affordance in the example — a button, or an item appended on a timer — and the added
 item must visibly run the same animation. This is the one item in the brief whose subject is
@@ -580,7 +574,7 @@ DOM mutation, so it will need care with `listContainer` / `listItemSelector`.
 ## Not in the brief
 
 **`combo what is trigger.html` — the five-trigger board** · **built and embedded**
-▸ [what-is-a-trigger.html](../../../../chapters/what-is-a-trigger.html)
+▸ [what-is-a-trigger.md](../../../../content/guides/what-is-a-trigger.md)
 
 No brief entry; it came from the designer as a finished file authored on another machine, off Figma
 frame **2088:126251 ("what is trigger combo"), 1837 × 995**. All five triggers on one panel —
@@ -592,11 +586,8 @@ diffs against where it came from.
 **It is the chapter's header and it does NOT morph** (the designer, 13 Aug: *"remember this example is
 a wide header with no shrinking and sticky animations"*) — the one exception in the set, because
 it has no square form to dock into. Full write-up in [chapter.md](chapter.md), *The one chapter
-that does not morph*. It replaced the legacy `examples/triggers-shapes.html` and the bespoke
-`tg-headbar` + modal + CodeMirror tags that page carried for it; `docs-example-controls.js`
-injects Full screen · Code · Replay instead, all three verified working from the chapter.
-`examples/triggers-shapes.html` is still on disk and still referenced by the
-`chapter_Layout_Test/` prototypes, so it was not deleted.
+that does not morph*. `docs-example-controls.js`
+injects Full screen · Code · Replay, all three verified working from the chapter.
 
 **LINE 66 is not drawn; the rail is.** The designer, 13 Aug: *"POINTER MOVE has a rail the smiley sits on
 and it has a line inside the rail. lets remove the rail."* — and, after I got it backwards,

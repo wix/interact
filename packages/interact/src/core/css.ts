@@ -23,7 +23,7 @@ import {
   withContainerQuery,
   getSelectorCondition,
 } from '../utils';
-import { Interact, getSelector } from './Interact';
+import { Interact, getListItemStateSelector, getSelector } from './Interact';
 import { resolveEffectForCSS, resolveSequenceForCSS } from './resolvers';
 import { getElementHash } from './utilities';
 import { isReducedMotionVariant, withReducedMotionConditions } from './reducedMotion';
@@ -816,12 +816,20 @@ function effectToCSS(
     }
 
     // adding state rule
-    rules.push({
-      ...scope,
-      childSelector,
-      states: [effectId],
-      declarations: properties,
-    });
+    rules.push(
+      effect.listContainer
+        ? {
+            ...scope,
+            childSelector: getListItemStateSelector(effect, effectId),
+            declarations: properties,
+          }
+        : {
+            ...scope,
+            childSelector,
+            states: [effectId],
+            declarations: properties,
+          },
+    );
 
     if (scrollState && scrollStateWiring === 'container' && (!gate || gate.onWrapper)) {
       let queries = withContainerQuery(

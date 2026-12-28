@@ -32,7 +32,7 @@ import {
   getReducedMotionVariants,
 } from './reducedMotion';
 import { effectToAnimationOptions } from '../handlers/utilities';
-import { Interact, getSelector } from './Interact';
+import { Interact, getListItemStateSelector, getSelector } from './Interact';
 import TRIGGER_TO_HANDLER_MODULE_MAP from '../handlers';
 import { canUseNativeScrollStateCSS, resolveScroller } from '../handlers/scrollState';
 import { getScrollStateWiring } from './resolvers';
@@ -1416,6 +1416,9 @@ function addInteraction<T extends TriggerType>(
         addItemFilter: true,
         useFirstChild,
       }),
+      listItemStateSelector: effect.listContainer
+        ? getListItemStateSelector(effect, (effect as Effect).effectId!)
+        : undefined,
       selectorCondition,
     };
 

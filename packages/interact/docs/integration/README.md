@@ -39,7 +39,7 @@ Vue, Angular, Svelte and other frameworks use the `@wix/interact/web` custom ele
 - [**`generate()`**](../api/functions.md#generateconfig-options) - Build-time CSS for every interaction, including FOUC prevention for entrance animations
 - [**Several configs on one page**](../api/functions.md#several-configs-matching-runtime-options) - `configIndex`, and passing the same reduced-motion options to `generate()` and `Interact.create()`
 - [**Deferring plugins until hydration**](../guides/plugins.md#deferring-plugins) - `Interact.use(name, plugin, { defer })` and `Interact.ready()`
-- Live chapters: [CSS generation](https://wix.github.io/interact/docs/chapters-v2/html-integration.html#generate) and [several configs on one page](https://wix.github.io/interact/docs/chapters-v2/html-integration.html#config-index)
+- Live chapters: [CSS generation](https://wix.github.io/interact/docs/html-integration.html#generate) and [several configs on one page](https://wix.github.io/interact/docs/html-integration.html#config-index)
 
 ## Accessibility
 
@@ -48,7 +48,7 @@ Vue, Angular, Svelte and other frameworks use the `@wix/interact/web` custom ele
 
 ## Installation
 
-See the live [Installation chapter](https://wix.github.io/interact/docs/chapters-v2/installation.html) for npm installs and entry points, and the [HTML integration chapter](https://wix.github.io/interact/docs/chapters-v2/html-integration.html#web) for loading `@wix/interact` and `@wix/motion-presets` from a CDN.
+See the live [Installation chapter](https://wix.github.io/interact/docs/installation.html) for npm installs and entry points, and the [HTML integration chapter](https://wix.github.io/interact/docs/html-integration.html#web) for loading `@wix/interact` and `@wix/motion-presets` from a CDN.
 
 ## Quick Reference
 

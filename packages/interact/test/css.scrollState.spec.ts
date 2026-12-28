@@ -362,7 +362,12 @@ describe('css.generate scrollState', () => {
           { ...options, useFirstChild },
         );
         expect(containersOf(cssRules)).toEqual([]);
-        expect(cssRules.filter(({ states }) => states)).toHaveLength(2);
+        expect(
+          cssRules.filter(
+            ({ states, childSelector }) =>
+              states || childSelector?.includes('[data-interact-effect~='),
+          ),
+        ).toHaveLength(2);
       },
     );
 

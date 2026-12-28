@@ -1,17 +1,10 @@
 /* =========================================================================
-   @wix/interact docs — CHAPTER COMPONENTS, v2 ADDITIONS
-   Loaded AFTER docs-chapter.css, by the chapters-v2/ pages only.
-
-   The rewritten documentation ("FIXED VERSION" tab) introduces three patterns
-   the v1 pages never needed:
+   @wix/interact docs — CHAPTER COMPONENTS
+   Loaded AFTER docs-chapter.css, by documentation chapters only.
 
      1. reference tables with a Name / Type / Default / Description shape
      2. typed callouts — Note, Tip, Warning, Critical
      3. a bold "Result:" paragraph after nearly every worked example (59 of them)
-
-   Everything here is ADDITIVE — new class names only, no overrides of anything
-   in docs-chapter.css — so the 29 chapters in chapters/ are unaffected even
-   though they share the same tokens and base sheet.
    ========================================================================= */
 
 /* ===== 1. parameter / reference table =====================================
@@ -37,8 +30,7 @@
 
 /* Column headings are SENTENCE CASE, not all caps — the designer, 16 Aug 2026: "i dont
    want the table to have all caps in the column name." docs-chapter.css:293
-   uppercases every `th`; this overrides it for .ptable only, so the v1 chapters
-   keep the look they were designed with.
+   uppercases every `th`; this overrides it for .ptable only.
    Dropping the caps means dropping the +.05em tracking with them: that letter
    spacing exists to open up capitals and reads as loose on lower case. Size goes
    12 → 14px for the same reason — at 12px, sentence case has none of the
@@ -358,11 +350,11 @@ h1 code.t, h2 code.t, h3 code.t { color: var(--doc-text); font-weight: 400; }
    here. (--doc-gold-05 is declared in the tokens as "NOTE callout bg" and is
    still unused; that is the deliberate state, not an oversight.)
 
-   The icon is the same glyph in every card — the design system's hexagon-alert,
-   as _TEMPLATE.html uses it. A per-type glyph would be a visual difference in
+   The icon is the same glyph in every card — the design system's hexagon-alert.
+   A per-type glyph would be a visual difference in
    the box, which is what this rule rules out.
 
-   POLICY, because the rewrite carries 101 callouts: Note and Tip stay INLINE as
+   POLICY, because the docs carry 101 callouts: Note and Tip stay INLINE as
    the existing `p.note-line` (a leading <b>Note:</b> and no card). Only Warning
    and Critical become cards. Turning all 101 into cards would make the pages
    unreadable — the card is the interruption, so it has to stay rare. */
@@ -376,9 +368,8 @@ h1 code.t, h2 code.t, h3 code.t { color: var(--doc-text); font-weight: 400; }
    a note is 48px below whatever precedes it, stated once, with no exceptions to keep in sync. */
 
 /* ===== 3. the Result paragraph ===========================================
-   In v1 this is `p.body` with a <b> that does not brighten, so the single most
-   repeated element in the rewrite reads as ordinary prose. A rule down its left
-   edge makes it scannable: on a long reference page you can find the outcome of
+   The single most repeated element in the docs. A rule down its left edge makes
+   it scannable: on a long reference page you can find the outcome of
    every example without reading the prose around it.
 
    The rule is the card border's own --doc-hairline, NOT gold — the accent is
@@ -401,8 +392,7 @@ p.result + p.body, p.result + .prose-list { margin-top: var(--doc-flow-para); }
 /* ===== 4. example placeholder slot =======================================
    A visual example that is briefed but not yet built. Sits inside a normal
    .tg-preview so the real iframe is a one-line swap later, and so the slot is
-   already the right size and radius. Was inline in chapters/introduction.html;
-   two v2 pages need it, so it moves here. */
+   already the right size and radius. */
 .ph-slot { position: absolute; inset: 0; display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 12px; text-align: center;
   padding: 0 clamp(16px, 6%, 40px);

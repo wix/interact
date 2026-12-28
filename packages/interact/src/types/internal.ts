@@ -44,6 +44,7 @@ export type CreateTransitionCSSParams = {
   transition?: StateEffect['transition'];
   transitionProperties?: TransitionProperty[];
   childSelector?: string;
+  listItemStateSelector?: string;
   selectorCondition?: string;
   useFirstChild?: boolean;
 };

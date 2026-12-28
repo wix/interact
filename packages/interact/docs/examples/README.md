@@ -100,10 +100,10 @@ Coordinated multi-element animations with staggered timing via `Interaction.sequ
 
 Topics without a dedicated example page are covered in the guides and the interactive docs:
 
-- **Scroll animations** - [`viewProgress` in Understanding Triggers](../guides/understanding-triggers.md#6-viewprogress-trigger) and the live [viewProgress chapter](https://wix.github.io/interact/docs/chapters-v2/viewprogress.html)
-- **Pointer-driven animations** - [`pointerMove` in Understanding Triggers](../guides/understanding-triggers.md#7-pointermove-trigger) and the live [pointerMove chapter](https://wix.github.io/interact/docs/chapters-v2/pointermove.html)
-- **Responsive interactions** - [Conditions and Media Queries](../guides/conditions-and-media-queries.md) and the live [Responsive design chapter](https://wix.github.io/interact/docs/chapters-v2/responsive-design.html)
-- **Chained animations** - [`animationEnd` in Understanding Triggers](../guides/understanding-triggers.md#8-animationend-trigger) and the live [animationEnd chapter](https://wix.github.io/interact/docs/chapters-v2/animationend.html)
+- **Scroll animations** - [`viewProgress` in Understanding Triggers](../guides/understanding-triggers.md#6-viewprogress-trigger) and the live [viewProgress chapter](https://wix.github.io/interact/docs/viewprogress.html)
+- **Pointer-driven animations** - [`pointerMove` in Understanding Triggers](../guides/understanding-triggers.md#7-pointermove-trigger) and the live [pointerMove chapter](https://wix.github.io/interact/docs/pointermove.html)
+- **Responsive interactions** - [Conditions and Media Queries](../guides/conditions-and-media-queries.md) and the live [Responsive design chapter](https://wix.github.io/interact/docs/responsive-design.html)
+- **Chained animations** - [`animationEnd` in Understanding Triggers](../guides/understanding-triggers.md#8-animationend-trigger) and the live [animationEnd chapter](https://wix.github.io/interact/docs/animationend.html)
 - **State management** - [State Management](../guides/state-management.md)
 - **Text splitting** - [Plugins → `@wix/splittext`](../guides/plugins.md#example-wixsplittext)
 
