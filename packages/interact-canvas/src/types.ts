@@ -32,11 +32,6 @@ export type ContextManagerOptions = {
 
 export type SceneValues = Record<string, number>;
 
-export type SceneEventDetail = {
-  sceneId?: string;
-  values: SceneValues;
-};
-
 export type CanvasEffectRenderer = {
   render(values: SceneValues): void;
   destroy?(): void;

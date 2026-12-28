@@ -1,14 +1,8 @@
 import { contextManager, type ContextManager } from './ContextManager';
 import { canvasPluginSchema } from './schema';
-import type {
-  CanvasEffect,
-  CanvasEffectRenderer,
-  CanvasSceneConfig,
-  SceneEventDetail,
-  SceneValues,
-} from './types';
+import type { CanvasEffect, CanvasEffectRenderer, CanvasSceneConfig, SceneValues } from './types';
 
-export const SCENE_EVENT = 'interact:scene';
+const VALUES_EVENT = 'interact:customeffect';
 
 const DEFAULT_PREPARE_MARGIN = '50%';
 
@@ -76,9 +70,8 @@ export const createCanvasPlugin = (manager: ContextManager = contextManager) => 
     };
 
     const onValues = (event: Event) => {
-      const detail = (event as CustomEvent<SceneEventDetail>).detail;
-      if (detail.sceneId === sceneId) {
-        Object.assign(values, detail.values);
+      if ((event.target as Node).contains(parent)) {
+        Object.assign(values, (event as CustomEvent<{ values: SceneValues }>).detail.values);
         scheduleRender();
       }
     };
@@ -118,7 +111,7 @@ export const createCanvasPlugin = (manager: ContextManager = contextManager) => 
       },
     });
 
-    document.addEventListener(SCENE_EVENT, onValues);
+    root.addEventListener(VALUES_EVENT, onValues);
     const observers = [
       observe((isIntersecting) => (near = isIntersecting), { rootMargin: prepareMargin }),
       observe((isIntersecting) => (visible = isIntersecting)),
@@ -126,7 +119,7 @@ export const createCanvasPlugin = (manager: ContextManager = contextManager) => 
 
     return () => {
       observers.forEach((observer) => observer.disconnect());
-      document.removeEventListener(SCENE_EVENT, onValues);
+      root.removeEventListener(VALUES_EVENT, onValues);
       manager.unregister(sceneId);
       if (readinesses.get(sceneId) === readiness) {
         readinesses.delete(sceneId);

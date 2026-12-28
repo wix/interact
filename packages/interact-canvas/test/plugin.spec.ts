@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import { ContextManager, createCanvasPlugin, registerCanvasEffects, SCENE_EVENT } from '../src';
+import { CUSTOM_EFFECT_EVENT } from '@wix/interact';
+import { ContextManager, createCanvasPlugin, registerCanvasEffects } from '../src';
 import type { CanvasEffect, CanvasEffectRenderer } from '../src';
 
 class FakeIntersectionObserver {
@@ -58,10 +59,8 @@ const FAR = { near: false, visible: false };
 
 const flush = () => vi.runAllTimersAsync();
 
-const sendValues = (sceneId: string, values: Record<string, number>) =>
-  document.body.dispatchEvent(
-    new CustomEvent(SCENE_EVENT, { bubbles: true, detail: { sceneId, values } }),
-  );
+const sendValues = (target: Element, values: Record<string, number>) =>
+  target.dispatchEvent(new CustomEvent(CUSTOM_EFFECT_EVENT, { bubbles: true, detail: { values } }));
 
 describe('canvas plugin', () => {
   let manager: ContextManager;
@@ -177,18 +176,32 @@ describe('canvas plugin', () => {
     await flush();
     renderer.render.mockClear();
 
-    sendValues('swirl', { time: 1 });
-    sendValues('swirl', { strength: 0.5 });
-    sendValues('other', { time: 9 });
+    sendValues(container, { time: 1 });
+    sendValues(root, { strength: 0.5 });
     await flush();
 
     expect(renderer.render).toHaveBeenCalledTimes(1);
     expect(renderer.render).toHaveBeenCalledWith({ time: 1, strength: 0.5 });
   });
 
+  it('ignores values sent from elements that do not contain its container', async () => {
+    declare();
+    FakeIntersectionObserver.set(container, VISIBLE);
+    await flush();
+    renderer.render.mockClear();
+
+    sendValues(root.appendChild(document.createElement('div')), { time: 1 });
+    sendValues(container.appendChild(document.createElement('div')), { time: 2 });
+    sendValues(document.body.appendChild(document.createElement('div')), { time: 3 });
+    sendValues(document.body, { time: 4 });
+    await flush();
+
+    expect(renderer.render).not.toHaveBeenCalled();
+  });
+
   it('renders values sent before the scene was set up right after its setup', async () => {
     declare();
-    sendValues('swirl', { time: 2 });
+    sendValues(container, { time: 2 });
 
     FakeIntersectionObserver.set(container, NEAR);
     await flush();
@@ -246,7 +259,7 @@ describe('canvas plugin', () => {
     renderer.render.mockClear();
 
     cleanup();
-    sendValues('swirl', { time: 3 });
+    sendValues(container, { time: 3 });
     FakeIntersectionObserver.set(container, VISIBLE);
     await flush();
 

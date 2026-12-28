@@ -10,14 +10,13 @@ declare module '@wix/interact' {
 export const swirlConfig: InteractConfig = {
   effects: {
     'swirl-clock': {
-      sceneId: 'swirl',
       duration: 600000,
       easing: 'linear',
       fill: 'both',
       customEffect: { time: [0, 600] },
     },
     'swirl-ripples': {
-      sceneId: 'swirl',
+      key: 'swirl-media',
       rangeStart: { name: 'contain', offset: { value: 0, unit: 'percentage' } },
       rangeEnd: { name: 'contain', offset: { value: 100, unit: 'percentage' } },
       fill: 'both',
@@ -49,7 +48,6 @@ export const introConfig: InteractConfig = {
       $canvas: { sceneId: 'intro', effect: 'tint' },
       effects: [
         {
-          sceneId: 'intro',
           duration: 1200,
           easing: 'linear',
           fill: 'forwards',
@@ -64,7 +62,6 @@ export const introConfig: InteractConfig = {
 export const clickToPlayConfig: InteractConfig = {
   effects: {
     'orb-spin': {
-      sceneId: 'orb',
       duration: 600000,
       easing: 'linear',
       fill: 'both',
@@ -88,7 +85,6 @@ export const galleryConfig = (count: number): InteractConfig => ({
     $canvas: { sceneId: `tile-${index}`, effect: 'ripple', container: '.media' },
     effects: [
       {
-        sceneId: `tile-${index}`,
         selector: '.media',
         triggerType: 'state' as const,
         duration: 600000,
@@ -107,14 +103,14 @@ export const pointerConfig: InteractConfig = {
       trigger: 'pointerMove',
       params: { hitArea: 'self' },
       $canvas: { sceneId: 'pad', effect: 'spot' },
-      effects: [{ sceneId: 'pad', customEffect: { x: { spotX: [0, 1] }, y: { spotY: [0, 1] } } }],
+      effects: [{ customEffect: { x: { spotX: [0, 1] }, y: { spotY: [0, 1] } } }],
     },
     {
       key: 'slider',
       trigger: 'pointerMove',
       params: { hitArea: 'self', axis: 'x' },
       $canvas: { sceneId: 'slider', effect: 'tint' },
-      effects: [{ sceneId: 'slider', customEffect: { reveal: [0, 1] } }],
+      effects: [{ customEffect: { reveal: [0, 1] } }],
     },
   ],
 };

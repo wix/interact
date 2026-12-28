@@ -21,7 +21,7 @@ const properties: Record<keyof CanvasSceneConfig, JSONSchema> = {
     type: 'string',
     minLength: 1,
     description:
-      'Unique per page. Value effects with the same `sceneId` drive this scene. Alone (no `effect`), the field waits for the scene to be ready.',
+      'Unique per page. Names the scene; alone (no `effect`), the field waits for that scene to be ready. Value effects drive a scene by targeting its element or `container`.',
   },
   effect: {
     type: 'string',
