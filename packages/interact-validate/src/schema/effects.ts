@@ -136,7 +136,6 @@ const EffectBase = {
   listItemSelector: z.string().optional(),
   conditions: z.array(z.string().min(1)).optional(),
   reducedMotionPolicy: ReducedMotionPolicy.optional(),
-  sceneId: z.string().min(1).optional(),
 };
 
 export const StateEffect = withPluginFields(

@@ -7,8 +7,7 @@ import type {
   AnimationOptions,
   CustomEffectStops,
   CustomEffectValues,
-  EffectBase,
-  SceneEventDetail,
+  CustomEffectEventDetail,
   PointerMoveAxis,
 } from '../types';
 
@@ -37,7 +36,7 @@ function resolveRangeOffsets(
   return { startOffset, endOffset };
 }
 
-export const SCENE_EVENT = 'interact:scene';
+export const CUSTOM_EFFECT_EVENT = 'interact:customeffect';
 
 function interpolate(stops: number[], progress: number) {
   if (stops.length === 1) {
@@ -60,11 +59,7 @@ const isAxisGrouped = (
 ): values is { x?: CustomEffectStops; y?: CustomEffectStops } =>
   Object.values(values).some((value) => !Array.isArray(value));
 
-function toSceneCustomEffect(
-  sceneId: string | undefined,
-  values: CustomEffectValues,
-  axis: PointerMoveAxis = 'y',
-) {
+function toValuesCustomEffect(values: CustomEffectValues, axis: PointerMoveAxis = 'y') {
   const resolve = (progress: number | PointerProgress) => {
     if (typeof progress === 'number') {
       return interpolateAll(values as CustomEffectStops, progress);
@@ -82,8 +77,10 @@ function toSceneCustomEffect(
     if (!element || progress === null) {
       return;
     }
-    const detail: SceneEventDetail = { sceneId, values: resolve(progress) };
-    element.dispatchEvent(new CustomEvent(SCENE_EVENT, { bubbles: true, composed: true, detail }));
+    const detail: CustomEffectEventDetail = { values: resolve(progress) };
+    element.dispatchEvent(
+      new CustomEvent(CUSTOM_EFFECT_EVENT, { bubbles: true, composed: true, detail }),
+    );
   };
 }
 
@@ -94,11 +91,7 @@ export function effectToAnimationOptions(
   if ('customEffect' in effect && typeof effect.customEffect === 'object') {
     effect = {
       ...effect,
-      customEffect: toSceneCustomEffect(
-        (effect as EffectBase).sceneId,
-        effect.customEffect as CustomEffectValues,
-        pointerAxis,
-      ),
+      customEffect: toValuesCustomEffect(effect.customEffect as CustomEffectValues, pointerAxis),
     };
   }
 

@@ -30,7 +30,7 @@ export type {
   Effect,
   CustomEffectStops,
   CustomEffectValues,
-  SceneEventDetail,
+  CustomEffectEventDetail,
 } from './effects';
 
 // Config

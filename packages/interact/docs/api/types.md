@@ -790,7 +790,7 @@ type EffectProperty =
 
 - `keyframeEffect` - Raw keyframe animation definition
 - `namedEffect` - Pre-built animations from `@wix/motion-presets`
-- `customEffect` - Either a function `(element: Element, progress: number) => void` for custom scrub/behavior, or **value stops** (`CustomEffectValues`) that send interpolated numbers to a canvas scene named by the effect's `sceneId` (see below)
+- `customEffect` - Either a function `(element: Element, progress: number) => void` for custom scrub/behavior, or **value stops** (`CustomEffectValues`) that Interact interpolates and dispatches as an event (see below)
 
 **Value stops:**
 
@@ -802,18 +802,16 @@ type CustomEffectValues = CustomEffectStops | { x?: CustomEffectStops; y?: Custo
 
 Each list of numbers is spread evenly over the effect's progress and interpolated linearly
 (`[0, 1, 0]` rises then falls; `[42]` is a constant). On each update Interact dispatches an
-`interact:scene` event (exported as `SCENE_EVENT`) from the effect's target, with
-`detail: SceneEventDetail`:
+`interact:customeffect` event (exported as `CUSTOM_EFFECT_EVENT`) from the effect's target, with
+`detail: CustomEffectEventDetail`:
 
 ```typescript
-type SceneEventDetail = { sceneId?: string; values: Record<string, number> };
+type CustomEffectEventDetail = { values: Record<string, number> };
 ```
 
-The event bubbles and is `composed`. `@wix/interact-canvas` listens for it and renders the matching
-scene. The `{ x, y }` form is for `pointerMove`: each group follows its own pointer axis. Flat values
-on `pointerMove` follow `params.axis` (default `'y'`).
-
-Every effect accepts a `sceneId?: string` field, which is only meaningful with value stops.
+The event bubbles and is `composed`, so a listener on the target or any ancestor receives it. The
+`{ x, y }` form is for `pointerMove`: each group follows its own pointer axis. Flat values on
+`pointerMove` follow `params.axis` (default `'y'`).
 
 **Examples:**
 
@@ -841,9 +839,8 @@ const customEffect = {
   },
 };
 
-// Value stops for a canvas scene
-const sceneValues = {
-  sceneId: 'hero',
+// Value stops, dispatched from the target as `interact:customeffect` events
+const customEffectValues = {
   fill: 'both',
   customEffect: { glow: [0, 1], hue: [120, 0] },
 };

@@ -19,8 +19,7 @@ export type CustomEffectValues =
   | CustomEffectStops
   | { x?: CustomEffectStops; y?: CustomEffectStops };
 
-export type SceneEventDetail = {
-  sceneId?: string;
+export type CustomEffectEventDetail = {
   values: Record<string, number>;
 };
 
@@ -100,7 +99,6 @@ export type EffectBase = {
   selector?: string;
   effectId?: string;
   reducedMotionPolicy?: ReducedMotionPolicy;
-  sceneId?: string;
 } & PluginFields; // `$<name>` fields route to plugins registered via `Interact.use()`
 
 export type EffectRef = EffectBase & { effectId: string };

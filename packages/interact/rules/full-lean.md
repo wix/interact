@@ -557,7 +557,7 @@ Exactly one MUST be provided per time-based or scroll/pointer-driven effect:
 
    - `[CUSTOM_EFFECT_CALLBACK]` — function with signature `(element: Element, progress: number | ProgressObject) => void`. Called on each animation frame.
 
-   `customEffect` can instead be **value stops** for a canvas scene: `{ [valueName]: number[] }` (or, for `pointerMove`, `{ x?: {...}, y?: {...} }`), together with `sceneId: '[SCENE_ID]'` on the effect. The lists are interpolated over the effect's progress and sent to the scene declared by `@wix/interact-canvas`. Always pair value stops with `fill: 'both'`. See `packages/interact-canvas/README.md`.
+   `customEffect` can instead be **value stops**: `{ [valueName]: number[] }` (or, for `pointerMove`, `{ x?: {...}, y?: {...} }`). The lists are interpolated over the effect's progress and dispatched from the effect's target as a bubbling `interact:customeffect` event (`CUSTOM_EFFECT_EVENT`) with `detail: { values }`. Always pair value stops with `fill: 'both'`.
 
 ---
 
