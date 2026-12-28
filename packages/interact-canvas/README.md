@@ -574,9 +574,8 @@ Continuous motion comes from a long, linear value effect:
 - `duration: Infinity` does not work: the effect's progress stays at 0.
 - On `viewEnter` with `triggerType: 'state'` the clock plays while the element is in view and pauses
   when it fully leaves. On `click` with `'state'` it toggles.
-- A `viewEnter` clock needs a target other than its source, or the validator warns with
-  `SAME_ELEMENT_RETRIGGER`. On the element that declares the scene, give the scene a `container`
-  and target it with `selector`, as above.
+- A `viewEnter` clock can target the element it runs on: value stops never move the element, so
+  `@wix/interact-validate` does not warn about re-triggering (`SAME_ELEMENT_RETRIGGER`).
 - A paused clock sends nothing, so the scene simply stops redrawing.
 
 ### Scroll paths with holds
