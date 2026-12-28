@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Interact Canvas Examples</title>
+    <style>
+      :root {
+        --bg: #0d0f14;
+        --surface: #161a22;
+        --ink: #e9ecf2;
+        --muted: #9aa2b2;
+        --line: #272d39;
+        --accent: #ff7a45;
+        color-scheme: dark;
+      }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font: 16px/1.6 ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+      }
+
+      main {
+        max-width: 920px;
+        margin: 0 auto;
+        padding: 64px max(16px, 4vw) 96px;
+        display: grid;
+        gap: 32px;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(32px, 5vw, 48px);
+        letter-spacing: -0.02em;
+      }
+
+      p {
+        margin: 0;
+        color: var(--muted);
+        max-width: 64ch;
+      }
+
+      code {
+        font: 0.9em ui-monospace, 'SF Mono', Menlo, monospace;
+        color: var(--ink);
+      }
+
+      ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 14px;
+      }
+
+      a {
+        display: grid;
+        gap: 6px;
+        padding: 20px 22px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        color: inherit;
+        text-decoration: none;
+      }
+
+      a:hover,
+      a:focus-visible {
+        border-color: var(--accent);
+        outline: none;
+      }
+
+      a b {
+        font-size: 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div>
+        <h1>Interact Canvas examples</h1>
+        <p>
+          Pages built with <code>@wix/interact</code> and <code>@wix/interact-canvas</code>.
+          Packages load from source, so nothing needs building first. kampos, three.js and the
+          demo videos load from jsdelivr unless local copies are configured (see the README).
+        </p>
+      </div>
+      <ul>
+        <li>
+          <a href="./journey/">
+            <b>Lumen Valley</b>
+            <p>
+              A scroll-driven walk through one three.js scene: five stations with eased moves
+              and holds, one world scene with ten setters, and four panel scenes.
+            </p>
+          </a>
+        </li>
+        <li>
+          <a href="./landing/">
+            <b>Interact Canvas landing page</b>
+            <p>
+              Every trigger on kampos and three.js scenes: scroll scrubbing, pointer on one axis
+              and both, click, held entrances, custom kampos effects, and a live context rack.
+            </p>
+          </a>
+        </li>
+        <li>
+          <a href="./kampos/">
+            <b>kampos showcase</b>
+            <p>
+              The first kampos scenes with a live panel of every scene's state and the context
+              limit.
+            </p>
+          </a>
+        </li>
+      </ul>
+    </main>
+  </body>
+</html>

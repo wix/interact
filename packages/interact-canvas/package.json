@@ -29,7 +29,10 @@
     "test": "vitest run",
     "coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
-    "test:e2e:fixtures": "vite --config e2e/fixtures/vite.config.ts"
+    "test:e2e:fixtures": "vite --config e2e/fixtures/vite.config.ts",
+    "examples": "vite --config examples/vite.config.ts",
+    "examples:build": "vite build --config examples/vite.config.ts",
+    "examples:preview": "vite preview --config examples/vite.config.ts"
   },
   "keywords": [
     "animation",
