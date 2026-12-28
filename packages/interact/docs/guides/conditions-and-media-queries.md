@@ -346,7 +346,7 @@ A sequence's stagger collapses too, so its items land together, unless the seque
 
 To opt out entirely and keep every effect as authored, call `Interact.setup({ reducedMotionPolicy: 'ignore' })` (effects that set their own policy still use it). The policy is never set at the config root: `InteractConfig` has no `reducedMotionPolicy` field.
 
-See the [`ReducedMotionPolicy` type](../api/types.md#reducedmotionpolicy) for the exact resolution order, and the repository's [reduced-motion design note](https://github.com/wix/interact/blob/master/docs/reduced-motion-design.md) for the rationale. Live chapter: [Reduced motion](https://wix.github.io/interact/docs/chapters-v2/understanding-conditions.html#reduced).
+See the [`ReducedMotionPolicy` type](../api/types.md#reducedmotionpolicy) for the exact resolution order, and the repository's [reduced-motion design note](https://github.com/wix/interact/blob/master/docs/reduced-motion-design.md) for the rationale. Live chapter: [Reduced motion](https://wix.github.io/interact/docs/understanding-conditions.html#reduced).
 
 ## Device-Specific Patterns
 

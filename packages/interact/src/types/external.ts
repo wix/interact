@@ -1,10 +1,12 @@
 // Triggers
 export type {
   TriggerType,
+  Axis,
   PointerMoveAxis,
   ScrollDirection,
   ScrollStateAxis,
   ScrollStateScroller,
+  ScrollStateScrollerContainer,
   EventTriggerParams,
   ViewEnterParams,
   PointerMoveParams,

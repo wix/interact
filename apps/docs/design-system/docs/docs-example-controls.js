@@ -1,7 +1,7 @@
 /* =========================================================================
    @wix/interact — DOCUMENTATION: example controls (host chrome)
    Draws the "Frame 635" control cluster — Full screen · Code · Replay — over
-   every embedded example from the NEW batch (visual-examples/…), centred on the
+   every embedded example (visual-examples/…), centred on the
    bottom edge of the preview per Figma "Frame 521", and wires each button:
      · Full screen → opens the example large in the blurred modal (preview panel)
      · Code        → opens the modal on the example's full, fetched source
@@ -9,13 +9,13 @@
    Per the visual-example design system these controls are HOST chrome: the
    example files themselves must never draw them, they only *listen* for replay.
    One shared modal (reusing the .ex-modal styling) is injected per page.
-   Guarded end-to-end, so a page with no new-batch previews is a no-op.
+   Guarded end-to-end, so a page with no example previews is a no-op.
    Load once at the end of <body>, after the previews it enhances.
    ========================================================================= */
 (function () {
   'use strict';
 
-  var BATCH = 'visual-examples/';   /* the new example set; legacy examples/ keep the old chrome */
+  var BATCH = 'visual-examples/';
 
   /* ---- icons ----
      Cluster glyphs trace the Figma "Frame 635" marks in a viewBox sized so 1 unit ≈ 1

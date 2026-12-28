@@ -428,7 +428,7 @@ large and pinned. So:
   *chapter*, not the example — under reduce-motion, drop the `position: sticky` pinning and
   let the demo sit in normal flow. The example itself is untouched, so the animation is not
   broken; only the chapter stops pinning a moving scene in front of a reader who is trying
-  to scroll past it. This applies to `chapters/viewprogress.html` today and is **not yet
+  to scroll past it. This applies to the viewprogress chapter today and is **not yet
   implemented**.
 
 Test it with CDP rather than by changing your OS settings:
