@@ -42,7 +42,7 @@ All before `Interact.create()`, plus `Interact.registerEffects({ CustomMouse })`
   trigger: 'hover',
   $htmlInCanvas: { sceneId: 'card', effect: 'water', source: '.card-body' },
   effects: [
-    { sceneId: 'card', duration: 500, fill: 'both', triggerType: 'alternate', customEffect: { amount: [0, 1] } },
+    { duration: 500, fill: 'both', triggerType: 'alternate', customEffect: { amount: [0, 1] } },
   ],
 }
 ```
@@ -89,6 +89,8 @@ passed to `registerHtmlCanvasEffects()`. Same definitions as in `canvas.md`, wit
   first child: those target their first child, and it must stay in place.
 - **Keyed elements and trigger sources stay outside the source.** Effect targets may be inside, so a
   CSS entrance and a shader compose.
+- **Value effects target the keyed element** (or the `container`), never the source or anything in
+  it: the source is drawn inside the canvas, so it doesn't contain the scene.
 - **Give the source a margin when the effect needs room.** Nothing is drawn beyond it: blurs, waves
   and shadows are cut off.
 - **React and SSR**: register with `{ defer: 'hydrated' }` (see `plugins.md`), and give the source a

@@ -13,7 +13,6 @@ Interact.create({
       $canvas: { sceneId: 'sky', effect: 'aurora', container: '.media' },
       effects: [
         {
-          sceneId: 'sky',
           selector: '.media',
           triggerType: 'state',
           duration: Infinity,
@@ -28,14 +27,14 @@ Interact.create({
       trigger: 'viewProgress',
       effects: [
         {
-          sceneId: 'sky',
+          key: 'sky',
           rangeStart: { name: 'contain', offset: { value: 0, unit: 'percentage' } },
           rangeEnd: { name: 'contain', offset: { value: 100, unit: 'percentage' } },
           fill: 'both',
           customEffect: { warp: [0, 1, 0] },
         },
         {
-          sceneId: 'sky',
+          key: 'sky',
           rangeStart: { name: 'contain', offset: { value: 60, unit: 'percentage' } },
           rangeEnd: { name: 'contain', offset: { value: 100, unit: 'percentage' } },
           fill: 'both',
@@ -49,7 +48,6 @@ Interact.create({
       params: { hitArea: 'root' },
       effects: [
         {
-          sceneId: 'sky',
           fill: 'both',
           customEffect: { x: { lookX: [0, 1] }, y: { lookY: [0, 1] } },
         },

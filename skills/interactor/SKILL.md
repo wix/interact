@@ -175,7 +175,7 @@ This is where most work happens. An `InteractConfig` is:
 To **add** an interaction:
 
 1. Choose the **trigger** (see decision table below).
-2. Choose the **effect**: prefer a `namedEffect` preset (browse `references/presets.md`); fall back to inline `keyframeEffect` for custom keyframes, or `customEffect` for non-CSS (SVG/text). For canvas/WebGL drawing use `customEffect` **value stops** with a `sceneId` (`references/canvas.md`).
+2. Choose the **effect**: prefer a `namedEffect` preset (browse `references/presets.md`); fall back to inline `keyframeEffect` for custom keyframes, or `customEffect` for non-CSS (SVG/text). For canvas/WebGL drawing use `customEffect` **value stops** on an effect that targets the scene (`references/canvas.md`).
 3. Set the **playback field** the trigger needs: `triggerType` for time effects on hover/click/viewEnter; `stateAction` for CSS-state (transition) effects; `rangeStart`/`rangeEnd` for `viewProgress`. Never set both `triggerType` and `stateAction` on one effect.
 4. Bind it: give the target element the matching `key` in the markup. If the thing
    you're animating is a stack of layers that should move together (hero
@@ -202,8 +202,8 @@ To **add** an interaction:
    drawing): declare the scene with `$canvas: { sceneId, effect, container }` on the
    host element's interaction, register the drawing code with
    `registerCanvasEffects`, and drive it with **value effects** — normal effects with
-   `sceneId` and `customEffect: { name: [stops] }`, on any trigger, anywhere on the
-   page. Read `references/canvas.md` first: it has the 2D / WebGL / three.js / kampos
+   `customEffect: { name: [stops] }` that **target the scene's keyed element** (`key`,
+   plus `selector` for its container), on any trigger, anywhere on the page. Read `references/canvas.md` first: it has the 2D / WebGL / three.js / kampos
    templates and the rules that fail silently (invariant 14). When the effect should apply to
    live HTML rather than media, use `$htmlInCanvas` and also read
    `references/html-in-canvas.md` (Chrome only, plain HTML elsewhere).
@@ -396,7 +396,7 @@ animation no-ops. Apply them every time, even if you don't open a reference file
     `Interact.setup()` / `Interact.create()`, pass the same values to `generate()`
     — otherwise the CSS and the runtime disagree about what plays.
 
-14. **Canvas scenes fail silently in five ways.** (a) `registerCanvasEffects()`,
+14. **Canvas scenes fail silently in six ways.** (a) `registerCanvasEffects()`,
     `Interact.use('canvas', canvasPlugin)` and — for any `pointerMove` value effect —
     `Interact.registerEffects({ CustomMouse })` must all run **before**
     `Interact.create()`. (b) Value effects that share a target **in one interaction
@@ -405,7 +405,8 @@ animation no-ops. Apply them every time, even if you don't open a reference file
     motion is a **finite** clock (`duration: 600000`, `easing: 'linear'`,
     `customEffect: { time: [0, 600] }`, `triggerType: 'state'`), never
     `duration: Infinity`. (e) A value doesn't exist until its effect runs — every
-    value needs a default or an initial value in `setup`. Also: unique `sceneId` per
+    value needs a default or an initial value in `setup`. (f) A value effect reaches only
+    the scene it targets: the keyed element that declares it, or its `container`. Also: unique `sceneId` per
     scene, and at most 8 scenes on screen with the default context limit. The
     validator catches **none** of these — check them by reading the config. See
     `references/canvas.md`.
@@ -437,7 +438,7 @@ Items the validator cannot check — walk these after automated validation passe
 - [ ] When using plugins: both halves wired (`Interact.use()` before `create()`, SSR generator in `generate()`); `$`-prefixed fields only; split targets carry `fill: 'backwards'` and a `.split-*` selector matching the classes the chosen `type` actually produces.
 - [ ] Reduced motion: no `reducedMotionPolicy` on the config root; any effectId policy names a registry effect of the same kind (time / scroll-or-pointer-driven / state); no interaction is duplicated behind `(prefers-reduced-motion: …)` conditions unless it swaps in a genuinely different effect — and such a manual fallback carries `reducedMotionPolicy: 'ignore'`.
 - [ ] `generate()` gets the same `reducedMotionPolicy` / `forceReducedMotion` / `configIndex` as the instance (`Interact.setup()` / `Interact.create()`), and each config sharing a page has its own `configIndex`.
-- [ ] When using canvas scenes: walk the checklist at the end of `references/canvas.md` (registration order, `CustomMouse`, one value effect per interaction per target, `fill: 'both'`, finite clocks, initial values, unique `sceneId`, context budget, media CORS).
+- [ ] When using canvas scenes: walk the checklist at the end of `references/canvas.md` (registration order, `CustomMouse`, value effects target their scene, one value effect per interaction per target, `fill: 'both'`, finite clocks, initial values, unique `sceneId`, context budget, media CORS).
 
 If a dev server is available, load the page and confirm the animation runs and the
 browser console is free of "not found in registry" warnings.
