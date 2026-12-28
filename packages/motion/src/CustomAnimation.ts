@@ -1,3 +1,5 @@
+type RangedAnimation = Animation & { rangeStart?: unknown; rangeEnd?: unknown };
+
 /**
  * @class CustomAnimation
  *
@@ -9,7 +11,6 @@ export class CustomAnimation {
   customEffect: (progress: number | null) => void;
   progress: number | null;
   _tickCbId: number | null;
-  _finishHandler: (_: any) => void;
 
   constructor(
     customEffect: (element: Element | null, progress: number | null) => void,
@@ -24,31 +25,42 @@ export class CustomAnimation {
     });
     const { timeline } = timingOptions;
     this._animation = new Animation(effect, timeline);
+    this._animation.persist();
 
     this._tickCbId = null;
     this.progress = null;
     this.customEffect = (progress: number | null) => customEffect(effect.target, progress);
 
-    // stop loop if animation is removed from the DOM after finish (does not fire 'remove' event)
-    this._finishHandler = (_: any) => {
-      if (
-        !(this.effect as KeyframeEffect).target?.getAnimations().find((a) => a === this._animation)
-      ) {
-        this.cancel();
+    this.addEventListener('finish', () => {
+      if (this.timeline === document.timeline) {
+        this._update();
+        this._stopTicking();
       }
-    };
-    this.addEventListener('finish', this._finishHandler);
-    this.addEventListener('remove', this._finishHandler);
+    });
+  }
+
+  private _update() {
+    const progress = this.effect?.getComputedTiming().progress ?? null;
+    if (progress !== this.progress) {
+      this.customEffect?.(progress);
+      this.progress = progress;
+    }
+  }
+
+  private _startTicking() {
+    cancelAnimationFrame(this._tickCbId!);
+    this._tickCbId = requestAnimationFrame(() => this._tick());
+  }
+
+  private _stopTicking() {
+    cancelAnimationFrame(this._tickCbId!);
+    this._tickCbId = null;
   }
 
   // private tick method for customEffect loop implementation
   private _tick() {
     try {
-      const progress = this.effect?.getComputedTiming().progress ?? null;
-      if (progress !== this.progress) {
-        this.customEffect?.(progress);
-        this.progress = progress;
-      }
+      this._update();
       this._tickCbId = requestAnimationFrame(() => {
         this._tick();
       });
@@ -68,12 +80,25 @@ export class CustomAnimation {
   }
   set currentTime(time: CSSNumberish | null) {
     this._animation.currentTime = time;
+    this._update();
   }
   get startTime() {
     return this._animation.startTime;
   }
   set startTime(time: CSSNumberish | null) {
     this._animation.startTime = time;
+  }
+  get rangeStart() {
+    return (this._animation as RangedAnimation).rangeStart;
+  }
+  set rangeStart(range: unknown) {
+    (this._animation as RangedAnimation).rangeStart = range;
+  }
+  get rangeEnd() {
+    return (this._animation as RangedAnimation).rangeEnd;
+  }
+  set rangeEnd(range: unknown) {
+    (this._animation as RangedAnimation).rangeEnd = range;
   }
   get playbackRate() {
     return this._animation.playbackRate;
@@ -142,24 +167,19 @@ export class CustomAnimation {
   // CustomAnimation overridden methods
   play() {
     this._animation.play();
-    cancelAnimationFrame(this._tickCbId!);
-    this._tickCbId = requestAnimationFrame(() => this._tick());
+    this._startTicking();
   }
 
   pause() {
     this._animation.pause();
-    cancelAnimationFrame(this._tickCbId!);
-    this._tickCbId = null;
+    this._stopTicking();
   }
 
   cancel() {
-    this.removeEventListener('finish', this._finishHandler);
-    this.removeEventListener('remove', this._finishHandler);
     this._animation.cancel();
     // signaling cancelation for customEffect to handle it as desired
     this.customEffect(null);
-    cancelAnimationFrame(this._tickCbId!);
-    this._tickCbId = null;
+    this._stopTicking();
   }
 
   commitStyles() {
@@ -177,6 +197,7 @@ export class CustomAnimation {
   }
   reverse() {
     this._animation.reverse();
+    this._startTicking();
   }
   updatePlaybackRate(playbackRate: number) {
     this._animation.updatePlaybackRate(playbackRate);
