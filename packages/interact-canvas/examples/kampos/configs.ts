@@ -41,8 +41,7 @@ export const kamposScenes: Record<string, KamposSceneDefinition> = {
   },
 };
 
-const clock = (sceneId: string, values: Record<string, number[]>) => ({
-  sceneId,
+const clock = (values: Record<string, number[]>) => ({
   duration: 600000,
   easing: 'linear',
   fill: 'both' as const,
@@ -53,24 +52,23 @@ export const GALLERY_SIZE = 16;
 
 export const showcaseConfig: InteractConfig = {
   effects: {
-    'ripples-clock': clock('ripples', { time: [0, 1200000] }),
+    'ripples-clock': clock({ time: [0, 1200000] }),
     'ripples-scrub': {
-      sceneId: 'ripples',
+      key: 'ripples-stage',
       rangeStart: { name: 'contain', offset: { value: 0, unit: 'percentage' } },
       rangeEnd: { name: 'contain', offset: { value: 100, unit: 'percentage' } },
       fill: 'both',
       customEffect: { dispX: [0, 0.12, 0], dispY: [0, -0.12, 0] },
     },
-    'hue-clock': clock('hue', { time: [0, 600] }),
+    'hue-clock': clock({ time: [0, 600] }),
     'hue-scrub': {
-      sceneId: 'hue',
       rangeStart: { name: 'cover', offset: { value: 0, unit: 'percentage' } },
       rangeEnd: { name: 'cover', offset: { value: 100, unit: 'percentage' } },
       fill: 'both',
       customEffect: { hue: [-180, 180] },
     },
-    'spin-clock': clock('spin', { rotation: [0, 36000] }),
-    'intro-clock': clock('intro', { time: [0, 600] }),
+    'spin-clock': clock({ rotation: [0, 36000] }),
+    'intro-clock': clock({ time: [0, 600] }),
   },
   interactions: [
     {
@@ -123,7 +121,6 @@ export const showcaseConfig: InteractConfig = {
       },
       effects: [
         {
-          sceneId: 'intro',
           duration: 2000,
           easing: 'ease-in-out',
           fill: 'both',
@@ -139,7 +136,7 @@ export const showcaseConfig: InteractConfig = {
       $canvas: { sceneId: `tile-${index}`, effect: 'noise', container: '.media' },
       effects: [
         {
-          ...clock(`tile-${index}`, { time: [index * 50000, index * 50000 + 1200000] }),
+          ...clock({ time: [index * 50000, index * 50000 + 1200000] }),
           selector: '.media',
           triggerType: 'state' as const,
         },
