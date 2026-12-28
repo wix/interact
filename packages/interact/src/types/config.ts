@@ -67,6 +67,9 @@ export type ElementIdentifier = {
   selector?: string;
 };
 
+// how generate() wires a scrollState effect: a time effect by a timeline trigger, a state effect by a container query
+export type ScrollStateWiring = 'trigger' | 'container';
+
 export type ResolvedEffect = ElementIdentifier &
   EffectProperty & {
     effectId: string;
@@ -76,6 +79,8 @@ export type ResolvedEffect = ElementIdentifier &
     suffix?: string;
     // the effect's position in the config (see getSlotKey)
     slotKey?: string;
+    // of a scrollState interaction's effect, when CSS wires it (see getScrollStateWiring)
+    scrollStateWiring?: ScrollStateWiring;
     // the effect's reduced-motion variants, each under its reserved media (see getReducedMotionVariants)
     variants?: ResolvedEffect[];
   };

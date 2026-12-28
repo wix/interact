@@ -12,8 +12,6 @@ import type {
   ScrollStateParams,
   StateEffect,
   TimeAnimationTriggerType,
-  Effect,
-  TimeEffect,
 } from '../types';
 import { PLUGIN_FIELD_PREFIX } from '../types';
 import {
@@ -24,8 +22,6 @@ import {
   getContainerQueries,
   withContainerQuery,
   getSelectorCondition,
-  isTemplatedKey,
-  isTransitionEffect,
 } from '../utils';
 import { Interact, getSelector } from './Interact';
 import { resolveEffectForCSS, resolveSequenceForCSS } from './resolvers';
@@ -127,8 +123,7 @@ type ScrollStateCSS = {
   axisCss: 'block' | 'inline';
   rangeCss: string;
   scrolled?: string;
-  // what of its effects generate() wires (see getScrollStateCSSSupport), and whether a state queries a threshold
-  support: { trigger: boolean; container: boolean };
+  // whether a state queries a threshold
   usesThreshold: boolean;
   // what its effects use of its scroller, which is written on the scroller when it isn't yet
   newThresholdName?: string;
@@ -371,44 +366,9 @@ function getScrollStateCSS(
     axisCss,
     rangeCss: getScrollStateRangeCss(offsetCss),
     scrolled: direction && `${axisCss}-${direction}`,
-    support: getScrollStateCSSSupport(params),
     usesThreshold: usesScrollStateThreshold(params),
     queriesContainer: false,
   };
-}
-
-/**
- * Whether generate() wires an effect of a scrollState interaction (not of its sequences) to the scroll-state in CSS,
- * the way effectToCSS decides it, ignoring state gates and the effect's conditions: a time effect by a timeline
- * trigger on its CSS animations, and a toggled state effect with styles by a container query.
- */
-export function isScrollStateEffectInCSS(effect: Effect, params: ScrollStateParams): boolean {
-  // resolveEffectForCSS omits template targets even when the runtime has resolved a concrete item.
-  if (effect.key && isTemplatedKey(effect.key)) {
-    return false;
-  }
-
-  const support = getScrollStateCSSSupport(params);
-  // an entrance's `initial` is only for viewEnter (see shouldUseInitial), so it isn't checked
-  const { namedEffect, keyframeEffect } = effect as ResolvedEffect;
-
-  if (namedEffect || keyframeEffect) {
-    return (
-      support.trigger &&
-      getCSSAnimation(null, effectToAnimationOptions(effect as TimeEffect)).some(({ name }) => name)
-    );
-  }
-
-  if (!isTransitionEffect(effect)) {
-    return false;
-  }
-
-  const { stateAction = 'toggle' } = effect as StateEffect;
-  return (
-    support.container &&
-    stateAction === 'toggle' &&
-    getStateStyleProperties(effect as StateEffect).length > 0
-  );
 }
 
 // A later effect must replace the entire state, not just the properties it happens to set.
@@ -433,7 +393,11 @@ function canLeakState(effects: ResolvedEffect[]): boolean {
   return false;
 }
 
-function collectStateGates(ctx: GenerateContext, effects: ResolvedEffect[]) {
+function collectStateGates(
+  ctx: GenerateContext,
+  effects: ResolvedEffect[],
+  wiresContainer: boolean,
+) {
   const targets = new Map<string, ResolvedEffect[]>();
   for (const effect of effects) {
     const hash = getElementHash(effect);
@@ -446,7 +410,7 @@ function collectStateGates(ctx: GenerateContext, effects: ResolvedEffect[]) {
 
     // Only media conditions mean the same thing on the wrapper as on its child.
     const onWrapper =
-      !!ctx.scrollState?.support.container &&
+      wiresContainer &&
       ctx.useFirstChild &&
       !group[0].selector &&
       !group[0].listContainer &&
@@ -717,9 +681,8 @@ function effectToCSS(
 
   const { declarations } = rules[0];
 
-  // a sequence's stagger and reverse need its runtime, so only its effects' paused animations are generated
-  const scrollState = sequence ? undefined : ctx.scrollState;
-  const triggerScrollState = scrollState?.support.trigger ? scrollState : undefined;
+  const { scrollState } = ctx;
+  const { scrollStateWiring } = effect;
 
   // The first child's state rules query the winning effect's mark on the wrapper, which is why a gate is only on the
   // wrapper when its effects have only media conditions: other conditions can mean something else on the wrapper.
@@ -756,8 +719,8 @@ function effectToCSS(
     }));
 
     const animationTrigger =
-      triggerScrollState && cssAnimations.length
-        ? `${getTimelineTriggerName(ctx, triggerScrollState)} ${TRIGGER_TYPE_TO_ACTIONS[effect.triggerType]}`
+      scrollState && scrollStateWiring === 'trigger'
+        ? `${getTimelineTriggerName(ctx, scrollState)} ${TRIGGER_TYPE_TO_ACTIONS[effect.triggerType]}`
         : undefined;
     const listValue = (animation: (typeof cssAnimations)[number], name: AnimationPropertyName) => {
       if (name === 'animation-trigger') {
@@ -851,19 +814,11 @@ function effectToCSS(
       declarations: properties,
     });
 
-    // a state that's only added or removed on enter isn't a function of the scroll-state, so it's set at runtime
-    const { stateAction = 'toggle' } = effect as StateEffect;
-    const stateScrollState = scrollState?.support.container ? scrollState : undefined;
-    if (
-      stateScrollState &&
-      stateAction === 'toggle' &&
-      properties.length &&
-      (!gate || gate.onWrapper)
-    ) {
+    if (scrollState && scrollStateWiring === 'container' && (!gate || gate.onWrapper)) {
       let queries = withContainerQuery(
         containers,
-        stateScrollState.host.containerName,
-        getScrollStateQuery(ctx, stateScrollState),
+        scrollState.host.containerName,
+        getScrollStateQuery(ctx, scrollState),
       );
       // an unnamed style query alone selects the wrapper, but ANDed with a size query it selects the nearest size
       // container, which is why the gate is only on the wrapper without container conditions
@@ -1105,7 +1060,8 @@ function parseInteraction(
     })
     .filter((effect) => effect !== null);
   if (ctx.collectSlots && trigger === 'scrollState') {
-    collectStateGates(ctx, resolvedEffects);
+    const { container } = getScrollStateCSSSupport((interaction.params || {}) as ScrollStateParams);
+    collectStateGates(ctx, resolvedEffects, container);
   }
 
   effectRules.push(

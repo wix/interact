@@ -5,7 +5,8 @@ import { InteractionController } from '../src/core/InteractionController';
 import { createMediaQueryList, withNoReducedMotionPreference } from './matchMedia';
 import type { InteractConfig, ScrollStateParams, Effect } from '../src/types';
 import scrollStateHandler, { canUseNativeScrollStateCSS } from '../src/handlers/scrollState';
-import { generate, isScrollStateEffectInCSS } from '../src/core/css';
+import { generate } from '../src/core/css';
+import { getScrollStateWiring } from '../src/core/resolvers';
 import { SCROLL_TIMELINE_SUPPORTS, SCROLL_TRIGGER_SUPPORTS } from '../src/core/cssUtils';
 
 const { scrolls, animations } = vi.hoisted(() => ({
@@ -1070,7 +1071,7 @@ describe('scrollState runtime - agreement with generate()', () => {
   it.each(cases)('agrees on time effects for %o', (params) => {
     const css = generateFor(params, timeEffect);
 
-    expect(isScrollStateEffectInCSS(timeEffect as Effect, params)).toBe(
+    expect(getScrollStateWiring(timeEffect as Effect, params) === 'trigger').toBe(
       /--anm-trggr-0: --intrct-trggr/.test(css),
     );
   });
@@ -1079,31 +1080,31 @@ describe('scrollState runtime - agreement with generate()', () => {
     const isQueried = (css: string) =>
       /@container [^{]*(style\(--intrct-scrl|scroll-state\()/.test(css);
 
-    expect(isScrollStateEffectInCSS(stateEffect as Effect, params)).toBe(
+    expect(getScrollStateWiring(stateEffect as Effect, params) === 'container').toBe(
       isQueried(generateFor(params, stateEffect)),
     );
 
     const added = { ...stateEffect, stateAction: 'add' };
-    expect(isScrollStateEffectInCSS(added as Effect, params)).toBe(false);
+    expect(getScrollStateWiring(added as Effect, params)).toBeUndefined();
     expect(isQueried(generateFor(params, added))).toBe(false);
   });
 
   it('covers effects in and out of CSS', () => {
-    expect(isScrollStateEffectInCSS(timeEffect as Effect, {})).toBe(true);
-    expect(isScrollStateEffectInCSS(timeEffect as Effect, { direction: 'end' })).toBe(false);
-    expect(isScrollStateEffectInCSS(stateEffect as Effect, { direction: 'end' })).toBe(true);
+    expect(getScrollStateWiring(timeEffect as Effect, {})).toBe('trigger');
+    expect(getScrollStateWiring(timeEffect as Effect, { direction: 'end' })).toBeUndefined();
+    expect(getScrollStateWiring(stateEffect as Effect, { direction: 'end' })).toBe('container');
     expect(
-      isScrollStateEffectInCSS(stateEffect as Effect, {
+      getScrollStateWiring(stateEffect as Effect, {
         offset: 100,
         scroller: { containerName: 'sidebar' },
       }),
-    ).toBe(false);
-    expect(isScrollStateEffectInCSS(stateEffect as Effect, { scroller: 'nearest' })).toBe(false);
+    ).toBeUndefined();
+    expect(getScrollStateWiring(stateEffect as Effect, { scroller: 'nearest' })).toBeUndefined();
   });
 
   it('leaves a customEffect to the runtime', () => {
     const customEffect = { effectId: 'custom', customEffect: () => {}, duration: 300 };
 
-    expect(isScrollStateEffectInCSS(customEffect as Effect, {})).toBe(false);
+    expect(getScrollStateWiring(customEffect as Effect, {})).toBeUndefined();
   });
 });

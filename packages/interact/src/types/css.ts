@@ -81,4 +81,5 @@ export type ResolveEffectOptions = ResolveOptions & {
   // inherited from the sequence
   policy?: ReducedMotionPolicy;
   collapsesStagger?: boolean;
+  inSequence?: boolean;
 };

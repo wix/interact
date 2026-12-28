@@ -35,7 +35,7 @@ import { effectToAnimationOptions } from '../handlers/utilities';
 import { Interact, getSelector } from './Interact';
 import TRIGGER_TO_HANDLER_MODULE_MAP from '../handlers';
 import { canUseNativeScrollStateCSS } from '../handlers/scrollState';
-import { isScrollStateEffectInCSS } from './css';
+import { getScrollStateWiring } from './resolvers';
 import type { AnimationGroupArgs } from '@wix/motion';
 
 type InteractionsToApply = Array<
@@ -1348,7 +1348,7 @@ function addEffectsForTarget(
 
 /**
  * Whether the browser plays a scrollState effect by the generated CSS on the page, so the runtime would play it twice:
- * the CSS wires the effect (e.g. not a time effect with a direction, see `isScrollStateEffectInCSS`), and the browser
+ * the CSS wires the effect (e.g. not a time effect with a direction, see `getScrollStateWiring`), and the browser
  * applies it on this target. Decided per resolved effect and target. A sequence needs its runtime, so its triggers are
  * always attached (see `_attachSequenceTriggers`).
  */
@@ -1360,7 +1360,7 @@ function _isScrollStateInCSS(
 ): boolean {
   return (
     hasGeneratedCSS &&
-    isScrollStateEffectInCSS(effect, params) &&
+    !!getScrollStateWiring(effect, params) &&
     canUseNativeScrollStateCSS(
       target,
       params,

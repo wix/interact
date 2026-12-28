@@ -213,7 +213,7 @@ function getQueryContainer(scroller: ScrollStateScroller, target: HTMLElement): 
 
 /**
  * Whether the browser applies the effect's scroll-state by the CSS generate() wrote for it, given that the CSS is on
- * the page and wires the effect (see `isScrollStateEffectInCSS`), so attaching it would play it twice:
+ * the page and wires the effect (see `getScrollStateWiring`), so attaching it would play it twice:
  * - a time effect needs timeline triggers
  * - a state effect needs the queries it uses, and to be strictly inside the container they reach. Of effects whose
  *   states can leak into each other, a gated state is only driven by CSS where its target can query the winner on
