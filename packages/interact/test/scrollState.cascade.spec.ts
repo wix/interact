@@ -4,6 +4,9 @@ import { InteractionController } from '../src/core/InteractionController';
 import { createMediaQueryList, withNoReducedMotionPreference } from './matchMedia';
 import type { InteractConfig } from '../src/types';
 
+// the fizban controllers start a microtask after they're attached
+const flush = () => new Promise<void>((resolve) => queueMicrotask(resolve));
+
 describe('scrollState generated CSS detection', () => {
   afterEach(() => {
     Interact.destroy();
@@ -26,8 +29,11 @@ describe('scrollState generated CSS detection', () => {
         },
       ],
     };
+    const main = document.createElement('main');
+    main.id = 'main';
     const header = document.createElement('header');
-    document.body.append(header);
+    main.append(header);
+    document.body.append(main);
     const render = vi
       .spyOn(InteractionController.prototype, 'renderStyle')
       .mockImplementation(() => {});
@@ -123,6 +129,7 @@ describe('scrollState cascade fallback', () => {
     [false, 'fade'],
   ] as const)('activates only the winning state (desktop: %s)', async (desktop, winner) => {
     const { main, header, render } = setup(desktop, '0');
+    await flush();
     expect(render).not.toHaveBeenCalled();
     expect(header.dataset.interactEffect).toBe(winner);
     main.scrollTop = 80;
@@ -139,6 +146,7 @@ describe('scrollState cascade fallback', () => {
 
   it('safely drains a scroll frame queued before the last watcher is removed', async () => {
     const { main, header } = setup(false, '0');
+    await flush();
     const frame = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1);
     main.dispatchEvent(new Event('scroll'));
     expect(frame).toHaveBeenCalledOnce();
@@ -151,7 +159,7 @@ describe('scrollState cascade fallback', () => {
     expect(header.dataset.interactEffect).toBe('');
   });
 
-  it('switches the active state to the new winner while past the offset', () => {
+  it('switches the active state to the new winner while past the offset', async () => {
     let desktop = false;
     const listeners = new Set<() => void>();
     vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
@@ -165,6 +173,7 @@ describe('scrollState cascade fallback', () => {
       removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
     }));
     const { header, render } = setup(false, '0', false, false);
+    await flush();
     expect(header.dataset.interactEffect).toBe('fade');
 
     const change = (matches: boolean) => {
@@ -187,14 +196,16 @@ describe('scrollState cascade fallback', () => {
     expect(render).not.toHaveBeenCalled();
   });
 
-  it('renders the selected state when there is no generated stylesheet', () => {
+  it('renders the selected state when there is no generated stylesheet', async () => {
     const { header, render } = setup(false);
+    await flush();
     expect(render).toHaveBeenCalledOnce();
     expect(header.dataset.interactEffect).toBe('fade');
   });
 
-  it('retains the gate when a reduced-motion replacement changes the state body', () => {
+  it('retains the gate when a reduced-motion replacement changes the state body', async () => {
     const { header } = setup(false, '0', true);
+    await flush();
     expect(header.dataset.interactEffect).toBe('fade');
   });
 });

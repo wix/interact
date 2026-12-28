@@ -1,5 +1,5 @@
 import type { MockInstance } from 'vitest';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { Interact, add } from '../src/index';
 import { InteractionController } from '../src/core/InteractionController';
 import { createMediaQueryList, withNoReducedMotionPreference } from './matchMedia';
@@ -7,11 +7,16 @@ import type { InteractConfig, ScrollStateParams, Effect } from '../src/types';
 import scrollStateHandler, { canUseNativeScrollStateCSS } from '../src/handlers/scrollState';
 import { generate } from '../src/core/css';
 import { getScrollStateWiring } from '../src/core/resolvers';
-import { SCROLL_TIMELINE_SUPPORTS, SCROLL_TRIGGER_SUPPORTS } from '../src/core/cssUtils';
+import {
+  CONTAINER_QUERY_PROBES,
+  SCROLL_TIMELINE_SUPPORTS,
+  SCROLL_TRIGGER_SUPPORTS,
+} from '../src/core/cssUtils';
 
-const { scrolls, animations } = vi.hoisted(() => ({
+const { scrolls, animations, frames } = vi.hoisted(() => ({
   scrolls: [] as any[],
   animations: [] as any[],
+  frames: [] as FrameRequestCallback[],
 }));
 
 vi.mock('@wix/motion', async () => {
@@ -40,7 +45,8 @@ vi.mock('fizban', () => ({
   Scroll: vi.fn(function (this: any, config: any) {
     this.config = config;
     this.progress = { p: 0, prevP: 0, vp: 0 };
-    this.start = vi.fn(() => this.resetProgress?.());
+    this.setupEffect = vi.fn();
+    this.tick = vi.fn();
     this.destroy = vi.fn();
     scrolls.push(this);
   }),
@@ -76,6 +82,12 @@ function lastScroll() {
 function tick(scroll: any, sceneIndex: number, progress: number, velocity = 0) {
   const scene = scroll.config.scenes[sceneIndex];
   scene.effect(scene, progress, velocity);
+}
+
+// runs the frames requested so far, e.g. by a scroll of `scroller`
+function runFrames(scroller?: HTMLElement | Window) {
+  scroller?.dispatchEvent(new Event('scroll'));
+  frames.splice(0).forEach((callback) => callback(0));
 }
 
 function createElement(parent: HTMLElement = document.body): HTMLElement {
@@ -124,11 +136,15 @@ function addHandler(
 beforeEach(() => {
   scrolls.length = 0;
   animations.length = 0;
+  frames.length = 0;
+  vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => frames.push(callback));
   scrollStateHandler.reset();
   stubSupports([]);
 });
 
 afterEach(() => {
+  // a pending frame would keep the next test's scrolls from requesting one
+  runFrames();
   computedStyleSpy?.mockRestore();
   computedStyleSpy = undefined;
   vi.restoreAllMocks();
@@ -150,8 +166,9 @@ describe('scrollState runtime - fizban fallback', () => {
     await flush();
 
     expect(scrolls).toHaveLength(1);
-    const { config, start } = lastScroll();
-    expect(start).toHaveBeenCalled();
+    const { config, setupEffect, tick: tickScroll } = lastScroll();
+    expect(setupEffect).toHaveBeenCalledOnce();
+    expect(tickScroll).toHaveBeenCalledOnce();
     expect(config).toMatchObject({
       root: document.documentElement,
       horizontal: false,
@@ -186,7 +203,7 @@ describe('scrollState runtime - fizban fallback', () => {
 
     const { config } = lastScroll();
     expect(config.contentRoot).toBeUndefined();
-    expect(config.measure).not.toBe(measure);
+    expect(config).not.toHaveProperty('measure');
     expect(config).not.toHaveProperty('velocityMax');
     scrollStateHandler.registerOptionsGetter(() => ({}));
     scrollStateHandler.remove(source);
@@ -206,20 +223,21 @@ describe('scrollState runtime - fizban fallback', () => {
     stubScrollMetrics(source, { scrollLeft: -200, scrollWidth: 1100, clientWidth: 100 });
 
     const controller = addHandler(source, stateEffect, { scroller: 'self', axis: 'x', offset: 50 });
+    await flush();
     const scroll = lastScroll();
 
     // seeded from the logical position on start, with no velocity
     expect(scroll.progress).toEqual({ p: 200, prevP: 200, vp: 0 });
 
     source.scrollLeft = -1200;
-    scroll.config.measure();
+    runFrames(source);
     expect(scroll.progress.p).toBe(1000);
     tick(scroll, 0, 1, 1);
     expect(controller.toggleEffect).toHaveBeenCalledWith('highlight', 'add', undefined);
 
     // an LTR scroller's elastic overscroll before its start stays at its start
     source.scrollLeft = 5;
-    scroll.config.measure();
+    runFrames(source);
     expect(scroll.progress.p).toBe(0);
     scrollStateHandler.remove(source);
   });
@@ -229,11 +247,12 @@ describe('scrollState runtime - fizban fallback', () => {
     stubScrollMetrics(source, { scrollTop: 0, scrollHeight: 100, clientHeight: 100 });
 
     addHandler(source, timeEffect, { scroller: 'self', offset: 200 });
+    await flush();
     const scroll = lastScroll();
     expect(scroll.config.clampToScrollRange).toBeFalsy();
 
     stubScrollMetrics(source, { scrollTop: 300, scrollHeight: 1000 });
-    scroll.config.measure();
+    runFrames(source);
     expect(scroll.progress.p).toBe(300);
 
     // a pixel offset doesn't depend on the range, so the controller is kept
@@ -250,14 +269,15 @@ describe('scrollState runtime - fizban fallback', () => {
       scroller: 'self',
       offset: { value: 50, unit: 'percentage' },
     });
+    await flush();
     const first = lastScroll();
 
-    first.config.measure();
+    runFrames(source);
     await flush();
     expect(scrolls).toHaveLength(1);
 
     stubScrollMetrics(source, { scrollHeight: 1000 });
-    first.config.measure();
+    runFrames(source);
     await flush();
     expect(first.destroy).toHaveBeenCalledOnce();
     expect(scrolls).toHaveLength(2);
@@ -319,38 +339,105 @@ describe('scrollState runtime - fizban fallback', () => {
     const second = createElement();
     const horizontal = createElement();
 
-    // the first watcher of a scroller and axis starts its controller right away
+    // the watchers of a task start their controllers together, once each, a microtask later
     addHandler(first, timeEffect, { offset: 100 });
-    expect(scrolls).toHaveLength(1);
-    expect(scrolls[0].start).toHaveBeenCalled();
-
     addHandler(second, timeEffect, { offset: 200 });
     addHandler(horizontal, timeEffect, { offset: 100, axis: 'x' });
-    expect(scrolls).toHaveLength(2);
-    const [initial, inline] = scrolls;
-    expect(inline.config).toMatchObject({ horizontal: true });
+    expect(scrolls).toHaveLength(0);
 
-    // later watchers recreate it once per batch
     await flush();
-    expect(initial.destroy).toHaveBeenCalled();
-    expect(scrolls).toHaveLength(3);
-    const vertical = lastScroll();
+    expect(scrolls).toHaveLength(2);
+    const [vertical, inline] = scrolls;
     expect(vertical.config.scenes.map(({ start }: any) => start)).toEqual([100, 200]);
+    expect(inline.config).toMatchObject({ horizontal: true });
 
     scrollStateHandler.remove(first);
     await flush();
 
     expect(vertical.destroy).toHaveBeenCalled();
-    expect(scrolls).toHaveLength(4);
+    expect(scrolls).toHaveLength(3);
     expect(lastScroll().config.scenes.map(({ start }: any) => start)).toEqual([200]);
 
     scrollStateHandler.remove(second);
     scrollStateHandler.remove(horizontal);
     await flush();
 
-    expect(scrolls).toHaveLength(4);
+    expect(scrolls).toHaveLength(3);
     expect(lastScroll().destroy).toHaveBeenCalled();
     expect(inline.destroy).toHaveBeenCalled();
+  });
+
+  it('measures every controller started in a task before ticking any', async () => {
+    const first = createElement();
+    const second = createElement();
+
+    addHandler(first, stateEffect, { scroller: 'self' });
+    addHandler(second, stateEffect, { scroller: 'self' });
+    await flush();
+
+    expect(scrolls).toHaveLength(2);
+    const [setups, ticks] = (['setupEffect', 'tick'] as const).map((method) =>
+      scrolls.flatMap((scroll) => scroll[method].mock.invocationCallOrder as number[]),
+    );
+    expect(Math.max(...setups)).toBeLessThan(Math.min(...ticks));
+
+    scrollStateHandler.remove(first);
+    scrollStateHandler.remove(second);
+  });
+
+  it('ticks the scrolled controllers in one frame, after measuring all of them', async () => {
+    const log: string[] = [];
+    const [first, second] = ['first', 'second'].map((name) => {
+      const element = createElement();
+      let scrollTop = 0;
+      Object.defineProperty(element, 'scrollTop', {
+        configurable: true,
+        get: () => {
+          log.push(`read ${name}`);
+          return scrollTop;
+        },
+        set: (value: number) => {
+          scrollTop = value;
+        },
+      });
+      addHandler(element, stateEffect, { scroller: 'self' });
+      return element;
+    });
+    await flush();
+    scrolls.forEach((scroll, index) =>
+      scroll.tick.mockImplementation(() => log.push(`tick ${index ? 'second' : 'first'}`)),
+    );
+    log.length = 0;
+
+    first.dispatchEvent(new Event('scroll'));
+    second.dispatchEvent(new Event('scroll'));
+    first.dispatchEvent(new Event('scroll'));
+    expect(frames).toHaveLength(1);
+
+    runFrames();
+    expect(log).toEqual(['read first', 'read second', 'tick first', 'tick second']);
+
+    scrollStateHandler.remove(first);
+    scrollStateHandler.remove(second);
+  });
+
+  it("doesn't tick a destroyed controller from a frame it requested, nor listen to its scroller", async () => {
+    const source = createElement();
+    addHandler(source, stateEffect, { scroller: 'self' });
+    await flush();
+    const scroll = lastScroll();
+    scroll.tick.mockClear();
+
+    source.dispatchEvent(new Event('scroll'));
+    scrollStateHandler.remove(source);
+    await flush();
+    expect(scroll.destroy).toHaveBeenCalledOnce();
+
+    runFrames();
+    expect(scroll.tick).not.toHaveBeenCalled();
+
+    source.dispatchEvent(new Event('scroll'));
+    expect(frames).toHaveLength(0);
   });
 
   it('shares a watcher between effects of the same scroll-state, entering a late one right away', async () => {
@@ -424,6 +511,7 @@ describe('scrollState runtime - fizban fallback', () => {
       target,
       '.enabled',
     );
+    await flush();
     const scroll = lastScroll();
     const [animation] = animations;
 
@@ -443,10 +531,11 @@ describe('scrollState runtime - fizban fallback', () => {
 
   it.each(['leave', 'cleanup'])(
     'clears an accepted toggle on %s after a selector change',
-    (end) => {
+    async (end) => {
       const source = createElement();
       const target = createElement();
       const controller = addHandler(source, stateEffect, { scroller: 'self' }, target, '.enabled');
+      await flush();
       const scroll = lastScroll();
 
       tick(scroll, 0, 1);
@@ -648,10 +737,10 @@ describe('scrollState runtime - sentinel', () => {
       const source = scroller === 'self' ? host : createElement(host);
 
       const controller = addHandler(source, stateEffect, { scroller });
+      await flush();
 
       expect(lastScroll().config.root).toBe(host);
       expect(host.hasAttribute('data-interact-scroll-state')).toBe(false);
-      await flush();
       expect(sheetText()).toBe('');
       tick(lastScroll(), 0, 1);
       expect(controller.toggleEffect).toHaveBeenCalledWith('highlight', 'add', undefined);
@@ -692,10 +781,11 @@ describe('scrollState runtime - native CSS skip guard', () => {
   // jsdom evaluates no container queries: report the style and scroll-state query probes as matched
   function stubContainerQueries(
     values?: (element: Element, property: string) => string | undefined,
+    probe = '1',
   ) {
     stubComputedStyle((element, property) => {
-      if (element.parentElement?.hasAttribute('data-interact-probe')) {
-        return property.startsWith('--intrct-probe-') ? '1' : undefined;
+      if (element === document.head) {
+        return Object.values(CONTAINER_QUERY_PROBES).includes(property) ? probe : undefined;
       }
       return values?.(element, property);
     });
@@ -715,7 +805,7 @@ describe('scrollState runtime - native CSS skip guard', () => {
 
   it.each([timeEffect, stateEffect])(
     'attaches templated $effectId targets omitted by generate()',
-    (effect) => {
+    async (effect) => {
       stubSupports([SCROLL_TRIGGER_SUPPORTS, SCROLL_TIMELINE_SUPPORTS]);
       stubContainerQueries();
       const config = createConfig({}, [{ ...effect, key: 'card[]' }]);
@@ -726,6 +816,7 @@ describe('scrollState runtime - native CSS skip guard', () => {
       Interact.create(config, { hasGeneratedCSS: true });
       addElement('box');
       const card = addElement('card[0]');
+      await flush();
 
       expect(scrolls).toHaveLength(1);
       tick(lastScroll(), 0, 1);
@@ -740,7 +831,7 @@ describe('scrollState runtime - native CSS skip guard', () => {
 
   it.each([timeEffect, stateEffect])(
     'attaches $effectId on a templated interaction key omitted by generate()',
-    (effect) => {
+    async (effect) => {
       stubSupports([SCROLL_TRIGGER_SUPPORTS, SCROLL_TIMELINE_SUPPORTS]);
       stubContainerQueries();
       const config: InteractConfig = {
@@ -754,6 +845,7 @@ describe('scrollState runtime - native CSS skip guard', () => {
         .mockImplementation(() => {});
       Interact.create(config, { hasGeneratedCSS: true });
       const card = addElement('card[0]');
+      await flush();
 
       expect(scrolls).toHaveLength(1);
       tick(lastScroll(), 0, 1);
@@ -780,11 +872,12 @@ describe('scrollState runtime - native CSS skip guard', () => {
     it.each([
       ['without the generated CSS', [SCROLL_TRIGGER_SUPPORTS], false],
       ['without trigger support', [], true],
-    ])('attaches a time effect %s', (_, supported, hasGeneratedCSS) => {
+    ])('attaches a time effect %s', async (_, supported, hasGeneratedCSS) => {
       stubSupports(supported);
       Interact.create(createConfig({ offset: 100 }, [timeEffect]), { hasGeneratedCSS });
 
       addElement('box');
+      await flush();
 
       expect(animations).toHaveLength(1);
       expect(scrolls).toHaveLength(1);
@@ -832,7 +925,7 @@ describe('scrollState runtime - native CSS skip guard', () => {
       expect(lastScroll().config.scenes).toHaveLength(2);
     });
 
-    it('attaches a sequence with the generated CSS, which only holds its animations paused', () => {
+    it('attaches a sequence with the generated CSS, which only holds its animations paused', async () => {
       stubSupports([SCROLL_TRIGGER_SUPPORTS]);
       const sequence = {
         play: vi.fn(),
@@ -860,6 +953,7 @@ describe('scrollState runtime - native CSS skip guard', () => {
       );
 
       addElement('box');
+      await flush();
 
       expect(getSequence).toHaveBeenCalled();
       expect(scrolls).toHaveLength(1);
@@ -944,6 +1038,74 @@ describe('scrollState runtime - native CSS skip guard', () => {
       expect(canUseNativeScrollStateCSS(target, params, true)).toBe(false);
     });
 
+    it('reads a container query probe of the generated CSS from <head>, and caches it', () => {
+      const target = createElement();
+      const params: ScrollStateParams = { offset: 40 };
+      stubSupports([SCROLL_TIMELINE_SUPPORTS]);
+
+      stubContainerQueries();
+      expect(canUseNativeScrollStateCSS(target, params, true)).toBe(true);
+      expect(computedStyleSpy).toHaveBeenCalledWith(document.head);
+      computedStyleSpy?.mockRestore();
+      expect(canUseNativeScrollStateCSS(target, params, true)).toBe(true);
+
+      // the probe's default, where the feature is unsupported
+      scrollStateHandler.reset();
+      stubContainerQueries(undefined, '0');
+      expect(canUseNativeScrollStateCSS(target, params, true)).toBe(false);
+    });
+
+    it('adopts the probe only for its read where the page has none, and caches it', () => {
+      const target = createElement();
+      const params: ScrollStateParams = { offset: 40 };
+      const pageSheet = new FakeStyleSheet();
+      stubSupports([SCROLL_TIMELINE_SUPPORTS]);
+      vi.stubGlobal('CSSStyleSheet', FakeStyleSheet);
+      Object.defineProperty(document, 'adoptedStyleSheets', {
+        value: [pageSheet],
+        writable: true,
+        configurable: true,
+      });
+      onTestFinished(() => {
+        delete (document as any).adoptedStyleSheets;
+      });
+      let probed = '';
+      // matches the probe where it's adopted
+      stubComputedStyle((element, property) => {
+        if (element !== document.head) {
+          return undefined;
+        }
+        probed = (document.adoptedStyleSheets as unknown as FakeStyleSheet[])
+          .map(({ text }) => text)
+          .join('\n');
+        return probed.includes(`${property}: 1`) ? '1' : '';
+      });
+
+      expect(canUseNativeScrollStateCSS(target, params, true)).toBe(true);
+      expect(probed).toContain(
+        '@container style(--intrct-prb-styl: 0) {\nhead {\n  --intrct-prb-styl: 1;\n}\n}',
+      );
+      expect(probed).not.toContain('--intrct-prb-scrlld');
+      expect(document.adoptedStyleSheets).toEqual([pageSheet]);
+
+      const reads = computedStyleSpy!.mock.calls.length;
+      expect(canUseNativeScrollStateCSS(target, params, true)).toBe(true);
+      expect(computedStyleSpy!.mock.calls.length).toBe(reads);
+    });
+
+    it('adds no element to the page to probe the container query features', () => {
+      stubSupports([SCROLL_TIMELINE_SUPPORTS, '(container-type: scroll-state)']);
+      stubContainerQueries();
+      const target = createElement();
+      const head = document.head.innerHTML;
+      const body = document.body.innerHTML;
+
+      canUseNativeScrollStateCSS(target, { offset: 40, direction: 'end' }, true);
+
+      expect(document.head.innerHTML).toBe(head);
+      expect(document.body.innerHTML).toBe(body);
+    });
+
     it("drives a gated state natively only where the target's probe is set", () => {
       const scroller = createElement();
       scroller.className = 'scroller';
@@ -994,7 +1156,7 @@ describe('scrollState runtime - native CSS skip guard', () => {
       expect(box.dataset.interactEffect).toBeUndefined();
     });
 
-    it('skips a target CSS drives beside one it reaches outside its scroller', () => {
+    it('skips a target CSS drives beside one it reaches outside its scroller', async () => {
       stubSupports([SCROLL_TIMELINE_SUPPORTS]);
       stubContainerQueries();
       const params = { offset: 40, scroller: { scrollerSelector: '.scroller' } };
@@ -1013,6 +1175,7 @@ describe('scrollState runtime - native CSS skip guard', () => {
       const inside = addElement('inside', scroller);
       addElement('outside');
       const box = addElement('box', scroller);
+      await flush();
 
       expect(render).toHaveBeenCalledTimes(1);
       expect(render.mock.contexts[0]).toBe(Interact.getController('outside'));
@@ -1023,9 +1186,50 @@ describe('scrollState runtime - native CSS skip guard', () => {
     });
   });
 
+  it("resolves a state's scroller before rendering its CSS, and renders none without one", () => {
+    const log: string[] = [];
+    stubComputedStyle((element, property) => {
+      if (property !== 'container-name') {
+        return undefined;
+      }
+      log.push('read');
+      return element.id === 'sidebar' ? 'sidebar' : undefined;
+    });
+    const render = vi
+      .spyOn(InteractionController.prototype, 'renderStyle')
+      .mockImplementation(() => {
+        log.push('render');
+      });
+    Interact.create({
+      interactions: [
+        {
+          trigger: 'scrollState',
+          key: 'box',
+          params: { scroller: { containerName: 'sidebar' } },
+          effects: [stateEffect as Effect],
+        },
+        {
+          trigger: 'scrollState',
+          key: 'orphan',
+          params: { scroller: { containerName: 'missing' } },
+          effects: [stateEffect as Effect],
+        },
+      ],
+    });
+    const sidebar = createElement();
+    sidebar.id = 'sidebar';
+
+    addElement('box', createElement(sidebar));
+    expect(log).toEqual(['read', 'read', 'render']);
+
+    addElement('orphan');
+    expect(render).toHaveBeenCalledOnce();
+  });
+
   it('removes a toggled state it applied once it stops watching', async () => {
     const source = createElement();
     const controller = addHandler(source, stateEffect, { offset: 10 });
+    await flush();
     tick(lastScroll(), 0, 1);
     expect(controller.toggleEffect).toHaveBeenLastCalledWith('highlight', 'add', undefined);
 

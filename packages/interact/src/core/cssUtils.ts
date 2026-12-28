@@ -389,6 +389,46 @@ export const TRIGGER_PLAY_STATE = getPropName('interact-trigger-play-state');
 
 export const ROOT_SCROLLER_ID = 'root';
 
+/**
+ * Probes of the container query features `CSS.supports()` can't detect: style queries on custom properties and
+ * scroll-state's `scrolled`. Each is 0 on the root, which `<head>` inherits, and 1 on `<head>` where its query
+ * evaluates against the root, so the runtime tells a probe missing from the page (empty) from an unsupported feature.
+ */
+export const CONTAINER_QUERY_PROBES = {
+  style: getPropName('interact-probe-style'),
+  scrolled: getPropName('interact-probe-scrolled'),
+};
+
+export type ContainerQueryFeature = keyof typeof CONTAINER_QUERY_PROBES;
+
+const CONTAINER_QUERY_PROBE_QUERIES: Record<ContainerQueryFeature, string> = {
+  style: `style(${CONTAINER_QUERY_PROBES.style}: 0)`,
+  // either state, since the root's latches the last scroll direction
+  scrolled: 'scroll-state(scrolled: none) or (not scroll-state(scrolled: none))',
+};
+
+export function buildContainerQueryProbeRules(features: Set<ContainerQueryFeature>): CSSRuleData[] {
+  if (!features.size) {
+    return [];
+  }
+
+  const probed = [...features];
+  return [
+    {
+      childSelector: ':root',
+      declarations: [
+        ...probed.map((feature) => ({ name: CONTAINER_QUERY_PROBES[feature], value: 0 })),
+        ...(features.has('scrolled') ? [{ name: 'container-type', value: 'scroll-state' }] : []),
+      ],
+    },
+    ...probed.map((feature) => ({
+      childSelector: 'head',
+      containers: { '': CONTAINER_QUERY_PROBE_QUERIES[feature] },
+      declarations: [{ name: CONTAINER_QUERY_PROBES[feature], value: 1 }],
+    })),
+  ];
+}
+
 // A scroller has a single container-name, which the configs on a page share since their instances' trees can
 // overlap, so its id depends only on its selector. Characters a name can't hold, and `_`, are escaped by their code.
 export function getScrollerId(selector: string): string {

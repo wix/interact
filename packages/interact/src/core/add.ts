@@ -34,7 +34,7 @@ import {
 import { effectToAnimationOptions } from '../handlers/utilities';
 import { Interact, getSelector } from './Interact';
 import TRIGGER_TO_HANDLER_MODULE_MAP from '../handlers';
-import { canUseNativeScrollStateCSS } from '../handlers/scrollState';
+import { canUseNativeScrollStateCSS, resolveScroller } from '../handlers/scrollState';
 import { getScrollStateWiring } from './resolvers';
 import type { AnimationGroupArgs } from '@wix/motion';
 
@@ -1385,12 +1385,22 @@ function addInteraction<T extends TriggerType>(
   sourceKey?: string,
 ): void {
   const hasGeneratedCSS = !!sourceKey && !!Interact.getInstance(sourceKey)?.hasGeneratedCSS;
+  let scrollStateScroller: HTMLElement | Window | undefined;
 
-  if (
-    trigger === 'scrollState' &&
-    _isScrollStateInCSS(target, effect, (options || {}) as ScrollStateParams, hasGeneratedCSS)
-  ) {
-    return;
+  if (trigger === 'scrollState') {
+    const params = (options || {}) as ScrollStateParams;
+
+    if (_isScrollStateInCSS(target, effect, params, hasGeneratedCSS)) {
+      return;
+    }
+
+    // resolved before the effect's CSS is rendered, so its ancestor reads don't recalculate the styles the insert
+    // invalidated, and nothing is rendered for an effect whose scroller isn't on the page
+    const scroller = resolveScroller(params.scroller, source);
+    if (!scroller) {
+      return;
+    }
+    scrollStateScroller = scroller;
   }
 
   let targetController;
@@ -1448,6 +1458,7 @@ function addInteraction<T extends TriggerType>(
     selectorCondition,
     allowA11yTriggers: Interact.allowA11yTriggers,
     sourceAnimationOptions,
+    scrollStateScroller,
   });
 }
 

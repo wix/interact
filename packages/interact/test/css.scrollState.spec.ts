@@ -193,6 +193,51 @@ describe('css.generate scrollState', () => {
       expect(triggerPlayStateRule).toBe('');
     });
 
+    it('probes the container query features of its queries on <head>, for the runtime', () => {
+      const probesOf = (...interactions: Interaction[]) =>
+        _generate({ interactions }, options).containerQueryProbeRules;
+      const scrolledQuery = 'scroll-state(scrolled: none) or (not scroll-state(scrolled: none))';
+
+      expect(probesOf(scrollState({ offset: 80 }, [slide]))).toEqual([]);
+      expect(probesOf(scrollState({ scroller: { containerName: 'main' } }, [color]))).toEqual([]);
+      expect(probesOf(scrollState({ offset: 80 }, [color]))).toEqual([
+        { childSelector: ':root', declarations: [{ name: '--intrct-prb-styl', value: 0 }] },
+        {
+          childSelector: 'head',
+          containers: { '': 'style(--intrct-prb-styl: 0)' },
+          declarations: [{ name: '--intrct-prb-styl', value: 1 }],
+        },
+      ]);
+      expect(
+        probesOf(
+          scrollState({ direction: 'end' }, [color]),
+          scrollState({ offset: 80, scroller: { scrollerSelector: '#main' } }, [color]),
+        ),
+      ).toEqual([
+        {
+          childSelector: ':root',
+          declarations: [
+            { name: '--intrct-prb-scrlld', value: 0 },
+            { name: '--intrct-prb-styl', value: 0 },
+            { name: 'container-type', value: 'scroll-state' },
+          ],
+        },
+        {
+          childSelector: 'head',
+          containers: { '': scrolledQuery },
+          declarations: [{ name: '--intrct-prb-scrlld', value: 1 }],
+        },
+        {
+          childSelector: 'head',
+          containers: { '': 'style(--intrct-prb-styl: 0)' },
+          declarations: [{ name: '--intrct-prb-styl', value: 1 }],
+        },
+      ]);
+      expect(
+        generate({ interactions: [scrollState({ direction: 'end' }, [color])] }, options),
+      ).toContain(`@container ${scrolledQuery} {\nhead {\n  --intrct-prb-scrlld: 1;\n}\n}`);
+    });
+
     it('nests the scroll-state container in the effect container conditions', () => {
       const { cssRules } = _generate(
         {

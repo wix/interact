@@ -17,9 +17,13 @@ import {
   getScrollStateOffsetCss,
   getScrollStateRangeCss,
   usesScrollStateThreshold,
+  buildContainerQueryProbeRules,
+  CONTAINER_QUERY_PROBES,
+  CSSRuleToString,
   SCROLL_TIMELINE_SUPPORTS,
   SCROLL_TRIGGER_SUPPORTS,
 } from '../core/cssUtils';
+import type { ContainerQueryFeature } from '../core/cssUtils';
 import { addHandlerToMap, removeElementFromHandlerMap } from './utilities';
 import { createTimeEffectHandler, createTransitionHandler } from './effectHandlers';
 
@@ -35,14 +39,6 @@ const LEAVE_EVENT: TriggerEvent = { type: SCROLL_STATE_LEAVE };
 const SENTINEL_PREFIX = 'intrct-scrl-s';
 const SENTINEL_ATTRIBUTE = 'data-interact-scroll-state';
 const SENTINEL_EVENTS = ['animationstart', 'animationend', 'animationcancel'];
-
-const PROBE_ATTRIBUTE = 'data-interact-probe';
-const PROBE_CSS = `@container style(--intrct-probe: 1) {
-  [${PROBE_ATTRIBUTE}] > * { --intrct-probe-style: 1; }
-}
-@container intrct-probe scroll-state(scrolled: none) {
-  [${PROBE_ATTRIBUTE}] > * { --intrct-probe-scrolled: 1; }
-}`;
 
 type Scroller = HTMLElement | Window;
 type ScrollStateListener = (event: TriggerEvent) => void;
@@ -73,25 +69,35 @@ type SentinelHost = {
   controller: AbortController;
 };
 
-type ScrollGroup = {
-  watchers: Set<ScrollStateWatcher>;
-  destroyScroll?: () => void;
-  scheduled: boolean;
+/** A group's fizban controller, measured and ticked apart, so that a batch of them reads before any of them writes. */
+type ScrollRunner = {
+  measure: () => void;
+  tick: () => void;
+  destroy: () => void;
 };
 
-type ContainerQueryFeatures = { style: boolean; scrolled: boolean };
+type ScrollGroup = {
+  scroller: Scroller;
+  axis: ScrollStateAxis;
+  watchers: Set<ScrollStateWatcher>;
+  runner?: ScrollRunner;
+};
 
 const handlerMap = new WeakMap() as HandlerObjectMap;
 const watchers = new Map<Scroller, Map<string, ScrollStateWatcher>>();
 const sentinelHosts = new Map<HTMLElement, SentinelHost>();
 const scrollGroups = new Map<Scroller, Map<ScrollStateAxis, ScrollGroup>>();
+const startingGroups = new Set<ScrollGroup>();
+const scrolledRunners = new Set<ScrollRunner>();
+let scrollFrame = 0;
 let sentinelSheet: CSSStyleSheet | undefined;
+let probeSheet: CSSStyleSheet | undefined;
 let sentinelRenderQueued = false;
 let sentinelCount = 0;
 let scrollerIdCount = 0;
 let scrollOptionsGetter: () => Partial<scrollConfig> = () => ({});
 let supportsCache: Map<string, boolean> = new Map();
-let containerQueryFeatures: ContainerQueryFeatures | undefined;
+let containerQueryFeatures: Partial<Record<ContainerQueryFeature, boolean>> = {};
 
 function registerOptionsGetter(getter: () => Partial<scrollConfig>) {
   scrollOptionsGetter = getter;
@@ -111,38 +117,48 @@ function supports(condition: string): boolean {
   return supported;
 }
 
-// neither style queries on custom properties nor scroll-state's `scrolled` can be detected by `CSS.supports()`
-function getContainerQueryFeatures(): ContainerQueryFeatures {
-  if (containerQueryFeatures) {
-    return containerQueryFeatures;
+function readContainerQueryProbe(feature: ContainerQueryFeature): string {
+  return window
+    .getComputedStyle(document.head)
+    .getPropertyValue(CONTAINER_QUERY_PROBES[feature])
+    .trim();
+}
+
+// adopted only for the read, so its rule on the root doesn't override the page's container
+function probeContainerQuery(feature: ContainerQueryFeature): boolean {
+  if (!('adoptedStyleSheets' in document)) {
+    return false;
   }
 
-  if (!document.body) {
-    return { style: false, scrolled: false };
+  probeSheet ||= new CSSStyleSheet();
+  probeSheet.replaceSync(
+    buildContainerQueryProbeRules(new Set([feature]))
+      .map(CSSRuleToString)
+      .join('\n'),
+  );
+
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, probeSheet];
+  const supported = readContainerQueryProbe(feature) === '1';
+  document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== probeSheet);
+
+  return supported;
+}
+
+/**
+ * Neither style queries on custom properties nor scroll-state's `scrolled` can be detected by `CSS.supports()`, so
+ * they're read from the probes generate() writes on `<head>` for the queries it writes, or else from the same probe
+ * adopted by the runtime, e.g. where the page's CSS is of another config that doesn't query the feature.
+ */
+function supportsContainerQuery(feature: ContainerQueryFeature): boolean {
+  let supported = containerQueryFeatures[feature];
+
+  if (supported === undefined) {
+    const value = readContainerQueryProbe(feature);
+    supported = value ? value === '1' : probeContainerQuery(feature);
+    containerQueryFeatures[feature] = supported;
   }
 
-  const style = document.createElement('style');
-  style.textContent = PROBE_CSS;
-
-  const probe = document.createElement('div');
-  probe.setAttribute(PROBE_ATTRIBUTE, '');
-  probe.style.cssText =
-    'position: absolute; visibility: hidden; width: 0; height: 0; overflow: hidden; --intrct-probe: 1; container: intrct-probe / scroll-state;';
-  const child = probe.appendChild(document.createElement('div'));
-
-  document.head.appendChild(style);
-  document.body.appendChild(probe);
-
-  const computed = window.getComputedStyle(child);
-  containerQueryFeatures = {
-    style: computed.getPropertyValue('--intrct-probe-style').trim() === '1',
-    scrolled: computed.getPropertyValue('--intrct-probe-scrolled').trim() === '1',
-  };
-
-  probe.remove();
-  style.remove();
-
-  return containerQueryFeatures;
+  return supported;
 }
 
 // ----- scrollers -----
@@ -177,7 +193,7 @@ function getNamedAncestor(element: HTMLElement, containerName: string): HTMLElem
  * container name alone to the source's nearest ancestor of that name. A selector or container name that matches
  * nothing resolves to `null`, like the CSS it generates, which applies to no scroller (not the page's).
  */
-function resolveScroller(
+export function resolveScroller(
   scroller: ScrollStateScroller = 'root',
   source: HTMLElement,
 ): Scroller | null {
@@ -232,12 +248,12 @@ export function canUseNativeScrollStateCSS(
   }
 
   // the cached checks first, so the reads of the target and its ancestors only run when they can decide
-  if (params.direction && !getContainerQueryFeatures().scrolled) {
+  if (params.direction && !supportsContainerQuery('scrolled')) {
     return false;
   }
 
   if (usesScrollStateThreshold(params)) {
-    if (!gate && (!supports(SCROLL_TIMELINE_SUPPORTS) || !getContainerQueryFeatures().style)) {
+    if (!gate && (!supports(SCROLL_TIMELINE_SUPPORTS) || !supportsContainerQuery('style'))) {
       return false;
     }
   } else if (!supports('(container-type: scroll-state)')) {
@@ -512,53 +528,86 @@ function attachScroll(watcher: ScrollStateWatcher): () => void {
   let group = axisGroups.get(axis);
 
   if (!group) {
-    group = { watchers: new Set(), scheduled: false };
+    group = { scroller, axis, watchers: new Set() };
     axisGroups.set(axis, group);
   }
 
   const current = group;
   current.watchers.add(watcher);
-
-  // the first watcher starts it right away, so its state is known once it's subscribed (e.g. active on load), and
-  // later ones recreate it once per batch, still before the page renders
-  if (current.destroyScroll || current.scheduled) {
-    scheduleScroll(scroller, axis, current);
-  } else {
-    startScroll(scroller, axis, current);
-  }
+  scheduleScroll(current);
 
   return () => {
     current.watchers.delete(watcher);
-    scheduleScroll(scroller, axis, current);
+    scheduleScroll(current);
   };
 }
 
-// a controller's scenes are set on creation, so it's recreated once the group's watchers change
-function scheduleScroll(scroller: Scroller, axis: ScrollStateAxis, group: ScrollGroup) {
-  if (group.scheduled) {
-    return;
+/**
+ * A controller's scenes are set on creation, so it's recreated once its group's watchers change. Every group changed
+ * in a task starts in one microtask, still before the page renders, so the groups are measured once per batch and
+ * together, not each between the writes of the effects added around it.
+ */
+function scheduleScroll(group: ScrollGroup) {
+  if (!startingGroups.size) {
+    queueMicrotask(startScrolls);
   }
 
-  group.scheduled = true;
-  queueMicrotask(() => startScroll(scroller, axis, group));
+  startingGroups.add(group);
 }
 
-function startScroll(scroller: Scroller, axis: ScrollStateAxis, group: ScrollGroup) {
-  group.scheduled = false;
-  group.destroyScroll?.();
-  group.destroyScroll = undefined;
+// every controller is measured before any is ticked, since a tick's enter or leave writes to the page
+function startScrolls() {
+  const groups = [...startingGroups];
+  startingGroups.clear();
 
-  if (!group.watchers.size) {
-    const axisGroups = scrollGroups.get(scroller)!;
-    axisGroups.delete(axis);
-    if (!axisGroups.size) {
-      scrollGroups.delete(scroller);
+  const runners = groups.flatMap((group) => {
+    group.runner?.destroy();
+    group.runner = undefined;
+
+    if (!group.watchers.size) {
+      const axisGroups = scrollGroups.get(group.scroller);
+      if (axisGroups?.get(group.axis) === group) {
+        axisGroups.delete(group.axis);
+        if (!axisGroups.size) {
+          scrollGroups.delete(group.scroller);
+        }
+      }
+      return [];
     }
-    return;
-  }
 
+    group.runner = createScrollRunner(group);
+    return [group.runner];
+  });
+
+  runners.forEach((runner) => runner.tick());
+}
+
+/**
+ * The scrolled controllers share one frame, so that one's enter or leave doesn't force the layout the next one reads:
+ * each controller's own frame would read its scroller after the previous frame's writes.
+ */
+function requestScrollFrame(runner: ScrollRunner) {
+  scrolledRunners.add(runner);
+  scrollFrame ||= window.requestAnimationFrame(runScrollFrame);
+}
+
+function runScrollFrame() {
+  scrollFrame = 0;
+  const runners = [...scrolledRunners];
+  scrolledRunners.clear();
+
+  runners.forEach((runner) => runner.measure());
+  runners.forEach((runner) => runner.tick());
+}
+
+/**
+ * A group's controller, measured on creation. Its scroll listener and frame are the runtime's, not fizban's, so its
+ * reads and writes join the other groups', and a destroyed controller has no frame left to tick it.
+ */
+function createScrollRunner(group: ScrollGroup): ScrollRunner {
+  const { scroller, axis, watchers } = group;
   // fizban resolves the scenes' offsets in place, so each controller gets new ones
-  const scenes = [...group.watchers].map((watcher) => ({
+  const scenes = [...watchers].map((watcher) => ({
     start: watcher.offset,
     duration: 0.01,
     effect: (_: unknown, progress: number, velocity?: number) => {
@@ -587,7 +636,7 @@ function startScroll(scroller: Scroller, axis: ScrollStateAxis, group: ScrollGro
   const maxScroll = getMaxScroll();
   // fizban resolves a percentage offset against the range it measured, which a scroller's content can outgrow
   // unobserved (it only observes the first child), so the controller is recreated once the range has changed
-  const hasRangeOffset = [...group.watchers].some(
+  const hasRangeOffset = [...watchers].some(
     ({ offset }) => typeof offset === 'object' && offset.unit === 'percentage',
   );
 
@@ -604,7 +653,7 @@ function startScroll(scroller: Scroller, axis: ScrollStateAxis, group: ScrollGro
     const max = getMaxScroll();
 
     if (hasRangeOffset && max !== maxScroll) {
-      scheduleScroll(scroller, axis, group);
+      scheduleScroll(group);
     }
 
     return Math.max(0, Math.min(raw * sign, max));
@@ -625,22 +674,27 @@ function startScroll(scroller: Scroller, axis: ScrollStateAxis, group: ScrollGro
     scenes,
     velocityActive: true,
     observeViewportEntry: false,
+  });
+  // start() would also listen to the scroll and read the raw position: the controller starts from the logical one
+  scroll.setupEffect();
+  const p = getPosition();
+  Object.assign(scroll.progress, { p, prevP: p, vp: 0 });
+
+  const runner: ScrollRunner = {
     measure: () => {
       scroll.progress.p = getPosition();
     },
-  });
-  // start() reads the raw position, so the controller starts from the logical one instead, with no velocity
-  scroll.resetProgress = () => {
-    const p = getPosition();
-    Object.assign(scroll.progress, { p, prevP: p, vp: 0 });
+    tick: () => scroll.tick(),
+    destroy: () => {
+      scroller.removeEventListener('scroll', onScroll);
+      scrolledRunners.delete(runner);
+      scroll.destroy();
+    },
   };
-  group.destroyScroll = () => {
-    scroll.destroy();
-    // fizban 0.8.0 removes the listener but a queued frame still calls tick() on the
-    // destroyed controller. Ignore that last tick on this retired instance only.
-    scroll.tick = () => {};
-  };
-  scroll.start();
+  const onScroll = () => requestScrollFrame(runner);
+  scroller.addEventListener('scroll', onScroll, { passive: true });
+
+  return runner;
 }
 
 // ----- handler -----
@@ -650,9 +704,9 @@ function addScrollStateHandler(
   target: HTMLElement,
   effect: (TimeEffect | StateEffect) & EffectBase,
   params: ScrollStateParams = {},
-  { targetController, selectorCondition, animation }: InteractOptions = {},
+  { targetController, selectorCondition, animation, scrollStateScroller }: InteractOptions = {},
 ) {
-  const scroller = resolveScroller(params.scroller, source);
+  const scroller = scrollStateScroller || resolveScroller(params.scroller, source);
 
   // resolved first, so nothing is prepared for an effect whose scroller isn't on the page
   if (!scroller) {
@@ -744,7 +798,7 @@ function removeScrollStateHandler(element: HTMLElement) {
 
 function reset() {
   supportsCache = new Map();
-  containerQueryFeatures = undefined;
+  containerQueryFeatures = {};
 }
 
 export default {

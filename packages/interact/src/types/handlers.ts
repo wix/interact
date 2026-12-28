@@ -27,6 +27,8 @@ export type InteractOptions = {
   allowA11yTriggers?: boolean;
   animation?: AnimationGroup;
   sourceAnimationOptions?: AnimationOptions<'time'>;
+  // a scrollState interaction's scroller, when its caller resolved it already
+  scrollStateScroller?: HTMLElement | Window;
 };
 
 export type InteractionHandlerModule<T extends TriggerType> = {

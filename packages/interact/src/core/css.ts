@@ -39,6 +39,7 @@ import {
   buildSequenceListsRule,
   buildTimelineScopeRule,
   buildTriggerPlayStateRule,
+  buildContainerQueryProbeRules,
   getScrollerContainerName,
   getScrollerId,
   getScrollThresholdName,
@@ -53,7 +54,7 @@ import {
   SCROLL_TIMELINE_SUPPORTS,
   TRIGGER_PLAY_STATE,
 } from './cssUtils';
-import type { ListKind, ListSlots } from './cssUtils';
+import type { ContainerQueryFeature, ListKind, ListSlots } from './cssUtils';
 import { effectToAnimationOptions } from '../handlers/utilities';
 import {
   getCSSAnimation,
@@ -157,6 +158,8 @@ type GenerateContext = {
   scrollStateHosts: Map<string, ScrollStateHost>;
   scrollThresholds: Map<string, string>;
   timelineTriggers: Map<string, string>;
+  // the features of the scrollState queries, which the runtime reads from their probes
+  containerQueryProbes: Set<ContainerQueryFeature>;
 };
 
 function createTargetContext(key: string | undefined, childSelector?: string): TargetContext {
@@ -467,6 +470,12 @@ function getTimelineTriggerName(ctx: GenerateContext, scrollState: ScrollStateCS
 function getScrollStateQuery(ctx: GenerateContext, scrollState: ScrollStateCSS): string {
   const { axisCss, usesThreshold, scrolled } = scrollState;
   scrollState.queriesContainer = true;
+  if (usesThreshold) {
+    ctx.containerQueryProbes.add('style');
+  }
+  if (scrolled) {
+    ctx.containerQueryProbes.add('scrolled');
+  }
 
   const scrolledQuery = scrolled && `scroll-state(scrolled: ${scrolled})`;
   if (!usesThreshold) {
@@ -1146,6 +1155,7 @@ function parseConfig(config: InteractConfig, options: GenerateOptions, slots?: R
     scrollStateHosts: new Map(),
     scrollThresholds: new Map(),
     timelineTriggers: new Map(),
+    containerQueryProbes: new Set(),
   };
 
   const cssRules = config.interactions.flatMap((interaction, interactionIdx) =>
@@ -1234,6 +1244,7 @@ export function _generate(
   atProperty: string[];
   timelineScopeRule: string;
   triggerPlayStateRule: string;
+  containerQueryProbeRules: CSSRuleData[];
 } {
   const generateOptions = normalizeGenerateOptions(options);
   const { ctx, cssRules } = parseConfig(
@@ -1280,6 +1291,7 @@ export function _generate(
     listsRule,
     timelineScopeRule,
     triggerPlayStateRule,
+    containerQueryProbeRules: buildContainerQueryProbeRules(ctx.containerQueryProbes),
   };
 }
 /**
@@ -1300,8 +1312,15 @@ export function _generate(
  * @returns string containing all of the CSS rules needed for time-based animations
  */
 export function generate(config: InteractConfig, options?: boolean | GenerateOptions): string {
-  const { cssRules, keyframes, atProperty, listsRule, timelineScopeRule, triggerPlayStateRule } =
-    _generate(config, options);
+  const {
+    cssRules,
+    keyframes,
+    atProperty,
+    listsRule,
+    timelineScopeRule,
+    triggerPlayStateRule,
+    containerQueryProbeRules,
+  } = _generate(config, options);
 
   const css = [
     ...atProperty,
@@ -1310,6 +1329,7 @@ export function generate(config: InteractConfig, options?: boolean | GenerateOpt
     listsRule,
     timelineScopeRule,
     triggerPlayStateRule,
+    ...containerQueryProbeRules.map(CSSRuleToString),
   ].filter((rule) => rule);
 
   return css.join('\n');

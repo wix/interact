@@ -16,10 +16,13 @@ todos:
     status: completed
   - id: defer-first-start-scroll
     content: 'A3 - Start every fizban group through scheduleScroll (no synchronous first start), flushing all groups in one microtask with a measure phase before a tick phase. Behaviour change: needs sign-off'
-    status: pending
+    status: completed
   - id: resolve-scroller-before-render-style
     content: 'A5 - In add.ts, resolve the scroller before renderStyle (add.ts:1420) so the nearest/container-name ancestor walk does not follow an insertRule'
-    status: pending
+    status: completed
+  - id: shared-scroll-frame
+    content: 'A6 - One rAF for all fizban groups: the runtime owns the scroll listener and frame, measuring every scrolled group before ticking any'
+    status: completed
   - id: probe-without-document-invalidation
     content: 'A7 - Run the container-query feature probe early, or inside a shadow root, so it does not invalidate document styles mid-add()'
     status: pending
@@ -103,6 +106,7 @@ The typical per-effect cycle inside one `add()` task today:
 
 - Each group's `Scroll` has its own `frameThrottle` rAF. In a frame where group A crosses its offset and writes, group B's position read forces layout. Rare (writes only on crossings).
 - Fix comes naturally with F3 (fewer controllers) or a shared ticker in fizban.
+- Done in interact instead: the runtime no longer calls `start()`. It calls `setupEffect()`, seeds `progress` from the logical position, and owns the scroll listener and one shared rAF that measures every scrolled group before ticking any. As a side effect, the `scroll.tick = () => {}` hack and the `resetProgress` override are gone, so F1 and F2 are no longer needed by interact.
 
 ### A7. Container-query feature probe (low)
 
