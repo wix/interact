@@ -77,8 +77,8 @@ Facts that shape the design:
   - `$canvas: { sceneId, effect, container?, params?, prepareMargin? }` declares a scene.
   - `registerCanvasEffects({ name: { type, attributes?, setup(context, { params, root }) } })`
     registers drawing code. `setup` returns `{ render(values), destroy? }`.
-  - Value effects (`sceneId` + `customEffect: { name: number[] }`) on any trigger send numbers
-    through the `interact:scene` DOM event. `render(values)` runs at most once per frame, when a
+  - Value effects (`customEffect: { name: number[] }`) on any trigger send numbers through the
+    `interact:customeffect` DOM event, to the scenes on their target. `render(values)` runs at most once per frame, when a
     value arrives.
   - A `ContextManager` creates the `<canvas>`, caps live contexts (default 8), pools them by type
     and attributes, gives a scene its context when it nears the viewport and takes it back when
@@ -128,7 +128,7 @@ Interact.create(config);
   key: 'card',
   trigger: 'hover',
   $htmlInCanvas: { sceneId: 'card', effect: 'frost', source: '.card-body' },
-  effects: [{ sceneId: 'card', duration: 400, fill: 'both', customEffect: { blur: [0, 12] } }],
+  effects: [{ duration: 400, fill: 'both', customEffect: { blur: [0, 12] } }],
 }
 ```
 
