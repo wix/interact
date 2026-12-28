@@ -39,9 +39,10 @@ Interact.use('myPlugin', (value, context) => {
 
 | Member | Description |
 | --- | --- |
-| `Interact.use(name, plugin, options?)` | Registers `plugin` under `name`. Registering the same name again replaces the previous plugin. `options.defer` names what the plugin waits for — see [Deferring plugins](#defer). |
+| `Interact.use(name, plugin, options?)` | Registers `plugin` under `name`. Registering the same name again replaces the previous plugin. `options.defer` names what the plugin waits for — see [Deferring plugins](#defer). `options.schema` describes the `$<name>` value — see [Value schemas](#schema). |
 | `Interact.ready(name, key?)` | Releases a `defer` name — for every element, or only for the element keyed `key` — and applies everything that was deferred on it. |
 | `Interact.getPlugin(name)` | Returns the plugin registered under `name`, or `undefined`. |
+| `Interact.getPluginSchema(name)` | Returns the JSON Schema of the `$<name>` value — `options.schema`, else the plugin's own `schema` — or `undefined`. |
 | `Interact.getPluginsNames()` | Returns a `Set` of every registered plugin name. |
 
 The registry is static and shared: the same members exist on the `Interact` class exported from `@wix/interact`, `@wix/interact/web`, and `@wix/interact/react`, and a plugin registered through one entry point is visible to all of them.
@@ -92,6 +93,27 @@ declare module '@wix/interact' {
 ```
 
 Fields for plugins you have not declared stay legal — any other `$`-prefixed key is accepted with an unknown value.
+
+### Value schemas {#schema}
+
+A plugin can describe the value of its `$<name>` field with a **JSON Schema** (plain data), the way a registered effect describes its `namedEffect` params with `schema`. Attach it to the plugin, or pass it when registering:
+
+```ts
+const myPlugin = Object.assign((value, { root }) => prepare(root, value), {
+  schema: {
+    type: 'object',
+    required: ['container'],
+    additionalProperties: false,
+    properties: { container: { type: 'string', minLength: 1 } },
+  },
+});
+
+Interact.use('myPlugin', myPlugin);
+// or, for a plugin without its own schema:
+Interact.use('myPlugin', prepare, { schema: mySchema });
+```
+
+Interact never reads the schema. It is kept for [@wix/interact-validate](#validation) and `Interact.getPluginSchema(name)`. Use the keywords that zod's `z.fromJSONSchema` supports: conditional keywords (`if` / `then` / `else`) are not supported, `minItems` / `maxItems` apply only next to `items`, and `required` only to keys listed in `properties`. Prefer one object with `additionalProperties: false` to `allOf`, where unknown properties go unreported. Give fields a `description`: the validator returns it as the `hint` of an invalid value. Shipped plugins carry theirs, for example `splitTextPlugin.schema` (`@wix/splittext/plugin`).
 
 ## When plugins run {#when}
 
@@ -236,9 +258,14 @@ The usual pairing is for the build-time rule to hide the element until a marker 
 
 ## Validation {#validation}
 
-[@wix/interact-validate](https://github.com/wix/interact/tree/master/packages/interact-validate) treats a `$`-prefixed key as opaque plugin configuration and does not look inside it — it has no knowledge of any plugin. This is the only unknown key it accepts on an interaction or an effect. Every other unrecognized key is reported as `SCHEMA_UNRECOGNIZED_KEYS`, so typos are still caught, including a plugin field that lost its `$`. The prefix must be followed by a name: a key of just `$` is not a plugin field.
+[@wix/interact-validate](https://github.com/wix/interact/tree/master/packages/interact-validate) accepts a `$`-prefixed key as plugin configuration. This is the only unknown key it accepts on an interaction or an effect. Every other unrecognized key is reported as `SCHEMA_UNRECOGNIZED_KEYS`, so typos are still caught, including a plugin field that lost its `$`. The prefix must be followed by a name: a key of just `$` is not a plugin field.
 
-To validate what is inside a `$splitText` field, use the dedicated `@wix/interact-validate/splittext` entry point — `validateSplitTextPluginConfig()`, or the `SplitTextPluginConfigSchema` zod schema to embed in your own.
+The validator has no knowledge of any plugin. It checks a `$<name>` value against the [schema](#schema) of the plugin registered under `<name>`, so **register plugins with `Interact.use()` before validating**:
+
+- A value that does not match the schema is an error (`PLUGIN_INVALID_VALUE`). A property the schema does not declare is a warning (`PLUGIN_UNKNOWN_PROPERTY`).
+- A `$<name>` field with no registered plugin is reported as info (`PLUGIN_NOT_REGISTERED`), and a registered plugin without a schema is not checked.
+
+To validate a `$splitText` value on its own, outside a config, use the dedicated `@wix/interact-validate/splittext` entry point — `validateSplitTextPluginConfig()`, or the `SplitTextPluginConfigSchema` zod schema to embed in your own.
 
 ## Example: splitting a headline and staggering its characters {#example}
 

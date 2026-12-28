@@ -32,6 +32,20 @@ export type InteractPluginContext = {
 export type InteractPluginCleanup = () => void;
 
 /**
+ * A JSON Schema (draft 2020-12, plain data) describing the value of a plugin's `$<name>` field.
+ * Interact never reads it: it is stored with the plugin so static tools — `@wix/interact-validate`
+ * and authoring agents — can check and describe plugin values without running the plugin.
+ *
+ * Keep schemas to the keywords `zod`'s `z.fromJSONSchema` converts (`type`, `properties`,
+ * `required`, `additionalProperties`, `items`, `enum`, `const`, `anyOf`, `oneOf`, `allOf`,
+ * `minimum`/`maximum`, `minLength`, `minItems`, `pattern`, `description`, …). Conditional
+ * keywords (`if`/`then`/`else`) are not supported there, `minItems`/`maxItems` apply only next to
+ * `items`, and `required` only to keys listed in `properties`. Prefer one object with
+ * `additionalProperties: false` to `allOf`: inside `allOf`, unknown properties go unreported.
+ */
+export type InteractPluginSchema = { [keyword: string]: unknown };
+
+/**
  * A plugin is a plain callback. It receives the value of its `$`-prefixed config field and a
  * context, and may return a cleanup function. Interact is agnostic to the shape of `value`.
  *
@@ -40,14 +54,24 @@ export type InteractPluginCleanup = () => void;
  * deferred plugin — until the promise settles, so its targets resolve against the DOM the plugin produced. A `viewEnter` entry
  * or a source `animationend` that happens meanwhile is replayed once the trigger attaches. A
  * rejected promise is logged and the unit proceeds without the plugin.
+ *
+ * A plugin may carry a `schema` for its value (see {@link InteractPluginSchema}), the way a
+ * registered effect carries the `schema` of its `namedEffect` params.
  */
-export type InteractPlugin = (
+export type InteractPlugin = ((
   value: unknown,
   context: InteractPluginContext,
-) => void | InteractPluginCleanup | PromiseLike<void | InteractPluginCleanup>;
+) => void | InteractPluginCleanup | PromiseLike<void | InteractPluginCleanup>) & {
+  schema?: InteractPluginSchema;
+};
 
 /** Registration options passed as the third argument of `Interact.use()`. */
 export type InteractPluginOptions = {
+  /**
+   * Schema of the plugin's `$<name>` value (see {@link InteractPluginSchema}). Overrides the
+   * plugin's own `schema`; use it for a plugin that does not carry one.
+   */
+  schema?: InteractPluginSchema;
   /**
    * Name(s) this plugin is deferred until, released with `Interact.ready(name, key?)`. While
    * deferred, the plugin does not run, and neither does the interaction that carries its

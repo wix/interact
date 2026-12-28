@@ -36,6 +36,7 @@ const guideAnchors = {
   'guides/lists-and-dynamic-content#dynamic-list-management': 'using-lists#dynamic',
   'guides/plugins#async-plugins': 'plugins#async',
   'guides/plugins#deferring-plugins': 'plugins#defer',
+  'guides/plugins#plugin-value-schemas': 'plugins#schema',
   'guides/plugins#ssr-styling-fouc-prevention': 'plugins#css',
   'guides/sequences#stagger-in-generated-css': 'using-sequences#generated-css',
 };

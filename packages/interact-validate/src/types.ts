@@ -11,6 +11,7 @@ export type SemanticIssue = {
   message: string;
   params: { domainCode: string };
   severity?: Severity;
+  hint?: string;
 };
 
 export type ValidationError = {
