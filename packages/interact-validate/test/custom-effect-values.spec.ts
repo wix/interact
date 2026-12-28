@@ -51,6 +51,28 @@ describe('customEffect values', () => {
     expect(result.valid).toBe(false);
   });
 
+  describe('with a viewEnter clock on its own source', () => {
+    const clockConfig = (customEffect: unknown) => ({
+      interactions: [
+        {
+          key: 'stage',
+          trigger: 'viewEnter',
+          effects: [{ triggerType: 'state', duration: 600000, fill: 'both', customEffect }],
+        },
+      ],
+    });
+    const codes = (config: unknown) =>
+      validateInteractConfig(config).errors.map(({ code }) => code);
+
+    it('does not warn about re-triggering for values, which cannot move the element', () => {
+      expect(codes(clockConfig({ time: [0, 600] }))).not.toContain('SAME_ELEMENT_RETRIGGER');
+    });
+
+    it('still warns for a function customEffect', () => {
+      expect(codes(clockConfig(() => {}))).toContain('SAME_ELEMENT_RETRIGGER');
+    });
+  });
+
   describe('with pointerMove', () => {
     const pointerConfig = (customEffect: unknown, axis?: 'x' | 'y') => ({
       interactions: [
