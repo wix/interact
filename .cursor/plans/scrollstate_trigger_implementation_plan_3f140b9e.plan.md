@@ -12,13 +12,13 @@ todos:
     content: Implement scrollState and container condition CSS rendering in packages/interact/src/core/cssUtils.ts and css.ts through the list and slot mechanism (thresholds and timeline-triggers as scroller list entries, animation-trigger list property, global play-state @supports, configIndex support)
     status: completed
   - id: interact-runtime-handler
-    content: "Ported the handler and runtime tests from #442 (ed578aa9) onto master instead of rebasing, and rebuilt the native CSS guard on Phase 3 (shared predicates in cssUtils, hasGeneratedCSS, target gate probe, strict-descendant query container). Real-browser verification still open."
+    content: 'Ported the handler and runtime tests from #442 (ed578aa9) onto master instead of rebasing, and rebuilt the native CSS guard on Phase 3 (shared predicates in cssUtils, hasGeneratedCSS, target gate probe, strict-descendant query container). Real-browser verification still open.'
     status: in_progress
   - id: interact-validate-schema
     content: "Done: scrollState schema (scroller objects, non-negative offset), SCROLL_STATE_NAME_ONLY_OFFSET info, RECOMMENDED_FILL_BOTH default 'alternate', drift guard now type-checked by vitest and covering TriggerType / TriggerParams / scrollState params, validate docs updated"
     status: completed
   - id: interact-tests-verify
-    content: "Keep Phase 3 generation tests. Extend the existing runtime tests in PR #442 with the Phase 4 parity cases, then verify the monorepo build, typecheck and tests."
+    content: 'Keep Phase 3 generation tests. Extend the existing runtime tests in PR #442 with the Phase 4 parity cases, then verify the monorepo build, typecheck and tests.'
     status: pending
   - id: docs-rules-skills
     content: First pass done in 44dd6bee - rules/scrollstate.md (new), full-lean.md, integration.md, root + interact READMEs, docs/api/types.md + functions.md, docs/guides/understanding-triggers.md, skills/interactor SKILL.md + triggers.md + config-schema.md, generate-llms.mjs ordering. They document the final generate() split and the runtime contract up front
