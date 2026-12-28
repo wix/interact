@@ -1461,6 +1461,122 @@ describe('interact (web)', () => {
         expect(items[0].dataset.interactEffect).toBe('item-state');
         expect(li3.dataset.interactEffect).toBe('item-state');
       });
+
+      const createPickList = (key: string) => {
+        element = document.createElement('interact-element') as IInteractElement;
+        element.dataset.interactKey = key;
+        const ul = document.createElement('ul');
+        ul.className = 'list';
+        const items = [0, 1, 2].map((i) => {
+          const li = ul.appendChild(document.createElement('li'));
+          li.className = i === 1 ? 'pick' : '';
+          return li;
+        });
+        element.append(ul);
+        return items;
+      };
+
+      it('should animate only the list items matching the effect listItemSelector', async () => {
+        const { getWebAnimation: getWebAnimationFn } = await import('@wix/motion');
+        const getWebAnimation = getWebAnimationFn as unknown as MockInstance;
+        Interact.create(
+          {
+            interactions: [
+              {
+                key: 'pick-list',
+                trigger: 'viewEnter',
+                effects: [
+                  {
+                    listContainer: '.list',
+                    listItemSelector: '.pick',
+                    namedEffect: { type: 'FadeIn' },
+                    duration: 300,
+                  },
+                ],
+              },
+            ],
+          },
+          { useCustomElement: true },
+        );
+        const items = createPickList('pick-list');
+        getWebAnimation.mockClear();
+
+        add(element, 'pick-list');
+
+        expect(getWebAnimation).toHaveBeenCalledTimes(1);
+        expect(getWebAnimation.mock.calls[0][0]).toBe(items[1]);
+      });
+
+      it('should extend an effect on its own element list to newly added items', async () => {
+        const { getWebAnimation: getWebAnimationFn } = await import('@wix/motion');
+        const getWebAnimation = getWebAnimationFn as unknown as MockInstance;
+        Interact.create(
+          {
+            interactions: [
+              {
+                key: 'own-list',
+                trigger: 'viewEnter',
+                effects: [
+                  {
+                    key: 'own-list',
+                    listContainer: '.list',
+                    listItemSelector: '.pick',
+                    namedEffect: { type: 'FadeIn' },
+                    duration: 300,
+                  },
+                  { namedEffect: { type: 'FadeIn' }, duration: 300 },
+                ],
+              },
+            ],
+          },
+          { useCustomElement: true },
+        );
+        createPickList('own-list');
+        add(element, 'own-list');
+        getWebAnimation.mockClear();
+
+        const ul = element.querySelector('.list')!;
+        const added = [0, 1].map((i) => {
+          const li = ul.appendChild(document.createElement('li'));
+          li.className = i ? 'pick' : '';
+          return li;
+        });
+        addListItems(Interact.getController('own-list')!, '.list', added);
+
+        expect(getWebAnimation).toHaveBeenCalledTimes(1);
+        expect(getWebAnimation.mock.calls[0][0]).toBe(added[1]);
+      });
+
+      it('should pair each list item with its own target when only the effect filters the list', () => {
+        Interact.create(
+          {
+            interactions: [
+              {
+                key: 'paired-pick-list',
+                trigger: 'click',
+                listContainer: '.list',
+                effects: [
+                  {
+                    listContainer: '.list',
+                    listItemSelector: '.pick',
+                    namedEffect: { type: 'FadeIn' },
+                    duration: 300,
+                  },
+                ],
+              },
+            ],
+          },
+          { useCustomElement: true },
+        );
+        const items = createPickList('paired-pick-list');
+        const spies = items.map((li) => vi.spyOn(li, 'addEventListener'));
+
+        add(element, 'paired-pick-list');
+
+        expect(spies[0]).not.toHaveBeenCalled();
+        expect(spies[1]).toHaveBeenCalledWith('click', expect.any(Function), expect.anything());
+        expect(spies[2]).not.toHaveBeenCalled();
+      });
     });
   });
 

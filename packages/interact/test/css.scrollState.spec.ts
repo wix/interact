@@ -182,9 +182,10 @@ describe('css.generate scrollState', () => {
         options,
       );
 
+      // with an always true style() term, so Chromium keeps re-evaluating the container's style() queries nearby
       expect(containersOf(cssRules)).toEqual([
         [
-          '--intrct-rt scroll-state(scrollable: inline-start) and scroll-state(scrolled: inline-end)',
+          '--intrct-rt scroll-state(scrollable: inline-start) and scroll-state(scrolled: inline-end) and (not style(--intrct-nn: 1))',
         ],
       ]);
       expect(atProperty.join('\n')).not.toContain('--intrct-scrll');
@@ -198,16 +199,21 @@ describe('css.generate scrollState', () => {
         _generate({ interactions }, options).containerQueryProbeRules;
       const scrolledQuery = 'scroll-state(scrolled: none) or (not scroll-state(scrolled: none))';
 
-      expect(probesOf(scrollState({ offset: 80 }, [slide]))).toEqual([]);
-      expect(probesOf(scrollState({ scroller: { containerName: 'main' } }, [color]))).toEqual([]);
-      expect(probesOf(scrollState({ offset: 80 }, [color]))).toEqual([
+      const styleProbes = [
         { childSelector: ':root', declarations: [{ name: '--intrct-prb-styl', value: 0 }] },
         {
           childSelector: 'head',
           containers: { '': 'style(--intrct-prb-styl: 0)' },
           declarations: [{ name: '--intrct-prb-styl', value: 1 }],
         },
-      ]);
+      ];
+
+      expect(probesOf(scrollState({ offset: 80 }, [slide]))).toEqual([]);
+      expect(probesOf(scrollState({ offset: 80 }, [color]))).toEqual(styleProbes);
+      // a scroll-state() query has a style() term too
+      expect(probesOf(scrollState({ scroller: { containerName: 'main' } }, [color]))).toEqual(
+        styleProbes,
+      );
       expect(
         probesOf(
           scrollState({ direction: 'end' }, [color]),
@@ -217,20 +223,16 @@ describe('css.generate scrollState', () => {
         {
           childSelector: ':root',
           declarations: [
-            { name: '--intrct-prb-scrlld', value: 0 },
             { name: '--intrct-prb-styl', value: 0 },
+            { name: '--intrct-prb-scrlld', value: 0 },
             { name: 'container-type', value: 'scroll-state' },
           ],
         },
+        styleProbes[1],
         {
           childSelector: 'head',
           containers: { '': scrolledQuery },
           declarations: [{ name: '--intrct-prb-scrlld', value: 1 }],
-        },
-        {
-          childSelector: 'head',
-          containers: { '': 'style(--intrct-prb-styl: 0)' },
-          declarations: [{ name: '--intrct-prb-styl', value: 1 }],
         },
       ]);
       expect(
@@ -843,11 +845,15 @@ describe('css.generate scrollState', () => {
     });
 
     it.each([
-      ['without a direction', undefined, 'main scroll-state(scrollable: block-start)'],
+      [
+        'without a direction',
+        undefined,
+        'main scroll-state(scrollable: block-start) and (not style(--intrct-nn: 1))',
+      ],
       [
         'with a direction',
         'end' as const,
-        'main scroll-state(scrollable: block-start) and scroll-state(scrolled: block-end)',
+        'main scroll-state(scrollable: block-start) and scroll-state(scrolled: block-end) and (not style(--intrct-nn: 1))',
       ],
     ])(
       'queries only the scroll-state of a named container from the start, %s',

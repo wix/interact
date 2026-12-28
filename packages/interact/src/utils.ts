@@ -122,12 +122,15 @@ export function createTransitionCSS({
   const escapedKey = key.replace(/"/g, "'");
   const withCondition = (selector: string) =>
     selectorCondition ? applySelectorCondition(selector, selectorCondition) : selector;
+  // no child selector targets the keyed element itself, so a condition must apply to it, not its descendants
+  const withChild = (selector: string) =>
+    childSelector ? `${selector} ${childSelector}` : selector;
 
   const stateSelectors = listItemStateSelector
     ? [`[data-interact-key="${escapedKey}"] ${listItemStateSelector}`]
     : [
-        `:is(:state(${effectId}), :--${effectId}) ${childSelector}`,
-        `[data-interact-effect~="${effectId}"] ${childSelector}`,
+        withChild(`:is(:state(${effectId}), :--${effectId})`),
+        withChild(`[data-interact-effect~="${effectId}"]`),
       ];
 
   const result = [
@@ -139,7 +142,7 @@ export function createTransitionCSS({
   ];
 
   if (transitions.length) {
-    const transitionSelector = `[data-interact-key="${escapedKey}"] ${childSelector}`;
+    const transitionSelector = withChild(`[data-interact-key="${escapedKey}"]`);
     const finalTransitionSelector = selectorCondition
       ? applySelectorCondition(transitionSelector, selectorCondition)
       : transitionSelector;

@@ -390,6 +390,13 @@ export const TRIGGER_PLAY_STATE = getPropName('interact-trigger-play-state');
 export const ROOT_SCROLLER_ID = 'root';
 
 /**
+ * A style() term that's always true, since nothing sets its property, for queries that would only have scroll-state()
+ * terms. Chromium stops re-evaluating a scroll-state container's style() queries (e.g. a threshold's) on the elements
+ * of a subtree that also holds an element depending on its scroll-state() queries alone.
+ */
+export const SCROLL_STATE_STYLE_TERM = `not style(${getPropName('interact-none')}: 1)`;
+
+/**
  * Probes of the container query features `CSS.supports()` can't detect: style queries on custom properties and
  * scroll-state's `scrolled`. Each is 0 on the root, which `<head>` inherits, and 1 on `<head>` where its query
  * evaluates against the root, so the runtime tells a probe missing from the page (empty) from an unsupported feature.

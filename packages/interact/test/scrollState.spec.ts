@@ -968,6 +968,25 @@ describe('scrollState runtime - native CSS skip guard', () => {
       // the probe reads 0, which only gates the states
       expect(canUseNativeScrollStateCSS(createElement(), {}, false, '--intrct-stt-0')).toBe(true);
     });
+
+    it('leaves a time effect on the horizontal axis of an RTL scroller to the runtime', () => {
+      stubSupports([SCROLL_TRIGGER_SUPPORTS]);
+      const scroller = createElement();
+      stubComputedStyle((element, property) =>
+        element === scroller && property === 'direction' ? 'rtl' : undefined,
+      );
+      const target = createElement(scroller);
+
+      expect(canUseNativeScrollStateCSS(target, { axis: 'x' }, false, undefined, scroller)).toBe(
+        false,
+      );
+      expect(canUseNativeScrollStateCSS(target, { axis: 'y' }, false, undefined, scroller)).toBe(
+        true,
+      );
+      expect(canUseNativeScrollStateCSS(target, { axis: 'x' }, false, undefined, window)).toBe(
+        true,
+      );
+    });
   });
 
   describe('state effects', () => {
@@ -1021,7 +1040,7 @@ describe('scrollState runtime - native CSS skip guard', () => {
       expect(canUseNativeScrollStateCSS(target, { offset: 40 }, true)).toBe(false);
     });
 
-    it('needs scroll-state queries without a threshold, and the scrolled query for a direction', () => {
+    it('needs scroll-state and style queries without a threshold, and the scrolled query for a direction', () => {
       const target = createElement();
       const params: ScrollStateParams = { direction: 'end' };
 
@@ -1035,6 +1054,18 @@ describe('scrollState runtime - native CSS skip guard', () => {
 
       computedStyleSpy?.mockRestore();
       scrollStateHandler.reset();
+      expect(canUseNativeScrollStateCSS(target, params, true)).toBe(false);
+
+      // the generated scroll-state() query has a style() term
+      computedStyleSpy?.mockRestore();
+      scrollStateHandler.reset();
+      stubComputedStyle((element, property) =>
+        element === document.head && Object.values(CONTAINER_QUERY_PROBES).includes(property)
+          ? property === CONTAINER_QUERY_PROBES.style
+            ? '0'
+            : '1'
+          : undefined,
+      );
       expect(canUseNativeScrollStateCSS(target, params, true)).toBe(false);
     });
 

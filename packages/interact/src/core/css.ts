@@ -51,6 +51,7 @@ import {
   LIST_KINDS,
   listKind,
   ROOT_SCROLLER_ID,
+  SCROLL_STATE_STYLE_TERM,
   SCROLL_TIMELINE_SUPPORTS,
   TRIGGER_PLAY_STATE,
 } from './cssUtils';
@@ -470,9 +471,7 @@ function getTimelineTriggerName(ctx: GenerateContext, scrollState: ScrollStateCS
 function getScrollStateQuery(ctx: GenerateContext, scrollState: ScrollStateCSS): string {
   const { axisCss, usesThreshold, scrolled } = scrollState;
   scrollState.queriesContainer = true;
-  if (usesThreshold) {
-    ctx.containerQueryProbes.add('style');
-  }
+  ctx.containerQueryProbes.add('style');
   if (scrolled) {
     ctx.containerQueryProbes.add('scrolled');
   }
@@ -480,7 +479,7 @@ function getScrollStateQuery(ctx: GenerateContext, scrollState: ScrollStateCSS):
   const scrolledQuery = scrolled && `scroll-state(scrolled: ${scrolled})`;
   if (!usesThreshold) {
     const scrollableQuery = `scroll-state(scrollable: ${axisCss}-start)`;
-    return scrolledQuery ? `${scrollableQuery} and ${scrolledQuery}` : scrollableQuery;
+    return `${scrolledQuery ? `${scrollableQuery} and ${scrolledQuery}` : scrollableQuery} and (${SCROLL_STATE_STYLE_TERM})`;
   }
 
   const thresholdQuery = `style(${getScrollThreshold(ctx, scrollState)}: 1)`;

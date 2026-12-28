@@ -230,7 +230,8 @@ function getQueryContainer(scroller: ScrollStateScroller, target: HTMLElement): 
 /**
  * Whether the browser applies the effect's scroll-state by the CSS generate() wrote for it, given that the CSS is on
  * the page and wires the effect (see `getScrollStateWiring`), so attaching it would play it twice:
- * - a time effect needs timeline triggers
+ * - a time effect needs timeline triggers, which Chromium measures by an RTL scroller's negative `scrollLeft`, so
+ *   they never fire on its horizontal axis
  * - a state effect needs the queries it uses, and to be strictly inside the container they reach. Of effects whose
  *   states can leak into each other, a gated state is only driven by CSS where its target can query the winner on
  *   its wrapper, which the probe generate() writes on the target tells (set only where scroll timelines and style
@@ -242,9 +243,10 @@ export function canUseNativeScrollStateCSS(
   params: ScrollStateParams,
   isStateEffect: boolean,
   gate?: string,
+  scroller?: Scroller | null,
 ): boolean {
   if (!isStateEffect) {
-    return supports(SCROLL_TRIGGER_SUPPORTS);
+    return supports(SCROLL_TRIGGER_SUPPORTS) && !(scroller && isRtlAxis(scroller, params.axis));
   }
 
   // the cached checks first, so the reads of the target and its ancestors only run when they can decide
@@ -256,7 +258,7 @@ export function canUseNativeScrollStateCSS(
     if (!gate && (!supports(SCROLL_TIMELINE_SUPPORTS) || !supportsContainerQuery('style'))) {
       return false;
     }
-  } else if (!supports('(container-type: scroll-state)')) {
+  } else if (!supports('(container-type: scroll-state)') || !supportsContainerQuery('style')) {
     return false;
   }
 
@@ -368,6 +370,14 @@ function attachWatcher(watcher: ScrollStateWatcher): () => void {
 
 function getSentinelHost(scroller: Scroller): HTMLElement {
   return scroller === window ? document.documentElement : (scroller as HTMLElement);
+}
+
+/** Whether the axis is an RTL scroller's horizontal one, whose `scrollLeft` runs from 0 to negative. */
+function isRtlAxis(scroller: Scroller, axis?: ScrollStateAxis): boolean {
+  return (
+    axis === 'x' &&
+    window.getComputedStyle(getSentinelHost(scroller)).getPropertyValue('direction') === 'rtl'
+  );
 }
 
 function hasForeignAnimations(host: HTMLElement): boolean {
@@ -626,9 +636,8 @@ function createScrollRunner(group: ScrollGroup): ScrollRunner {
   const horizontal = axis === 'x';
   const metrics =
     scroller === window ? document.scrollingElement || document.documentElement : host;
-  // the logical position, like the CSS tiers' `inline` axis: an RTL scroller's `scrollLeft` runs from 0 to negative
-  const sign =
-    horizontal && window.getComputedStyle(host).getPropertyValue('direction') === 'rtl' ? -1 : 1;
+  // the logical position, like the CSS tiers' `inline` axis
+  const sign = isRtlAxis(scroller, axis) ? -1 : 1;
   const getMaxScroll = () =>
     horizontal
       ? metrics.scrollWidth - metrics.clientWidth

@@ -3,6 +3,7 @@ import { Interact, add } from '../src/index';
 import type { InteractConfig } from '../src/types';
 import type { NamedEffect } from '@wix/motion';
 import { withNoReducedMotionPreference } from './matchMedia';
+import { createTransitionCSS } from '../src/utils';
 
 // Mock @wix/motion module
 vi.mock('@wix/motion', async () => {
@@ -76,6 +77,35 @@ function mockMatchMedia(matchingQueries: string[] = []) {
     return mql;
   });
 }
+
+describe('selector conditions on the runtime state CSS', () => {
+  const transition = { duration: 200, styleProperties: [{ name: 'opacity', value: '0.5' }] };
+
+  it('applies the condition to the keyed element itself when there is no child selector', () => {
+    const [stateRule, transitionRule] = createTransitionCSS({
+      key: 'el',
+      effectId: 'state1',
+      transition,
+      childSelector: '',
+      selectorCondition: ':is(.armed)',
+    });
+
+    expect(stateRule).toContain('[data-interact-effect~="state1"]:is(.armed)');
+    expect(stateRule).not.toContain('] :is(.armed)');
+    expect(transitionRule).toContain('[data-interact-key="el"]:is(.armed) {');
+  });
+
+  it('applies the condition to the child when there is one', () => {
+    const [stateRule] = createTransitionCSS({
+      key: 'el',
+      effectId: 'state1',
+      transition,
+      selectorCondition: ':is(.armed)',
+    });
+
+    expect(stateRule).toContain('[data-interact-effect~="state1"] > :first-child:is(.armed)');
+  });
+});
 
 describe('Interaction-level conditions in addEffectsForTarget', () => {
   let instance: Interact;

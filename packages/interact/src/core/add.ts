@@ -353,6 +353,14 @@ function _getElementsFromData(
       return [];
     }
 
+    if (data.listItemSelector) {
+      const items = _filterListItems(data, Array.from(container.children) as HTMLElement[]);
+
+      return data.selector
+        ? items.flatMap((item) => Array.from(item.querySelectorAll<HTMLElement>(data.selector!)))
+        : items;
+    }
+
     if (data.selector) {
       return Array.from(container.querySelectorAll(data.selector)) as HTMLElement[];
     }
@@ -382,8 +390,14 @@ function _getElementsFromData(
     : (root as HTMLElement | null);
 }
 
+function _filterListItems(data: Interaction | Effect, items: HTMLElement[]): HTMLElement[] {
+  return data.listItemSelector
+    ? items.filter((item) => item.matches(data.listItemSelector!))
+    : items;
+}
+
 function _queryItemElement(data: Interaction | Effect, elements: HTMLElement[]): HTMLElement[] {
-  return elements
+  return _filterListItems(data, elements)
     .map((element) => {
       return data.selector ? element.querySelector(data.selector) : element;
     })
@@ -463,8 +477,22 @@ function _applyInteraction(
   const isTargetArray = Array.isArray(targetElements);
 
   if (isSourceArray) {
+    // on one list, each side may filter its items differently, so a source pairs with its own item's target
+    const sharedItem =
+      isTargetArray &&
+      targetKey === (sourceKey ?? interaction.key) &&
+      interaction.listContainer &&
+      interaction.listContainer === effect.listContainer
+        ? `${interaction.listContainer} > *`
+        : undefined;
+
     sourceElements.forEach((sourceEl, index) => {
-      const targetEl = isTargetArray ? targetElements[index] : targetElements;
+      const item = sharedItem && sourceEl.closest(sharedItem);
+      const targetEl = !isTargetArray
+        ? targetElements
+        : sharedItem
+          ? targetElements.find((el) => item && item.contains(el))
+          : targetElements[index];
 
       if (targetEl) {
         addInteraction(
@@ -731,9 +759,9 @@ function _addInteraction(
       sourceController.useFirstChild,
       targetController.element,
       targetController.useFirstChild,
-      items,
-      // An effect with a list is on the interaction's own list (see `Interact`), and sources pair with
-      // targets by index, so its targets are the new items too, each paired with itself.
+      interaction.listContainer ? items : undefined,
+      // An effect with a list is on the list of the interaction's own element (see `Interact`), and each
+      // source on that list pairs with its own item's target, so its targets are the new items too.
       effectOptions.listContainer ? items : undefined,
     );
 
@@ -1361,6 +1389,7 @@ function _isScrollStateInCSS(
   effect: Effect,
   params: ScrollStateParams,
   hasGeneratedCSS: boolean,
+  scroller: HTMLElement | Window | null,
 ): boolean {
   return (
     hasGeneratedCSS &&
@@ -1370,6 +1399,7 @@ function _isScrollStateInCSS(
       params,
       isTransitionEffect(effect),
       (effect as { [STATE_GATE]?: string })[STATE_GATE],
+      scroller,
     )
   );
 }
@@ -1393,14 +1423,14 @@ function addInteraction<T extends TriggerType>(
 
   if (trigger === 'scrollState') {
     const params = (options || {}) as ScrollStateParams;
-
-    if (_isScrollStateInCSS(target, effect, params, hasGeneratedCSS)) {
-      return;
-    }
-
     // resolved before the effect's CSS is rendered, so its ancestor reads don't recalculate the styles the insert
     // invalidated, and nothing is rendered for an effect whose scroller isn't on the page
     const scroller = resolveScroller(params.scroller, source);
+
+    if (_isScrollStateInCSS(target, effect, params, hasGeneratedCSS, scroller)) {
+      return;
+    }
+
     if (!scroller) {
       return;
     }
@@ -1531,6 +1561,29 @@ export function add(controller: IInteractionController): boolean {
   return hasTriggers || hasEffects;
 }
 
+/**
+ * The interaction with only its effects on the list of its own element, for an interaction that isn't on that list.
+ * They aren't cached on their target (see `Interact`), so the target's pass doesn't extend them to new items.
+ */
+function _narrowToOwnListEffects(
+  interaction: Interaction,
+  listContainer: string,
+  instance: Interact,
+): Interaction | undefined {
+  if (interaction.listContainer) {
+    return undefined;
+  }
+
+  const effects = (interaction.effects || []).filter((effect) => {
+    const referenced = instance.dataCache.effects[(effect as EffectRef).effectId];
+    const effectList = effect.listContainer ?? referenced?.listContainer;
+
+    return effect.key === interaction.key && effectList === listContainer;
+  });
+
+  return effects.length ? { ...interaction, effects, sequences: undefined } : undefined;
+}
+
 export function addListItems(
   controller: IInteractionController,
   listContainer: string,
@@ -1542,8 +1595,13 @@ export function addListItems(
   if (instance) {
     const { triggers = [] } = instance?.get(key) || {};
 
-    triggers.forEach((interaction, index) => {
-      if (interaction.listContainer !== listContainer) {
+    triggers.forEach((trigger, index) => {
+      const interaction =
+        trigger.listContainer === listContainer
+          ? trigger
+          : _narrowToOwnListEffects(trigger, listContainer, instance);
+
+      if (!interaction) {
         return;
       }
 
