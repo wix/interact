@@ -272,9 +272,9 @@ Use `customEffect` when you need full imperative control over pointer-driven ani
 
 > `pointerMove` runs every `customEffect` through the `CustomMouse` preset. Register it before `Interact.create()` — `Interact.registerEffects({ CustomMouse })` with `CustomMouse` from `@wix/motion-presets` — or the effect silently does nothing.
 
-### Value stops for a canvas scene
+### Value stops
 
-With `@wix/interact-canvas`, `customEffect` can be value stops instead of a callback. Interact interpolates them from the pointer position and sends them to the scene named by `sceneId`:
+`customEffect` can be value stops instead of a callback. Interact interpolates them from the pointer position and dispatches them from the effect's target as a bubbling `interact:customeffect` event (`CUSTOM_EFFECT_EVENT`) with `detail: { values }`:
 
 ```typescript
 {
@@ -283,7 +283,6 @@ With `@wix/interact-canvas`, `customEffect` can be value stops instead of a call
     params: { hitArea: '[HIT_AREA]' },
     effects: [
         {
-            sceneId: '[SCENE_ID]',
             fill: 'both',
             customEffect: { x: { [X_VALUE]: [X_STOPS] }, y: { [Y_VALUE]: [Y_STOPS] } }
         }
@@ -294,4 +293,3 @@ With `@wix/interact-canvas`, `customEffect` can be value stops instead of a call
 - Group values under `x` and `y` to follow both axes; `params.axis` is then ignored.
 - Or use flat values (`customEffect: { hue: [-30, 30] }`), which follow `params.axis` (default `'y'`).
 - `transitionDuration` / `transitionEasing` smooth the values like any `customEffect`.
-- See `packages/interact-canvas/README.md` for declaring the scene.

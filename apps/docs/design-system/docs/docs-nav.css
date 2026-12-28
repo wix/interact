@@ -1,6 +1,6 @@
 /* Documentation navigation. Load docs-tokens.css first. */
 
-.docs-nav-v2 {
+.docs-nav {
   position: relative;
   display: inline-flex;
   align-items: stretch;
@@ -9,7 +9,7 @@
 }
 
 /* ---- icon rail (persistent) — transparent, no stroke ---- */
-.docs-nav-v2 .docs-nav-rail {
+.docs-nav .docs-nav-rail {
   position: relative;
   z-index: 2; /* sits ABOVE the panel — panel floats out from behind */
   flex: none;
@@ -26,7 +26,7 @@
   overflow: visible; /* 50% more room between each icon+label duo */
 }
 
-.docs-nav-v2 .rail-indicator {
+.docs-nav .rail-indicator {
   position: absolute;
   top: 0;
   left: 0;
@@ -34,19 +34,19 @@
   pointer-events: none;
 }
 /* Keep the measured position when moving from a rail item to the card. */
-.docs-nav-v2 :where(.rail-indicator) {
+.docs-nav :where(.rail-indicator) {
   width: var(--rail-width);
   height: var(--rail-height);
   transform: var(--rail-position);
 }
-.docs-nav-v2 .rail-indicator-fill {
+.docs-nav .rail-indicator-fill {
   position: absolute;
   inset: 0;
   background: var(--doc-surface-raised);
   border-radius: var(--doc-r-tab);
 }
 
-.docs-nav-v2 .rail-item {
+.docs-nav .rail-item {
   position: relative;
   z-index: 1;
   display: flex;
@@ -63,21 +63,21 @@
   font-family: inherit;
   text-decoration: none;
 }
-.docs-nav-v2 .rail-icon {
+.docs-nav .rail-icon {
   color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.docs-nav-v2 .rail-icon svg {
+.docs-nav .rail-icon svg {
   width: 19.8px;
   height: 19.8px;
   display: block;
 } /* 10% smaller (was 22px) */
-.docs-nav-v2 .rail-item:active {
+.docs-nav .rail-item:active {
   --rail-press: calc(0.92 / 1.12);
 }
-.docs-nav-v2 .rail-label {
+.docs-nav .rail-label {
   font-size: 10px;
   font-weight: 500;
   letter-spacing: 0.01em;
@@ -86,21 +86,21 @@
   color: #fff;
   opacity: 0.85;
 }
-.docs-nav-v2 .rail-item[aria-current='true'] .rail-icon,
-.docs-nav-v2 .rail-item[aria-current='true'] .rail-label {
+.docs-nav .rail-item[aria-current='true'] .rail-icon,
+.docs-nav .rail-item[aria-current='true'] .rail-label {
   color: var(--doc-gold);
 }
-.docs-nav-v2 .rail-item[aria-current='true'] .rail-label {
+.docs-nav .rail-item[aria-current='true'] .rail-label {
   opacity: 1;
   font-weight: 600;
 }
-.docs-nav-v2 .rail-item:focus-visible {
+.docs-nav .rail-item:focus-visible {
   outline: 1px solid var(--doc-gold);
   outline-offset: 2px;
 }
 
 /* ---- chapter panel — floating rounded card (overlay, hover-revealed) ---- */
-.docs-nav-v2 .docs-nav-panel {
+.docs-nav .docs-nav-panel {
   position: absolute;
   left: 100%;
   margin-left: 10px;
@@ -109,31 +109,31 @@
   background: var(--doc-nav-panel-bg);
   border: 1px solid var(--doc-border);
   border-radius: var(--doc-r-card);
-  padding: 40px 20px 40px; /* top / sides / bottom — unchanged from v1 */
+  padding: 40px 20px 40px; /* top / sides / bottom */
   overflow-y: auto;
   z-index: 1;
   box-shadow: 0 20px 55px rgba(0, 0, 0, 0.5);
   transform-origin: left center;
 }
-.docs-nav-v2 :where(.docs-nav-panel) {
+.docs-nav :where(.docs-nav-panel) {
   top: var(--panel-top, 8px);
 }
-.docs-nav-v2:not(.open) .docs-nav-panel {
+.docs-nav:not(.open) .docs-nav-panel {
   opacity: 0;
   visibility: hidden;
   transform: translateX(-14px) scaleX(0.985);
 }
 /* The first chapter must be focusable even if Tab arrives before the next paint. */
-.docs-nav-v2.open:focus-within .docs-nav-panel {
+.docs-nav.open:focus-within .docs-nav-panel {
   transition: none;
 }
-.docs-nav-v2 .panel-header {
+.docs-nav .panel-header {
   font-size: 12px;
   letter-spacing: 0.02em;
   color: var(--doc-nav-muted);
   margin-bottom: 20px;
 }
-.docs-nav-v2 .panel-list {
+.docs-nav .panel-list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -141,7 +141,7 @@
   flex-direction: column;
   gap: 15px;
 }
-.docs-nav-v2 .panel-link {
+.docs-nav .panel-link {
   display: block;
   font-size: 12px;
   line-height: 1.5;
@@ -149,10 +149,10 @@
   text-decoration: none;
   opacity: 0.85;
 }
-.docs-nav-v2 .panel-link:not([data-interact-key]):hover {
+.docs-nav .panel-link:not([data-interact-key]):hover {
   opacity: 1;
 }
-.docs-nav-v2 .panel-link[aria-current='page'] {
+.docs-nav .panel-link[aria-current='page'] {
   color: var(--doc-gold);
   opacity: 1;
   font-weight: 500;
@@ -165,7 +165,7 @@
 
 @media (max-width: 900px) {
   /* desktop rail off, mobile bar on */
-  .docs-nav-v2 {
+  .docs-nav {
     display: none;
   }
   .docs-nav-mobile {

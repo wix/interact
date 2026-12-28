@@ -83,7 +83,7 @@ These Markdown pages are the reference documentation. For live, editable demos o
 
 ## Quick Start
 
-Follow [installation and entry points](https://wix.github.io/interact/docs/chapters-v2/installation.html) and [your first interaction](https://wix.github.io/interact/docs/chapters-v2/first-interaction.html) for React, web components and vanilla JavaScript. The [API reference](api/README.md) is the source for signatures and options and is also available [on the docs site](https://wix.github.io/interact/docs/chapters-v2/api.html).
+Follow [installation and entry points](https://wix.github.io/interact/docs/installation.html) and [your first interaction](https://wix.github.io/interact/docs/first-interaction.html) for React, web components and vanilla JavaScript. The [API reference](api/README.md) is the source for signatures and options and is also available [on the docs site](https://wix.github.io/interact/docs/api.html).
 
 ## Version Information
 

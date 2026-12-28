@@ -119,6 +119,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## @wix/interact
 
+### [2.8.10] - 2026-12-23
+
+#### Added
+
+- `generate()` renders `scrollState` interactions in static CSS where CSS can express them: state and time effects on the root scroller, or on a scroller given by `scrollerSelector` / `containerName`, through threshold animations, `timeline-trigger`s and container queries. Configurations CSS can't express are left to the runtime, whose `scrollState` handler is not implemented yet (#441)
+- `ScrollStateScroller` accepts a scroller element given by `scrollerSelector`, `containerName` or both (`ScrollStateScrollerContainer`). `Axis` is exported, and `PointerMoveAxis` and `ScrollStateAxis` are aliases of it (#441)
+- `Interact.create()` option `hasGeneratedCSS`, and the `data-interact-style="<configIndex>"` marker on the generated stylesheet, tell the runtime that the generated CSS is on the page (#441)
+
+#### Fixed
+
+- Updated `@wix/motion` to 2.2.6: view-progress ranges with viewport units play again in Safari 27.3, and preset ranges, keyframes and styles are written only after the preset measured (#464, #465)
+
 ### [2.8.9] - 2026-12-21
 
 #### Added
@@ -542,6 +554,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## @wix/motion
 
+### [2.2.6] - 2026-12-23
+
+#### Fixed
+
+- `getWebAnimation()` writes a preset's keyframes, view-progress ranges and styles only after its measures ran, so an effect created inside a fastdom write (e.g. ImageParallax on a page background) gets its measured range instead of throwing `Animation range must be a name <length-percent> pair` in Chrome or using a wrong range (#464)
+- View-progress ranges with a viewport, font or container unit (e.g. `vh`, `svh`, `em`), which newer WebKit (Safari 27.3) rejects in `Animation.rangeStart`/`rangeEnd`, play again: the animation moves to a CSS animation on a hidden host element with the ranges in `animation-range`, and is cancelled with its group. Ranges the browser accepts, such as percentages and pixels, stay on the WAAPI animation (#465)
+
+#### Changed
+
+- `AnimationGroup.longestAnimation` is computed when read, so it follows an animation replaced after the group was created (#465)
+
 ### [2.2.5] - 2026-12-21
 
 #### Added
@@ -722,6 +745,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ---
 
 ## @wix/motion-presets
+
+### [1.1.1] - 2026-12-23
+
+#### Fixed
+
+- `Cross` clamps its keyframe offsets when the target sits outside its parent in the direction it moves, so `setKeyframes()` no longer throws `Offsets must be monotonically non-decreasing`. A `position: fixed` target crosses the viewport (#463)
+- `ImageParallax` with `isPage` ends its range at `0px` instead of a unitless `0` until the site height is measured, so the range is a valid length (#464)
+- Updated `@wix/motion` to 2.2.6 (#464, #465)
 
 ### [1.1.0] - 2026-11-02
 

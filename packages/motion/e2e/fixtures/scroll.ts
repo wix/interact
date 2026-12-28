@@ -1,6 +1,7 @@
 import { getWebAnimation, getScrubScene } from '@wix/motion';
 import type { AnimationGroup, RangeOffset, ScrubScrollScene } from '@wix/motion';
 import { SCROLL_IDS, SCROLL_TEST_IDS } from '../constants/scroll';
+import type { RangeTargetId, RangeTargetState } from '../types';
 
 type ScrollFixtureWindow = typeof window & {
   scrubScene: AnimationGroup;
@@ -9,6 +10,7 @@ type ScrollFixtureWindow = typeof window & {
   getScrubSceneMode: () => 'native' | 'polyfill';
   supportsViewTimeline: boolean;
   getNativeCustomValues: () => { progress: number; shift: number };
+  getRangeTargetState: (id: RangeTargetId) => RangeTargetState;
 };
 
 const target = document.getElementById(SCROLL_IDS.viewProgressTarget) as HTMLElement;
@@ -176,3 +178,42 @@ nativeCustomEffectGroup.ready.then(() => {
     nativeCustomEffectGroup.play();
   }
 });
+
+function getRangeAnimation(id: string, endOffset: RangeOffset, endOffsetAdd?: string) {
+  const element = document.getElementById(id) as HTMLElement;
+  const group = getWebAnimation(
+    element,
+    {
+      keyframeEffect: { name: `${id}-fade`, keyframes: [{ opacity: 0 }, { opacity: 1 }] },
+      startOffset: { name: 'cover', offset: { value: 0, unit: 'percentage' } },
+      endOffset,
+      endOffsetAdd,
+      fill: 'both',
+      easing: 'linear',
+    },
+    { trigger: 'view-progress', element },
+  ) as AnimationGroup;
+
+  return { element, group };
+}
+
+const rangeAnimations: Record<RangeTargetId, ReturnType<typeof getRangeAnimation>> = {
+  [SCROLL_IDS.viewportRangeTarget]: getRangeAnimation(
+    SCROLL_IDS.viewportRangeTarget,
+    { name: 'cover', offset: { value: 0, unit: 'percentage' } },
+    '100vh',
+  ),
+  [SCROLL_IDS.percentageRangeTarget]: getRangeAnimation(SCROLL_IDS.percentageRangeTarget, {
+    name: 'cover',
+    offset: { value: 100, unit: 'percentage' },
+  }),
+};
+
+(window as ScrollFixtureWindow).getRangeTargetState = (id: RangeTargetId): RangeTargetState => {
+  const { element, group } = rangeAnimations[id];
+  return {
+    top: element.getBoundingClientRect().top + window.scrollY,
+    opacity: Number(getComputedStyle(element).opacity),
+    animation: group.animations[0] instanceof CSSAnimation ? 'css' : 'native',
+  };
+};

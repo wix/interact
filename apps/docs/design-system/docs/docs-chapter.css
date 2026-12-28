@@ -1,12 +1,11 @@
 /* =========================================================================
    @wix/interact — DOCUMENTATION shared CHAPTER stylesheet
    The layout, prose typography, and reusable prose components shared by every
-   chapter page. Extracted from the v6 chapter prototype and fully tokenized
-   (edit sizes/rhythm in docs-tokens.css, not here).
+   chapter page, fully tokenized (edit sizes/rhythm in docs-tokens.css, not here).
 
    Load order in <head>:
      1. docs-tokens.css   (custom properties)
-     2. docs-nav-v2.css   (left navigation menu)
+     2. docs-nav.css      (left navigation menu)
      3. docs-chapter.css  (this file)
 
    Chapter-specific demo motifs (rings/diamonds), embedded-example iframes,
@@ -62,8 +61,7 @@ body {
   z-index: 70;
 }
 .doc-sidebar #docsNav,
-.doc-sidebar .docs-nav,
-.doc-sidebar .docs-nav-v2 {
+.doc-sidebar .docs-nav {
   height: 100%;
 }
 .doc-shell {
@@ -430,9 +428,7 @@ td a:not(.trig):hover {
 /* ===== embedded-example iframe + controls + modals (reusable demo shell) ===== */
 /* A PREVIEW IS A SQUARE, BECAUSE EVERY EXAMPLE IS ONE. All 14 files in visual-examples/ are 493
    squares, and all 14 iframes in the documentation point at one of them — checked, 14 of 14, no
-   exceptions. This default used to be 8 / 5, inherited from the legacy examples/ set, which meant
-   SIX chapters carried a per-page `#somePreview { aspect-ratio: 1 / 1 }` in an inline <style> just
-   to undo it. Those are gone; the default is now simply right, and a header still overrides it with
+   exceptions. A header overrides it with
    a HEIGHT (--doc-hero-h) rather than a ratio. The mobile shape is one rule at the end of this
    file, so no page has to know about it. */
 .tg-preview {
@@ -1124,9 +1120,8 @@ p.note-line {
 
 /* ===== NOTE callout =====
    ONE CARD, AND THE HEADING IS THE ONLY DIFFERENCE. Neutral surface, full column width, no
-   connector and no gold — see the callout block in docs-chapter-v2.css for the rule and the designer's
-   wording. The old left-rail "connected" variant (an elbow connector drawn from a rail note up to
-   a code block) is gone: v2 has no free-standing rail notes, so there was nothing to connect. */
+   connector and no gold — see the callout block in docs-components.css for the rule and the designer's
+   wording. */
 /* A NOTE IS A BLOCK, NOT A SECTION BREAK — so its gap is --doc-flow-block (48px), the same rung
    the code blocks, tables and example frames use, and the same one the chapter headers now use.
 
@@ -1140,10 +1135,6 @@ p.note-line {
    96px is the rung reserved for "major section break, before an h2" — a callout that comments on
    the paragraph above it is the opposite of a section break: it belongs TO that paragraph.
 
-   Setting it here also collapsed four rules into one. docs-chapter-v2.css used to carry
-   `.code-solo + .note-wrap`, `table + .note-wrap`, `.ptable + .note-wrap` and
-   `.note-wrap + .note-wrap` overrides, all of which existed only to claw the 96 back down to 48
-   for the block cases. With 48 as the base they were identical to it and are gone.
 
    The card's own padding is --doc-space-8 (32px, symmetric) and is deliberately unchanged — it is
    the card's proportion, not its distance from the prose. */
@@ -1334,7 +1325,7 @@ footer.pg {
   }
 }
 
-/* ≤900px: the desktop rail is replaced by the mobile top bar (docs-nav-v2.css).
+/* ≤900px: the desktop rail is replaced by the mobile top bar (docs-nav.css).
    Drop the reserved rail gutter, reserve the mobile bar's height at the top, and
    remove the in-page pill/prev-next sub-nav (the "top nav bar") on mobile. */
 @media (max-width: 900px) {
