@@ -23,7 +23,6 @@ export const config: InteractConfig = {
       },
       effects: [
         {
-          sceneId: 'hero',
           fill: 'both',
           customEffect: { x: { trailX: [0, 1] }, y: { trailY: [0, 1] } },
         },
@@ -34,8 +33,6 @@ export const config: InteractConfig = {
       trigger: 'viewEnter',
       effects: [
         {
-          sceneId: 'hero',
-          selector: '.panel',
           triggerType: 'state',
           duration: 600000,
           easing: 'linear',

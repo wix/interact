@@ -10,7 +10,6 @@ export const config: InteractConfig = {
       $htmlInCanvas: { sceneId: 'index', effect: 'bulge', source: '.card' },
       effects: [
         {
-          sceneId: 'index',
           fill: 'both',
           customEffect: { x: { x: [0, 1] }, y: { y: [0, 1] } },
         },
@@ -21,7 +20,6 @@ export const config: InteractConfig = {
       trigger: 'hover',
       effects: [
         {
-          sceneId: 'index',
           duration: 300,
           easing: 'ease-out',
           fill: 'both',

@@ -37,8 +37,6 @@ export const config: InteractConfig = {
       trigger: 'viewEnter',
       effects: [
         {
-          sceneId: 'poem',
-          selector: '.card',
           duration: 1800,
           easing: 'ease-out',
           fill: 'both',

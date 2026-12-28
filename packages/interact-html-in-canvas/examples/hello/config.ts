@@ -9,7 +9,6 @@ export const config: InteractConfig = {
       $htmlInCanvas: { sceneId: 'card', effect: 'filter', source: '.card' },
       effects: [
         {
-          sceneId: 'card',
           duration: 900,
           easing: 'ease-out',
           fill: 'both',
@@ -23,7 +22,7 @@ export const config: InteractConfig = {
       trigger: 'click',
       effects: [
         {
-          sceneId: 'card',
+          key: 'card',
           duration: 500,
           easing: 'ease-in-out',
           fill: 'both',

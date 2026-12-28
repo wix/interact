@@ -26,7 +26,6 @@ export const config: InteractConfig = {
       $htmlInCanvas: { sceneId: key, effect: 'water', source: '.card' },
       effects: [
         {
-          sceneId: key,
           duration: 500,
           easing: 'ease-out',
           fill: 'both' as const,
@@ -40,8 +39,6 @@ export const config: InteractConfig = {
       trigger: 'viewEnter' as const,
       effects: [
         {
-          sceneId: key,
-          selector: '.card',
           triggerType: 'state' as const,
           duration: 600000,
           easing: 'linear',
