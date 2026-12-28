@@ -367,8 +367,6 @@ type TriggerType =
   | 'scrollState';
 ```
 
-> **Note:** `@wix/interact-validate` doesn't support `'scrollState'` yet and rejects configs that use it.
-
 ### Trigger Parameters
 
 #### `ViewEnterParams`

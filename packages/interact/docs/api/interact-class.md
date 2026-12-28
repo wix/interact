@@ -93,7 +93,7 @@ Creates a new `Interact` instance with the provided configuration and initialize
 - `options?.configIndex?: number` - The config's index when several configs are on the same page. It must match the `configIndex` passed to [`generate()`](./functions.md#generateconfig-options) for the same config. Unnamed effects and sequences get ids suffixed by it (`eff-c1-0-0`), which become their generated keyframe and state names, so the configs' names don't collide.
 - `options?.forceReducedMotion?: boolean` - Forces reduced motion for this instance, overriding the one set by [`Interact.setup()`](#interactsetupoptions). It must match the `forceReducedMotion` passed to `generate()` for the same config.
 - `options?.reducedMotionPolicy?: ReducedMotionPolicy` - The [`ReducedMotionPolicy`](./types.md#reducedmotionpolicy) of the instance's effects that don't set one on their interaction, sequence or effect, overriding the one set by `Interact.setup()`. It must match the `reducedMotionPolicy` passed to `generate()` for the same config.
-- `options?.hasGeneratedCSS?: boolean` - Whether the page has the CSS [`generate()`](./functions.md#generateconfig-options) produced for this config. When it does, the runtime doesn't render the states of [`scrollState`](./functions.md#scroll-state-css-scrollstate) effects that the generated CSS already renders. Defaults to whether the page has a `<style data-interact-style="<configIndex>">` element (`"0"` without a `configIndex`), so mark the generated stylesheet with it or pass this option.
+- `options?.hasGeneratedCSS?: boolean` - Whether the page has the CSS [`generate()`](./functions.md#generateconfig-options) produced for this config. When it does, the runtime doesn't play the [`scrollState`](./functions.md#scroll-state-css-scrollstate) effects the generated CSS already drives, nor render the states it already gates. Defaults to whether the page has a `<style data-interact-style="<configIndex>">` element (`"0"` without a `configIndex`), so mark the generated stylesheet with it or pass this option.
 
 **Returns:** `Interact` - The initialized interact instance
 
@@ -178,7 +178,7 @@ Call `Interact.setup()` before creating instances. Each supplied key replaces it
 
 **Parameters:**
 
-- `options.scrollOptionsGetter` - Optional callback returning default partial scroll config for the `viewProgress` trigger. Runtime `scrollState` triggers take only `observeViewportResize`, `observeContentResize` and `velocityMax` from it
+- `options.scrollOptionsGetter` - Optional callback returning default partial [`fizban`](https://github.com/wix-incubator/fizban) scroll config for the `viewProgress` trigger. `scrollState` triggers use it too where the runtime measures the scroll in JS, but take only `observeViewportResize` and `observeContentResize` from it (both default `true`) and ignore the rest
 - `options.pointerOptionsGetter` - Optional callback returning default partial pointer config for `pointerMove` trigger
 - `options.viewEnter` - Optional default partial `ViewEnterParams` (e.g. `threshold`, `inset`, `useSafeViewEnter`)
 - `options.allowA11yTriggers` - Defaults to `true`, so `click` also responds to keyboard activation (Enter/Space, like `activate`) and `hover` also responds to focus (like `interest`). Pass `false` to restrict them to pointer events

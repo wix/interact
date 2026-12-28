@@ -319,8 +319,11 @@ pass. Media conditions re-evaluate when the media state changes.
 In `generate()` output, an interaction's `media` conditions are also merged onto
 each of its effects and sequences, so their CSS sits under the same `@media` as the
 runtime gate. `selector` conditions are not merged — put them on the effect or
-sequence that needs them. The schema also accepts `type: 'container'`, but neither
-`generate()` nor the runtime applies container conditions yet — don't rely on them.
+sequence that needs them. `type: 'container'` conditions on an effect or sequence
+wrap its `generate()` CSS in `@container`; on an interaction they only wrap its own
+rules (e.g. a `viewProgress` source's `view-timeline`). The runtime doesn't evaluate
+them, so an effect the runtime plays or styles ignores them — use `media` conditions
+when the gate must hold at runtime.
 
 For reduced-motion alternatives, use [`reducedMotionPolicy`](#reduced-motion), not a
 `(prefers-reduced-motion: reduce)` condition.
@@ -480,11 +483,14 @@ inline the starting keyframe and use `fill: 'both'`. `viewProgress` needs no FOU
 for `scroller: 'root'` and `{ scrollerSelector }` scrollers, and only state effects with
 `stateAction: 'toggle'` (on a `{ scrollerSelector }` scroller, for targets inside it) and
 time effects **without** `direction`. A `{ containerName }` scroller without
-`selector` renders time effects without `direction` (by the source's nearest
+`scrollerSelector` renders time effects without `direction` (by the source's nearest
 scroller, which must be the named container) and state effects at `offset: 0`. Time effects with
 `direction`, `scroller: 'self'` / `'nearest'`, sequences and `customEffect` are
 played by the runtime — CSS holds them paused, so `Interact.create()` must still
-run. For state effects, the generated CSS owns the scroller's `animation` and, without
+run. Mark the generated stylesheet `<style data-interact-style="<configIndex>">`
+(`"0"` without a `configIndex`) or pass `{ hasGeneratedCSS: true }` to `create()`;
+otherwise the runtime also plays the effects the CSS already drives. For state
+effects, the generated CSS owns the scroller's `animation` and, without
 `containerName`, its `container-name` and `container-type`; don't set them on
 `:root` or the scroller. See `triggers.md` for why.
 
@@ -502,22 +508,22 @@ common choice); omit it if you'd rather it lay out like a normal block.
 `Interact.create(config)` returns an instance. Keep the reference to manage its
 lifecycle.
 
-| Member                                                      | Description                                                                                                                                                                                                                                                                              |
-| :---------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Interact.create(config, options?)`                         | Initialize; returns an independent instance. `options` = `{ configIndex?, reducedMotionPolicy?, forceReducedMotion?, useCustomElement? }`; the reduced-motion pair overrides `Interact.setup()`'s for this instance. Pass `generate()` the same `configIndex` and reduced-motion values. |
-| `Interact.registerEffects(presets)`                         | Register named-effect presets. **Call before `create()`/`generate()`** when using `namedEffect`. Same function as `@wix/motion`'s `registerEffects`.                                                                                                                                     |
-| `Interact.getRegisteredEffect(name, warn?)`                 | Look up a registered preset; returns `null` (and warns unless `warn` is `false`) when it isn't registered.                                                                                                                                                                               |
-| `Interact.use(name, plugin, options?)`                      | Register a plugin under `name`. When the config carries `$<name>`, Interact invokes the plugin. **Call before `create()`.** `options.defer` (a name or names) holds it back until `Interact.ready()`. See `plugins.md`.                                                                  |
-| `Interact.ready(name, key?)`                                | Release a `defer` name — for every element, or only the one with `key`.                                                                                                                                                                                                                  |
-| `Interact.getPlugin(name)` / `Interact.getPluginsNames()`   | Inspect the plugin registry.                                                                                                                                                                                                                                                             |
-| `Interact.setup(options)`                                   | Global defaults — call before `create()`. See below.                                                                                                                                                                                                                                     |
-| `Interact.destroy()`                                        | Static — tears down **all** instances and clears the caches and released `defer` names (e.g. on route change).                                                                                                                                                                           |
-| `Interact.getInstance(key)` / `Interact.getController(key)` | Look up the instance/controller owning a key.                                                                                                                                                                                                                                            |
-| `Interact.forceReducedMotion`                               | `boolean`, default `false` — apply each effect's reduced-motion outcome (per its `reducedMotionPolicy`) regardless of the OS setting. Set via `Interact.setup()`.                                                                                                                        |
-| `Interact.reducedMotionPolicy`                              | Instance-wide default policy, `'collapse'` unless changed via `Interact.setup()`.                                                                                                                                                                                                        |
-| `Interact.allowA11yTriggers`                                | `boolean`, **default `true`** — enable `interest`/`activate` and layer a11y behavior onto `hover`/`click`.                                                                                                                                                                               |
-| `instance.destroy({ clearCache? })`                         | Tear down just this instance — call on component unmount. `clearCache: true` also drops its controllers from the shared cache.                                                                                                                                                           |
-| `instance.has(key)` / `instance.get(key)`                   | Instance lookups.                                                                                                                                                                                                                                                                        |
+| Member                                                      | Description                                                                                                                                                                                                                                                                                                |
+| :---------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Interact.create(config, options?)`                         | Initialize; returns an independent instance. `options` = `{ configIndex?, reducedMotionPolicy?, forceReducedMotion?, useCustomElement?, hasGeneratedCSS? }`; the reduced-motion pair overrides `Interact.setup()`'s for this instance. Pass `generate()` the same `configIndex` and reduced-motion values. |
+| `Interact.registerEffects(presets)`                         | Register named-effect presets. **Call before `create()`/`generate()`** when using `namedEffect`. Same function as `@wix/motion`'s `registerEffects`.                                                                                                                                                       |
+| `Interact.getRegisteredEffect(name, warn?)`                 | Look up a registered preset; returns `null` (and warns unless `warn` is `false`) when it isn't registered.                                                                                                                                                                                                 |
+| `Interact.use(name, plugin, options?)`                      | Register a plugin under `name`. When the config carries `$<name>`, Interact invokes the plugin. **Call before `create()`.** `options.defer` (a name or names) holds it back until `Interact.ready()`. See `plugins.md`.                                                                                    |
+| `Interact.ready(name, key?)`                                | Release a `defer` name — for every element, or only the one with `key`.                                                                                                                                                                                                                                    |
+| `Interact.getPlugin(name)` / `Interact.getPluginsNames()`   | Inspect the plugin registry.                                                                                                                                                                                                                                                                               |
+| `Interact.setup(options)`                                   | Global defaults — call before `create()`. See below.                                                                                                                                                                                                                                                       |
+| `Interact.destroy()`                                        | Static — tears down **all** instances and clears the caches and released `defer` names (e.g. on route change).                                                                                                                                                                                             |
+| `Interact.getInstance(key)` / `Interact.getController(key)` | Look up the instance/controller owning a key.                                                                                                                                                                                                                                                              |
+| `Interact.forceReducedMotion`                               | `boolean`, default `false` — apply each effect's reduced-motion outcome (per its `reducedMotionPolicy`) regardless of the OS setting. Set via `Interact.setup()`.                                                                                                                                          |
+| `Interact.reducedMotionPolicy`                              | Instance-wide default policy, `'collapse'` unless changed via `Interact.setup()`.                                                                                                                                                                                                                          |
+| `Interact.allowA11yTriggers`                                | `boolean`, **default `true`** — enable `interest`/`activate` and layer a11y behavior onto `hover`/`click`.                                                                                                                                                                                                 |
+| `instance.destroy({ clearCache? })`                         | Tear down just this instance — call on component unmount. `clearCache: true` also drops its controllers from the shared cache.                                                                                                                                                                             |
+| `instance.has(key)` / `instance.get(key)`                   | Instance lookups.                                                                                                                                                                                                                                                                                          |
 
 **Standalone functions** (exported from every entry point):
 
@@ -544,7 +550,7 @@ generate(
 
 ```ts
 Interact.setup({
-  scrollOptionsGetter?:  () => Partial<scrollConfig>,
+  scrollOptionsGetter?:  () => Partial<scrollConfig>, // fizban defaults for viewProgress; scrollState takes only observeViewportResize / observeContentResize
   pointerOptionsGetter?: () => Partial<PointerConfig>,
   viewEnter?:            Partial<ViewEnterParams>,   // global default threshold/inset
   allowA11yTriggers?:    boolean,

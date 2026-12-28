@@ -31,6 +31,11 @@ it with one of:
   `<link rel="stylesheet" href="interact.css" blocking="render">` at the
   **start of `<body>`** when render-blocking is needed to prevent FOUC
 
+With `scrollState` interactions, add `data-interact-style="<configIndex>"` (`"0"`
+without a `configIndex`) to the `<style>`, or, with a linked stylesheet, pass
+`{ hasGeneratedCSS: true }` to `Interact.create()`, so the runtime doesn't also
+play what the CSS drives.
+
 If some interactions depend on runtime-only data, split them into a separate
 config: pre-generate the static config, then generate and inject the
 runtime-dependent config in the browser before its `Interact.create()` call, giving

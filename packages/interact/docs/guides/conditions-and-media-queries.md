@@ -55,7 +55,11 @@ Use container queries to respond to element size:
 }
 ```
 
-> **Current limitation:** container conditions are part of the config schema and are carried onto effects, but neither the runtime nor `generate()` applies them yet (`generate()` emits no `@container` rules). An effect gated only by a container condition currently runs regardless of the container's size. Use media conditions where the gating must take effect today.
+The predicate is a container query. Prefix it with a container name to query that container instead of the nearest one, e.g. `'sidebar (max-width: 200px)'`.
+
+[`generate()`](../api/functions.md#generateconfig-options) wraps an effect's or sequence's CSS in `@container` for its container conditions. Several unnamed conditions are ANDed in one query, and the conditions on each named container go in a query of their own. On an interaction, container conditions only wrap the interaction's own rules, such as a `viewProgress` source's `view-timeline`; unlike media conditions, they aren't merged onto its effects.
+
+> **Limitation:** the runtime doesn't evaluate container conditions, so they only gate what the generated CSS applies on its own. An effect the runtime plays or styles, e.g. a `hover` animation whose CSS isn't on the element, runs regardless of the container. Use media conditions where the gate must also hold at runtime.
 
 ### Selector Conditions
 
@@ -478,7 +482,7 @@ const breakpointConfig: InteractConfig = {
 
 ## Container Query Patterns
 
-> These patterns show the intended container-condition API. As noted under [Container Conditions](#container-conditions), container conditions aren't applied yet, so until they are, every variant below runs regardless of container size.
+> These patterns show the intended container-condition API, but as noted under [Container Conditions](#container-conditions), it isn't fully applied yet. Container conditions on an interaction, as below, gate neither its effects' generated CSS nor the runtime, and the runtime plays these `hover` and `viewEnter` animations regardless of container size. Until it evaluates container conditions, use media conditions for these.
 
 ### Responsive Cards
 
@@ -1118,7 +1122,7 @@ Reserve duplicate interactions behind `prefers-reduced-motion` conditions for ca
 - **Check the condition ID.** A condition ID that isn't defined in `conditions` is ignored, so the effect runs unconditionally. [`@wix/interact-validate`](https://github.com/wix/interact/blob/master/packages/interact-validate/README.md) reports unknown condition references.
 - **Test the predicate directly.** For media conditions, `window.matchMedia('<predicate>').matches` tells you whether the condition currently holds.
 - **Emulate preferences in DevTools.** Chrome's Rendering panel can emulate `prefers-reduced-motion`, `prefers-color-scheme` and more. Alternatively, `Interact.setup({ forceReducedMotion: true })` applies every effect's reduced-motion outcome.
-- **Inspect generated CSS.** In `generate()` output, media conditions become `@media` wrappers and selector conditions become `:is(...)` suffixes on the target selector.
+- **Inspect generated CSS.** In `generate()` output, media conditions become `@media` wrappers, container conditions `@container` wrappers, and selector conditions `:is(...)` suffixes on the target selector.
 
 ## Next Steps
 

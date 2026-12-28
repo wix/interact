@@ -228,8 +228,13 @@ on load until the user scrolls.
 - **CSS vs runtime:** `generate()` renders state effects (`stateAction: 'toggle'`, with or without `direction`) and time effects **without** `direction` on the root or a `{ scrollerSelector }` scroller — state effects only on targets inside that scroller. `{ containerName }` alone renders time effects without `direction` (trigger on the source) and state effects at `offset: 0`. Time effects **with** `direction`, `'self'`/`'nearest'` scrollers, state effects past an offset on `{ containerName }` alone, sequences and `customEffect` run at runtime only. Why — these are CSS limitations, not bugs:
   - container queries only reach ancestors, so a target outside the scroller can't react to it (the root is every element's ancestor);
   - an element can't query its own scroll-state, and CSS can't select an element by its container name to put a threshold on it;
-  - CSS can't select the nearest scroll container, and global trigger names collide when a `scrollerSelector` matches several scrollers;
+  - CSS can't select the nearest scroll container;
   - a direction would mean switching triggers, which re-applies their play actions and (in current browsers) makes finished animations flicker.
+
+  The generated CSS also has side effects the runtime can't undo: global trigger names collide when a `scrollerSelector` matches several scrollers, and a state effect's threshold replaces the scroller's own `animation`.
+
+- Mark the generated stylesheet `<style data-interact-style="<configIndex>">` (or pass `{ hasGeneratedCSS: true }` to `create()`), so the runtime doesn't also play what the CSS drives.
+- At runtime a `scrollerSelector` resolves to the source's closest match (else the first in the document), and `containerName` alone to the source's nearest ancestor with that name. If nothing matches, the effect isn't attached — no fallback to the page.
 - `triggerType: 'once'` maps to the `play` action: the animation keeps its state, so it plays once unless reversed, reset or replayed.
 
 ```ts

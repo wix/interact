@@ -473,25 +473,26 @@ Effects that don't set a policy use the instance's: `Interact.setup({ reducedMot
 
 Global options, applied to every instance. Call it before `Interact.create()`.
 
-| Option                 | Default      | Effect                                                                                                            |
-| ---------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `reducedMotionPolicy`  | `'collapse'` | Policy for effects that don't set one.                                                                            |
-| `forceReducedMotion`   | `false`      | Apply the reduced-motion outcome regardless of `prefers-reduced-motion`.                                          |
-| `allowA11yTriggers`    | `true`       | `click` also listens for keyboard activation and `hover` for focus.                                               |
-| `viewEnter`            | —            | Defaults for `viewEnter` params (e.g. `threshold`, `inset`).                                                      |
-| `scrollOptionsGetter`  | —            | Returns options for the [`fizban`](https://github.com/wix-incubator/fizban) scroll manager behind `viewProgress`. |
-| `pointerOptionsGetter` | —            | Returns options for the [`kuliso`](https://github.com/wix-incubator/kuliso) pointer tracker behind `pointerMove`. |
+| Option                 | Default      | Effect                                                                                                                                                                                           |
+| ---------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `reducedMotionPolicy`  | `'collapse'` | Policy for effects that don't set one.                                                                                                                                                           |
+| `forceReducedMotion`   | `false`      | Apply the reduced-motion outcome regardless of `prefers-reduced-motion`.                                                                                                                         |
+| `allowA11yTriggers`    | `true`       | `click` also listens for keyboard activation and `hover` for focus.                                                                                                                              |
+| `viewEnter`            | —            | Defaults for `viewEnter` params (e.g. `threshold`, `inset`).                                                                                                                                     |
+| `scrollOptionsGetter`  | —            | Returns options for the [`fizban`](https://github.com/wix-incubator/fizban) scroll manager behind `viewProgress`. `scrollState` takes only its `observeViewportResize` / `observeContentResize`. |
+| `pointerOptionsGetter` | —            | Returns options for the [`kuliso`](https://github.com/wix-incubator/kuliso) pointer tracker behind `pointerMove`.                                                                                |
 
 ### `Interact.create(config, options?)`
 
 Creates an instance and returns it. Options:
 
-| Option                | Effect                                                                                                              |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `configIndex`         | The config's index among several configs on the page, starting at 0. Must match the index passed to `generate()`.   |
-| `reducedMotionPolicy` | Overrides `Interact.setup()`'s for this instance.                                                                   |
-| `forceReducedMotion`  | Overrides `Interact.setup()`'s for this instance.                                                                   |
-| `useCustomElement`    | Whether elements are bound through `<interact-element>`. Defaults to `true` when imported from `@wix/interact/web`. |
+| Option                | Effect                                                                                                                                                                                                      |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `configIndex`         | The config's index among several configs on the page, starting at 0. Must match the index passed to `generate()`.                                                                                           |
+| `reducedMotionPolicy` | Overrides `Interact.setup()`'s for this instance.                                                                                                                                                           |
+| `forceReducedMotion`  | Overrides `Interact.setup()`'s for this instance.                                                                                                                                                           |
+| `useCustomElement`    | Whether elements are bound through `<interact-element>`. Defaults to `true` when imported from `@wix/interact/web`.                                                                                         |
+| `hasGeneratedCSS`     | Whether the page has `generate()`'s CSS for this config, so the runtime doesn't play the `scrollState` effects it drives. Defaults to whether the page has a `<style data-interact-style="<configIndex>">`. |
 
 ### `generate()` options
 

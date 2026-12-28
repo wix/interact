@@ -337,6 +337,8 @@ const css = generate(config, { useFirstChild: true }); // true for web; false fo
 </body>
 ```
 
+For a config with `scrollState` interactions, tell the instance its CSS is on the page, so the runtime doesn't also play what the CSS drives: add `data-interact-style="<configIndex>"` (`"0"` without a `configIndex`) to the `<style>`, or, with a linked stylesheet, pass `Interact.create(config, { hasGeneratedCSS: true })`. See [scrollstate.md](./scrollstate.md#pre-rendering-scrollstate-css-with-generate).
+
 ### FOUC Prevention (viewEnter + once)
 
 **Problem:** Elements with entrance animations (e.g. `FadeIn` on `viewEnter`) are initially visible in their final state. Before the animation framework applies the starting keyframe, the content flashes visibly — a flash of un-animated content (FOUC).
