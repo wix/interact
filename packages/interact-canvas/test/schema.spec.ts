@@ -14,7 +14,6 @@ const configWith = ($canvas: unknown) => ({
       effects: [
         {
           selector: '.clock',
-          sceneId: 'hero',
           duration: 1000,
           fill: 'both',
           customEffect: { time: [0, 1] },

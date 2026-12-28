@@ -155,8 +155,8 @@ the remaining scenes with that in mind.
 
 **What happened (works well).** A button (`click`), a card (`hover`), a station (`viewEnter`
 once), the summit (`viewEnter` alternate) and the whole page (`pointerMove`) all drive the world,
-even though none of them is the world element. Each effect dispatches its values from its own
-target, and the scene picks them up by `sceneId`.
+even though none of them is the world element. Each effect targets the world element
+(`key: 'world'`), so its values are dispatched from there, and the scene takes them.
 
 **For docs and skills.** This is the headline pattern for immersive pages: one scene, with each
 trigger placed on the content that motivates it.
@@ -346,11 +346,12 @@ effect and then render.
 
 #### 24. Plugin values cross the Interact boundary as DOM events
 
-**What happened (by design).** Interact sends scene values as an `interact:scene` event from the
-effect's target, and the plugin listens on `document`. This keeps Interact free of canvas code,
-and it works from shadow roots because the event is `composed`. It also means a `sceneId` is
-global to the page: two scenes with the same id collide, and the later registration replaces the
-earlier one.
+**What happened (by design).** Interact sends value stops as an `interact:customeffect` event from
+the effect's target, and the plugin listens on the element that declares the scene, taking the
+values of targets that are the scene's container or contain it. This keeps Interact free of canvas
+code, and it works from shadow roots because the event is `composed`. Scene ids are still global
+to the page, for waiting on a scene and for the context manager: two scenes with the same id
+collide, and the later registration replaces the earlier one.
 
 **For docs and skills.** Scene ids must be unique per page. For repeated components, derive the id
 from the instance.
@@ -359,7 +360,7 @@ from the instance.
 
 #### 25. Test values, then look at pixels
 
-**What happened.** Value checks prove the wiring: record `interact:scene` events in an init script,
+**What happened.** Value checks prove the wiring: record `interact:customeffect` events in an init script,
 and read scene states from the manager. They can't prove an effect is visible. A shader trail
 that worked by every value check was invisible in screenshots, because its effect was too subtle
 on bright footage. Both checks are needed.

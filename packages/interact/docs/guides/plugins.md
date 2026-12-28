@@ -200,7 +200,6 @@ Interact.create({
       $canvas: { sceneId: 'hero', effect: 'ripple', container: '.media' },
       effects: [
         {
-          sceneId: 'hero',
           duration: 1200,
           fill: 'both',
           customEffect: { reveal: [0, 1] },

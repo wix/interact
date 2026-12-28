@@ -29,7 +29,7 @@ export function getNames(options: ScrubAnimationOptions) {
 export function prepare(options: ScrubAnimationOptions, dom?: DomApi) {
   const measures = {
     '--motion-comp-height': '0px',
-    '--motion-site-height': '0',
+    '--motion-site-height': '0px',
   };
   const { isPage = DEFAULTS.isPage } = options.namedEffect as ImageParallax;
   if (dom) {

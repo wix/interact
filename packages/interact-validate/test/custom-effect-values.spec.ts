@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Interact } from '@wix/interact';
 import { validateInteractConfig } from '../src';
-
-// `$canvas` is registered (without a value schema) so it is not reported as PLUGIN_NOT_REGISTERED.
-Interact.use('canvas', () => {});
 
 const withEffects = (effects: Record<string, unknown>) => ({
   effects,
@@ -11,26 +7,23 @@ const withEffects = (effects: Record<string, unknown>) => ({
     {
       key: 'media',
       trigger: 'viewEnter',
-      $canvas: { sceneId: 'swirl', effect: 'ripple' },
       effects: [{ effectId: 'clock', selector: '.media', triggerType: 'state' }],
     },
     { key: 'runway', trigger: 'viewProgress', effects: [{ effectId: 'ripples' }] },
   ],
 });
 
-describe('scene customEffect values', () => {
-  it('accepts customEffect values bound to a scene', () => {
+describe('customEffect values', () => {
+  it('accepts customEffect values', () => {
     const result = validateInteractConfig(
       withEffects({
         clock: {
-          sceneId: 'swirl',
           duration: 600000,
           easing: 'linear',
           fill: 'both',
           customEffect: { time: [0, 600] },
         },
         ripples: {
-          sceneId: 'swirl',
           rangeStart: { name: 'contain' },
           rangeEnd: { name: 'contain' },
           fill: 'both',
@@ -50,23 +43,34 @@ describe('scene customEffect values', () => {
   ])('rejects customEffect values with %s', (_, customEffect) => {
     const result = validateInteractConfig(
       withEffects({
-        clock: { sceneId: 'swirl', duration: 1000, customEffect },
-        ripples: { sceneId: 'swirl', customEffect: { position: [0, 1] } },
+        clock: { duration: 1000, customEffect },
+        ripples: { customEffect: { position: [0, 1] } },
       }),
     );
 
     expect(result.valid).toBe(false);
   });
 
-  it('rejects a non-string sceneId', () => {
-    const result = validateInteractConfig(
-      withEffects({
-        clock: { sceneId: 3, duration: 1000, customEffect: { time: [0, 1] } },
-        ripples: { sceneId: 'swirl', customEffect: { position: [0, 1] } },
-      }),
-    );
+  describe('with a viewEnter clock on its own source', () => {
+    const clockConfig = (customEffect: unknown) => ({
+      interactions: [
+        {
+          key: 'stage',
+          trigger: 'viewEnter',
+          effects: [{ triggerType: 'state', duration: 600000, fill: 'both', customEffect }],
+        },
+      ],
+    });
+    const codes = (config: unknown) =>
+      validateInteractConfig(config).errors.map(({ code }) => code);
 
-    expect(result.valid).toBe(false);
+    it('does not warn about re-triggering for values, which cannot move the element', () => {
+      expect(codes(clockConfig({ time: [0, 600] }))).not.toContain('SAME_ELEMENT_RETRIGGER');
+    });
+
+    it('still warns for a function customEffect', () => {
+      expect(codes(clockConfig(() => {}))).toContain('SAME_ELEMENT_RETRIGGER');
+    });
   });
 
   describe('with pointerMove', () => {
@@ -76,8 +80,7 @@ describe('scene customEffect values', () => {
           key: 'orb',
           trigger: 'pointerMove',
           params: axis ? { axis } : {},
-          $canvas: { sceneId: 'orb', effect: 'ripple' },
-          effects: [{ sceneId: 'orb', customEffect }],
+          effects: [{ customEffect }],
         },
       ],
     });

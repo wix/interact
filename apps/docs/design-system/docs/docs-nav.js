@@ -53,9 +53,9 @@
     ],
   };
 
-  global.mountDocsNavV2 = function mountDocsNavV2(container) {
+  global.mountDocsNav = function mountDocsNav(container) {
     if (!container) return;
-    var nav = container.querySelector('.docs-nav-v2');
+    var nav = container.querySelector('.docs-nav');
     var railEl = nav.querySelector('.docs-nav-rail');
     var panelEl = nav.querySelector('.docs-nav-panel');
     var indicator = nav.querySelector('.rail-indicator');
