@@ -3,6 +3,7 @@ import { escapeCSSIdentifier, toCSSPropertyName } from '@wix/motion';
 import {
   roundNumber,
   getFullPredicateByType,
+  getContainerQueries,
   getSelectorCondition,
   applySelectorCondition,
 } from '../utils';
@@ -102,13 +103,23 @@ export function keyframesToCSS(name: string, keyframes: Keyframe[]): string {
 }
 
 export function CSSRuleToString(rule: CSSRuleData): string {
-  const { key, childSelector, declarations, media, states, selectorCondition, selectorSuffix } =
-    rule;
+  const {
+    key,
+    childSelector,
+    declarations,
+    media,
+    containers,
+    supports,
+    states,
+    selectorCondition,
+    selectorSuffix,
+  } = rule;
   if (!declarations.length) {
     return '';
   }
 
-  let selector = `[data-interact-key="${key}"]`;
+  // without a key, the childSelector selects the element from the document, e.g. a scroller
+  let selector = key === undefined ? '' : `[data-interact-key="${key}"]`;
 
   // maybe nesting is simpler? - no need for `:is` only adding `&` before every option
   if (states && states.length) {
@@ -120,7 +131,7 @@ export function CSSRuleToString(rule: CSSRuleData): string {
 
   // here nesting might be confusing due to spaces already being handled?
   if (childSelector) {
-    selector = `${selector} ${childSelector}`;
+    selector = selector ? `${selector} ${childSelector}` : childSelector;
   }
 
   if (selectorSuffix) {
@@ -138,7 +149,14 @@ export function CSSRuleToString(rule: CSSRuleData): string {
     .join('\n  ');
   const cssRule = `${selector} {\n  ${declarationsStr}\n}`;
 
-  return media ? `@media ${media} {\n${cssRule}\n}` : cssRule;
+  // a prelude can't AND the queries of different container names, so each name's query is nested in its own rule
+  const contained = Object.entries(containers || {}).reduceRight(
+    (inner, [name, query]) => `@container ${name ? `${name} ` : ''}${query} {\n${inner}\n}`,
+    cssRule,
+  );
+  const mediaRule = media ? `@media ${media} {\n${contained}\n}` : contained;
+
+  return supports ? `@supports ${supports} {\n${mediaRule}\n}` : mediaRule;
 }
 
 export const LIST_ANIMATION_PROPERTY_NAMES = [
@@ -146,13 +164,15 @@ export const LIST_ANIMATION_PROPERTY_NAMES = [
   'animation-composition',
   'animation-timeline',
   'animation-range',
+  'animation-trigger',
 ] as const satisfies readonly ListPropertyName[];
 export const LIST_PROPERTY_NAMES = [
   ...LIST_ANIMATION_PROPERTY_NAMES,
   'transition',
   'view-timeline',
+  'timeline-trigger',
 ] as const satisfies readonly ListPropertyName[];
-export const LIST_KINDS = ['animation', 'transition', 'timeline'] as const;
+export const LIST_KINDS = ['animation', 'transition', 'timeline', 'trigger'] as const;
 export type ListKind = (typeof LIST_KINDS)[number];
 export type ListSlots = {
   listIndex: number;
@@ -164,7 +184,10 @@ export function listKind(name: ListPropertyName): ListKind {
   if (name === 'transition') {
     return 'transition';
   }
-  return name === 'view-timeline' ? 'timeline' : 'animation';
+  if (name === 'view-timeline') {
+    return 'timeline';
+  }
+  return name === 'timeline-trigger' ? 'trigger' : 'animation';
 }
 
 export const LIST_PROPERTY_FALLBACKS: Record<ListPropertyName, string> = {
@@ -175,10 +198,15 @@ export const LIST_PROPERTY_FALLBACKS: Record<ListPropertyName, string> = {
   'animation-range': 'normal',
   'animation-trigger': 'none',
   'view-timeline': 'none',
+  'timeline-trigger': '--_ none',
 };
 
 function abbreviate(name: string): string {
   return name.replace(/(?<!(^|-))([aeiou]|tion)/g, '');
+}
+
+export function getPropName(name: string): string {
+  return `--${abbreviate(name)}`;
 }
 
 // TODO: maybe add `-intrct` to names? --anm-0 or --trns-0 could collide with user-defined names
@@ -193,8 +221,8 @@ export function getCustomPropName(
 }
 
 // a config's whole list of a property, so configs targeting the same element can concatenate their lists
-export function getConfigListPropName(name: string, configIndex: number): string {
-  return `--${abbreviate(name)}-c${configIndex}`;
+export function getConfigListPropName(name: string, configIndex?: number): string {
+  return `${getPropName(name)}${configIndex === undefined ? '' : `-c${configIndex}`}`;
 }
 
 function configListsOf(name: ListPropertyName, configIndex: number): string {
@@ -205,48 +233,47 @@ function configListsOf(name: ListPropertyName, configIndex: number): string {
 }
 
 export function buildAtPropertyRules(
-  animationLength: number,
-  transitionLength: number,
-  animationSlotLength: number,
-  transitionSlotLength: number,
-  timelineLength: number = 0,
+  lengths: Record<ListKind, number>,
+  slotLengths: Record<ListKind, number>,
   configIndex?: number,
+  scrollThresholdLength: number = 0,
 ): string[] {
-  const lengths = {
-    animation: animationLength,
-    transition: transitionLength,
-    timeline: timelineLength,
-  };
-  const slotLengths = {
-    animation: animationSlotLength,
-    transition: transitionSlotLength,
-    timeline: 0,
-  };
-  const atProperty = (name: ListPropertyName, propName: string) =>
-    `@property ${propName} { syntax: "*"; inherits: false; initial-value: ${LIST_PROPERTY_FALLBACKS[name]}; }`;
-  return LIST_PROPERTY_NAMES.flatMap((name) => [
-    ...Array.from({ length: lengths[listKind(name)] }, (_, i) =>
-      atProperty(name, getCustomPropName(name, i, false, configIndex)),
+  const atProperty = (propName: string, initialValue: string | number, syntax = '*') =>
+    `@property ${propName} { syntax: "${syntax}"; inherits: false; initial-value: ${initialValue}; }`;
+  const listAtProperty = (name: ListPropertyName, propName: string) =>
+    atProperty(propName, LIST_PROPERTY_FALLBACKS[name]);
+
+  return [
+    ...LIST_PROPERTY_NAMES.flatMap((name) => [
+      ...Array.from({ length: lengths[listKind(name)] }, (_, i) =>
+        listAtProperty(name, getCustomPropName(name, i, false, configIndex)),
+      ),
+      ...Array.from({ length: slotLengths[listKind(name)] }, (_, i) =>
+        listAtProperty(name, getCustomPropName(name, i, true, configIndex)),
+      ),
+      // registers the lists of the configs before it too, for elements they don't target
+      ...Array.from(
+        { length: configIndex !== undefined && lengths[listKind(name)] ? configIndex + 1 : 0 },
+        (_, i) => listAtProperty(name, getConfigListPropName(name, i)),
+      ),
+    ]),
+    ...Array.from({ length: scrollThresholdLength }, (_, i) =>
+      atProperty(getScrollThresholdName(i, configIndex), 0, '<integer>'),
     ),
-    ...Array.from({ length: slotLengths[listKind(name)] }, (_, i) =>
-      atProperty(name, getCustomPropName(name, i, true, configIndex)),
-    ),
-    // registers the lists of the configs before it too, for elements they don't target
-    ...Array.from(
-      { length: configIndex !== undefined && lengths[listKind(name)] ? configIndex + 1 : 0 },
-      (_, i) => atProperty(name, getConfigListPropName(name, i)),
-    ),
-  ]);
+  ];
+}
+
+export function withContainers(
+  containers: Record<string, string>,
+): Pick<CSSRuleData, 'containers'> {
+  return Object.keys(containers).length ? { containers } : {};
 }
 
 export function buildSequenceListsRule(
   target: {
-    key: string;
+    key?: string;
     childSelector?: string;
-    animation: ListSlots;
-    transition: ListSlots;
-    timeline: ListSlots;
-  },
+  } & Record<ListKind, ListSlots>,
   conditions?: string[],
   configConditions?: Record<string, Condition>,
   configIndex?: number,
@@ -259,7 +286,7 @@ export function buildSequenceListsRule(
   }
 
   const declarations = propertyNames.map((name) => {
-    const { listIndex, slotCursor, slotsInSequence } = target[listKind(name)];
+    const { listIndex, slotCursor, slotsInSequence } = target[listKind(name)]!;
 
     return {
       name: getCustomPropName(name, listIndex, false, configIndex),
@@ -275,27 +302,21 @@ export function buildSequenceListsRule(
   if (conditions) {
     rule.media = getFullPredicateByType(conditions, configConditions || {}, 'media');
     rule.selectorCondition = getSelectorCondition(conditions, configConditions || {});
+    Object.assign(rule, withContainers(getContainerQueries(conditions, configConditions || {})));
   }
 
   return rule;
 }
 
 export function buildListsRule(
-  targets: { key: string; childSelector?: string }[],
-  animationLength: number,
-  transitionLength: number,
-  timelineLength: number = 0,
+  targets: { key?: string; childSelector?: string }[],
+  lengths: Record<ListKind, number>,
   configIndex?: number,
 ): string {
   if (targets.length === 0) {
     return '';
   }
 
-  const lengths = {
-    animation: animationLength,
-    transition: transitionLength,
-    timeline: timelineLength,
-  };
   const propertyNames = LIST_PROPERTY_NAMES.filter((name) => lengths[listKind(name)] > 0);
   if (propertyNames.length === 0) {
     return '';
@@ -320,9 +341,10 @@ export function buildListsRule(
   });
 
   const joinedSelector = targets
-    .map(
-      ({ key, childSelector }) =>
-        `[data-interact-key="${key}"]${childSelector ? ` ${childSelector}` : ''}`,
+    .map(({ key, childSelector }) =>
+      key === undefined
+        ? childSelector
+        : `[data-interact-key="${key}"]${childSelector ? ` ${childSelector}` : ''}`,
     )
     .join(', ');
 
@@ -345,4 +367,39 @@ export function buildTimelineScopeRule(names: string[], configIndex?: number): s
     (_, i) => `var(${getConfigListPropName('timeline-scope', i)}, --_)`,
   ).join(', ');
   return `:root {\n  ${getConfigListPropName('timeline-scope', configIndex)}: ${names.join(', ')};\n  timeline-scope: ${scopes};\n}`;
+}
+
+// ----- scrollState -----
+
+const SCROLL_THRESHOLD = 'interact-scroll';
+
+export const SCROLL_STATE_CONTAINER = getPropName('interact-root');
+export const SCROLL_TIMELINE_SUPPORTS =
+  '((animation-timeline: scroll()) and (animation-range: 0% 100%))';
+export const SCROLL_TRIGGER_SUPPORTS =
+  '((animation-trigger: --x play) and (animation-timeline: scroll()) and (animation-range: 0% 100%))';
+// a triggered animation's play state, which is paused until a trigger can play it
+export const TRIGGER_PLAY_STATE = getPropName('interact-trigger-play-state');
+
+export const ROOT_SCROLLER_ID = 'root';
+
+// A scroller has a single container-name, which the configs on a page share since their instances' trees can
+// overlap, so its id depends only on its selector. Characters a name can't hold, and `_`, are escaped by their code.
+export function getScrollerId(selector: string): string {
+  return `s${selector.replace(/[^a-zA-Z0-9-]/g, (char) => `_${char.charCodeAt(0).toString(16)}_`)}`;
+}
+
+export function getScrollerContainerName(id: string): string {
+  return id === ROOT_SCROLLER_ID
+    ? SCROLL_STATE_CONTAINER
+    : `${getPropName('interact-scroller')}-${id}`;
+}
+
+export function getScrollThresholdName(index: number, configIndex?: number): string {
+  return getCustomPropName(SCROLL_THRESHOLD, index, false, configIndex);
+}
+
+// plays the triggered animations where triggers are supported
+export function buildTriggerPlayStateRule(): string {
+  return `@supports ${SCROLL_TRIGGER_SUPPORTS} {\n:root {\n  ${TRIGGER_PLAY_STATE}: running;\n}\n}`;
 }
