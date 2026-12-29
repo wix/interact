@@ -144,6 +144,9 @@ a Node scratch script can pre-generate the CSS before deploy.
 </html>
 ```
 
+With pre-generated CSS, pin the imports to the versions that generated it (e.g.
+`https://esm.sh/@wix/interact@<version>/web`), so a later release can't stop matching the CSS.
+
 `esm.sh` resolves `@wix/motion-presets`' dependency on `@wix/motion` for you. To load
 the presets from a plain CDN instead, use the self-contained `/browser` entry
 (`@wix/motion` inlined):

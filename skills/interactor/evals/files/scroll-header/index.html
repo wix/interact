@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fieldnote — Journals for people who go outside</title>
+    <style>
+      * {
+        margin: 0;
+        box-sizing: border-box;
+      }
+      body {
+        font-family: system-ui, sans-serif;
+        line-height: 1.6;
+        color: #1c2521;
+        background: #faf8f3;
+        padding-top: 9rem;
+      }
+      .site-header {
+        position: fixed;
+        inset: 0 0 auto;
+        z-index: 10;
+      }
+      .site-header__bar {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 1.75rem 2rem;
+        background: #24453a;
+        color: #faf8f3;
+      }
+      .site-header__logo {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: inherit;
+        text-decoration: none;
+      }
+      .site-header__cart {
+        color: inherit;
+      }
+      .site-header__links {
+        display: flex;
+        gap: 1.5rem;
+        padding: 0.75rem 2rem;
+        background: #e4ddcb;
+      }
+      .site-header__links a {
+        color: #24453a;
+      }
+      main {
+        max-width: 44rem;
+        margin: 0 auto;
+        padding: 2rem;
+      }
+      article {
+        min-height: 70vh;
+        padding: 3rem 0;
+        border-bottom: 1px solid #d8d0bc;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="site-header__bar">
+        <a class="site-header__logo" href="/">Fieldnote</a>
+        <a class="site-header__cart" href="/cart">Cart (0)</a>
+      </div>
+      <nav class="site-header__links" aria-label="Shop">
+        <a href="/journals">Journals</a>
+        <a href="/pens">Pens</a>
+        <a href="/maps">Maps</a>
+        <a href="/gifts">Gifts</a>
+      </nav>
+    </header>
+
+    <main>
+      <article>
+        <h1>Journals for people who go outside</h1>
+        <p>Waterproof paper, stitched bindings, and covers that survive the bottom of a pack.</p>
+      </article>
+      <article>
+        <h2>The Ridge</h2>
+        <p>Pocket-sized, 96 pages, with a grid light enough to ignore.</p>
+      </article>
+      <article>
+        <h2>The Estuary</h2>
+        <p>A wide landscape format for sketching coastlines and birds in flight.</p>
+      </article>
+      <article>
+        <h2>The Long Way</h2>
+        <p>240 pages for the trip you have been putting off.</p>
+      </article>
+    </main>
+  </body>
+</html>

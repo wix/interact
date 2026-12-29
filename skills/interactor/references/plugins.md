@@ -227,7 +227,6 @@ const config = {
       },
       duration: 500,
       easing: 'cubicOut',
-      triggerType: 'once',
       fill: 'backwards', // required — see "Staggering split spans"
     },
   },
@@ -237,7 +236,13 @@ const config = {
       trigger: 'viewEnter',
       // `hideUntilReady` hides the container until the split runs, preventing a FOUC.
       $splitText: { container: '.title', type: 'chars', hideUntilReady: true },
-      sequences: [{ offset: 30, effects: [{ effectId: 'char-fade-up', selector: '.split-c' }] }],
+      sequences: [
+        {
+          triggerType: 'once',
+          offset: 30,
+          effects: [{ effectId: 'char-fade-up', selector: '.split-c' }],
+        },
+      ],
     },
   ],
 };

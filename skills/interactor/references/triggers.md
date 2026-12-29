@@ -251,6 +251,13 @@ on load until the user scrolls.
   } }
 ```
 
+To have the hide in static CSS too, make it a state effect — `generate()` renders those with
+`direction`:
+
+```ts
+hide: { transition: { duration: 300, styleProperties: [{ name: 'translate', value: '0 -100%' }] } },
+```
+
 ---
 
 ## animationEnd — chain after another effect
@@ -278,9 +285,9 @@ spans (`.split-c`, `.split-w`, etc.) — use `$splitText` on the interaction, th
 ```ts
 // One viewEnter trigger on the section; selector on the effect picks the cards to stagger.
 { interactions: [{ key: 'features', trigger: 'viewEnter',
-    sequences: [{ offset: 120, offsetEasing: 'quadOut',
+    sequences: [{ triggerType: 'once', offset: 120, offsetEasing: 'quadOut',
       effects: [{ effectId: 'card-in', selector: '.feature-card' }] }] }],
-  effects: { 'card-in': { duration: 600, easing: 'ease-out', fill: 'backwards', namedEffect: { type: 'SlideIn', from: 'bottom' }, triggerType: 'once' } } }
+  effects: { 'card-in': { duration: 600, easing: 'ease-out', fill: 'backwards', namedEffect: { type: 'SlideIn', from: 'bottom' } } } }
 ```
 
 - `offset` = ms between consecutive items' starts.

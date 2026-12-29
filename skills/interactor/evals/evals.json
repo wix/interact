@@ -46,13 +46,13 @@
       "id": 3,
       "name": "edit-existing-config-slide-and-stagger",
       "prompt": "Attached is my current setup (index.html + interactions.js). Right now the hero just fades in when it enters the viewport. I want two changes: (1) make the hero slide in from the left instead of fading, and (2) make the four feature cards stagger-fade in one after another as they scroll into view. Please update my files and keep the existing setup working.",
-      "expected_output": "EDITS the existing files in place. Hero: FadeIn -> SlideIn with from:'left', preserving effectId 'hero-in', key 'hero', viewEnter, triggerType:'once'. Cards: staggered entrance via a sequence (offset + offsetEasing) fired by a single viewEnter trigger, with the sequence's effect carrying a selector that picks the .feature-card items (one trigger fanning across the cards \u2014 the selector case, not per-card listContainer) \u2014 not per-card delays; keys a single wrapper (the grid/section) so the cards bind. Because the cards are source \u2260 target (trigger on the wrapper, effect's selector fans across the cards), generate() emits no FOUC-hiding rules for them, so the card entrance effect sets fill:'backwards' to hold each card in its first-keyframe state before it enters. Preserves registerEffects, generate(config, true), Interact.create and the web entry point. Edited config validated with validateInteractConfig; no validator reference left in edited files. Targeted edit, valid references.",
+      "expected_output": "EDITS the existing files in place. Hero: FadeIn -> SlideIn or GlideIn with from:'left' (GlideIn has no fade; SlideIn also fades), preserving effectId 'hero-in', key 'hero', viewEnter, triggerType:'once'. Cards: staggered entrance via a sequence (offset + offsetEasing) fired by a single viewEnter trigger, with the sequence's effect carrying a selector that picks the .feature-card items (one trigger fanning across the cards \u2014 the selector case, not per-card listContainer) \u2014 not per-card delays; keys a single wrapper (the grid/section) so the cards bind. Because the cards are source \u2260 target (trigger on the wrapper, effect's selector fans across the cards), generate() emits no FOUC-hiding rules for them, so the card entrance effect sets fill:'backwards' to hold each card in its first-keyframe state before it enters. Preserves registerEffects, generate(config, true), Interact.create and the web entry point. Edited config validated with validateInteractConfig; no validator reference left in edited files. Targeted edit, valid references.",
       "files": [
         "skills/interactor/evals/files/edit-config/index.html",
         "skills/interactor/evals/files/edit-config/interactions.js"
       ],
       "assertions": [
-        "Hero switched to SlideIn from the left (namedEffect SlideIn, from:'left', replacing FadeIn).",
+        "Hero enters from the left: namedEffect SlideIn or GlideIn with from:'left' (or GlideIn's equivalent angle, 180), replacing FadeIn.",
         "Hero identity preserved: effectId 'hero-in', key 'hero', trigger 'viewEnter', triggerType:'once'.",
         "Edited config is structurally valid: would pass validateInteractConfig; all effectId/sequenceId references resolve.",
         "Shipped edited files contain no @wix/interact-validate, validateInteractConfig, assertValidInteractConfig, or InteractValidationError reference \u2014 scope: shipped CODE files only (a mention in EXPLANATION.md/docs is fine).",
@@ -62,7 +62,7 @@
         "Card entrance effect sets fill:'backwards' (source ≠ target, so generate() emits no FOUC-hiding rules for the cards).",
         "Existing setup preserved: registerEffects, generate(config, true) (at generation/build time or runtime), Interact.create, and the /web entry point intact.",
         "Targeted edit, not a rewrite: unrelated structure preserved.",
-        "No invented or forbidden presets (SlideIn/FadeIn are real)."
+        "No invented or forbidden presets (SlideIn/GlideIn/FadeIn are real)."
       ]
     },
     {
@@ -173,12 +173,35 @@
         "No reducedMotionPolicy on the config root (top-level InteractConfig keys are only interactions/effects/sequences/conditions).",
         "Parallax relies on the default policy: the ParallaxScroll effect has no reducedMotionPolicy, or 'collapse'/'cancel' — not 'ignore'.",
         "Cards stagger via a sequence on one viewEnter interaction keyed to a wrapper, with the effect's selector matching the cards, triggerType:'once' and fill:'backwards'.",
+        "Every card ends up visible: the staggered SpinIn sets a scale above 0 (at the default 0, with the generated CSS, cards after the first stay at opacity 0).",
         "Parallax uses viewProgress + ParallaxScroll with rangeStart/rangeEnd and fill:'both' (not Bg*/ImageParallax).",
         "generate() and Interact.create() receive matching reducedMotionPolicy/forceReducedMotion values (none on either side is correct when only per-effect policies are used).",
         "Config is structurally valid: would pass validateInteractConfig (with the presets registered) with no errors, including no REDUCED_MOTION_EFFECT_NOT_FOUND or REDUCED_MOTION_INCOMPATIBLE_EFFECT.",
         "Uses the /web entry point (<interact-element data-interact-key=...>), registerEffects before generate/create, and pre-generated CSS embedded in index.html with useFirstChild=true.",
         "Shipped index.html contains no @wix/interact-validate, validateInteractConfig, assertValidInteractConfig, or InteractValidationError reference.",
         "No invented or forbidden presets (no Bg*/ImageParallax/DVD/made-up names)."
+      ]
+    },
+    {
+      "id": 14,
+      "name": "scroll-state-compact-header",
+      "prompt": "Attached is my shop's page (index.html) — plain static HTML, no build tools, libraries come from a CDN. The header is fixed at the top. Once the page is scrolled more than 80px, I want the green bar to get more compact (less vertical padding). And past that same point, the links row under it should slide up out of the way while people scroll down, and come back as soon as they scroll up. Wire it up with @wix/interact, with as much of the behavior as possible already in CSS in the page so the header is right even before the scripts load. Give me the updated index.html.",
+      "expected_output": "Uses the scrollState trigger, not a hand-written scroll listener, a viewEnter sentinel or viewProgress. Two interactions on one keyed header: params { offset: 80 } for the compact bar, and params { offset: 80, direction: 'end' } for the links row. Both are state effects (transition / transitionProperties) with stateAction 'toggle' (the default), so generate() renders both in static CSS; each effect's selector targets its child (.site-header__bar, .site-header__links). The default root scroller. generate(config, { useFirstChild: true }) output embedded in a <style data-interact-style=\"0\"> (or create() gets hasGeneratedCSS: true), and Interact.create(config) runs. No 'container' condition, no hand-written @container rules, and no animation / container-name / container-type set on :root by the page. Header wrapped in <interact-element data-interact-key=...> and still fixed. Config validated before emit; no validator reference in shipped index.html.",
+      "files": ["skills/interactor/evals/files/scroll-header/index.html"],
+      "assertions": [
+        "Uses the scrollState trigger for both behaviors — no scroll event listener, IntersectionObserver, viewEnter sentinel or viewProgress effect.",
+        "Compact bar: a scrollState interaction with params.offset 80 (px) and no direction, whose effect reduces the vertical padding of .site-header__bar.",
+        "Links row: a scrollState interaction with params.offset 80 and params.direction 'end', whose effect moves .site-header__links out of the way.",
+        "Both are state effects (transition or transitionProperties) toggled with stateAction 'toggle' (or omitted) — not a time effect with direction, which generate() leaves to the runtime.",
+        "Uses the default root scroller (scroller omitted or 'root').",
+        "The runtime knows the generated CSS is on the page: its <style> has data-interact-style=\"0\" (or the configIndex passed to both generate() and create()), or Interact.create() gets hasGeneratedCSS: true.",
+        "generate() output, made with useFirstChild true, is embedded in index.html as literal CSS, including the @container rules for both states.",
+        "No condition of type 'container'; conditions, if any, are only 'media' or 'selector'.",
+        "The page's own CSS sets no animation, container-name or container-type on :root/html, and has no hand-written copy of the scroll states.",
+        "Uses the /web entry point: the header is wrapped in <interact-element data-interact-key=...> as its only element child, Interact.create(config) runs, and the header stays fixed at the top.",
+        "Config is structurally valid: would pass validateInteractConfig with no errors.",
+        "Shipped index.html contains no @wix/interact-validate, validateInteractConfig, assertValidInteractConfig, or InteractValidationError reference.",
+        "Targeted edit: the existing markup, copy and styles are otherwise preserved."
       ]
     }
   ]
