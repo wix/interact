@@ -2226,6 +2226,37 @@ describe('css._generate', () => {
       expect(ruleWithFirstChild).toBeUndefined();
     });
 
+    it.each([
+      [
+        'a keyframe effect',
+        {
+          duration: 300,
+          keyframeEffect: { name: 'fade', keyframes: [{ opacity: '0' }, { opacity: '1' }] },
+        },
+      ],
+      [
+        'a transition effect',
+        { transition: { duration: 300, styleProperties: [{ name: 'opacity', value: '0.5' }] } },
+      ],
+    ])('should select a `:scope >` child of the keyed element for %s', (_, effect) => {
+      const css = generate(
+        {
+          effects: {},
+          interactions: [
+            {
+              key: 'el',
+              trigger: 'hover',
+              effects: [{ effectId: 'e1', selector: ':scope > .background', ...effect }],
+            },
+          ],
+        },
+        { useFirstChild: false },
+      );
+
+      expect(css).toContain('[data-interact-key="el"] > .background');
+      expect(css).not.toContain(':scope');
+    });
+
     it('should include rules from both effects and sequences in the same interaction', () => {
       const config: InteractConfig = {
         effects: {},
