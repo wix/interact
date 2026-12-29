@@ -414,6 +414,8 @@ export class Interact {
 
 let interactionIdCounter = 0;
 
+const LEADING_SCOPE_CHILD = /^\s*:scope\s*>/;
+
 export function getSelector(
   d: Interaction | Effect,
   {
@@ -431,7 +433,7 @@ export function getSelector(
 
     return `${d.listContainer}${itemFilter || ' > *'}`;
   } else if (d.selector) {
-    return d.selector;
+    return asCombinator ? d.selector.replace(LEADING_SCOPE_CHILD, '>') : d.selector;
   }
 
   // TODO: consider moving :scope to be configurable since it may lead to unexpected results in some cases

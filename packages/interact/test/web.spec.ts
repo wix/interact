@@ -1176,6 +1176,48 @@ describe('interact (web)', () => {
         }));
     });
 
+    it('should style a `:scope >` transition target as a child of the keyed element', () => {
+      Interact.create(
+        {
+          effects: {},
+          interactions: [
+            {
+              key: 'scoped-state',
+              trigger: 'hover',
+              effects: [
+                {
+                  effectId: 'scoped-fade',
+                  selector: ':scope > .background',
+                  transition: {
+                    duration: 300,
+                    styleProperties: [{ name: 'opacity', value: '0.5' }],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        { useCustomElement: true },
+      );
+
+      element = document.createElement('interact-element') as IInteractElement;
+      element.dataset.interactKey = 'scoped-state';
+      const background = document.createElement('div');
+      background.className = 'background';
+      element.append(background);
+      const renderStyle = vi
+        .spyOn(InteractionController.prototype, 'renderStyle')
+        .mockImplementation(() => {});
+
+      add(element, 'scoped-state');
+
+      const css = renderStyle.mock.calls.flat(2).join('\n');
+      renderStyle.mockRestore();
+      expect(css).toContain('[data-interact-effect~="scoped-fade"] > .background');
+      expect(css).toContain('[data-interact-key="scoped-state"] > .background');
+      expect(css).not.toContain(':scope');
+    });
+
     describe('listContainer', () => {
       it('should add a handler per list item for click trigger with listContainer', () => {
         element = document.createElement('interact-element') as IInteractElement;
