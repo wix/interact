@@ -46,6 +46,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## @wix/interact-validate
 
+### [0.4.0] - 2026-12-29
+
+#### Added
+
+- `scrollState` interactions are accepted. `ScrollStateParams`, `ScrollStateScroller` and `ScrollDirection` are exported schemas, and a negative `params.offset` (a number or a `{ value, unit }`) is `NEGATIVE_OFFSET` (#478)
+- `SCROLL_STATE_NAME_ONLY_OFFSET` (rule category `SCROLL_STATE`, info): a toggled state effect on a scroller given only by `containerName`, with a nonzero `offset`, is not rendered by `generate()` and applies once `Interact.create()` runs. Add `scrollerSelector` to pre-render it (#478)
+- A `scrollState` time effect outside a sequence counts as `triggerType: 'alternate'` for `RECOMMENDED_FILL_BOTH` (#478)
+
+#### Removed
+
+- `container` from `Condition.type`. A condition of that type is a schema error; `type` is `'media'` or `'selector'` (#478)
+
 ### [0.3.0] - 2026-11-04
 
 #### Added
@@ -118,6 +130,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ---
 
 ## @wix/interact
+
+### [2.9.0] - 2026-12-29
+
+#### Added
+
+- Added support for new trigger `scrollState`, including runtime (#478)
+- `Interact.setup({ scrollOptionsGetter })` passes `observeViewportResize` and `observeContentResize` through to `scrollState` (#478)
+
+#### Removed
+
+- `container` conditions. `Condition.type` is `'media' | 'selector'`, and `generate()` no longer wraps rules in the `@container` queries those conditions named (#478)
+
+#### Fixed
+
+- A leading `:scope >` in a selector (such as `:scope > .background`) is written as `>` in generated CSS. In a stylesheet `:scope` is the document root, so `[data-interact-key=k] :scope > .background` never matched and transition effects and `generate()` rules did not apply (#488)
+- A list effect's state rule is written on the list item that holds the state (`[data-interact-key=k] .list > [data-interact-effect~=id] .image`). The previous selector put the state above the list container, where no element has it, so click and hover state effects in a list never showed (#383)
 
 ### [2.8.10] - 2026-12-23
 
@@ -553,6 +581,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ---
 
 ## @wix/motion
+
+### [2.2.8] - 2026-12-29
+
+#### Fixed
+
+- `CustomAnimation` calls `persist()` on its inner animation, so Firefox and WebKit no longer drop it when it finishes. A time-based custom effect delivers its final progress on finish and then stops polling; setting `currentTime` pushes progress, and `reverse()` resumes polling (#468)
+- Scrubbed custom effects honor `rangeStart` and `rangeEnd`. The wrapper dropped them, so those effects always ran over the default cover range (#468)
 
 ### [2.2.6] - 2026-12-23
 
