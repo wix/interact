@@ -18,6 +18,8 @@ const UNDOABLE_ACTIONS = new Set<Action['type']>([
   'CHANGE_TRIGGER',
   'SET_CONFIG',
   'RESET_CONFIG',
+  'RESET_TO_STARTER',
+  'ADD_CONDITION',
   'ADD_CARD_HOVER',
 ]);
 

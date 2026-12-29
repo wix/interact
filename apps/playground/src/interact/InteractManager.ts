@@ -51,6 +51,8 @@ let appliedSignature: string | null = null;
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 let stageElement: StageElement | null = null;
 let paused = false;
+/** The editor is out of view (the gallery shows), so nothing runs regardless of `paused`. */
+let suspended = false;
 
 export function setStageElement(el: HTMLElement): void {
   stageElement = el;
@@ -60,15 +62,36 @@ export function getStageElement(): HTMLElement | null {
   return stageElement;
 }
 
-/** Stops the live preview, e.g. while picking elements or scrubbing the timeline. */
+/**
+ * Stops the live preview, e.g. while picking elements or scrubbing the timeline. The scene is
+ * remounted in its still state (`ComponentDefinition.still`), such as the header's menu open.
+ */
 export function pauseInteract(): void {
   paused = true;
-  teardown();
+  teardown(true);
 }
 
+/** Remounts the scene, dropping its still state, and rebuilds the preview. */
 export function resumeInteract(): void {
   paused = false;
+  teardown(true);
   apply(true);
+}
+
+/** Whether Pick or Timeline has stopped the preview while the editor is visible. */
+export function isPreviewPaused(): boolean {
+  return paused;
+}
+
+/**
+ * Stops the preview while the editor is out of view and rebuilds it on return. Separate from
+ * `pauseInteract()`, which picking and the timeline toggle while the editor is visible.
+ */
+export function setPreviewSuspended(value: boolean): void {
+  if (suspended === value) return;
+  suspended = value;
+  if (value) teardown();
+  else apply(true);
 }
 
 /** Rebuilds the preview now, even when the config has not changed. */
@@ -108,16 +131,17 @@ function injectGeneratedCSS(css: string): void {
 /**
  * Removes everything the last preview put on the stage. Destroying the instance reverts plugins
  * such as SplitText, but states, `data-interact-*` attributes and inline styles written by
- * effects stay on the elements, so the scene is re-rendered from its template.
+ * effects stay on the elements, so the scene is re-rendered from its template. `remount`
+ * re-renders it even when no preview ran, to enter or leave the paused still state.
  */
-function teardown(): void {
+function teardown(remount = false): void {
   if (debounceTimer) clearTimeout(debounceTimer);
   const applied = !!currentInstance || !!generatedSheet;
   currentInstance?.destroy();
   currentInstance = null;
   cancelStaleAnimations();
   removeGeneratedCSS();
-  if (applied) stageElement?.resetScene?.();
+  if (applied || remount) stageElement?.resetScene?.();
   appliedSignature = null;
 }
 
@@ -137,7 +161,7 @@ function previewInput() {
 }
 
 function apply(force = false): void {
-  if (paused) return;
+  if (paused || suspended) return;
   const { config, options, signature } = previewInput();
   if (!force && signature === appliedSignature) return;
 
@@ -147,7 +171,10 @@ function apply(force = false): void {
 
   ensurePresetsRegistered();
   ensureSetup();
-  injectGeneratedCSS(generate(config, { useFirstChild: true, plugins: pluginStyles, ...options }));
+  // generate() writes ids into inline sequences, which would no longer validate; give it a copy.
+  injectGeneratedCSS(
+    generate(structuredClone(config), { useFirstChild: true, plugins: pluginStyles, ...options }),
+  );
   currentInstance = Interact.create(config, options);
   reconnectShadowElements();
 }
@@ -166,7 +193,7 @@ export function initInteractManager(): void {
       state.runtime !== previous.runtime ||
       state.activeComponentId !== previous.activeComponentId;
     previous = state;
-    if (relevant && !paused) debouncedApply();
+    if (relevant && !paused && !suspended) debouncedApply();
   });
 
   debouncedApply();

@@ -6,9 +6,58 @@ export const figure: ComponentDefinition = {
   id: 'figure',
   name: 'Captioned figure',
   description: 'Feature photograph with numbered caption and credit',
+  gesture:
+    'Scroll past the figure: the photo drifts inside its frame and the caption rises on its own range.',
+  tryLabel: 'Try scroll parallax',
+  starter: {
+    interactions: [
+      {
+        key: 'figure',
+        trigger: 'viewProgress',
+        effects: [
+          {
+            key: 'figure-image',
+            selector: '.media-wrapper',
+            easing: 'linear',
+            fill: 'both',
+            rangeStart: { name: 'cover', offset: { value: 0, unit: 'percentage' } },
+            rangeEnd: { name: 'cover', offset: { value: 100, unit: 'percentage' } },
+            keyframeEffect: {
+              name: 'photo-drift',
+              // Scaled up so the frame never shows the photo's edges while it moves.
+              keyframes: [
+                { transform: 'translateY(-7%) scale(1.2)' },
+                { transform: 'translateY(7%) scale(1.2)' },
+              ],
+            },
+          },
+          {
+            key: 'figure-caption',
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            fill: 'both',
+            rangeStart: { name: 'entry', offset: { value: 40, unit: 'percentage' } },
+            rangeEnd: { name: 'cover', offset: { value: 45, unit: 'percentage' } },
+            keyframeEffect: {
+              name: 'caption-rise',
+              keyframes: [
+                { opacity: 0, transform: 'translateY(40px)' },
+                { opacity: 1, transform: 'none' },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+  },
   keys: [
     { key: 'figure', label: 'Figure (root)' },
     { key: 'figure-image', label: 'Image' },
+    {
+      key: 'figure-photo',
+      label: 'Photo (inside its frame)',
+      parentKey: 'figure-image',
+      selector: '.media-wrapper',
+    },
     { key: 'figure-caption', label: 'Caption' },
     { key: 'figure-credit', label: 'Credit', parentKey: 'figure', selector: '.figure-credit' },
   ],

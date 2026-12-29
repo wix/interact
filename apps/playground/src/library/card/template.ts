@@ -6,9 +6,57 @@ export const card: ComponentDefinition = {
   id: 'card',
   name: 'Product card',
   description: 'Product photo, details, price and an add-to-bag button',
+  gesture: 'Hover the card: the photo eases closer and the button lifts.',
+  tryLabel: 'Try photo zoom',
+  starter: {
+    effects: {
+      'photo-zoom': {
+        triggerType: 'alternate',
+        duration: 700,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        fill: 'both',
+        keyframeEffect: {
+          name: 'photo-zoom',
+          keyframes: [{ transform: 'scale(1)' }, { transform: 'scale(1.08)' }],
+        },
+      },
+    },
+    interactions: [
+      {
+        key: 'card',
+        trigger: 'hover',
+        effects: [
+          { key: 'card-image', selector: '.media', effectId: 'photo-zoom' },
+          {
+            key: 'card-cta',
+            triggerType: 'alternate',
+            duration: 300,
+            easing: 'ease-out',
+            fill: 'both',
+            keyframeEffect: {
+              name: 'cta-lift',
+              keyframes: [
+                { transform: 'none', boxShadow: '0 0 0 rgb(169 71 31 / 0)' },
+                {
+                  transform: 'translateY(-2px)',
+                  boxShadow: '0 10px 20px -8px rgb(169 71 31 / 0.6)',
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+  },
   keys: [
     { key: 'card', label: 'Card (root)' },
     { key: 'card-image', label: 'Image' },
+    {
+      key: 'card-photo',
+      label: 'Photo (inside its frame)',
+      parentKey: 'card-image',
+      selector: '.media',
+    },
     { key: 'card-title', label: 'Title' },
     { key: 'card-cta', label: 'CTA Button' },
     { key: 'card-badge', label: 'Badge', parentKey: 'card', selector: '.card-badge' },

@@ -3,9 +3,16 @@ import type { PlaygroundState } from '../../types';
 import { createBinding, renderNodeIssues, sectionStyles, type SubEditor } from './binding';
 import { mountForm, type FieldSpec } from './form';
 import { headerSignature, renderNodeHeader } from './node-header';
-import { conditionSpecs } from './pg-effect-editor';
+import {
+  groupSection,
+  policyMeta,
+  rememberGroups,
+  renderConditions,
+  renderTriggerSummary,
+  setGroupMeta,
+} from './groups';
 import { effectItems, renderNodeList, sharedEffectOptions } from './node-list';
-import { defaultTriggerType, TRIGGER_TYPE_OPTIONS } from './pg-time-effect-editor';
+import { playsSpec } from './pg-time-effect-editor';
 import { insert, select } from '../../store/actions';
 import { editContext } from '../../model/editing';
 import { defaultEffect, isRegistryPath, nodeKind } from '../../model/entities';
@@ -47,19 +54,23 @@ export class PgSequenceEditor extends BaseComponent {
         ${
           node.missingRef
             ? ''
-            : `<div class="section"><div class="section-title">Stagger</div><div class="form timing"></div></div>
-        <div class="section">
-          <div class="section-title">Effects</div>
+            : `${groupSection('trigger', '<div class="trigger-summary"></div><div class="form plays"></div>')}
+        ${groupSection(
+          'motion',
+          `<div class="subhead">Stagger</div>
+          <div class="form timing"></div>
+          <div class="subhead">Effects</div>
           <div class="effects-note"></div>
           <div class="effects"></div>
           <div class="add-row">
             <button type="button" class="pg-button pg-button--secondary pg-button--small" data-act="add-effect">+ Time effect</button>
             <select class="pg-select shared-effect" aria-label="Add a shared effect"><option value="">Use shared effect…</option></select>
-          </div>
-        </div>
-        <div class="section"><div class="section-title">Conditions</div><div class="form conditions"></div></div>
-        <div class="section"><div class="section-title">Reduced motion</div><pg-policy-editor></pg-policy-editor></div>`
+          </div>`,
+        )}
+        ${groupSection('conditions', '<div class="conditions"></div>')}
+        ${groupSection('accessibility', '<pg-policy-editor></pg-policy-editor>')}`
         }`;
+      rememberGroups(root);
       root.querySelector('[data-act="add-effect"]')?.addEventListener('click', () => {
         this.addEffect(defaultEffect('time'));
       });
@@ -84,6 +95,20 @@ export class PgSequenceEditor extends BaseComponent {
 
     const owner = ctx.trigger?.value;
     const isUsage = node.isRef && ctx.scope === 'local';
+    setGroupMeta(
+      root,
+      'trigger',
+      renderTriggerSummary(root.querySelector('.trigger-summary')!, state, ctx),
+    );
+    mountForm(
+      root.querySelector('.plays')!,
+      [
+        isUsage
+          ? { type: 'note', html: 'How it plays is set on the shared definition.' }
+          : playsSpec(owner, 'How the whole sequence responds when the trigger fires again.'),
+      ],
+      binding.form(),
+    );
     const specs: FieldSpec[] = [
       { type: 'number', key: 'delay', label: 'Delay', unit: 'ms', step: 50, placeholder: '0' },
       {
@@ -103,16 +128,6 @@ export class PgSequenceEditor extends BaseComponent {
         help: 'Spreads the offsets unevenly, e.g. quadIn bunches later effects.',
       },
     ];
-    if (!isUsage)
-      specs.push({
-        type: 'select',
-        key: 'triggerType',
-        label: 'Plays',
-        unset: owner ? `Default (${defaultTriggerType(owner)})` : 'Default',
-        options: TRIGGER_TYPE_OPTIONS,
-        wide: true,
-      });
-    else specs.push({ type: 'note', html: 'How it plays is set on the shared definition.' });
     mountForm(root.querySelector('.timing')!, specs, binding.form());
 
     const sharedPath = node.sharedPath;
@@ -131,7 +146,11 @@ export class PgSequenceEditor extends BaseComponent {
     shared.hidden = !Object.keys(state.config.effects ?? {}).length;
     shared.innerHTML = `<option value="">Use shared effect…</option>${sharedEffectOptions(state)}`;
 
-    mountForm(root.querySelector('.conditions')!, conditionSpecs(state), binding.form());
+    const effectCount =
+      (getAt(state.config, this.effectsPath) as unknown[] | undefined)?.length ?? 0;
+    setGroupMeta(root, 'motion', `${effectCount} effect${effectCount === 1 ? '' : 's'}`);
+    setGroupMeta(root, 'conditions', renderConditions(root.querySelector('.conditions')!, binding));
+    setGroupMeta(root, 'accessibility', policyMeta(state, ctx));
     root.querySelectorAll<SubEditor>('pg-policy-editor').forEach((editor) => {
       editor.binding = binding;
     });

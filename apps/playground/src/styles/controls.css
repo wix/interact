@@ -60,8 +60,8 @@
   .pg-button {
     height: 28px;
     padding: 0 var(--pg-space-3);
-    background: var(--pg-color-accent);
-    border: none;
+    background: var(--pg-color-primary);
+    border: var(--pg-border-width) solid transparent;
     border-radius: var(--pg-radius-sm);
     color: var(--pg-color-text-inverse);
     font-size: var(--pg-font-size-sm);
@@ -72,7 +72,7 @@
   }
 
   .pg-button:hover {
-    background: var(--pg-color-accent-hover);
+    background: var(--pg-color-primary-hover);
   }
 
   :focus-visible {

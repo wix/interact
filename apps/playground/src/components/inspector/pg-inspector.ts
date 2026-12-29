@@ -3,21 +3,13 @@ import type { PlaygroundState } from '../../types';
 import { select } from '../../store/actions';
 import { esc } from '../../utils/dom';
 import { nodeKind, type Selection } from '../../model/entities';
+import { goToIssue } from './issue-focus';
 import { describePath, type Issue } from '../../model/validation';
 import type { ConfigPath } from '../../model/paths';
 
 interface Crumb {
   label: string;
   selection: Selection;
-}
-
-/** The nearest node that contains a config location. */
-export function nodeOf(path: ConfigPath): ConfigPath | null {
-  for (let end = path.length; end >= 2; end--) {
-    const candidate = path.slice(0, end);
-    if (nodeKind(candidate)) return candidate;
-  }
-  return null;
 }
 
 function crumbs(state: PlaygroundState, selection: Selection): Crumb[] {
@@ -107,8 +99,7 @@ export class PgInspector extends BaseComponent {
         if (button.dataset.crumb) {
           this.store.dispatch(select(JSON.parse(button.dataset.crumb)));
         } else {
-          const path = nodeOf(this.issueTargets[Number(button.dataset.issue)].path);
-          if (path) this.store.dispatch(select({ path }));
+          goToIssue(this.issueTargets[Number(button.dataset.issue)], button);
         }
       });
     }

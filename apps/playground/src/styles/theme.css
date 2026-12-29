@@ -1,26 +1,38 @@
 @layer theme {
   :root {
-    /* -- Colors -- */
+    /* -- Colors --
+       Values follow the Interact site (apps/website/assets/css/variables.css) and the docs
+       (apps/docs/design-system/docs/docs-tokens.css): #111 page, warm charcoal surfaces, fine
+       warm borders and gold reserved for active, focused and selected controls. Copied, not
+       imported: the playground builds independently of both static sites. */
     color-scheme: dark;
-    --pg-color-bg-primary: #101214;
-    --pg-color-bg-secondary: #1b1e21;
-    --pg-color-bg-tertiary: #25292d;
-    --pg-color-bg-surface: #2a2a30;
-    --pg-color-bg-hover: #32323a;
-    --pg-color-bg-active: #3a3a44;
+    --pg-color-bg-primary: #111111;
+    --pg-color-bg-secondary: #1a1a19;
+    --pg-color-bg-tertiary: #232321;
+    --pg-color-bg-surface: #2f2f2f;
+    --pg-color-bg-hover: #2c2b28;
+    --pg-color-bg-active: #363430;
 
-    --pg-color-text-primary: #e8e8ec;
-    --pg-color-text-secondary: #c5cbd1;
-    --pg-color-text-muted: #a3abb4;
-    --pg-color-text-inverse: #0f0f11;
+    --pg-color-text-primary: #faf7f7;
+    --pg-color-text-secondary: #d9d6d2;
+    --pg-color-text-muted: #acacac;
+    --pg-color-text-inverse: #111111;
 
-    --pg-color-accent: #70e1c1;
-    --pg-color-accent-hover: #a2f5dd;
-    --pg-color-accent-muted: #70e1c11c;
-    --pg-color-border: #393f45;
+    /* Primary actions are near-white pills, like the site's call to action. */
+    --pg-color-primary: #efefef;
+    --pg-color-primary-hover: #ffffff;
+
+    --pg-color-accent: #ffd882;
+    --pg-color-accent-hover: #ffe6ab;
+    --pg-color-accent-muted: rgb(255 216 130 / 0.12);
+    /* The docs' Full screen · Code · Replay buttons: gold at 30% over #111. */
+    --pg-color-accent-fill: #584d33;
+    --pg-color-accent-fill-hover: #6d5f40;
+    --pg-color-border: #34322e;
+    --pg-color-hairline: rgb(204 204 204 / 0.2);
     --pg-color-border-focus: var(--pg-color-accent);
-    --pg-color-danger: #ef4444;
-    --pg-color-success: #22c55e;
+    --pg-color-danger: #f06b5d;
+    --pg-color-success: #b5e07a;
     --pg-color-warning: #f5b84a;
 
     /* -- Spacing scale -- */
@@ -36,6 +48,8 @@
     /* -- Typography -- */
     --pg-font-family: 'Inter', system-ui, -apple-system, sans-serif;
     --pg-font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+    /* Controls drawn over a preview, as on the docs' visual examples. */
+    --pg-font-example: 'Geist', var(--pg-font-family);
     --pg-font-size-xs: 12px;
     --pg-font-size-sm: 12px;
     --pg-font-size-md: 13px;
@@ -47,9 +61,9 @@
     --pg-line-height: 1.5;
 
     /* -- Layout -- */
-    --pg-toolbar-height: 48px;
+    --pg-toolbar-height: 52px;
     --pg-sidebar-width: 224px;
-    --pg-inspector-width: 320px;
+    --pg-inspector-width: 360px;
     --pg-json-panel-height: 240px;
     --pg-panel-padding: var(--pg-space-4);
 
@@ -58,6 +72,8 @@
     --pg-radius-md: 6px;
     --pg-radius-lg: 8px;
     --pg-radius-xl: 12px;
+    --pg-radius-card: 20px;
+    --pg-radius-pill: 999px;
     --pg-border-width: 1px;
 
     /* -- Shadows -- */

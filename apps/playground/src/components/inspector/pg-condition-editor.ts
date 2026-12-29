@@ -15,8 +15,10 @@ const EXAMPLES: Record<string, string[]> = {
 };
 
 const HELP: Record<string, string> = {
-  media: 'A media query. Applies when the viewport or device matches.',
-  container: 'A container query. Applies when the nearest container matches.',
+  media:
+    'A media query. Applies when the browser window or device matches. In the playground that is the window, not the Stage width.',
+  container:
+    'A container query. @wix/interact does not evaluate container conditions yet: motion that uses one runs at every size.',
   selector: 'A selector the element must match, e.g. a state class.',
 };
 

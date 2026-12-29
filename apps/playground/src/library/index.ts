@@ -45,6 +45,7 @@ export function matchesKey(key: ComponentKey, ref: Partial<ReturnType<typeof add
 export interface ElementAddress {
   key?: string;
   listContainer?: string;
+  listItemSelector?: string;
   selector?: string;
 }
 
@@ -70,7 +71,15 @@ export function resolveElements(scope: ParentNode, ref: ElementAddress): Element
   if (ref.listContainer) {
     const container = queryAll(root, ref.listContainer)[0];
     if (!container) return [];
-    return ref.selector ? queryAll(container, ref.selector) : Array.from(container.children);
+    // Interact takes the container's children, or only those matching the item selector.
+    const items = Array.from(container.children).filter((item) => {
+      try {
+        return !ref.listItemSelector || item.matches(ref.listItemSelector);
+      } catch {
+        return false;
+      }
+    });
+    return ref.selector ? items.flatMap((item) => queryAll(item, ref.selector!)) : items;
   }
   if (ref.selector) return queryAll(root, ref.selector);
   return root.firstElementChild ? [root.firstElementChild] : [];
@@ -94,6 +103,41 @@ export function targetsForSource(
   const targets = resolveElements(scope, target);
   if (!isMultiple(source) || !isMultiple(target)) return targets;
   return targets[index] ? [targets[index]] : [];
+}
+
+const sceneTemplates = new Map<string, DocumentFragment>();
+
+/** The scene's markup as written, before setup or plugins change it. Parsed once, never live. */
+function sceneTemplate(definition: ComponentDefinition): DocumentFragment {
+  let fragment = sceneTemplates.get(definition.id);
+  if (!fragment) {
+    const template = document.createElement('template');
+    template.innerHTML = definition.html;
+    fragment = template.content;
+    sceneTemplates.set(definition.id, fragment);
+  }
+  return fragment;
+}
+
+/** Selectors of parts SplitText creates when the preview runs; the template has none. */
+const SPLIT_PART = /\.split-[cwls]\b/;
+
+export type MatchReport =
+  | { kind: 'none' }
+  | { kind: 'runtime' }
+  | { kind: 'matches'; count: number }
+  | { kind: 'unmatched' };
+
+/**
+ * How an address resolves against an example's markup. Reports, never repairs: an address that
+ * matches nothing may still be right for the page the config is written for.
+ */
+export function matchReport(componentId: string, ref: ElementAddress): MatchReport {
+  const definition = getComponent(componentId);
+  if (!definition || !ref.key) return { kind: 'none' };
+  if (ref.selector && SPLIT_PART.test(ref.selector)) return { kind: 'runtime' };
+  const count = resolveElements(sceneTemplate(definition), ref).length;
+  return count ? { kind: 'matches', count } : { kind: 'unmatched' };
 }
 
 export type { ComponentDefinition, ComponentKey } from './types';

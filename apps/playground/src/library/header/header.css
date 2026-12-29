@@ -1,8 +1,8 @@
 .header {
+  position: relative;
   width: 100%;
   max-width: 960px;
   margin-inline: auto;
-  overflow: hidden;
   background: var(--scene-paper);
   border-radius: var(--scene-radius);
   box-shadow: 0 18px 40px -22px rgb(0 0 0 / 0.6);
@@ -10,6 +10,7 @@
 
 .header-announcement {
   padding: 8px 16px;
+  border-radius: var(--scene-radius) var(--scene-radius) 0 0;
   background: var(--scene-ink);
   color: var(--scene-paper);
   font-size: 12px;
@@ -18,7 +19,7 @@
 
 .header-bar {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto auto 1fr auto;
   align-items: center;
   gap: 20px;
   padding: 18px 24px;
@@ -91,8 +92,7 @@
 
 @container stage (max-width: 620px) {
   .header-bar {
-    grid-template-columns: auto auto;
-    justify-content: space-between;
+    grid-template-columns: auto 1fr auto;
     row-gap: 10px;
     padding: 16px 18px;
   }
@@ -105,6 +105,177 @@
   }
 
   .header-action:not(.header-bag) {
+    display: none;
+  }
+}
+
+.header-menu {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 14px 0 12px;
+  border: 1px solid var(--scene-line);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.header-menu:hover {
+  background: var(--scene-paper-deep);
+}
+
+.header-menu-icon,
+.header-menu-icon::before,
+.header-menu-icon::after {
+  display: block;
+  width: 16px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: currentColor;
+}
+
+.header-menu-icon {
+  position: relative;
+}
+
+.header-menu-icon::before,
+.header-menu-icon::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  transition: transform 0.2s ease;
+}
+
+.header-menu-icon::before {
+  transform: translateY(-5px);
+}
+
+.header-menu-icon::after {
+  transform: translateY(5px);
+}
+
+.header-menu[aria-expanded='true'] .header-menu-icon {
+  background: transparent;
+}
+
+.header-menu[aria-expanded='true'] .header-menu-icon::before {
+  transform: rotate(45deg);
+}
+
+.header-menu[aria-expanded='true'] .header-menu-icon::after {
+  transform: rotate(-45deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header-menu-icon::before,
+  .header-menu-icon::after {
+    transition: none;
+  }
+}
+
+/*
+ * The panel drops over the content below the header. Closed, it stays visible long enough for
+ * the starter's closing motion to finish (the last link starts at 200 ms and runs 320 ms).
+ */
+.header-panel {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: calc(100% + 8px);
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 300px);
+  gap: 20px;
+  padding: 18px;
+  background: var(--scene-card);
+  border-radius: var(--scene-radius);
+  box-shadow: 0 24px 48px -24px rgb(0 0 0 / 0.65);
+  visibility: hidden;
+  transition: visibility 0s linear 0.55s;
+}
+
+.header-panel[data-open] {
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+.header-panel-links {
+  display: grid;
+  align-content: start;
+}
+
+.header-panel-link {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 8px;
+  border-block-end: 1px solid var(--scene-line);
+  font-family: var(--scene-serif);
+  font-size: 22px;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+.header-panel-link:last-child {
+  border-block-end: 0;
+}
+
+.header-panel-link:hover {
+  color: var(--scene-accent);
+}
+
+.header-panel-link small {
+  font-family: var(--scene-sans);
+  font-size: 12px;
+  color: var(--scene-ink-muted);
+}
+
+.header-panel-feature {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 12px;
+  text-decoration: none;
+}
+
+.header-panel-photo {
+  min-height: 160px;
+  border-radius: 10px;
+}
+
+.header-panel-feature-text {
+  display: grid;
+  gap: 2px;
+}
+
+.header-panel-feature-title {
+  font-family: var(--scene-serif);
+  font-size: 18px;
+  line-height: 1.25;
+}
+
+@container stage (max-width: 620px) {
+  .header-menu {
+    padding-inline: 11px;
+  }
+
+  /* Icon only, but the button keeps its name. */
+  .header-menu-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: clip;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .header-panel {
+    grid-template-columns: 1fr;
+  }
+
+  .header-panel-feature {
     display: none;
   }
 }

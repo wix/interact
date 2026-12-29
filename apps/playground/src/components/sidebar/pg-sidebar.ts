@@ -8,7 +8,6 @@ export class PgSidebar extends BaseComponent {
         display: flex;
         flex-direction: column;
         background: var(--pg-color-bg-secondary);
-        border-right: var(--pg-border-width) solid var(--pg-color-border);
         overflow-y: auto;
       }
 
@@ -33,7 +32,7 @@ export class PgSidebar extends BaseComponent {
     if (this.shadowRoot!.querySelector('.sidebar')) return;
     this.shadowRoot!.innerHTML = `
       <div class="sidebar" style="display:contents">
-        <div class="header">Outline</div>
+        <div class="header">Config</div>
         <div class="body">
           <slot></slot>
         </div>

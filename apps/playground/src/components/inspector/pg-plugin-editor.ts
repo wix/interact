@@ -6,14 +6,7 @@ import { store } from '../../store/PlaygroundStore';
 import { insert, setField } from '../../store/actions';
 import { defaultEffect, triggerDef, type Obj } from '../../model/entities';
 import { pluginFields, SPLIT_TEXT_FIELD } from '../../model/validation';
-
-const SPLIT_TYPES = ['chars', 'words', 'lines', 'sentences'] as const;
-const SPLIT_CLASSES: Record<string, string> = {
-  chars: '.split-c',
-  words: '.split-w',
-  lines: '.split-l',
-  sentences: '.split-s',
-};
+import { retargetSplitParts, SPLIT_CLASSES, SPLIT_TYPES, splitTypes } from '../../model/splitText';
 
 const TEXT_TAGS = 'h1, h2, h3, h4, h5, h6, p, span, a, li, button, figcaption, blockquote, label';
 
@@ -33,11 +26,6 @@ function textSelectors(key: string | undefined): string[] {
     selectors.add(className ? `.${className}` : el.tagName.toLowerCase());
   });
   return [...selectors];
-}
-
-function splitTypes(value: unknown): string[] {
-  if (Array.isArray(value)) return value.map(String);
-  return typeof value === 'string' ? [value] : [];
 }
 
 function splitTextSpecs(config: Obj, containers: string[]): FieldSpec[] {
@@ -188,8 +176,18 @@ export class PgPluginEditor extends SubEditor {
         : ((values.key as string) ?? this.ownerKey(binding));
       mountForm(root.querySelector('.split-form')!, splitTextSpecs(split, textSelectors(key)), {
         ...binding.form(split, [SPLIT_TEXT_FIELD]),
-        onChange: (path, value) =>
-          binding.write([SPLIT_TEXT_FIELD, ...path], this.normalizeValue(path, value)),
+        onChange: (path, value) => {
+          const next = this.normalizeValue(path, value);
+          // Changing the parts also moves this interaction's part targets, in one undo step.
+          if (isInteraction && path.length === 1 && path[0] === 'type') {
+            const retarget = retargetSplitParts(values, split.type, next);
+            if (Object.keys(retarget).length) {
+              binding.writeMany({ [SPLIT_TEXT_FIELD]: { ...split, type: next }, ...retarget });
+              return;
+            }
+          }
+          binding.write([SPLIT_TEXT_FIELD, ...path], next);
+        },
       });
       this.renderTargets(binding, split);
     }
@@ -212,6 +210,17 @@ export class PgPluginEditor extends SubEditor {
     });
   }
 
+  /** Focuses the first “Split into” choice and scrolls it into view. */
+  focusSplitType(): boolean {
+    const input = this.shadowRoot!.querySelector<HTMLInputElement>(
+      '.split-form input[type="checkbox"]',
+    );
+    if (!input) return false;
+    input.focus({ preventScroll: true });
+    input.scrollIntoView({ block: 'center' });
+    return true;
+  }
+
   private ownerKey(binding: EditorBinding): string | undefined {
     const path =
       binding.ctx.selection.path[0] === 'interactions'
@@ -229,7 +238,7 @@ export class PgPluginEditor extends SubEditor {
 
   private renderTargets(binding: EditorBinding, split: Obj): void {
     const host = this.shadowRoot!.querySelector<HTMLElement>('.split-targets')!;
-    const types = splitTypes(split.type).filter((t) => t in SPLIT_CLASSES);
+    const types = splitTypes(split.type);
     if (!types.length) {
       host.innerHTML = '';
       return;

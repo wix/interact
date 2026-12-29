@@ -42,31 +42,33 @@ export function playbackSpecs(): FieldSpec[] {
   ];
 }
 
-/** Timing of a time effect: duration, delay, playback and how the trigger plays it. */
+/** How a time effect or sequence responds each time its trigger fires (`triggerType`). */
+export function playsSpec(trigger: string | undefined, help?: string): FieldSpec {
+  return {
+    type: 'select',
+    key: 'triggerType',
+    label: 'Plays',
+    unset: trigger ? `Default (${defaultTriggerType(trigger)})` : 'Default',
+    options: TRIGGER_TYPE_OPTIONS,
+    wide: true,
+    help:
+      help ??
+      (trigger === 'animationEnd'
+        ? 'Starts after the effect named in the trigger ends.'
+        : 'How it responds when the trigger fires again.'),
+  };
+}
+
+/** Timing of a time effect: duration, delay and playback. How the trigger plays it is under Trigger. */
 export class PgTimeEffectEditor extends SubEditor {
   protected update(binding: EditorBinding): void {
     const root = this.shadowRoot!;
     if (!root.firstElementChild) root.innerHTML = '<div class="form"></div>';
-    const trigger = binding.ctx.trigger?.value;
-    const inSequence = binding.ctx.selection.path.includes('sequences');
     const specs: FieldSpec[] = [
       { type: 'number', key: 'duration', label: 'Duration', unit: 'ms', min: 0, step: 50 },
       { type: 'number', key: 'delay', label: 'Delay', unit: 'ms', step: 50, placeholder: '0' },
       ...playbackSpecs(),
     ];
-    if (!inSequence)
-      specs.push({
-        type: 'select',
-        key: 'triggerType',
-        label: 'Plays',
-        unset: trigger ? `Default (${defaultTriggerType(trigger)})` : 'Default',
-        options: TRIGGER_TYPE_OPTIONS,
-        wide: true,
-        help:
-          trigger === 'animationEnd'
-            ? 'Starts after the effect in the trigger settings ends.'
-            : 'How the effect responds when the trigger fires again.',
-      });
     mountForm(root.firstElementChild as HTMLElement, specs, binding.form());
   }
 }

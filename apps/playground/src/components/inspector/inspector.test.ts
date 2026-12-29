@@ -75,8 +75,10 @@ describe('inspector controls', () => {
     store.dispatch(selectPath(['sequences', 'intro']));
     const sequence = document.body.appendChild(document.createElement('pg-sequence-editor'));
     const timing = labels(sequence.shadowRoot!.querySelector('.timing')!);
+    const plays = labels(sequence.shadowRoot!.querySelector('.plays')!);
     sequence.remove();
-    expect(timing).toEqual(['Delay', 'Offset between effects', 'Offset easing', 'Plays']);
+    expect(timing).toEqual(['Delay', 'Offset between effects', 'Offset easing']);
+    expect(plays).toEqual(['Plays']);
 
     store.dispatch(selectPath(['conditions', 'wide']));
     const condition = document.body.appendChild(document.createElement('pg-condition-editor'));
@@ -102,7 +104,6 @@ describe('inspector controls', () => {
       'Alternate direction',
       'Reversed',
       'Composite',
-      'Plays',
     ]);
     const duration = root.querySelector<HTMLInputElement>('input[type=number]')!;
     duration.value = '750';
