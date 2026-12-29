@@ -18,9 +18,7 @@ import {
   camelToKebabCase,
   getStateStyleProperties,
   transitionEffectToTransitionsList,
-  getFullPredicateByType,
-  getContainerQueries,
-  withContainerQuery,
+  getMediaPredicate,
   getSelectorCondition,
 } from '../utils';
 import { Interact, getListItemStateSelector, getSelector } from './Interact';
@@ -47,7 +45,6 @@ import {
   getScrollStateOffsetCss,
   getScrollStateRangeCss,
   usesScrollStateThreshold,
-  withContainers,
   LIST_KINDS,
   listKind,
   ROOT_SCROLLER_ID,
@@ -582,7 +579,7 @@ function triggerToCSS(
 ): CSSRuleData {
   const { key, conditions } = interaction;
 
-  const media = getFullPredicateByType(conditions, ctx.configConditions, 'media');
+  const media = getMediaPredicate(conditions, ctx.configConditions);
   const selectorCondition = getSelectorCondition(conditions, ctx.configConditions);
 
   const childSelector = getSelector(interaction, {
@@ -606,7 +603,6 @@ function triggerToCSS(
     key,
     media,
     selectorCondition,
-    ...withContainers(getContainerQueries(conditions, ctx.configConditions)),
     childSelector,
     declarations: [
       {
@@ -673,10 +669,9 @@ function effectToCSS(
     initial,
   } = effect;
 
-  const media = getFullPredicateByType(conditions, ctx.configConditions, 'media');
+  const media = getMediaPredicate(conditions, ctx.configConditions);
   const selectorCondition = getSelectorCondition(conditions, ctx.configConditions);
-  const containers = getContainerQueries(conditions, ctx.configConditions);
-  const scope = { key, media, selectorCondition, ...withContainers(containers) };
+  const scope = { key, media, selectorCondition };
 
   const rules: CSSRuleData[] = [
     {
@@ -831,17 +826,14 @@ function effectToCSS(
     );
 
     if (scrollState && scrollStateWiring === 'container' && (!gate || gate.onWrapper)) {
-      let queries = withContainerQuery(
-        containers,
-        scrollState.host.containerName,
-        getScrollStateQuery(ctx, scrollState),
-      );
-      // an unnamed style query alone selects the wrapper, but ANDed with a size query it selects the nearest size
-      // container, which is why the gate is only on the wrapper without container conditions
-      if (gate) queries = withContainerQuery(queries, '', `style(${gate.name}: ${gate.value})`);
+      const containers = {
+        [scrollState.host.containerName]: getScrollStateQuery(ctx, scrollState),
+      };
+      // The unnamed style query checks the winning effect on the target's wrapper.
+      if (gate) containers[''] = `style(${gate.name}: ${gate.value})`;
       rules.push({
         ...scope,
-        containers: queries,
+        containers,
         childSelector,
         declarations: properties,
       });
@@ -1043,7 +1035,7 @@ function parseInteraction(
         'interaction',
         interaction,
         key,
-        getFullPredicateByType(conditions, ctx.configConditions, 'media'),
+        getMediaPredicate(conditions, ctx.configConditions),
         ctx.plugins,
       )
     : [];

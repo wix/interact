@@ -248,10 +248,6 @@ const responsiveConfig: InteractConfig = {
       type: 'media',
       predicate: '(max-width: 767px)',
     },
-    'large-container': {
-      type: 'container',
-      predicate: '(min-width: 600px)',
-    },
   },
 
   interactions: [

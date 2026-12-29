@@ -9,7 +9,7 @@ import type {
 import type { PluginFields } from './plugins';
 
 export type Condition = {
-  type: 'media' | 'container' | 'selector';
+  type: 'media' | 'selector';
   predicate: string;
 };
 

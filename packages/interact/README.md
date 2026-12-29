@@ -205,7 +205,7 @@ type InteractConfig = {
   interactions: Interaction[]; // trigger → effect bindings
   effects?: Record<string, Effect>; // reusable effect definitions
   sequences?: Record<string, SequenceConfig>; // staggered multi-effect timelines
-  conditions?: Record<string, Condition>; // media / container / selector gates
+  conditions?: Record<string, Condition>; // media / selector gates
 };
 ```
 

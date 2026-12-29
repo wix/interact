@@ -10,13 +10,11 @@ import { esc } from '../../utils/dom';
 
 const EXAMPLES: Record<string, string[]> = {
   media: ['(min-width: 768px)', '(prefers-color-scheme: dark)', '(hover: hover)'],
-  container: ['(min-width: 400px)', 'card (inline-size > 30em)'],
   selector: [':not(.disabled)', '.is-active', ':nth-child(odd)'],
 };
 
 const HELP: Record<string, string> = {
   media: 'A media query. Applies when the viewport or device matches.',
-  container: 'A container query. Applies when the nearest container matches.',
   selector: 'A selector the element must match, e.g. a state class.',
 };
 
@@ -98,7 +96,6 @@ export class PgConditionEditor extends BaseComponent {
           label: 'Type',
           options: [
             { value: 'media', label: 'Media query' },
-            { value: 'container', label: 'Container query' },
             { value: 'selector', label: 'Selector' },
           ],
           wide: true,

@@ -120,7 +120,7 @@ A new file, `packages/interact/src/core/reducedMotion.ts`, holds the pure, share
   - runtime: `parseConfig` in `core/Interact.ts`
   - CSS: `parseConfig` in `core/css.ts`
 
-  `getMediaQuery` and `getFullPredicateByType` (`utils.ts`) then compose them unchanged.
+  `getMediaQuery` and `getMediaPredicate` (`utils.ts`) then compose them unchanged.
 
 - `getReducedMotionPolicy(...policies)` implements the cascade in §1. Callers pass the policy values, most specific first, not the objects that hold them.
 - `getReducedMotionVariants(effect, policy, { effects, force, collapsesStagger })` returns:

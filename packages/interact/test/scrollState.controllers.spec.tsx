@@ -36,11 +36,13 @@ vi.mock('@wix/motion', async () => {
   };
 });
 
-vi.mock('fizban', () => ({
+vi.mock('fizban', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('fizban')>()),
   Scroll: vi.fn(function (this: any, config: any) {
     this.config = config;
     this.progress = { p: 0, prevP: 0, vp: 0 };
     this.setupEffect = vi.fn();
+    this.resetProgress = vi.fn();
     this.tick = vi.fn();
     this.destroy = vi.fn();
     scrolls.push(this);

@@ -1,6 +1,6 @@
 # Conditions and Media Queries
 
-Conditions allow you to create responsive interactions that adapt to different screen sizes, user preferences, and environmental factors. This guide explains how to build adaptive interactions using media queries and container queries.
+Conditions allow you to create responsive interactions that adapt to different screen sizes, user preferences, and environmental factors. This guide explains how to build adaptive interactions using media queries and CSS selectors.
 
 ## Overview of Conditions
 
@@ -8,7 +8,7 @@ Conditions in `@wix/interact` act as filters that determine when interactions sh
 
 - **Create responsive animations** that work across devices
 - **Respect user preferences** like reduced motion
-- **Adapt to container sizes** with container queries
+- **Target elements by state** with CSS selectors
 - **Build progressive enhancement** for different capabilities
 
 ## Types of Conditions
@@ -35,31 +35,6 @@ Use CSS media queries to target device characteristics:
     }
 }
 ```
-
-### Container Conditions
-
-Use container queries to respond to element size:
-
-```typescript
-{
-    conditions: {
-        'large-card': {
-            type: 'container',
-            predicate: '(min-width: 400px)'
-        },
-        'tall-container': {
-            type: 'container',
-            predicate: '(min-height: 300px)'
-        }
-    }
-}
-```
-
-The predicate is a container query. Prefix it with a container name to query that container instead of the nearest one, e.g. `'sidebar (max-width: 200px)'`.
-
-[`generate()`](../api/functions.md#generateconfig-options) wraps an effect's or sequence's CSS in `@container` for its container conditions. Several unnamed conditions are ANDed in one query, and the conditions on each named container go in a query of their own. On an interaction, container conditions only wrap the interaction's own rules, such as a `viewProgress` source's `view-timeline`; unlike media conditions, they aren't merged onto its effects.
-
-> **Limitation:** the runtime doesn't evaluate container conditions, so they only gate what the generated CSS applies on its own. An effect the runtime plays or styles, e.g. a `hover` animation whose CSS isn't on the element, runs regardless of the container. Use media conditions where the gate must also hold at runtime.
 
 ### Selector Conditions
 
@@ -480,144 +455,6 @@ const breakpointConfig: InteractConfig = {
 };
 ```
 
-## Container Query Patterns
-
-> These patterns show the intended container-condition API, but as noted under [Container Conditions](#container-conditions), it isn't fully applied yet. Container conditions on an interaction, as below, gate neither its effects' generated CSS nor the runtime, and the runtime plays these `hover` and `viewEnter` animations regardless of container size. Until it evaluates container conditions, use media conditions for these.
-
-### Responsive Cards
-
-```typescript
-const containerConfig: InteractConfig = {
-  conditions: {
-    'card-large': {
-      type: 'container',
-      predicate: '(min-width: 350px)',
-    },
-    'card-small': {
-      type: 'container',
-      predicate: '(max-width: 349px)',
-    },
-    'card-tall': {
-      type: 'container',
-      predicate: '(min-height: 400px)',
-    },
-  },
-
-  interactions: [
-    // Large cards: Complex hover effect
-    {
-      key: 'adaptive-card',
-      trigger: 'hover',
-      conditions: ['card-large'],
-      effects: [
-        {
-          key: 'card-image',
-          keyframeEffect: {
-            name: 'large-image-kf',
-            keyframes: [
-              { transform: 'scale(1)', filter: 'brightness(1)' },
-              { transform: 'scale(1.1)', filter: 'brightness(1.1)' },
-            ],
-          },
-          duration: 300,
-        },
-        {
-          key: 'card-overlay',
-          keyframeEffect: {
-            name: 'large-overlay-kf',
-            keyframes: [
-              { opacity: '0', transform: 'translateY(100%)' },
-              { opacity: '1', transform: 'translateY(0)' },
-            ],
-          },
-          duration: 250,
-          delay: 50,
-        },
-      ],
-    },
-
-    // Small cards: Simple effect
-    {
-      key: 'adaptive-card',
-      trigger: 'hover',
-      conditions: ['card-small'],
-      effects: [
-        {
-          key: 'adaptive-card',
-          keyframeEffect: {
-            name: 'small-kf',
-            keyframes: [
-              { boxShadow: '0 2px 4px rgba(0,0,0,0.1)' },
-              { boxShadow: '0 8px 16px rgba(0,0,0,0.15)' },
-            ],
-          },
-          duration: 200,
-        },
-      ],
-    },
-  ],
-};
-```
-
-### Layout-Aware Animations
-
-```typescript
-const layoutConfig: InteractConfig = {
-  conditions: {
-    'sidebar-layout': {
-      type: 'container',
-      predicate: '(min-width: 1200px)',
-    },
-    'stack-layout': {
-      type: 'container',
-      predicate: '(max-width: 1199px)',
-    },
-  },
-
-  interactions: [
-    // Sidebar layout: Slide from side
-    {
-      key: 'content-panel',
-      trigger: 'viewEnter',
-      conditions: ['sidebar-layout'],
-      effects: [
-        {
-          key: 'content-panel',
-          keyframeEffect: {
-            name: 'slide-from-left',
-            keyframes: [
-              { transform: 'translateX(-50px)', opacity: '0' },
-              { transform: 'translateX(0)', opacity: '1' },
-            ],
-          },
-          duration: 600,
-        },
-      ],
-    },
-
-    // Stack layout: Slide from bottom
-    {
-      key: 'content-panel',
-      trigger: 'viewEnter',
-      conditions: ['stack-layout'],
-      effects: [
-        {
-          key: 'content-panel',
-          keyframeEffect: {
-            name: 'slide-from-bottom',
-            keyframes: [
-              { transform: 'translateY(30px)', opacity: '0' },
-              { transform: 'translateY(0)', opacity: '1' },
-            ],
-          },
-          duration: 600,
-        },
-      ],
-    },
-  ],
-};
-```
-
 ## Advanced Condition Patterns
 
 ### Combining Multiple Conditions
@@ -637,18 +474,14 @@ const complexConfig: InteractConfig = {
       type: 'media',
       predicate: '(min-resolution: 144dpi)',
     },
-    'wide-container': {
-      type: 'container',
-      predicate: '(min-width: 600px)',
-    },
   },
 
   interactions: [
-    // Complex animation: desktop + motion ok + wide container
+    // Complex animation: desktop + motion ok + high resolution
     {
       key: 'hero-animation',
       trigger: 'viewEnter',
-      conditions: ['desktop', 'motion-ok', 'wide-container'],
+      conditions: ['desktop', 'motion-ok', 'high-res'],
       effects: [
         {
           key: 'hero-background',
@@ -875,10 +708,6 @@ const productGridConfig: InteractConfig = {
       type: 'media',
       predicate: '(max-width: 767px)',
     },
-    'large-product-card': {
-      type: 'container',
-      predicate: '(min-width: 300px)',
-    },
     'motion-ok': {
       type: 'media',
       predicate: '(prefers-reduced-motion: no-preference)',
@@ -890,7 +719,7 @@ const productGridConfig: InteractConfig = {
     {
       key: 'product-card',
       trigger: 'hover',
-      conditions: ['desktop', 'large-product-card', 'motion-ok'],
+      conditions: ['desktop', 'motion-ok'],
       effects: [
         {
           key: 'product-image',
@@ -980,10 +809,6 @@ const navigationConfig: InteractConfig = {
     desktop: {
       type: 'media',
       predicate: '(min-width: 768px)',
-    },
-    'narrow-header': {
-      type: 'container',
-      predicate: '(max-width: 800px)',
     },
   },
 
@@ -1122,7 +947,7 @@ Reserve duplicate interactions behind `prefers-reduced-motion` conditions for ca
 - **Check the condition ID.** A condition ID that isn't defined in `conditions` is ignored, so the effect runs unconditionally. [`@wix/interact-validate`](https://github.com/wix/interact/blob/master/packages/interact-validate/README.md) reports unknown condition references.
 - **Test the predicate directly.** For media conditions, `window.matchMedia('<predicate>').matches` tells you whether the condition currently holds.
 - **Emulate preferences in DevTools.** Chrome's Rendering panel can emulate `prefers-reduced-motion`, `prefers-color-scheme` and more. Alternatively, `Interact.setup({ forceReducedMotion: true })` applies every effect's reduced-motion outcome.
-- **Inspect generated CSS.** In `generate()` output, media conditions become `@media` wrappers, container conditions `@container` wrappers, and selector conditions `:is(...)` suffixes on the target selector.
+- **Inspect generated CSS.** In `generate()` output, media conditions become `@media` wrappers and selector conditions `:is(...)` suffixes on the target selector.
 
 ## Next Steps
 

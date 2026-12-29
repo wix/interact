@@ -639,7 +639,7 @@ Named conditions that gate interactions, effects, or sequences.
 
 Attach via `conditions: ['[CONDITION_ID]']` on interactions, effects, or sequences. On an interaction, conditions gate the entire trigger; on an effect, only that specific effect is skipped. All listed conditions must pass.
 
-In `generate()` output, an interaction's `media` conditions are also merged onto each of its effects and sequences, so their CSS sits under the same `@media` as the runtime gate. `selector` conditions are not merged: put them on the effect or sequence that needs them. `type: 'container'` conditions on an effect or sequence wrap its `generate()` CSS in `@container`; on an interaction they only wrap its own rules (e.g. a `viewProgress` source's `view-timeline`), not its effects. The runtime doesn't evaluate them, so they only gate what the generated CSS applies on its own — an effect the runtime plays or styles ignores them. Use `media` conditions when the gate must hold at runtime.
+In `generate()` output, an interaction's `media` conditions are also merged onto each of its effects and sequences, so their CSS sits under the same `@media` as the runtime gate. `selector` conditions are not merged: put them on the effect or sequence that needs them.
 
 ### Examples
 

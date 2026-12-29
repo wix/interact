@@ -104,12 +104,12 @@ describe('css resolvers', () => {
         );
         expect(result?.conditions).toEqual(['condition']);
       });
-      it('should cascade interaction-level media conditions (but not container or selector)', () => {
+      it('should cascade interaction-level media conditions (but not selector conditions)', () => {
         const result = resolveEffectForCSS(
           { conditions: ['effectCond'] },
           {
             ...BASE_INTERACTION,
-            conditions: ['mediaCond', 'containerCond', 'selectorCond'],
+            conditions: ['mediaCond', 'selectorCond'],
           },
           {
             interactions: [],
@@ -117,7 +117,6 @@ describe('css resolvers', () => {
             conditions: {
               effectCond: BASE_CONDITION,
               mediaCond: { type: 'media', predicate: '(min-width: 768px)' },
-              containerCond: { type: 'container', predicate: '(min-width: 350px)' },
               selectorCond: { type: 'selector', predicate: '.active' },
             },
           },
@@ -473,16 +472,15 @@ describe('css resolvers', () => {
         );
         expect(result?.conditions).toEqual(['condition']);
       });
-      it("shouldn't cascade interaction-level container conditions to sequence and its effects", () => {
+      it('should cascade only interaction-level media conditions to a sequence and its effects', () => {
         const result = resolveSequenceForCSS(
           { effects: [{ effectId: 'e1' }] },
-          { ...BASE_INTERACTION, conditions: ['mediaCond', 'containerCond', 'selectorCond'] },
+          { ...BASE_INTERACTION, conditions: ['mediaCond', 'selectorCond'] },
           {
             interactions: [],
             effects: {},
             conditions: {
               mediaCond: { type: 'media', predicate: '(min-width: 768px)' },
-              containerCond: { type: 'container', predicate: '(min-width: 350px)' },
               selectorCond: { type: 'selector', predicate: '.active' },
             },
           },

@@ -946,14 +946,14 @@ Defines conditional logic for interactions.
 
 ```typescript
 type Condition = {
-  type: 'media' | 'container' | 'selector';
+  type: 'media' | 'selector';
   predicate: string;
 };
 ```
 
 **Properties:**
 
-- `type` - `'media'` (media query), `'container'` (container query), or `'selector'`
+- `type` - `'media'` (media query) or `'selector'` (CSS selector)
 - `predicate` - The query string or selector to evaluate
 
 **Examples:**
@@ -975,10 +975,10 @@ const reducedMotion: Condition = {
   predicate: '(prefers-reduced-motion: reduce)',
 };
 
-// Container query condition
-const wideContainer: Condition = {
-  type: 'container',
-  predicate: '(min-width: 400px)',
+// Selector condition
+const active: Condition = {
+  type: 'selector',
+  predicate: '.is-active',
 };
 ```
 

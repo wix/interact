@@ -8,8 +8,7 @@ import type {
 import { escapeCSSIdentifier, getCssUnits, toCSSPropertyName } from '@wix/motion';
 import {
   roundNumber,
-  getFullPredicateByType,
-  getContainerQueries,
+  getMediaPredicate,
   getSelectorCondition,
   applySelectorCondition,
 } from '../utils';
@@ -269,12 +268,6 @@ export function buildAtPropertyRules(
   ];
 }
 
-export function withContainers(
-  containers: Record<string, string>,
-): Pick<CSSRuleData, 'containers'> {
-  return Object.keys(containers).length ? { containers } : {};
-}
-
 export function buildSequenceListsRule(
   target: {
     key?: string;
@@ -306,9 +299,8 @@ export function buildSequenceListsRule(
   const rule: CSSRuleData = { key: target.key, childSelector: target.childSelector, declarations };
 
   if (conditions) {
-    rule.media = getFullPredicateByType(conditions, configConditions || {}, 'media');
+    rule.media = getMediaPredicate(conditions, configConditions || {});
     rule.selectorCondition = getSelectorCondition(conditions, configConditions || {});
-    Object.assign(rule, withContainers(getContainerQueries(conditions, configConditions || {})));
   }
 
   return rule;

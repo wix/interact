@@ -373,7 +373,7 @@ const config: InteractConfig = {
 
 - **Plugins** — `Interact.use(name, plugin)` routes `$<name>` fields on interactions and effects to a plugin, such as `@wix/splittext/plugin`. Plugins may be async. Pass `{ defer: 'hydrated' }` to hold a plugin, and the interactions that use it, until `Interact.ready('hydrated')`, for example after React hydration. See [Plugins](https://wix.github.io/interact/docs/plugins.html) and [deferring](https://wix.github.io/interact/docs/plugins.html#defer).
 - **Several configs on one page** — give each config a `configIndex` (starting at 0) in both `generate()` and `Interact.create()` so their generated names don't collide, and insert the stylesheets in index order. See [Several configs on one page](https://wix.github.io/interact/docs/html-integration.html#config-index).
-- **Condition inheritance** — in `generate()` output, an interaction's `media` and `container` conditions also apply to its effects and sequences; `selector` conditions do not. At runtime, an interaction's media conditions gate the whole interaction.
+- **Condition inheritance** — in `generate()` output, an interaction's `media` conditions also apply to its effects and sequences; `selector` conditions do not. At runtime, an interaction's media conditions gate the whole interaction.
 - **Accessible triggers by default** — `click` also responds to keyboard activation and `hover` to focus, unless you call `Interact.setup({ allowA11yTriggers: false })`. `activate` and `interest` always include keyboard and focus support.
 
 ## Configuration Schema

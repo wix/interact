@@ -304,7 +304,7 @@ case; `listContainer` is for when each item needs its _own_ trigger, like per-ca
 Named gates that enable/disable interactions, effects, or sequences.
 
 ```ts
-type Condition = { type: 'media' | 'container' | 'selector'; predicate: string };
+type Condition = { type: 'media' | 'selector'; predicate: string };
 ```
 
 | Type       | Predicate                                                                                                                  |
@@ -319,11 +319,7 @@ pass. Media conditions re-evaluate when the media state changes.
 In `generate()` output, an interaction's `media` conditions are also merged onto
 each of its effects and sequences, so their CSS sits under the same `@media` as the
 runtime gate. `selector` conditions are not merged — put them on the effect or
-sequence that needs them. `type: 'container'` conditions on an effect or sequence
-wrap its `generate()` CSS in `@container`; on an interaction they only wrap its own
-rules (e.g. a `viewProgress` source's `view-timeline`). The runtime doesn't evaluate
-them, so an effect the runtime plays or styles ignores them — use `media` conditions
-when the gate must hold at runtime.
+sequence that needs them.
 
 For reduced-motion alternatives, use [`reducedMotionPolicy`](#reduced-motion), not a
 `(prefers-reduced-motion: reduce)` condition.
