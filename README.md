@@ -399,7 +399,8 @@ type Interaction = {
     | 'viewEnter'
     | 'viewProgress'
     | 'pointerMove'
-    | 'animationEnd';
+    | 'animationEnd'
+    | 'scrollState';
   params?: TriggerParams;
   conditions?: string[];
   selector?: string;

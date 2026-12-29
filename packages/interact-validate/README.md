@@ -320,7 +320,7 @@ const DocumentSchema = z.object({
 
 ## Relationship to `@wix/interact`
 
-- `@wix/interact` is a **peer dependency** (`^2.8.8`); install it alongside this package. `@wix/splittext` (`^0.2.1`) is an optional peer, needed only for the `@wix/interact-validate/splittext` subpath.
+- `@wix/interact` is a **peer dependency** (`^2.9.0`); install it alongside this package. `@wix/splittext` (`^0.2.1`) is an optional peer, needed only for the `@wix/interact-validate/splittext` subpath.
 - All config **types** come from `@wix/interact` and are re-exported here — the zod schemas are kept in lockstep with those types by `type-parity.spec.ts`, a compile-time drift guard that the package's `test` script type-checks (covering the trigger union and the trigger params).
 - At runtime the validator reads only the `Interact` effects registry from `@wix/interact`, to check `namedEffect` params (see [Checking `namedEffect` params](#checking-namedeffect-params)). The dependency goes one way: `@wix/interact` never imports the validator, so `zod` stays out of its bundles. Keep the validator out of shipped browser code; run it in CI, at build time or on the server.
 

@@ -48,8 +48,16 @@ When `customEffect` is a function, `getWebAnimation` builds a `CustomAnimation` 
 plain `KeyframeEffect`. `CustomAnimation` wraps a real `Animation` (so `play`/`pause`/`cancel`/`finished`/
 `playState` all behave normally) and runs a `requestAnimationFrame` loop that calls
 `customEffect(target, progress)` whenever the animation's computed progress changes. On `cancel()`, it
-calls `customEffect(target, null)` once — **`progress === null` signals cancellation**, and your callback
-should treat it as a reset/cleanup instruction, not just another frame.
+calls `customEffect(target, null)` once — **`progress === null` means the effect no longer applies**, and your
+callback should treat it as a reset/cleanup instruction, not just another frame.
+
+When a time-based effect finishes, the callback receives its final progress and the loop stops until you
+play or reverse the animation again. The final value depends on `fill`: with `fill: 'both'` or `'forwards'`
+it is the end state, normally `1`. Without a forward fill the effect stops applying when it finishes, so the
+final value is `null` and a callback that resets on `null` clears its result. Set `fill: 'both'` to keep it.
+
+On a `view-progress` trigger, `startOffset` and `endOffset` choose the part of the scroll that maps to `0`–`1`,
+as they do for keyframe effects. (`@wix/interact` configs call them `rangeStart` and `rangeEnd`.)
 
 The returned value is still a plain `AnimationGroup` — `CustomAnimation` is an internal implementation
 detail and isn't exported from the package.
@@ -64,7 +72,7 @@ function paintGauge(element: Element | null, progress: number | null) {
   if (!target) return;
 
   if (progress === null) {
-    // Cancelled — reset to a known state.
+    // Cancelled, or finished without a forward fill — reset to a known state.
     target.style.removeProperty('--gauge-progress');
     return;
   }

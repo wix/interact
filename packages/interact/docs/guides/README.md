@@ -10,7 +10,7 @@ Choose an entry point and follow the tutorial for your framework.
 
 ### ⚡ [Understanding Triggers](./understanding-triggers.md)
 
-Guide to all eight trigger types: `hover`, `click`, `interest`, `activate`, `viewEnter`, `animationEnd`, `viewProgress`, and `pointerMove`. `click` and `hover` respond to keyboard and focus by default, like `activate` and `interest`.
+Guide to all nine trigger types: `hover`, `click`, `interest`, `activate`, `viewEnter`, `animationEnd`, `viewProgress`, `pointerMove`, and `scrollState`. `click` and `hover` respond to keyboard and focus by default, like `activate` and `interest`.
 
 ### 🎬 [Effects and Animations](./effects-and-animations.md)
 

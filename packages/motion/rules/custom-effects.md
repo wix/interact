@@ -64,14 +64,19 @@ object form type-checks but does nothing on its own — see [the gotcha below](#
 ### Runtime behavior
 
 - A function `customEffect` is wrapped in `CustomAnimation` (`../src/CustomAnimation.ts`), built only
-  when `typeof effect.customEffect === 'function'` (`../src/api/webAnimations.ts:145-153`).
+  when `typeof effect.customEffect === 'function'` (`../src/api/webAnimations.ts:151-159`).
 - `CustomAnimation` wraps an inner `Animation` (its `KeyframeEffect` is forced to `composite: 'add'`
   so it isn't auto-removed) and runs a `requestAnimationFrame` loop that calls
   `customEffect(target, progress)` whenever the animation's computed progress changes
-  (`../src/CustomAnimation.ts:45-63`).
+  (`../src/CustomAnimation.ts:42-75`).
 - **On `cancel()`, the loop calls `customEffect(target, null)`** — your callback receives
-  `progress === null` to signal cancellation (`../src/CustomAnimation.ts:155-163`). Handle `null` to
+  `progress === null` to signal cancellation (`../src/CustomAnimation.ts:178-184`). Handle `null` to
   reset/clean up whatever the callback previously mutated.
+- **On finish**, a time-based effect calls the callback with its final progress and the loop stops until
+  `play()` or `reverse()`. With `fill: 'both'` / `'forwards'` that is the end state (normally `1`). Without a
+  forward fill it is `null`, so a callback that resets on `null` clears its result.
+- On a `view-progress` trigger the callback honors `startOffset` / `endOffset` (`rangeStart` / `rangeEnd` in
+  `@wix/interact`): progress `0`–`1` spans that range, not the whole pass.
 - `CustomAnimation` mirrors the `Animation` interface (`play`, `pause`, `cancel`, `reverse`,
   `finished`, `playState`, `currentTime`, …), so a `customEffect`-based `AnimationGroup` is driven the
   same way as a keyframe-based one — see `./waapi.md`.
@@ -84,13 +89,14 @@ import { getWebAnimation } from '@wix/motion';
 const group = getWebAnimation(el, {
   customEffect: (element, progress) => {
     if (progress === null) {
-      // cancelled — undo whatever this callback applied
+      // cancelled, or finished without a forward fill — undo whatever this callback applied
       (element as HTMLElement | null)?.style.removeProperty('opacity');
       return;
     }
     (element as HTMLElement | null)?.style.setProperty('opacity', String(progress));
   },
   duration: 1000,
+  fill: 'both', // keep the end state; without it the callback gets null on finish
 });
 
 group?.play();
@@ -104,7 +110,7 @@ visible effect on its own**:
 - `getNamedEffect` (`../src/api/common.ts:82-84`) turns _any_ `customEffect` value — function or
   object — into `[{ ...options, keyframes: [] }]`, i.e. an `AnimationData` with **no keyframes**.
 - Only when `typeof effect.customEffect === 'function'` does `getWebAnimation` build a
-  `CustomAnimation` that actually calls your code (`../src/api/webAnimations.ts:145-153`). For the
+  `CustomAnimation` that actually calls your code (`../src/api/webAnimations.ts:151-159`). For the
   object form that check fails, so the engine instead builds a plain `Animation` from an **empty**
   `KeyframeEffect` — nothing animates.
 
@@ -287,7 +293,8 @@ function getElementMotionPart(element: Element | null, part: string) {
 - **MUST** author `customEffect` as a **function** `(element, progress) => void` — the `{ ranges }`
   object form is inert in `@wix/motion` alone.
 - **MUST** handle `progress === null` inside a `customEffect` callback — it is called with `null` on
-  cancel, not skipped.
+  cancel, and on finish without a forward `fill`, not skipped.
+- **Rule:** set `fill: 'both'` (or `'forwards'`) when a time-based `customEffect` should keep its end state.
 - **MUST** call `registerEffects()` before any options reference that name via `namedEffect.type` —
   otherwise `getWebAnimation`/`getCSSAnimation` silently drop the animation (`console.warn` plus an
   effective `null`/no descriptor).

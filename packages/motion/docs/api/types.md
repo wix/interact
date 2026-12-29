@@ -118,12 +118,12 @@ type CustomEffect =
 
 `CustomEffect` is a union of two shapes, but only the **function** form does anything at runtime in `@wix/motion`:
 
-- **Function form (primary)** — `(element, progress) => void`. Wrapped in a `CustomAnimation` that runs a `requestAnimationFrame` loop, calling your function whenever computed progress changes. On cancellation it is called once with `progress === null` — handle this as a reset/cleanup signal.
+- **Function form (primary)** — `(element, progress) => void`. Wrapped in a `CustomAnimation` that runs a `requestAnimationFrame` loop, calling your function whenever computed progress changes. On cancellation, and when a time-based effect finishes without `fill: 'both'` or `'forwards'`, it is called with `progress === null` — handle this as a reset/cleanup signal. See [Custom Effects](../guides/custom-effects.md#2-the-customeffect-callback).
 
   ```typescript
   const customEffect: CustomEffect = (element, progress) => {
     if (progress === null) {
-      // cancelled — reset any applied styles here
+      // no longer applied — reset any applied styles here
       return;
     }
     if (element instanceof HTMLElement) {

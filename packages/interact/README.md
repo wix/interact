@@ -213,22 +213,25 @@ There is no `reducedMotionPolicy` at the root: set it on interactions, sequences
 
 ## Triggers
 
-These are the eight triggers you can use today:
+These are the nine triggers you can use today:
 
-| Trigger        | Fires On                                     | Params                                  |
-| -------------- | -------------------------------------------- | --------------------------------------- |
-| `viewEnter`    | Element enters viewport                      | `threshold?`, `inset?`                  |
-| `viewProgress` | While element scrolls through viewport       | (use `rangeStart`/`rangeEnd` on effect) |
-| `hover`        | Pointer enters/leaves element                | —                                       |
-| `click`        | Element is clicked                           | —                                       |
-| `activate`     | Click + keyboard (a11y variant of `click`)   | —                                       |
-| `interest`     | Hover + focus (a11y variant of `hover`)      | —                                       |
-| `pointerMove`  | While pointer moves over element or viewport | `hitArea?`, `axis?`                     |
-| `animationEnd` | Another specified effect is finished         | `effectId`                              |
+| Trigger        | Fires On                                     | Params                                        |
+| -------------- | -------------------------------------------- | --------------------------------------------- |
+| `viewEnter`    | Element enters viewport                      | `threshold?`, `inset?`                        |
+| `viewProgress` | While element scrolls through viewport       | (use `rangeStart`/`rangeEnd` on effect)       |
+| `hover`        | Pointer enters/leaves element                | —                                             |
+| `click`        | Element is clicked                           | —                                             |
+| `activate`     | Click + keyboard (a11y variant of `click`)   | —                                             |
+| `interest`     | Hover + focus (a11y variant of `hover`)      | —                                             |
+| `pointerMove`  | While pointer moves over element or viewport | `hitArea?`, `axis?`                           |
+| `animationEnd` | Another specified effect is finished         | `effectId`                                    |
+| `scrollState`  | Scroll position passes an offset             | `offset?`, `direction?`, `axis?`, `scroller?` |
 
 `Interact.allowA11yTriggers` defaults to `true`, so `click` already listens for keyboard activation (Enter / Space) like `activate`, and `hover` also responds to focus like `interest`. Call `Interact.setup({ allowA11yTriggers: false })` to make `click` and `hover` pointer-only; `activate` and `interest` keep keyboard and focus support either way.
 
 `pointerMove` tracks the pointer across the viewport by default (`hitArea: 'root'`); set `hitArea: 'self'` to track it over the source element only.
+
+`scrollState` switches state at a scroll position, for example a header that shrinks past 80px. With `direction` it is active only while the last scroll went that way. See the [`scrollState` rules](https://wix.github.io/interact/rules/scrollstate.md).
 
 ## Effects
 

@@ -37,13 +37,13 @@ Exactly one of these fields tells the engine what to animate:
    { keyframeEffect: { name: 'fade-up', keyframes: [{ opacity: 0 }, { opacity: 1 }] } }
    ```
 
-2. **`customEffect: (element, progress) => void`** — a per-frame JS callback, run on a `requestAnimationFrame` loop. This is the only programmatic mode. On cancel, the callback is invoked with `progress === null`, so handle it:
+2. **`customEffect: (element, progress) => void`** — a per-frame JS callback, run on a `requestAnimationFrame` loop. This is the only programmatic mode. The callback is invoked with `progress === null` on cancel, and on finish without `fill: 'both'` or `'forwards'`, so handle it:
 
    ```typescript
    {
      customEffect: (element, progress) => {
        if (progress === null) {
-         // cancelled — reset/cleanup here
+         // no longer applied — reset/cleanup here
          return;
        }
        element.style.opacity = String(progress);

@@ -75,7 +75,7 @@ one per `part`.
 | `animation`         | The CSS `animation` shorthand: `<name> <duration> <delay> <easing> <fill> <iterations> <direction> <playState>`. `<delay>` becomes a `calc()` when `sequenceOptions` is passed (see [Sequence Stagger in CSS](#sequence-stagger-in-css)). **Paused by default** for time-based/pointer animations; **not** paused for `view-progress` (the timeline governs playback instead) — see `getAnimationAsCSS`. |
 | `composition?`      | The effect's `CompositeOperation` (`'replace' \| 'add' \| 'accumulate'`), if set — apply as `animation-composition` when building the rule; not embedded in the `animation` shorthand itself.                                                                                                                                                                                                            |
 | `custom?`           | CSS custom properties the effect needs on the target (e.g. `--motion-rotate`) — apply as inline declarations alongside `animation`.                                                                                                                                                                                                                                                                      |
-| `name`              | The `@keyframes` name — use it both to declare `@keyframes <name> { … }` and it is already embedded in the `animation` shorthand.                                                                                                                                                                                                                                                                        |
+| `name`              | The `@keyframes` name, **unescaped**. Declare the rule as `` `@keyframes ${escapeCSSIdentifier(name)} { … }` ``; the `animation` shorthand already embeds the escaped name.                                                                                                                                                                                                                              |
 | `keyframes`         | The keyframe list to render into the `@keyframes` block.                                                                                                                                                                                                                                                                                                                                                 |
 | `id`                | `${effectId}-${index + 1}` if the animation options had an `effectId`, else `undefined`. For tracking the descriptor back to its source effect — not itself required in the emitted CSS.                                                                                                                                                                                                                 |
 | `animationTimeline` | `--${trigger.id}` when `trigger.trigger === 'view-progress'`, else `''` — apply as `animation-timeline`.                                                                                                                                                                                                                                                                                                 |
@@ -118,7 +118,7 @@ so the emitted CSS is valid and FOUC-free before any JS loads.
 
 - **MUST NOT** pass a function `offsetEasing` and expect a stagger — only string easings
   (named key, `cubic-bezier(...)`, or `linear(...)`) can be compiled to `calc()`, via
-  `getJsEasingInCSS` (`../src/utils.ts:324-334`). A function silently falls back to the plain delay;
+  `getJsEasingInCSS` (`../src/utils.ts:347-357`). A function silently falls back to the plain delay;
   `@wix/interact` instead drops the whole sequence from its generated CSS.
 - **Rule:** `offsetEasing` defaults to `'linear'` here, matching `Sequence` — `{ sequenceId, offset }`
   alone is enough to get an evenly-spaced stagger.
@@ -152,7 +152,7 @@ into one `<style>` string. You choose the base selector for the target element; 
 `part` applies to the target's descendant marked `data-motion-part~="<part>"`:
 
 ```typescript
-import { getCSSAnimation } from '@wix/motion';
+import { escapeCSSIdentifier, getCSSAnimation } from '@wix/motion';
 
 function keyframesToCss(keyframes: Record<string, string | number | undefined>[]): string {
   const last = keyframes.length - 1;
@@ -192,7 +192,7 @@ function toCssText(
               .join(' ')
           : '';
 
-        return `@keyframes ${name} { ${keyframesToCss(keyframes)} }
+        return `@keyframes ${escapeCSSIdentifier(name)} { ${keyframesToCss(keyframes)} }
 ${selector} {
   animation: ${animation};
   ${composition ? `animation-composition: ${composition};` : ''}
@@ -264,6 +264,8 @@ rule logic.
 - **MUST** build the selectors yourself: descriptors carry a `part` name (or `undefined` for the
   target itself), never a `target` selector. The first argument is ignored; this function has no
   live-DOM requirement.
+- **MUST** pass `name` through `escapeCSSIdentifier()` when writing `@keyframes`. An unescaped name with
+  characters such as `@`, `.`, `:` or a space, or a leading digit, makes the browser drop the rule.
 - **Rule:** the `animation` shorthand is paused by default for time-based/pointer animations; the
   caller (or `@wix/interact`) is responsible for playing it once the trigger fires. `view-progress`
   animations are emitted unpaused because `animation-timeline` governs their progress instead.

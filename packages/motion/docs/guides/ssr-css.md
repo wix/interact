@@ -40,7 +40,7 @@ preset part), and `part` names the sub-element it animates.
 | `animation`         | The CSS `animation` shorthand value. **Paused by default** — see [below](#paused-by-default). The delay becomes a `calc()` when `sequenceOptions` is passed — see [Staggering a list from one rule](#staggering-a-list-from-one-rule). |
 | `composition`       | `CompositeOperation`, if the effect set one.                                                                                                                                                                                           |
 | `custom`            | Custom property values referenced by the keyframes, if any.                                                                                                                                                                            |
-| `name`              | The `@keyframes` name — pair it with `keyframes` to build the `@keyframes` block.                                                                                                                                                      |
+| `name`              | The `@keyframes` name, unescaped — pair it with `keyframes` to build the `@keyframes` block, through [`escapeCSSIdentifier()`](../api/core-functions.md#escapecssidentifier).                                                          |
 | `keyframes`         | Ordered keyframe declarations (property-bag objects, not a WAAPI `Keyframe[]`) — the steps of the `@keyframes` block.                                                                                                                  |
 | `id`                | Effect id, if `animationOptions.effectId` was set.                                                                                                                                                                                     |
 | `animationTimeline` | `` `--${trigger.id}` `` for `view-progress` triggers, else `""`. Maps to the CSS `animation-timeline` property.                                                                                                                        |
@@ -54,7 +54,7 @@ browser does when offsets are omitted. A keyframe can also list a single step: `
 `{ offset: 0, opacity: 0 }`, and the browser animates from it to the element's own style.
 
 ```typescript
-import { getCSSAnimation } from '@wix/motion';
+import { escapeCSSIdentifier, getCSSAnimation } from '@wix/motion';
 
 type Descriptor = ReturnType<typeof getCSSAnimation>[number];
 
@@ -76,7 +76,7 @@ function keyframesToCSS(name: string, keyframes: Descriptor['keyframes']) {
     })
     .join('\n  ');
 
-  return `@keyframes ${name} {\n  ${steps}\n}`;
+  return `@keyframes ${escapeCSSIdentifier(name)} {\n  ${steps}\n}`;
 }
 
 function ruleToCSS(
@@ -103,6 +103,10 @@ const css = descriptors
   .map((d) => `${keyframesToCSS(d.name, d.keyframes)}\n${ruleToCSS('#hero', d)}`)
   .join('\n\n');
 ```
+
+`escapeCSSIdentifier()` matters when a name holds characters such as `@`, `.`, `:` or a space, or starts with
+a digit. `animation` already refers to the escaped name, so an unescaped `@keyframes` rule would be dropped
+and the animation would have no keyframes.
 
 `css` is a plain string at this point — inject it however fits your rendering target:
 

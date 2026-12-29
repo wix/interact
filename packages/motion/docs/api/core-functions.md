@@ -107,22 +107,22 @@ function getCSSAnimation(
 
 **An array of descriptor objects — never a string.** Each entry describes one `@keyframes` block plus the `animation` shorthand that applies it:
 
-| Field               | Type                                                         | Description                                                                                                                                                                      |
-| ------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `part`              | `string \| undefined`                                        | The preset part this entry animates (e.g. `"MEDIA_WRAPPER"`), or `undefined` for the element itself. Select it with `[data-motion-part~="<part>"]` inside your element selector. |
-| `animation`         | `string`                                                     | The CSS `animation` shorthand value. **Paused by default** — toggle `animation-play-state` or add a class to start it.                                                           |
-| `composition`       | `CompositeOperation \| undefined`                            | Composite operation, if set.                                                                                                                                                     |
-| `custom`            | `Record<string, string \| number \| undefined> \| undefined` | Custom property values referenced by the keyframes.                                                                                                                              |
-| `name`              | `string`                                                     | The `@keyframes` name.                                                                                                                                                           |
-| `keyframes`         | `Record<string, string \| number \| undefined>[]`            | Ordered keyframe declarations, rendered as `@keyframes` steps.                                                                                                                   |
-| `id`                | `string \| undefined`                                        | Effect id, if provided.                                                                                                                                                          |
-| `animationTimeline` | `string`                                                     | `` `--${trigger.id}` `` for `view-progress` triggers, else `""`.                                                                                                                 |
-| `animationRange`    | `string`                                                     | e.g. `"cover 0% cover 100%"` for `view-progress` triggers, else `""`.                                                                                                            |
+| Field               | Type                                                         | Description                                                                                                                                                                         |
+| ------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `part`              | `string \| undefined`                                        | The preset part this entry animates (e.g. `"MEDIA_WRAPPER"`), or `undefined` for the element itself. Select it with `[data-motion-part~="<part>"]` inside your element selector.    |
+| `animation`         | `string`                                                     | The CSS `animation` shorthand value. **Paused by default** — toggle `animation-play-state` or add a class to start it.                                                              |
+| `composition`       | `CompositeOperation \| undefined`                            | Composite operation, if set.                                                                                                                                                        |
+| `custom`            | `Record<string, string \| number \| undefined> \| undefined` | Custom property values referenced by the keyframes.                                                                                                                                 |
+| `name`              | `string`                                                     | The `@keyframes` name, unescaped. Pass it through [`escapeCSSIdentifier()`](#escapecssidentifier) when you write the `@keyframes` rule; `animation` already holds the escaped form. |
+| `keyframes`         | `Record<string, string \| number \| undefined>[]`            | Ordered keyframe declarations, rendered as `@keyframes` steps.                                                                                                                      |
+| `id`                | `string \| undefined`                                        | Effect id, if provided.                                                                                                                                                             |
+| `animationTimeline` | `string`                                                     | `` `--${trigger.id}` `` for `view-progress` triggers, else `""`.                                                                                                                    |
+| `animationRange`    | `string`                                                     | e.g. `"cover 0% cover 100%"` for `view-progress` triggers, else `""`.                                                                                                               |
 
 ### Example
 
 ```typescript
-import { getCSSAnimation } from '@wix/motion';
+import { escapeCSSIdentifier, getCSSAnimation } from '@wix/motion';
 
 const descriptors = getCSSAnimation(null, {
   keyframeEffect: {
@@ -152,7 +152,7 @@ descriptors.forEach(({ part, animation, name, keyframes }) => {
     .join(' ');
   const selector = part ? `${elementSelector} [data-motion-part~="${part}"]` : elementSelector;
 
-  sheet.insertRule(`@keyframes ${name} { ${steps} }`);
+  sheet.insertRule(`@keyframes ${escapeCSSIdentifier(name)} { ${steps} }`);
   sheet.insertRule(`${selector} { animation: ${animation}; }`);
 });
 
@@ -524,6 +524,26 @@ getJsEasingInCSS(); // → undefined (falsy input)
 ```
 
 > **Browser support**: the emitted expressions use the CSS math functions `pow()`, `sqrt()`, `sin()`, `cos()`, `acos()`, `round()`, `max()` and `clamp()`.
+
+## escapeCSSIdentifier
+
+Escapes a string for use as an identifier in CSS text, such as an `@keyframes` name or the id inside a custom property name. It is a minimal `CSS.escape()` that also works during SSR.
+
+```typescript
+function escapeCSSIdentifier(value: string): string;
+```
+
+Ids that start with a letter and use only letters, digits, `-` and `_` are returned unchanged.
+
+```typescript
+import { escapeCSSIdentifier } from '@wix/motion';
+
+escapeCSSIdentifier('card-1'); // → 'card-1'
+escapeCSSIdentifier('fade@home'); // → 'fade\\@home'
+escapeCSSIdentifier('1st'); // → '\\31 st'
+```
+
+`getCSSAnimation()` already escapes the name in its `animation` value and the `sequenceId` in its stagger `calc()`. Escape the names you write yourself, such as the descriptor's `name` in the `@keyframes` rule. Pass raw ids to JavaScript APIs, including `Sequence`'s `sequenceId`.
 
 ---
 
