@@ -1050,7 +1050,7 @@ const instance = Interact.create(config, { useCustomElement: WEB });
 if (!WEB) {
   $$('[data-interact-key]').forEach((el) => add(el, el.dataset.interactKey));
 }
-window.__interact = { Interact, instance, config, cases, generatedCSS };
+window.__interact = { Interact, instance, config, cases, generatedCSS, features: FEATURES };
 
 // whether the generated CSS is expected to play a case in this browser
 function cssPlays(id) {
@@ -1209,8 +1209,27 @@ function sentinelRules() {
     .map((rule) => rule.selectorText);
 }
 
+// what the runtime did to the targets of cases the generated CSS plays, which would then be played twice
+const runtimeOnCSS = new Set();
+
+function trackRuntimeOnCSS() {
+  cases.forEach((c) => {
+    if (c.manual || !cssPlays(c.id)) return;
+    c.checks
+      .flatMap((check) => check.get().filter(Boolean))
+      .forEach((el) => {
+        const state = runtimeState(el);
+        if (state) runtimeOnCSS.add(`${c.id}: runtime state "${state}"`);
+      });
+    if (c.key && Interact.getController(c.key)?.sheet) {
+      runtimeOnCSS.add(`${c.id}: runtime stylesheet`);
+    }
+  });
+}
+
 function evaluateAll() {
   sampleAll();
+  trackRuntimeOnCSS();
   const results = cases.map((c) => ({ c, ...evaluateCase(c) }));
   results.forEach(({ c, status, detail }) => {
     const badge = $(`[data-badge="${c.id}"]`);
@@ -1402,5 +1421,6 @@ $('#run').addEventListener('click', runAll);
 window.__runAll = runAll;
 window.__evaluateAll = () =>
   evaluateAll().map(({ c, status, detail }) => ({ id: c.id, status, detail }));
+window.__runtimeOnCSS = () => [...runtimeOnCSS];
 
 setTimeout(evaluateAll, 600);

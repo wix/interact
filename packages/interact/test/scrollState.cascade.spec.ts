@@ -189,8 +189,9 @@ describe('scrollState cascade fallback', () => {
     expect(render).not.toHaveBeenCalled();
   });
 
-  it('does not attach a listener or inject styles when the style query works', () => {
+  it('does not attach a listener or inject styles when the style query works', async () => {
     const { header, listen, render } = setup(true, '1');
+    await flush();
     expect(header.dataset.interactEffect).toBeUndefined();
     expect(listen).not.toHaveBeenCalled();
     expect(render).not.toHaveBeenCalled();
@@ -208,4 +209,129 @@ describe('scrollState cascade fallback', () => {
     await flush();
     expect(header.dataset.interactEffect).toBe('fade');
   });
+
+  it('applies only the winner again when its element reconnects past the offset', async () => {
+    const { header, render } = setup(true, '0');
+    await flush();
+    expect(header.dataset.interactEffect).toBe('red');
+
+    remove('header');
+    expect(header.dataset.interactEffect).toBe('');
+    add(header, 'header');
+    await flush();
+
+    expect(Interact.getController('header')?.getActiveEffects()).toEqual(['red']);
+    expect(render).not.toHaveBeenCalled();
+  });
+});
+
+describe('scrollState cascade fallback at other use sites', () => {
+  afterEach(() => {
+    Interact.destroy();
+    document.body.replaceChildren();
+    vi.restoreAllMocks();
+  });
+
+  const conditions: InteractConfig['conditions'] = {
+    desktop: { type: 'media', predicate: 'min-width: 900px' },
+  };
+  const params = { offset: 80, scroller: { scrollerSelector: '#main' } };
+  const options = { reducedMotionPolicy: 'ignore' as const };
+  const fade = { transitionProperties: [{ name: 'opacity', value: '0' }] };
+  const red = { transitionProperties: [{ name: 'color', value: 'red' }] };
+
+  // the scroller is past the offset on load
+  function mount(config: InteractConfig, desktop: boolean, keys: string[]) {
+    document.body.innerHTML =
+      '<main id="main"><header><h1 class="title"></h1><ul class="items"><li></li><li></li></ul></header><footer></footer></main>';
+    const main = document.querySelector('main')!;
+    Object.defineProperty(main, 'scrollHeight', { value: 500 });
+    main.scrollTop = 100;
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+      createMediaQueryList(query, desktop),
+    );
+    const render = vi
+      .spyOn(InteractionController.prototype, 'renderStyle')
+      .mockImplementation(() => {});
+    const listen = vi.spyOn(main, 'addEventListener');
+    Interact.create(config, { ...options, hasGeneratedCSS: true });
+    keys.forEach((key) => add(document.querySelector<HTMLElement>(key)!, key));
+    return { header: document.querySelector('header')!, render, listen };
+  }
+
+  function sharedConfig(): InteractConfig {
+    return {
+      conditions,
+      effects: { fade, red },
+      interactions: [
+        {
+          key: 'header',
+          trigger: 'scrollState',
+          params,
+          effects: [{ effectId: 'fade' }, { effectId: 'red', conditions: ['desktop'] }],
+        },
+        { key: 'footer', trigger: 'scrollState', params, effects: [{ effectId: 'fade' }] },
+      ],
+    };
+  }
+
+  it('keeps the gate on the use site of a shared effect, not on its definition', async () => {
+    const config = sharedConfig();
+    expect(generate(config, options)).toContain('@container style(--intrct-stt-0) {');
+    const { header, render } = mount(config, false, ['header', 'footer']);
+    await flush();
+
+    expect(header.dataset.interactEffect).toBe('fade');
+    expect(document.querySelector('footer')!.dataset.interactEffect).toBe('fade');
+    // only the footer's ungated use renders its own state CSS
+    expect(render.mock.contexts).toEqual([Interact.getController('footer')]);
+  });
+
+  it("leaves a referenced gated state to the CSS where its target's probe is set", async () => {
+    const config = sharedConfig();
+    config.interactions.pop();
+    const { header, render, listen } = mount(config, true, []);
+    header.style.setProperty('--intrct-stt-0-css', '1');
+    add(header, 'header');
+    await flush();
+
+    expect(header.dataset.interactEffect).toBeUndefined();
+    expect(listen).not.toHaveBeenCalled();
+    expect(render).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a nested selector', { selector: '.title' }, (header: HTMLElement) => [header]],
+    [
+      'a list',
+      { listContainer: '.items' },
+      (header: HTMLElement) => [...header.querySelectorAll<HTMLElement>('li')],
+    ],
+  ])(
+    'selects the winner at runtime for %s, beside the generated CSS',
+    async (_, target, marked) => {
+      const config: InteractConfig = {
+        conditions,
+        interactions: [
+          {
+            key: 'header',
+            trigger: 'scrollState',
+            params,
+            effects: [
+              { effectId: 'fade', ...target, ...fade },
+              { effectId: 'red', ...target, ...red, conditions: ['desktop'] },
+            ],
+          },
+        ],
+      };
+      // no wrapper the target can query, so no probe
+      expect(generate(config, options)).not.toContain('--intrct-stt-0-css');
+      const { header, render, listen } = mount(config, true, ['header']);
+      await flush();
+
+      expect(listen).toHaveBeenCalledWith('scroll', expect.any(Function), { passive: true });
+      expect(render).not.toHaveBeenCalled();
+      marked(header).forEach((element) => expect(element.dataset.interactEffect).toBe('red'));
+    },
+  );
 });

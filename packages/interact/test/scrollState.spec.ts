@@ -959,6 +959,40 @@ describe('scrollState runtime - native CSS skip guard', () => {
       expect(canUseNativeScrollStateCSS(createElement(), {}, false, '--intrct-stt-0')).toBe(true);
     });
 
+    it.each([
+      ['desktop, by the runtime', true, []],
+      ['desktop, by the generated trigger', true, [SCROLL_TRIGGER_SUPPORTS]],
+      ['mobile', false, [SCROLL_TRIGGER_SUPPORTS]],
+    ])('lets a time effect win over a gated state (%s)', async (_, desktop, supported) => {
+      stubSupports(supported);
+      const config = createConfig({ offset: 40 }, [
+        stateEffect,
+        { ...timeEffect, conditions: ['desktop'] },
+      ]);
+      config.conditions = { desktop: { type: 'media', predicate: 'min-width: 900px' } };
+      expect(generate(config)).toContain('--intrct-stt-0: 2;');
+      vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+        createMediaQueryList(
+          query,
+          withNoReducedMotionPreference((q) => desktop && q.includes('900px'))(query),
+        ),
+      );
+      const render = vi
+        .spyOn(InteractionController.prototype, 'renderStyle')
+        .mockImplementation(() => {});
+      Interact.create(config, { hasGeneratedCSS: true });
+      const box = addElement('box');
+      await flush();
+
+      const byRuntime = desktop && !supported.length;
+      expect(scrolls).toHaveLength(desktop && !byRuntime ? 0 : 1);
+      scrolls.forEach((scroll) => tick(scroll, 0, 1, 1));
+      expect(animations).toHaveLength(byRuntime ? 1 : 0);
+      animations.forEach((animation) => expect(animation.play).toHaveBeenCalledOnce());
+      expect(box.dataset.interactEffect).toBe(desktop ? undefined : 'highlight');
+      expect(render).not.toHaveBeenCalled();
+    });
+
     it('leaves a time effect on the horizontal axis of an RTL scroller to the runtime', () => {
       stubSupports([SCROLL_TRIGGER_SUPPORTS]);
       const scroller = createElement();
