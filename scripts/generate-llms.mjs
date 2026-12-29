@@ -24,7 +24,7 @@ const DOCS_LINK_TITLES = new Map([
 const STATIC_BODY = [
   '- Install: `npm install @wix/interact @wix/motion-presets`',
   '- Three entry points: vanilla JS (`@wix/interact`), React (`@wix/interact/react`), Web Components (`@wix/interact/web`)',
-  '- Eight trigger types: hover, click, activate, interest, viewEnter, viewProgress, pointerMove, animationEnd (click and hover also respond to keyboard and focus by default)',
+  '- Nine trigger types: hover, click, activate, interest, viewEnter, viewProgress, pointerMove, animationEnd, scrollState (click and hover also respond to keyboard and focus by default)',
   '- Effects via named presets (`@wix/motion-presets`), keyframes, CSS transitions, or custom JS callbacks',
   '- Reduced motion: every effect follows a `reducedMotionPolicy` (default `collapse`) under `prefers-reduced-motion`',
   '- `generate()` emits CSS for SSR and FOUC prevention; pass it the same `configIndex` and reduced-motion options as `Interact.create()`',

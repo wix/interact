@@ -112,6 +112,7 @@ Quickstart examples use `keyframeEffect` (inline keyframes) so they run without 
 | `getSequence()`                    | Coordinate staggered groups with easing-based offsets                                              |
 | `registerEffects()`                | Register named effect modules into the global registry                                             |
 | `getRegisteredEffect(name, warn?)` | Look up a registered effect module; returns `null` (and warns unless `warn` is `false`) if missing |
+| `escapeCSSIdentifier()`            | Escape a name or id for CSS text, like `CSS.escape()` but also available during SSR                |
 
 See [`docs/api/`](https://github.com/wix/interact/blob/master/packages/motion/docs/api/README.md) for full signatures and options.
 

@@ -17,7 +17,7 @@ Look up classes, functions, element bindings and configuration types in `@wix/in
 - [**add(element, key?)**](functions.md#addelement-key) - Bind an element by its interaction key
 - [**remove(key)**](functions.md#removekey) - Disconnect the controller for a key
 - [**generate(config, options?)**](functions.md#generateconfig-options) - Generate CSS for animations, transitions and scroll-driven effects
-  - [FOUC prevention](functions.md#fouc-prevention-viewenter), [scroll-driven CSS](functions.md#scroll-driven-css-viewprogress) and [SSR](functions.md#server-side-rendering-ssr)
+  - [FOUC prevention](functions.md#fouc-prevention-viewenter), [scroll-driven CSS](functions.md#scroll-driven-css-viewprogress), [scroll-state CSS](functions.md#scroll-state-css-scrollstate) and [SSR](functions.md#server-side-rendering-ssr)
 
 ### Custom Elements
 
@@ -50,7 +50,7 @@ Validate an `InteractConfig` statically — schema, referential, and semantic ch
 ### Trigger Types
 
 - [**TriggerType**](types.md#triggertype) - Union of all supported triggers
-- [**Trigger parameters**](types.md#trigger-parameters) - Configure viewport, pointer and animation events
+- [**Trigger parameters**](types.md#trigger-parameters) - Configure viewport, pointer, animation and scroll-position events
 
 ### Effect Types
 

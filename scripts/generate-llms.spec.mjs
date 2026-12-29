@@ -32,6 +32,7 @@ const CURRENT_FILENAMES = [
   'click.md',
   'hover.md',
   'pointermove.md',
+  'scrollstate.md',
   'viewenter.md',
   'viewprogress.md',
   'plugins.md',
@@ -71,6 +72,12 @@ function makeCurrentFiles() {
       3,
     ),
     makeFile(
+      'scrollstate.md',
+      'ScrollState Trigger Rules for @wix/interact',
+      'Scroll-position state changes.',
+      3,
+    ),
+    makeFile(
       'viewenter.md',
       'ViewEnter Trigger Rules for @wix/interact',
       'Viewport entrance animations.',
@@ -89,7 +96,7 @@ function makeCurrentFiles() {
 // ─── orderFiles ──────────────────────────────────────────────
 
 describe('orderFiles', () => {
-  it('orders the current 9 files correctly', () => {
+  it('orders the current 10 files correctly', () => {
     const shuffled = [
       'viewprogress.md',
       'plugins.md',
@@ -98,6 +105,7 @@ describe('orderFiles', () => {
       'validate.md',
       'hover.md',
       'full-lean.md',
+      'scrollstate.md',
       'pointermove.md',
       'viewenter.md',
     ];
@@ -207,7 +215,7 @@ describe('generateLlmsTxt', () => {
 
     const between = outputLines.slice(blockquoteIdx + 1, docsIdx).join('\n');
     expect(between).toContain('npm install @wix/interact');
-    expect(between).toContain('Eight trigger types');
+    expect(between).toContain('Nine trigger types');
     expect(between).toContain('reducedMotionPolicy');
     expect(between).toContain('Interact.use()');
     expect(between).toContain('@wix/interact-validate');
@@ -221,10 +229,10 @@ describe('generateLlmsTxt', () => {
     expect(docsLinks).toHaveLength(3);
   });
 
-  it('has ## Optional with 7 entries (5 triggers + plugins + llms-full.txt)', () => {
+  it('has ## Optional with 8 entries (6 triggers + plugins + llms-full.txt)', () => {
     const optIdx = outputLines.indexOf('## Optional');
     const optLinks = outputLines.slice(optIdx).filter((l) => l.startsWith('- ['));
-    expect(optLinks).toHaveLength(7);
+    expect(optLinks).toHaveLength(8);
   });
 
   it('links every file exactly once', () => {

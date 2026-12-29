@@ -18,6 +18,7 @@ Index of everything `@wix/motion` exports — functions, classes, and types — 
 | `getEasing()`              | Resolve a named/raw easing to a CSS easing string                                 | `string`                                                                 | [core-functions.md#geteasing--getjseasing](./core-functions.md#geteasing--getjseasing)                                           |
 | `getJsEasing()`            | Resolve a named/raw easing to a JS easing function                                | `((t: number) => number) \| undefined`                                   | [core-functions.md#geteasing--getjseasing](./core-functions.md#geteasing--getjseasing)                                           |
 | `getJsEasingInCSS()`       | Compile a named/raw easing into a CSS `calc()` expression builder                 | `((t: string) => string) \| undefined`                                   | [core-functions.md#getjseasingincss](./core-functions.md#getjseasingincss)                                                       |
+| `escapeCSSIdentifier()`    | Escape a name or id for use as an identifier in CSS text                          | `string`                                                                 | [core-functions.md#escapecssidentifier](./core-functions.md#escapecssidentifier)                                                 |
 | `getSequence()`            | Coordinate multiple `AnimationGroup`s with staggered offsets                      | `Sequence`                                                               | [get-sequence.md#getsequence](./get-sequence.md#getsequence)                                                                     |
 | `createAnimationGroups()`  | Build `AnimationGroup`s from target/options pairs without a `Sequence` wrapper    | `AnimationGroup[]`                                                       | [get-sequence.md#createanimationgroups](./get-sequence.md#createanimationgroups)                                                 |
 
@@ -43,7 +44,7 @@ See [Type Definitions](./types.md) for the full `AnimationOptions`, trigger, and
 > Every `AnimationOptions` object is discriminated **structurally** — there is no top-level `type` field. Pick exactly one effect mode:
 >
 > - **`keyframeEffect: { name, keyframes }`** — inline WAAPI/CSS keyframes, zero registration.
-> - **`customEffect: (element, progress) => void`** — a per-frame JS callback; the only programmatic mode. Called with `progress: null` on cancel.
+> - **`customEffect: (element, progress) => void`** — a per-frame JS callback; the only programmatic mode. Called with `progress: null` on cancel, and on finish without a forward `fill`.
 > - **`namedEffect: { type, ...params }`** — references an effect registered via `registerEffects()`. `type` here is the _preset name_, not a discriminator on the options object.
 >
 > Combine with a **trigger** (the 3rd argument to `getWebAnimation()` / `getScrubScene()`):

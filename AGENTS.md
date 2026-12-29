@@ -41,10 +41,12 @@ Declarative, configuration-driven interaction library built on top of `@wix/moti
 
 Concepts to know before editing config-related code or docs:
 
+- **Triggers**: nine, listed in `packages/interact/docs/api/types.md#triggertype`. `scrollState` is a discrete enter/leave trigger driven by a scroll position (`offset`, `direction`, `axis`, `scroller`); see `packages/interact/rules/scrollstate.md`.
 - **`reducedMotionPolicy`** (`'collapse'` default, `'ignore'`, `'cancel'`, or an effect id) is set on interactions, sequences and effects (most specific wins), never on the config root. Instance-wide defaults go through `Interact.setup()` / `Interact.create()` options, alongside `forceReducedMotion`.
 - **Plugins**: `Interact.use(name, plugin, { defer })` handles `$<name>` fields on interactions and effects; deferred plugins wait for `Interact.ready(name, key?)`.
 - **`configIndex`**: keeps the CSS and ids of several configs on one page from colliding; `create()` and `generate()` must get the same index.
 - **`generate(config, options)`**: SSR/FOUC CSS. The options bag is `{ useFirstChild, plugins, configIndex, reducedMotionPolicy, forceReducedMotion }`; the reduced-motion values must match the runtime instance. A bare boolean is the legacy `useFirstChild` form.
+- **Generated-CSS marker**: put `generate()`'s output in `<style data-interact-style="<configIndex>">` (`"0"` without an index), or pass `Interact.create(config, { hasGeneratedCSS: true })` when it is a linked stylesheet. Otherwise the runtime also plays the `scrollState` effects that CSS already drives.
 
 ### Presets (`@wix/motion-presets`)
 
@@ -60,26 +62,26 @@ Lightweight, accessible text splitting utility. Splits element text into animata
 
 ## Repository Map
 
-| Path                 | What it is                                                                                                                                                                       |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/demo/`         | Vite workspace (`@wix/interact-demo`) for trying the packages locally.                                                                                                           |
-| `apps/docs/`         | Static documentation site: plain HTML, no build step and **not** a Yarn workspace. Read `apps/docs/README.md` and the visual-example rules in `apps/docs/.claude/skills/` first. |
-| `apps/playground/`   | Vite workspace (`@wix/interact-playground`), deployed to `/playground/`.                                                                                                         |
-| `apps/website/`      | Static landing and examples site (`@wix/interact-website`). See `apps/website/AGENTS.md`.                                                                                        |
-| `packages/*/docs/`   | Repository Markdown docs and API references for Interact and Motion. Separate from `apps/docs/`; neither generates the other.                                                    |
-| `packages/*/rules/`  | Agent rules (see below).                                                                                                                                                         |
-| `skills/interactor/` | The interactor agent skill (`SKILL.md`, references, examples, evals); `skills/interactor.skill` is its packaged archive.                                                         |
-| `docs/`              | Design notes (e.g. `reduced-motion-design.md`): historical rationale, not the API contract.                                                                                      |
-| `scripts/`           | `build-landing.sh` (website libs), `generate-llms.mjs` (`llms.txt` / `llms-full.txt`).                                                                                           |
-| `CHANGELOG.md`       | Single changelog with a section per package.                                                                                                                                     |
+| Path                 | What it is                                                                                                                                                                                                                                                                                                                                            |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/demo/`         | Vite workspace (`@wix/interact-demo`) for trying the packages locally.                                                                                                                                                                                                                                                                                |
+| `apps/docs/`         | Documentation site (`@wix/interact-docs`), deployed to `/docs/`. `scripts/build.js` renders the Markdown chapters in `content/`, ordered by `navigation.yaml`, through EJS `templates/` into the ignored `dist/`; live demos are in `visual-examples/`. Read `apps/docs/README.md` and the visual-example rules in `apps/docs/.claude/skills/` first. |
+| `apps/playground/`   | Vite workspace (`@wix/interact-playground`), deployed to `/playground/`.                                                                                                                                                                                                                                                                              |
+| `apps/website/`      | Static landing and examples site (`@wix/interact-website`). See `apps/website/AGENTS.md`.                                                                                                                                                                                                                                                             |
+| `packages/*/docs/`   | Markdown docs and API references for Interact and Motion. `packages/interact/docs/api/` is also the source of the docs site's API Reference, so its links into the guides must resolve through `apps/docs/scripts/routes.js`. The rest is not built into site pages.                                                                                  |
+| `packages/*/rules/`  | Agent rules (see below).                                                                                                                                                                                                                                                                                                                              |
+| `skills/interactor/` | The interactor agent skill (`SKILL.md`, references, examples, evals); `skills/interactor.skill` is its packaged archive.                                                                                                                                                                                                                              |
+| `docs/`              | Design notes (e.g. `reduced-motion-design.md`): historical rationale, not the API contract.                                                                                                                                                                                                                                                           |
+| `scripts/`           | `build-landing.sh` (website libs), `generate-llms.mjs` (`llms.txt` / `llms-full.txt`).                                                                                                                                                                                                                                                                |
+| `CHANGELOG.md`       | Single changelog with a section per package.                                                                                                                                                                                                                                                                                                          |
 
 ### Rules Index
 
-| Folder                                   | Contents                                                                                                                                        |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/interact/rules/`               | `full-lean.md`, `integration.md`, per-trigger rules (`click`, `hover`, `viewenter`, `viewprogress`, `pointermove`), `plugins.md`, `validate.md` |
-| `packages/motion/rules/`                 | `motion-main.md`, `waapi.md`, `css-generation.md`, `scrub-scenes.md`, `sequences.md`, `custom-effects.md`                                       |
-| `packages/motion-presets/rules/presets/` | `presets-main.md` plus one reference per category (entrance, ongoing, scroll, mouse)                                                            |
+| Folder                                   | Contents                                                                                                                                                       |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/interact/rules/`               | `full-lean.md`, `integration.md`, per-trigger rules (`click`, `hover`, `viewenter`, `viewprogress`, `pointermove`, `scrollstate`), `plugins.md`, `validate.md` |
+| `packages/motion/rules/`                 | `motion-main.md`, `waapi.md`, `css-generation.md`, `scrub-scenes.md`, `sequences.md`, `custom-effects.md`                                                      |
+| `packages/motion-presets/rules/presets/` | `presets-main.md` plus one reference per category (entrance, ongoing, scroll, mouse)                                                                           |
 
 Only the Interact rules are deployed, to `https://wix.github.io/interact/rules/`, and indexed by the generated `llms.txt` / `llms-full.txt`.
 
@@ -95,9 +97,11 @@ yarn test              # run tests in every package (not scripts/)
 yarn test:e2e          # Playwright e2e in motion and interact (run `npx playwright install` in the package once)
 yarn lint              # eslint, zero warnings allowed
 yarn format            # prettier --write
-yarn format:check      # prettier --check (apps/docs is excluded)
+yarn format:check      # prettier --check (skips apps/docs content, visual-examples, README and most of design-system)
 yarn dev:demo          # demo app (Vite)
-yarn dev:docs          # static docs site on http://localhost:4173
+yarn dev:docs          # build, serve and rebuild the docs site on http://localhost:4173 (run `yarn build` first)
+yarn build:docs        # generate apps/docs/dist/ (run `yarn build` first)
+yarn test:docs         # build the docs site and check snippets, links, routes and search (run `yarn build` first)
 yarn dev:website       # website on http://localhost:3000
 yarn serve             # website via http-server on port 3000 (serve:public binds 0.0.0.0)
 yarn generate:llms     # regenerate llms.txt and llms-full.txt (gitignored)

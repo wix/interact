@@ -87,7 +87,12 @@ Follow [installation and entry points](https://wix.github.io/interact/docs/insta
 
 ## Version Information
 
-This documentation is for `@wix/interact` v2.8.x. Version 2.8.0 made reduced motion collapse effects by default; see the [Reduced Motion Policy](guides/conditions-and-media-queries.md#reduced-motion-policy) and the [changelog](https://github.com/wix/interact/blob/master/CHANGELOG.md).
+This documentation is for `@wix/interact` v2.9.x. Two changes to know about when upgrading:
+
+- 2.9.0 removed `container` conditions. `Condition.type` is `'media'` or `'selector'`.
+- 2.8.0 made reduced motion collapse effects by default. See the [Reduced Motion Policy](guides/conditions-and-media-queries.md#reduced-motion-policy).
+
+The [changelog](https://github.com/wix/interact/blob/master/CHANGELOG.md) lists everything else.
 
 ## Feedback
 
