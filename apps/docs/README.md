@@ -141,8 +141,8 @@ controls still work without the CDN.
 ## What it fetches at runtime
 
 1. **Google Fonts** — Geist, Inter, JetBrains Mono.
-2. **esm.sh** — the published packages, pinned in every example: `@wix/interact@2.8.8` and
-   `@wix/motion-presets@1.1.0`. Examples run the published packages, not the workspace build, so bump
+2. **esm.sh** — the published packages, pinned in every example: `@wix/interact@2.9.0` and
+   `@wix/motion-presets@1.1.1`. Examples run the published packages, not the workspace build, so bump
    the pins when a release changes behaviour the docs describe. (`html-integration.md` *shows*
    `@wix/interact@2` in a code sample — that's teaching material, not an import.)
 3. **cdnjs** — CodeMirror, loaded lazily the first time someone opens a Code panel.
@@ -177,4 +177,5 @@ node .claude/skills/visual-example-design/assets/vx-verify.mjs <file>     # one 
   measure) come from content floors that were measured; the same is true of the table-stacking
   widths. Don't nudge them without re-measuring.
 - **Prettier skips the chapter Markdown** to preserve code whitespace and directive boundaries.
-- **`DOCS-TODO-BACKLOG.txt`** is the list of what is deliberately unfinished.
+- **`DOCS-TODO-BACKLOG.txt`** is the list of what is deliberately unfinished: the live examples for
+  [The final result](content/getting-started/final-result.md) and [scrollState](content/guides/scrollstate.md).

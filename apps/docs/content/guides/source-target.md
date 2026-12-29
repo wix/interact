@@ -65,7 +65,7 @@ type ElementIdentifier = {
   selector?: string;
   // treat a container's children as a list
   listContainer?: string;
-  // narrow the CSS written for the list to matching children
+  // keep only the list's matching children
   listItemSelector?: string;
 };
 ```
@@ -101,6 +101,8 @@ On the interaction, `key` is mandatory — the trigger has to attach *somewhere*
 ### The other selectors — granular selection
 
 `selector`, `listContainer`, and `listItemSelector` narrow the identifier down from the root `key` to a more specific element (or set of elements). They are covered in detail in the [FOUC and refined targets](#refined) and [lists](#lists) sections below.
+
+A `selector` matches descendants at any depth. Start it with `:scope >` to match only direct children of the root: `':scope > .background'` skips a `.background` nested deeper. With the web entry point the root is the `<interact-element>` itself.
 
 ### Identical identifiers mean the same element
 
@@ -207,7 +209,7 @@ This is a geometry problem, not a configuration problem. Any property that chang
 - The individual transform properties `translate`, `scale`, and `rotate`.
 - Box metrics: `width`, `height`, `padding`, `margin`, `inset`, `top` / `left`, and `font-size` on an auto-sized element.
 
-It applies to every trigger that tracks the pointer against an element's own bounds: `hover`, `click`, `interest`, `activate`, and `pointerMove` with the default `hitArea: 'self'`. `pointerMove` with `hitArea: 'root'` is immune, because the hit area is the viewport rather than the element, so moving the element cannot change it.
+It applies to every trigger that tracks the pointer against an element's own bounds: `hover`, `click`, `interest`, `activate`, and `pointerMove` with `hitArea: 'self'`. `pointerMove` with the default `hitArea: 'root'` is immune, because the hit area is the viewport rather than the element, so moving the element cannot change it.
 
 The fix is always the same: keep the geometry of the element that receives the pointer fixed, and animate a child instead. The source element stays exactly where it is and keeps exactly its original size, so enter and leave fire once each; the child inside it is free to move as much as the design calls for.
 
@@ -323,22 +325,22 @@ When you have a repeating structure — a grid of cards, a list of items — you
 > [!RESULT]
 > **Result:** Every direct child of `.gallery-grid` gets its own hover interaction, independently. Items added or removed later are tracked automatically.
 
-`listItemSelector` is **optional**. It narrows the CSS that Interact writes for the list — the output of `generate()` and the style rules of state effects — to the children that match it (`.steps > .active`). It is not a filter on the elements Interact binds: the trigger still attaches to every direct child of the container, and the effect still runs on each of them.
-
-To bind only a subset of the children — for example, animating only the `.active` items — select them with `selector` instead:
+`listItemSelector` is **optional**. It filters the list: only the direct children that match it take part, both at runtime and in the generated CSS (`.steps > .active`). Set it on the interaction to filter the sources and on the effect to filter the targets:
 
 ```ts
 // inside interactions[]
 {
   key: 'steps',
+  listContainer: '.steps',
   // only the .active children of .steps become sources…
-  selector: '.steps > .active',
+  listItemSelector: '.active',
   trigger: 'viewEnter',
   effects: [
     {
       key: 'steps',
+      listContainer: '.steps',
       // …and each one is its own target
-      selector: '.steps > .active',
+      listItemSelector: '.active',
       namedEffect: { type: 'FadeIn' },
       duration: 500,
     },
@@ -346,9 +348,9 @@ To bind only a subset of the children — for example, animating only the `.acti
 }
 ```
 
-A `selector` is matched once, when the interaction is added, so children that arrive later are not picked up — that tracking is what a list adds. See [a list vs. a plain multi-select](what-is-a-list.md#container).
+The filter is checked when an item is bound: on setup, and when a child is added later. Adding the `.active` class to a child that is already in the list does not bind it. A plain `selector` such as `'.steps > .active'` reaches the same children, but only once, so it misses children that arrive later. See [a list vs. a plain multi-select](what-is-a-list.md#container).
 
-Combine `listContainer` with `selector` to reach inside the items: Interact runs `querySelectorAll` inside the container and binds every match — handy for animating one specific element within every list item. Sources pair with targets by position — the first item drives the first match — so give every item exactly one match.
+Combine `listContainer` with `selector` to reach inside the items: Interact runs `querySelectorAll` inside the container and binds every match — handy for animating one specific element within every list item. When the source and the target use the same list, each item drives the first match inside it.
 
 Lists are also the foundation for staggered, coordinated animations. For the full picture — mutation tracking, staggered entrances, and using `listContainer` inside sequences — see [using lists](using-lists.md) and [using sequences](using-sequences.md).
 
@@ -363,7 +365,7 @@ Both the source (on the interaction) and the target (on the effect) resolve thro
 2. **If `listContainer` is set**, find the container — the first element inside the root that matches it — then pick the elements within it:
    - with `selector` → every element inside the container that matches `selector`, via `querySelectorAll`;
    - alone → every direct child of the container;
-   - `listItemSelector` changes neither set — it only narrows the CSS that Interact writes.
+   - `listItemSelector` narrows either set to the direct children that match it.
 3. **Else if `selector` is set**, use `querySelectorAll` within the root to select every matching descendant.
 4. **Else**, use the root itself (React / Vanilla) or the root's first child (Web).
 
@@ -372,7 +374,7 @@ Both the source (on the interaction) and the target (on the effect) resolve thro
 
 The resulting element(s) become the **source** when the identifier is on an interaction, or the **target** when it is on an effect. Two identifiers that are equal across all four fields resolve to the same element(s); any difference makes them distinct.
 
-When the source and the target are both refined with `selector` or `listContainer`, they pair by position: the first source drives the first target, the second drives the second, and so on. When only one of them is refined, every source drives the single target, or the single source drives every target.
+When the source and the target use the same `listContainer` under the same key, they pair by item: each source drives the target in its own item. When they are refined in any other way, they pair by position: the first source drives the first target, the second drives the second, and so on. When only one of them is refined, every source drives the single target, or the single source drives every target.
 
 ## See also
 

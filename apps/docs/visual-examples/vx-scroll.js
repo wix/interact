@@ -1,4 +1,4 @@
-import { Interact, add } from 'https://esm.sh/@wix/interact@2.8.8/web';
+import { Interact, add } from 'https://esm.sh/@wix/interact@2.9.0/web';
 
 // Scroll the real viewport so replay and section links use the same triggers as user input.
 export function scrollControls(viewport) {

@@ -66,11 +66,11 @@ A `sequenceId` must point to an existing key in `config.sequences`, or validatio
 
 ## 2. Pick a trigger {#trigger}
 
-Sequences work with the same event triggers as single effects: `viewEnter`, `animationEnd`, `hover`, `click`, `interest` and `activate`.
+Sequences work with the same event triggers as single effects: `viewEnter`, `animationEnd`, `hover`, `click`, `interest`, `activate` and `scrollState`.
 
 Sequences are **not** supported on the continuous triggers `viewProgress` and `pointerMove`. Those handlers ignore a pre-created sequence, and a sequence distributes time-based delays that a scrubbed timeline has nothing to do with — so their interactions accept an `effects` array and no `sequences`.
 
-For `hover` and `click` (and their accessible variants `interest` and `activate`), playback behaviour is controlled by setting `triggerType` on the sequence config itself, not on the individual effects inside it — a `triggerType` on the sequence overrides whatever the participating effects declare:
+For `hover`, `click` (and their accessible variants `interest` and `activate`) and `scrollState`, playback behaviour is controlled by setting `triggerType` on the sequence config itself, not on the individual effects inside it — a `triggerType` on the sequence overrides whatever the participating effects declare:
 
 ```ts
 // inside interactions[]
@@ -115,6 +115,8 @@ Use a string for `offsetEasing` when generating CSS. A JavaScript easing functio
 - `offset` — milliseconds between the start of each participant's animation. Must be zero or greater; a negative value raises `NEGATIVE_OFFSET`.
 - `offsetEasing` — a CSS or `@wix/motion` easing name that reshapes how the offsets are distributed (front-loaded vs. back-loaded) rather than spacing them evenly. Defaults to `'linear'`.
 - `delay` — a single base delay, in milliseconds, applied before the whole sequence starts. It stacks on top of each participant's own `delay` and is separate from `offset`. Must be zero or greater; a negative value raises `NEGATIVE_DELAY`.
+
+For users who prefer reduced motion, the stagger collapses: `offset` becomes 0, so the items land together. The sequence keeps its `offset` only when its `reducedMotionPolicy` resolves to `'ignore'`. `delay` is kept either way. See [Reduced motion](understanding-conditions.md#reduced).
 
 ## 5. Validate before shipping {#validate}
 

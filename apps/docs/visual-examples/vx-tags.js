@@ -1,4 +1,4 @@
-import { Interact, add, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
+import { Interact, add, generate } from 'https://esm.sh/@wix/interact@2.9.0/web';
 
 const links = [...document.querySelectorAll('a.vx-tag')];
 const config = {

@@ -41,12 +41,12 @@ You point an interaction at a container with the **listContainer** property. Int
     <article class="card">One</article>
     <article class="card">Two</article>
     <article class="card">Three</article>
-    <!-- include all the cards before binding this entrance -->
+    <!-- cards added later get the entrance too -->
   </div>
 </interact-element>
 ```
 
-One definition covers every card present when Interact binds the gallery. For cards that arrive later, see [dynamic content](#dynamic).
+One definition covers every card, including those [added later](#dynamic).
 
 ## Why lists exist {#why}
 
@@ -59,18 +59,19 @@ One definition covers every card present when Interact binds the gallery. For ca
 
 - **listContainer** — a CSS selector for the container element, resolved *within* the keyed `<interact-element>`. So the keyed element wraps the container, and the container holds the items. **This is what establishes a list.**
 - **Items** — by default, the container's **immediate children**.
-- **listItemSelector** — optional. It narrows the CSS that Interact writes for the list — the output of `generate()` and the style rules of state effects — to the children matching it (`.container > .listItemSelector`). It does not filter the items: every immediate child still gets the trigger and the effect.
+- **listItemSelector** — optional. It filters the items: only the immediate children that match it get the trigger, the effect and the generated CSS.
 
-To act on only some of a container's children, skip the list and select them directly with `selector`:
+For example, to act on only the enabled entries of a menu:
 
 ```ts
 {
   key: 'menu',
   // of .menu's children, only the enabled ones
-  selector: '.menu > .enabled',
+  listContainer: '.menu',
+  listItemSelector: '.enabled',
   trigger: 'hover',
   effects: [{
-    selector: '.menu > .enabled', duration: 250, fill: 'both',
+    listContainer: '.menu', listItemSelector: '.enabled', duration: 250, fill: 'both',
     keyframeEffect: { name: 'menu-highlight', keyframes: [{ opacity: 0.5 }, { opacity: 1 }] },
   }],
 }
@@ -83,7 +84,7 @@ To act on only some of a container's children, skip the list and select them dir
 | Mechanism | Targets multiple elements? | A managed list? |
 | --- | --- | --- |
 | `listContainer` | The container's children. | Dynamic tracking + stagger. |
-| `listContainer` + `listItemSelector` | The same children — only the CSS Interact writes is narrowed. | Dynamic tracking + stagger. |
+| `listContainer` + `listItemSelector` | The container's children that match. | Dynamic tracking + stagger. |
 | `selector` only | `querySelectorAll` matches. | Static — no tracking, no coordination. |
 
 The difference is what you get for free: a list is **dynamically tracked** (children added or removed are handled automatically) and can be **coordinated into a stagger** via a sequence. A selector multi-select is just "these elements, right now."
@@ -148,8 +149,7 @@ Interact uses a `MutationObserver` to track direct children. For example, a butt
 }
 ```
 
-> [!NOTE]
-> When both the trigger and the effect use the same list, Interact 2.8.8 can pair a new source with the first target. For independent entrances on appended posts, see [the growing feed example](using-lists.md#ex-feed).
+To give each post its own entrance instead, put the same list on the interaction and on the effect. A post added later is then observed and animated by itself. See [dynamic lists](using-lists.md#dynamic).
 
 ## Lists and sequences {#sequences}
 
@@ -159,7 +159,7 @@ With one shared trigger, a list of targets animates together. With a trigger per
 
 - `listContainer` is resolved relative to the keyed element, so structure your markup as `<interact-element data-interact-key="gallery">` → container → items.
 - One container needs only one mutation observer, even when it holds many items.
-- `selector` selects every matching descendant of the root, or of the first matching `listContainer` when both are set. Without a selector, a list targets its direct children. When pairing items with descendants, give each item one match so their positions line up.
+- `selector` selects every matching descendant of the root, or of the first matching `listContainer` when both are set. Without a selector, a list targets its direct children. When the trigger and the effect share a list, each item drives the first match inside it.
 
 ## See also
 

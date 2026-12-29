@@ -404,6 +404,11 @@ recur rather than reading it as one composite animation. `params.effectId` names
 preceding effect. A literal timeline drawn as part of the object would make the joins
 explicit — worth proposing.
 
+**scrollState has no brief line.** The trigger shipped in 2.9.0, after the brief was written.
+▸ [scrollstate.md](../../../../content/guides/scrollstate.md) · **not started, needs a brief and a frame**
+The chapter is prose and code for now. What an example has to show, and its constraints, are item 3 of
+[DOCS-TODO-BACKLOG.txt](../../../../DOCS-TODO-BACKLOG.txt).
+
 ## Effects
 
 **"EFFECTS: ONE EXAMPLE FOR EACH"** (pinned to a screenshot of the chapter's table: Time
@@ -805,7 +810,7 @@ the trigger and the scroll→progress mapping; the loop owns the physics.
 
 Two things to know before touching it again, both measured in real Chrome over CDP:
 
-- **The range is remapped in the effect, not declared.** On a `customEffect`, 2.8.8 ignores `offset`
+- **The range is remapped in the effect, not declared.** On a `customEffect`, 2.8.8 ignored `offset`
   on rangeStart/rangeEnd as thoroughly as it ignores `name: 'contain'` — declared, progress still
   arrived as raw `cover`, 0.3571 → 0.6427, so the unfold played its middle third and never reached
   the ring. Written up in interact.md; the offsets are deleted rather than left in place lying.

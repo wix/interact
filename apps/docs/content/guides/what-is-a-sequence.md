@@ -53,7 +53,7 @@ type SequenceConfig = {
 | `reducedMotionPolicy` | `'collapse' \| 'ignore' \| 'cancel' \| string` | inherited | The default for the sequence's effects under reduced motion. It also decides the stagger: `offset` collapses to 0 unless this resolves to `'ignore'`. See [Reduced motion](understanding-conditions.md#reduced). |
 | `triggerType` | `'once' \| 'repeat' \| 'alternate' \| 'state'` | the trigger's default | Playback behaviour for the sequence. Set on the sequence, it overrides `triggerType` on the effects inside it. |
 
-When `triggerType` is omitted it falls back to the trigger's own default: `once` for `viewEnter` and `animationEnd`, `alternate` for `hover`, `click`, `interest` and `activate`.
+When `triggerType` is omitted it falls back to the trigger's own default: `once` for `viewEnter` and `animationEnd`, `alternate` for `hover`, `click`, `interest`, `activate` and `scrollState`.
 
 > [!NOTE]
 > **Note:** `offsetEasing` distributes the offsets, it does not change the total span. With any standard easing the last participant still starts at `delay + (count - 1) × offset`; only the spacing in between changes.

@@ -2,7 +2,7 @@
   const script = document.currentScript;
   const config = new URL('docs-motion-config.js' + new URL(script.src).search, script.src).href;
   const runtime = Promise.all([
-    import('https://esm.sh/@wix/interact@2.8.8/web'),
+    import('https://esm.sh/@wix/interact@2.9.0/web'),
     import(config),
   ]).catch(() => null);
 
