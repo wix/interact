@@ -28,7 +28,7 @@ todos:
     status: pending
   - id: fizban-fixes
     content: 'F1-F6 - fizban changes (cancel queued frame on destroy, start() honours measure/resetProgress, live scene add/remove, public refresh() + full content observation, live-range clamp + RTL logical position, export getScrollMetrics/root check), then a release and the matching cleanup in scrollState.ts'
-    status: pending
+    status: completed
 isProject: false
 ---
 
@@ -118,6 +118,8 @@ The typical per-effect cycle inside one `add()` task today:
 - `getMaxScroll()` per frame inside `getPosition` (`scrollState.ts:559`) reads the same layout the `scrollY` / `scrollTop` read just flushed, so it isn't thrashing. It's only needed when a watcher has a `direction` (overscroll clamp) or the group `hasRangeOffset`; otherwise `Math.max(0, raw)` is enough. Becomes moot after F5.
 
 ## Phase 3 — Move workarounds into fizban (`~/dev/fizban`)
+
+Done in fizban 0.9.0 (wix-incubator/fizban#28), with the cleanup here. Each group keeps one `Scroll`, whose scenes follow its watchers through `addScenes` / `removeScenes`; the runtime still owns the scroll listener and shared frame (A6), calling `measure()` then `tick()`. New groups are created and measured before running groups get scenes, since added scenes run at once. The clamp stays on fizban's cached range, refreshed by its content observers (debounced), not read per frame.
 
 Each fizban change, then a release and a bump in `packages/interact/package.json`, then the cleanup here:
 

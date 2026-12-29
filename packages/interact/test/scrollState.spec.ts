@@ -41,13 +41,23 @@ vi.mock('@wix/motion', async () => {
   };
 });
 
-vi.mock('fizban', () => ({
+vi.mock('fizban', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
   Scroll: vi.fn(function (this: any, config: any) {
     this.config = config;
     this.progress = { p: 0, prevP: 0, vp: 0 };
     this.setupEffect = vi.fn();
+    this.resetProgress = vi.fn();
+    this.measure = vi.fn();
     this.tick = vi.fn();
     this.destroy = vi.fn();
+    // like fizban's, these keep config.scenes in step
+    this.addScenes = vi.fn((scenes: any[]) => {
+      this.config.scenes = [...this.config.scenes, ...scenes];
+    });
+    this.removeScenes = vi.fn((scenes: any[]) => {
+      this.config.scenes = this.config.scenes.filter((scene: any) => !scenes.includes(scene));
+    });
     scrolls.push(this);
   }),
   resolveScrollSource: vi.fn((scroller: string, source: HTMLElement) =>
@@ -166,8 +176,10 @@ describe('scrollState runtime - fizban fallback', () => {
     await flush();
 
     expect(scrolls).toHaveLength(1);
-    const { config, setupEffect, tick: tickScroll } = lastScroll();
+    const { config, setupEffect, resetProgress, tick: tickScroll } = lastScroll();
     expect(setupEffect).toHaveBeenCalledOnce();
+    expect(resetProgress).toHaveBeenCalledOnce();
+    expect(resetProgress).toHaveBeenCalledWith();
     expect(tickScroll).toHaveBeenCalledOnce();
     expect(config).toMatchObject({
       root: document.documentElement,
@@ -175,11 +187,12 @@ describe('scrollState runtime - fizban fallback', () => {
       observeViewportResize: false,
       observeContentResize: true,
       velocityActive: true,
-      observeViewportEntry: false,
+      clampToScrollRange: true,
     });
     // fizban's defaults, not the shared ones
     expect(config).not.toHaveProperty('transitionActive');
-    expect(config).not.toHaveProperty('clampToScrollRange');
+    // fizban only observes viewport entry for scenes with a viewSource
+    expect(config).not.toHaveProperty('observeViewportEntry');
     expect(config.scenes).toHaveLength(1);
     expect(config.scenes[0]).toMatchObject({
       start: { value: 20, unit: 'percentage' },
@@ -209,79 +222,33 @@ describe('scrollState runtime - fizban fallback', () => {
     scrollStateHandler.remove(source);
   });
 
-  function stubScrollMetrics(element: HTMLElement, metrics: Record<string, number>) {
-    Object.entries(metrics).forEach(([name, value]) => {
-      Object.defineProperty(element, name, { value, configurable: true, writable: true });
-    });
-  }
-
-  it("reads an RTL scroller's inline position from its start, clamped to its range", async () => {
+  it("leaves an RTL scroller's logical position, the clamp and the scroll range to fizban", async () => {
     const source = createElement();
     stubComputedStyle((element, property) =>
       element === source && property === 'direction' ? 'rtl' : undefined,
     );
-    stubScrollMetrics(source, { scrollLeft: -200, scrollWidth: 1100, clientWidth: 100 });
-
-    const controller = addHandler(source, stateEffect, { scroller: 'self', axis: 'x', offset: 50 });
-    await flush();
-    const scroll = lastScroll();
-
-    // seeded from the logical position on start, with no velocity
-    expect(scroll.progress).toEqual({ p: 200, prevP: 200, vp: 0 });
-
-    source.scrollLeft = -1200;
-    runFrames(source);
-    expect(scroll.progress.p).toBe(1000);
-    tick(scroll, 0, 1, 1);
-    expect(controller.toggleEffect).toHaveBeenCalledWith('highlight', 'add', undefined);
-
-    // an LTR scroller's elastic overscroll before its start stays at its start
-    source.scrollLeft = 5;
-    runFrames(source);
-    expect(scroll.progress.p).toBe(0);
-    scrollStateHandler.remove(source);
-  });
-
-  it('clamps to the live range of an element scroller whose content grew', async () => {
-    const source = createElement();
-    stubScrollMetrics(source, { scrollTop: 0, scrollHeight: 100, clientHeight: 100 });
-
-    addHandler(source, timeEffect, { scroller: 'self', offset: 200 });
-    await flush();
-    const scroll = lastScroll();
-    expect(scroll.config.clampToScrollRange).toBeFalsy();
-
-    stubScrollMetrics(source, { scrollTop: 300, scrollHeight: 1000 });
-    runFrames(source);
-    expect(scroll.progress.p).toBe(300);
-
-    // a pixel offset doesn't depend on the range, so the controller is kept
-    await flush();
-    expect(scrolls).toHaveLength(1);
-    scrollStateHandler.remove(source);
-  });
-
-  it('recreates the controller for a percentage offset once the scroll range changed', async () => {
-    const source = createElement();
-    stubScrollMetrics(source, { scrollTop: 0, scrollHeight: 100, clientHeight: 100 });
 
     addHandler(source, timeEffect, {
       scroller: 'self',
+      axis: 'x',
       offset: { value: 50, unit: 'percentage' },
     });
     await flush();
-    const first = lastScroll();
+    const scroll = lastScroll();
+    expect(scroll.config).toMatchObject({
+      root: source,
+      horizontal: true,
+      clampToScrollRange: true,
+    });
+    expect(scroll.config).not.toHaveProperty('measure');
 
+    // a scroll frame measures through fizban, and the controller is kept whatever the range
     runFrames(source);
     await flush();
+    expect(scroll.measure).toHaveBeenCalledOnce();
+    expect(scroll.tick).toHaveBeenCalledTimes(2);
+    expect(scroll.destroy).not.toHaveBeenCalled();
     expect(scrolls).toHaveLength(1);
-
-    stubScrollMetrics(source, { scrollHeight: 1000 });
-    runFrames(source);
-    await flush();
-    expect(first.destroy).toHaveBeenCalledOnce();
-    expect(scrolls).toHaveLength(2);
-    expect(lastScroll().config.scenes[0].start).toEqual({ value: 50, unit: 'percentage' });
     scrollStateHandler.remove(source);
   });
 
@@ -334,10 +301,12 @@ describe('scrollState runtime - fizban fallback', () => {
     scrollStateHandler.remove(source);
   });
 
-  it('shares one controller per scroller and axis, recreated when its watchers change', async () => {
+  it('shares one controller per scroller and axis, whose scenes follow its watchers', async () => {
     const first = createElement();
     const second = createElement();
+    const third = createElement();
     const horizontal = createElement();
+    const starts = (scroll: any) => scroll.config.scenes.map(({ start }: any) => start);
 
     // the watchers of a task start their controllers together, once each, a microtask later
     addHandler(first, timeEffect, { offset: 100 });
@@ -348,22 +317,28 @@ describe('scrollState runtime - fizban fallback', () => {
     await flush();
     expect(scrolls).toHaveLength(2);
     const [vertical, inline] = scrolls;
-    expect(vertical.config.scenes.map(({ start }: any) => start)).toEqual([100, 200]);
+    expect(starts(vertical)).toEqual([100, 200]);
     expect(inline.config).toMatchObject({ horizontal: true });
 
+    // a running controller is kept, and only the changed watchers' scenes are removed and added
     scrollStateHandler.remove(first);
+    addHandler(third, timeEffect, { offset: 300 });
     await flush();
 
-    expect(vertical.destroy).toHaveBeenCalled();
-    expect(scrolls).toHaveLength(3);
-    expect(lastScroll().config.scenes.map(({ start }: any) => start)).toEqual([200]);
+    expect(scrolls).toHaveLength(2);
+    expect(vertical.destroy).not.toHaveBeenCalled();
+    expect(vertical.removeScenes).toHaveBeenCalledOnce();
+    expect(vertical.addScenes).toHaveBeenCalledOnce();
+    expect(starts(vertical)).toEqual([200, 300]);
+    expect(vertical.setupEffect).toHaveBeenCalledOnce();
 
     scrollStateHandler.remove(second);
+    scrollStateHandler.remove(third);
     scrollStateHandler.remove(horizontal);
     await flush();
 
-    expect(scrolls).toHaveLength(3);
-    expect(lastScroll().destroy).toHaveBeenCalled();
+    expect(scrolls).toHaveLength(2);
+    expect(vertical.destroy).toHaveBeenCalled();
     expect(inline.destroy).toHaveBeenCalled();
   });
 
@@ -376,37 +351,52 @@ describe('scrollState runtime - fizban fallback', () => {
     await flush();
 
     expect(scrolls).toHaveLength(2);
-    const [setups, ticks] = (['setupEffect', 'tick'] as const).map((method) =>
-      scrolls.flatMap((scroll) => scroll[method].mock.invocationCallOrder as number[]),
+    const [setups, resets, ticks] = (['setupEffect', 'resetProgress', 'tick'] as const).map(
+      (method) => scrolls.flatMap((scroll) => scroll[method].mock.invocationCallOrder as number[]),
     );
-    expect(Math.max(...setups)).toBeLessThan(Math.min(...ticks));
+    expect(Math.max(...setups, ...resets)).toBeLessThan(Math.min(...ticks));
 
     scrollStateHandler.remove(first);
     scrollStateHandler.remove(second);
   });
 
+  it('measures the controllers started in a task before adding scenes to a running one, which run them', async () => {
+    const running = createElement();
+    const other = createElement();
+
+    addHandler(running, stateEffect, { scroller: 'self', offset: 10 });
+    await flush();
+    const [first] = scrolls;
+
+    addHandler(running, stateEffect, { scroller: 'self', offset: 20 });
+    addHandler(other, stateEffect, { scroller: 'self' });
+    await flush();
+
+    expect(scrolls).toHaveLength(2);
+    const [, second] = scrolls;
+    const [added] = first.addScenes.mock.invocationCallOrder;
+    expect(second.resetProgress.mock.invocationCallOrder[0]).toBeLessThan(added);
+    expect(added).toBeLessThan(second.tick.mock.invocationCallOrder[0]);
+    // fizban runs added scenes itself, so the running controller isn't ticked again
+    expect(first.tick).toHaveBeenCalledOnce();
+
+    scrollStateHandler.remove(running);
+    scrollStateHandler.remove(other);
+  });
+
   it('ticks the scrolled controllers in one frame, after measuring all of them', async () => {
     const log: string[] = [];
-    const [first, second] = ['first', 'second'].map((name) => {
+    const [first, second] = ['first', 'second'].map(() => {
       const element = createElement();
-      let scrollTop = 0;
-      Object.defineProperty(element, 'scrollTop', {
-        configurable: true,
-        get: () => {
-          log.push(`read ${name}`);
-          return scrollTop;
-        },
-        set: (value: number) => {
-          scrollTop = value;
-        },
-      });
       addHandler(element, stateEffect, { scroller: 'self' });
       return element;
     });
     await flush();
-    scrolls.forEach((scroll, index) =>
-      scroll.tick.mockImplementation(() => log.push(`tick ${index ? 'second' : 'first'}`)),
-    );
+    scrolls.forEach((scroll, index) => {
+      const name = index ? 'second' : 'first';
+      scroll.measure.mockImplementation(() => log.push(`read ${name}`));
+      scroll.tick.mockImplementation(() => log.push(`tick ${name}`));
+    });
     log.length = 0;
 
     first.dispatchEvent(new Event('scroll'));

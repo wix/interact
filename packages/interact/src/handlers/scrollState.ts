@@ -1,4 +1,4 @@
-import { Scroll, resolveScrollSource } from 'fizban';
+import { Scroll, resolveScrollSource, getIsDocumentRoot } from 'fizban';
 import type {
   TimeEffect,
   StateEffect,
@@ -73,6 +73,8 @@ type SentinelHost = {
 type ScrollRunner = {
   measure: () => void;
   tick: () => void;
+  // adds and removes the scenes of the group's changed watchers
+  sync: () => void;
   destroy: () => void;
 };
 
@@ -165,14 +167,7 @@ function supportsContainerQuery(feature: ContainerQueryFeature): boolean {
 
 // the document's scroller, like fizban's
 function normalizeScroller(element: Element | Window | null): Scroller {
-  const doc = document;
-  return !element ||
-    element === window ||
-    element === doc.documentElement ||
-    element === doc.body ||
-    element === doc.scrollingElement
-    ? window
-    : (element as HTMLElement);
+  return getIsDocumentRoot(element) ? window : (element as HTMLElement);
 }
 
 // the element's nearest ancestor (not itself) of a container name, the one a named container query finds
@@ -553,9 +548,9 @@ function attachScroll(watcher: ScrollStateWatcher): () => void {
 }
 
 /**
- * A controller's scenes are set on creation, so it's recreated once its group's watchers change. Every group changed
- * in a task starts in one microtask, still before the page renders, so the groups are measured once per batch and
- * together, not each between the writes of the effects added around it.
+ * A group's watchers are synced to its controller once per task, in one microtask for every group changed in it, still
+ * before the page renders, so the groups are measured once per batch and together, not each between the writes of the
+ * effects added around it.
  */
 function scheduleScroll(group: ScrollGroup) {
   if (!startingGroups.size) {
@@ -565,16 +560,19 @@ function scheduleScroll(group: ScrollGroup) {
   startingGroups.add(group);
 }
 
-// every controller is measured before any is ticked, since a tick's enter or leave writes to the page
+/**
+ * New controllers are created and measured before any controller is written to: a new controller's first tick, and a
+ * running one's new scenes, which run right away, enter or leave, which writes to the page.
+ */
 function startScrolls() {
   const groups = [...startingGroups];
   startingGroups.clear();
 
-  const runners = groups.flatMap((group) => {
-    group.runner?.destroy();
-    group.runner = undefined;
-
+  const started = groups.filter((group) => {
     if (!group.watchers.size) {
+      group.runner?.destroy();
+      group.runner = undefined;
+
       const axisGroups = scrollGroups.get(group.scroller);
       if (axisGroups?.get(group.axis) === group) {
         axisGroups.delete(group.axis);
@@ -582,14 +580,19 @@ function startScrolls() {
           scrollGroups.delete(group.scroller);
         }
       }
-      return [];
+      return false;
+    }
+
+    if (group.runner) {
+      return false;
     }
 
     group.runner = createScrollRunner(group);
-    return [group.runner];
+    return true;
   });
 
-  runners.forEach((runner) => runner.tick());
+  groups.forEach((group) => group.runner?.sync());
+  started.forEach((group) => group.runner!.tick());
 }
 
 /**
@@ -610,14 +613,8 @@ function runScrollFrame() {
   runners.forEach((runner) => runner.tick());
 }
 
-/**
- * A group's controller, measured on creation. Its scroll listener and frame are the runtime's, not fizban's, so its
- * reads and writes join the other groups', and a destroyed controller has no frame left to tick it.
- */
-function createScrollRunner(group: ScrollGroup): ScrollRunner {
-  const { scroller, axis, watchers } = group;
-  // fizban resolves the scenes' offsets in place, so each controller gets new ones
-  const scenes = [...watchers].map((watcher) => ({
+function createScene(watcher: ScrollStateWatcher): ScrollScene {
+  return {
     start: watcher.offset,
     duration: 0.01,
     effect: (_: unknown, progress: number, velocity?: number) => {
@@ -630,70 +627,56 @@ function createScrollRunner(group: ScrollGroup): ScrollRunner {
         progress > 0 && (!watcher.direction || watcher.lastDirection === watcher.direction),
       );
     },
-  }));
-
-  const host = getSentinelHost(scroller);
-  const horizontal = axis === 'x';
-  const metrics =
-    scroller === window ? document.scrollingElement || document.documentElement : host;
-  // the logical position, like the CSS tiers' `inline` axis
-  const sign = isRtlAxis(scroller, axis) ? -1 : 1;
-  const getMaxScroll = () =>
-    horizontal
-      ? metrics.scrollWidth - metrics.clientWidth
-      : metrics.scrollHeight - metrics.clientHeight;
-  const maxScroll = getMaxScroll();
-  // fizban resolves a percentage offset against the range it measured, which a scroller's content can outgrow
-  // unobserved (it only observes the first child), so the controller is recreated once the range has changed
-  const hasRangeOffset = [...watchers].some(
-    ({ offset }) => typeof offset === 'object' && offset.unit === 'percentage',
-  );
-
-  // clamped, so an elastic overscroll doesn't flip the direction, to the live range: fizban's own clamp is to the
-  // range it measured, which misses content added to an element scroller
-  const getPosition = () => {
-    const raw = horizontal
-      ? scroller === window
-        ? window.scrollX
-        : host.scrollLeft
-      : scroller === window
-        ? window.scrollY
-        : host.scrollTop;
-    const max = getMaxScroll();
-
-    if (hasRangeOffset && max !== maxScroll) {
-      scheduleScroll(group);
-    }
-
-    return Math.max(0, Math.min(raw * sign, max));
   };
+}
+
+/**
+ * A group's controller, measured on creation, and kept while the group has watchers: its scenes follow the group's
+ * watchers. Its scroll listener and frame are the runtime's, not fizban's, so its reads and writes join the other
+ * groups'.
+ */
+function createScrollRunner(group: ScrollGroup): ScrollRunner {
+  const { scroller, axis, watchers } = group;
+  const scenes = new Map([...watchers].map((watcher) => [watcher, createScene(watcher)]));
 
   // only the options that make sense for a scroller's position are taken from the defaults viewProgress shares,
   // e.g. not its `contentRoot`, nor its `velocityMax`, since only the velocity's sign is used, and a larger max would
   // round a small move's velocity to 0
   const { observeViewportResize = true, observeContentResize = true } = scrollOptionsGetter();
 
-  // the trigger needs the direction from the velocity, and the position unsmoothed (fizban's default) so crossing the
-  // offset isn't delayed. No scene has a `viewSource`, so viewport entry is off, sparing an unused IntersectionObserver
+  // the trigger needs the direction from the velocity, the position unsmoothed (fizban's default) so crossing the
+  // offset isn't delayed, and clamped to the scroll range, so an elastic overscroll doesn't flip the direction. fizban
+  // reads an RTL scroller's logical position, and follows its scroll range through its content's resizes
   const scroll = new Scroll({
     observeViewportResize,
     observeContentResize,
-    root: host,
-    horizontal,
-    scenes,
+    root: getSentinelHost(scroller),
+    horizontal: axis === 'x',
+    scenes: [...scenes.values()],
     velocityActive: true,
-    observeViewportEntry: false,
+    clampToScrollRange: true,
   });
-  // start() would also listen to the scroll and read the raw position: the controller starts from the logical one
+  // start() would also listen to the scroll
   scroll.setupEffect();
-  const p = getPosition();
-  Object.assign(scroll.progress, { p, prevP: p, vp: 0 });
+  scroll.resetProgress();
 
   const runner: ScrollRunner = {
-    measure: () => {
-      scroll.progress.p = getPosition();
-    },
+    measure: () => scroll.measure(),
     tick: () => scroll.tick(),
+    sync: () => {
+      const removed = [...scenes.keys()].filter((watcher) => !watchers.has(watcher));
+      const added = [...watchers].filter((watcher) => !scenes.has(watcher));
+
+      if (removed.length) {
+        scroll.removeScenes(removed.map((watcher) => scenes.get(watcher)));
+        removed.forEach((watcher) => scenes.delete(watcher));
+      }
+
+      if (added.length) {
+        added.forEach((watcher) => scenes.set(watcher, createScene(watcher)));
+        scroll.addScenes(added.map((watcher) => scenes.get(watcher)));
+      }
+    },
     destroy: () => {
       scroller.removeEventListener('scroll', onScroll);
       scrolledRunners.delete(runner);

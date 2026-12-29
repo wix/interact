@@ -75,7 +75,7 @@
   "dependencies": {
     "@wix/motion": "^2.2.7",
     "fastdom": "^1.0.12",
-    "fizban": "^0.8.0",
+    "fizban": "^0.9.0",
     "kuliso": "^0.4.13"
   },
   "peerDependencies": {
