@@ -49,17 +49,19 @@ export function checkPointerAxisIgnored(
   owner?: AnyInteraction,
 ): SemanticIssue[] {
   if (!owner || owner.trigger !== 'pointerMove' || owner.params?.axis === undefined) return [];
-  if (
-    effect.namedEffect !== undefined ||
-    (effect as { customEffect?: unknown }).customEffect !== undefined
-  ) {
+  const { customEffect } = effect as { customEffect?: unknown };
+  const followsAxis =
+    typeof customEffect === 'object' &&
+    customEffect !== null &&
+    Object.values(customEffect).every(Array.isArray);
+  if (effect.namedEffect !== undefined || (customEffect !== undefined && !followsAxis)) {
     return [
       {
         code: 'custom',
         params: { domainCode: 'POINTER_AXIS_IGNORED' },
         path: [...path],
         message:
-          'pointerMove `params.axis` is ignored for `namedEffect`/`customEffect` (both axes are available); it only applies to `keyframeEffect`.',
+          'pointerMove `params.axis` is ignored for `namedEffect`, function `customEffect` and axis-grouped `customEffect` values (both axes are available); it only applies to `keyframeEffect` and flat `customEffect` values.',
       },
     ];
   }

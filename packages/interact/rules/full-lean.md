@@ -243,7 +243,7 @@ For most use cases, `key` alone is sufficient for both source and target resolut
           - Usage: Fire when the specified effect (by `effectId`) on the source element finishes, useful for chaining sequences.
         - pointerMove: `PointerMoveParams`
           - `hitArea?`: `'root' | 'self'` (default `'root'` — an omitted `hitArea` tracks the viewport)
-          - `axis?`: `'x' | 'y'` - when using `keyframeEffect` with `pointerMove`, selects which pointer coordinate maps to linear 0-1 progress; defaults to `'y'`. Ignored for `namedEffect` and `customEffect`.
+          - `axis?`: `'x' | 'y'` - when using `keyframeEffect` with `pointerMove`, selects which pointer coordinate maps to linear 0-1 progress; defaults to `'y'`. Also applies to flat `customEffect` value stops. Ignored for `namedEffect`, function `customEffect`, and value stops grouped under `x`/`y`.
           - Usage:
             - `'self'`: Track pointer within the source element’s bounds.
             - `'root'`: Track pointer anywhere in the viewport (document root).
@@ -556,6 +556,8 @@ Exactly one MUST be provided per time-based or scroll/pointer-driven effect:
    ```
 
    - `[CUSTOM_EFFECT_CALLBACK]` — function with signature `(element: Element, progress: number | ProgressObject) => void`. Called on each animation frame.
+
+   `customEffect` can instead be **value stops**: `{ [valueName]: number[] }` (or, for `pointerMove`, `{ x?: {...}, y?: {...} }`). The lists are interpolated over the effect's progress and dispatched from the effect's target as a bubbling `interact:customeffect` event (`CUSTOM_EFFECT_EVENT`) with `detail: { values }`. Always pair value stops with `fill: 'both'`.
 
 ---
 

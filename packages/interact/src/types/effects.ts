@@ -13,6 +13,16 @@ type MotionKeyframeEffect = {
   keyframes: Keyframe[];
 };
 
+export type CustomEffectStops = Record<string, number[]>;
+
+export type CustomEffectValues =
+  | CustomEffectStops
+  | { x?: CustomEffectStops; y?: CustomEffectStops };
+
+export type CustomEffectEventDetail = {
+  values: Record<string, number>;
+};
+
 export type TimeAnimationTriggerType = 'once' | 'repeat' | 'alternate' | 'state';
 
 export type StateAction = 'add' | 'remove' | 'toggle' | 'clear';
@@ -28,7 +38,7 @@ type EffectEffectProperty =
       namedEffect: NamedEffect;
     }
   | {
-      customEffect: (element: Element, progress: any) => void;
+      customEffect: ((element: Element, progress: any) => void) | CustomEffectValues;
     };
 
 export type TimeEffect = {
@@ -109,5 +119,5 @@ export type EffectProperty = OneOf<{
   keyframeEffect: MotionKeyframeEffect;
   transition: TransitionOptions & { styleProperties: StyleProperty[] };
   transitionProperties: TransitionProperty[];
-  customEffect: (element: Element, progress: any) => void;
+  customEffect: ((element: Element, progress: any) => void) | CustomEffectValues;
 }>;

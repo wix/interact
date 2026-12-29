@@ -790,7 +790,28 @@ type EffectProperty =
 
 - `keyframeEffect` - Raw keyframe animation definition
 - `namedEffect` - Pre-built animations from `@wix/motion-presets`
-- `customEffect` - Function `(element: Element, progress: number) => void` for custom scrub/behavior
+- `customEffect` - Either a function `(element: Element, progress: number) => void` for custom scrub/behavior, or **value stops** (`CustomEffectValues`) that Interact interpolates and dispatches as an event (see below)
+
+**Value stops:**
+
+```typescript
+type CustomEffectStops = Record<string, number[]>;
+
+type CustomEffectValues = CustomEffectStops | { x?: CustomEffectStops; y?: CustomEffectStops };
+```
+
+Each list of numbers is spread evenly over the effect's progress and interpolated linearly
+(`[0, 1, 0]` rises then falls; `[42]` is a constant). On each update Interact dispatches an
+`interact:customeffect` event (exported as `CUSTOM_EFFECT_EVENT`) from the effect's target, with
+`detail: CustomEffectEventDetail`:
+
+```typescript
+type CustomEffectEventDetail = { values: Record<string, number> };
+```
+
+The event bubbles and is `composed`, so a listener on the target or any ancestor receives it. The
+`{ x, y }` form is for `pointerMove`: each group follows its own pointer axis. Flat values on
+`pointerMove` follow `params.axis` (default `'y'`).
 
 **Examples:**
 
@@ -816,6 +837,12 @@ const customEffect = {
   customEffect: (element: Element, progress: number) => {
     (element as HTMLElement).style.opacity = String(progress);
   },
+};
+
+// Value stops, dispatched from the target as `interact:customeffect` events
+const customEffectValues = {
+  fill: 'both',
+  customEffect: { glow: [0, 1], hue: [120, 0] },
 };
 ```
 

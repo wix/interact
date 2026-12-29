@@ -313,6 +313,31 @@ For complete control, use custom effects with JavaScript functions:
 }
 ```
 
+### Value stops
+
+Instead of a function, `customEffect` can be an object of number lists. Interact interpolates the
+lists over the effect's progress and dispatches the result from the effect's target as an
+`interact:customeffect` event (`CUSTOM_EFFECT_EVENT`), with `detail: { values }`:
+
+```typescript
+{
+    rangeStart: { name: 'contain', offset: { value: 0, unit: 'percentage' } },
+    rangeEnd: { name: 'contain', offset: { value: 100, unit: 'percentage' } },
+    fill: 'both',
+    customEffect: { strength: [0, 1, 0] }
+}
+```
+
+```typescript
+import { CUSTOM_EFFECT_EVENT } from '@wix/interact';
+
+element.addEventListener(CUSTOM_EFFECT_EVENT, (event) => {
+  const { strength } = (event as CustomEvent).detail.values;
+});
+```
+
+The event bubbles, so a listener on the target or any ancestor receives it.
+
 ## Combining Multiple Effects
 
 You can apply multiple effects to different targets from a single trigger:
