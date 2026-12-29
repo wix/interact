@@ -18,9 +18,7 @@ import {
   camelToKebabCase,
   getStateStyleProperties,
   transitionEffectToTransitionsList,
-  getFullPredicateByType,
-  getContainerQueries,
-  withContainerQuery,
+  getMediaPredicate,
   getSelectorCondition,
 } from '../utils';
 import { Interact, getListItemStateSelector, getSelector } from './Interact';
@@ -39,21 +37,25 @@ import {
   buildSequenceListsRule,
   buildTimelineScopeRule,
   buildTriggerPlayStateRule,
+  buildContainerQueryProbeRules,
   getScrollerContainerName,
   getScrollerId,
   getScrollThresholdName,
-  withContainers,
+  getScrollStateCSSSupport,
+  getScrollStateOffsetCss,
+  getScrollStateRangeCss,
+  usesScrollStateThreshold,
   LIST_KINDS,
   listKind,
   ROOT_SCROLLER_ID,
+  SCROLL_STATE_STYLE_TERM,
   SCROLL_TIMELINE_SUPPORTS,
   TRIGGER_PLAY_STATE,
 } from './cssUtils';
-import type { ListKind, ListSlots } from './cssUtils';
+import type { ContainerQueryFeature, ListKind, ListSlots } from './cssUtils';
 import { effectToAnimationOptions } from '../handlers/utilities';
 import {
   getCSSAnimation,
-  getCssUnits,
   getRegisteredEffect,
   MotionKeyframeEffect,
   TriggerVariant,
@@ -117,10 +119,11 @@ type ScrollStateCSS = {
   // holds the interaction's timeline triggers when CSS can't select its scroller
   source: { key: string; childSelector?: string; hash: string };
   offsetCss: string;
-  isZeroOffset: boolean;
   axisCss: 'block' | 'inline';
   rangeCss: string;
   scrolled?: string;
+  // whether a state queries a threshold
+  usesThreshold: boolean;
   // what its effects use of its scroller, which is written on the scroller when it isn't yet
   newThresholdName?: string;
   newTriggerName?: string;
@@ -153,6 +156,8 @@ type GenerateContext = {
   scrollStateHosts: Map<string, ScrollStateHost>;
   scrollThresholds: Map<string, string>;
   timelineTriggers: Map<string, string>;
+  // the features of the scrollState queries, which the runtime reads from their probes
+  containerQueryProbes: Set<ContainerQueryFeature>;
 };
 
 function createTargetContext(key: string | undefined, childSelector?: string): TargetContext {
@@ -344,10 +349,7 @@ function getScrollStateCSS(
     return undefined;
   }
 
-  const isZeroOffset = (typeof offset === 'number' ? offset : offset.value) === 0;
-
-  const offsetCss =
-    typeof offset === 'number' ? `${offset}px` : `${offset.value}${getCssUnits(offset.unit)}`;
+  const offsetCss = getScrollStateOffsetCss(offset);
   const axisCss = axis === 'x' ? 'inline' : 'block';
 
   return {
@@ -362,11 +364,10 @@ function getScrollStateCSS(
       hash: getElementHash(interaction),
     },
     offsetCss,
-    isZeroOffset,
     axisCss,
-    // active past the offset, with an unreachable after phase since a scroll timeline's progress is clamped
-    rangeCss: `calc(${offsetCss} + 0.1px) max(calc(${offsetCss} + 1px), calc(100% + 1px))`,
+    rangeCss: getScrollStateRangeCss(offsetCss),
     scrolled: direction && `${axisCss}-${direction}`,
+    usesThreshold: usesScrollStateThreshold(params),
     queriesContainer: false,
   };
 }
@@ -393,7 +394,11 @@ function canLeakState(effects: ResolvedEffect[]): boolean {
   return false;
 }
 
-function collectStateGates(ctx: GenerateContext, effects: ResolvedEffect[]) {
+function collectStateGates(
+  ctx: GenerateContext,
+  effects: ResolvedEffect[],
+  wiresContainer: boolean,
+) {
   const targets = new Map<string, ResolvedEffect[]>();
   for (const effect of effects) {
     const hash = getElementHash(effect);
@@ -406,8 +411,7 @@ function collectStateGates(ctx: GenerateContext, effects: ResolvedEffect[]) {
 
     // Only media conditions mean the same thing on the wrapper as on its child.
     const onWrapper =
-      !!ctx.scrollState &&
-      (ctx.scrollState.host.selector !== undefined || ctx.scrollState.isZeroOffset) &&
+      wiresContainer &&
       ctx.useFirstChild &&
       !group[0].selector &&
       !group[0].listContainer &&
@@ -462,14 +466,17 @@ function getTimelineTriggerName(ctx: GenerateContext, scrollState: ScrollStateCS
 
 // the query of the scroller's container, for the scroll-state a toggled state effect is applied in
 function getScrollStateQuery(ctx: GenerateContext, scrollState: ScrollStateCSS): string {
-  const { host, axisCss, isZeroOffset, scrolled } = scrollState;
+  const { axisCss, usesThreshold, scrolled } = scrollState;
   scrollState.queriesContainer = true;
+  ctx.containerQueryProbes.add('style');
+  if (scrolled) {
+    ctx.containerQueryProbes.add('scrolled');
+  }
 
   const scrolledQuery = scrolled && `scroll-state(scrolled: ${scrolled})`;
-  // a scroller past its start is scrollable towards it, which a named container without a threshold relies on
-  if (isZeroOffset && (scrolledQuery || !host.selector)) {
+  if (!usesThreshold) {
     const scrollableQuery = `scroll-state(scrollable: ${axisCss}-start)`;
-    return scrolledQuery ? `${scrollableQuery} and ${scrolledQuery}` : scrollableQuery;
+    return `${scrolledQuery ? `${scrollableQuery} and ${scrolledQuery}` : scrollableQuery} and (${SCROLL_STATE_STYLE_TERM})`;
   }
 
   const thresholdQuery = `style(${getScrollThreshold(ctx, scrollState)}: 1)`;
@@ -572,7 +579,7 @@ function triggerToCSS(
 ): CSSRuleData {
   const { key, conditions } = interaction;
 
-  const media = getFullPredicateByType(conditions, ctx.configConditions, 'media');
+  const media = getMediaPredicate(conditions, ctx.configConditions);
   const selectorCondition = getSelectorCondition(conditions, ctx.configConditions);
 
   const childSelector = getSelector(interaction, {
@@ -596,7 +603,6 @@ function triggerToCSS(
     key,
     media,
     selectorCondition,
-    ...withContainers(getContainerQueries(conditions, ctx.configConditions)),
     childSelector,
     declarations: [
       {
@@ -663,10 +669,9 @@ function effectToCSS(
     initial,
   } = effect;
 
-  const media = getFullPredicateByType(conditions, ctx.configConditions, 'media');
+  const media = getMediaPredicate(conditions, ctx.configConditions);
   const selectorCondition = getSelectorCondition(conditions, ctx.configConditions);
-  const containers = getContainerQueries(conditions, ctx.configConditions);
-  const scope = { key, media, selectorCondition, ...withContainers(containers) };
+  const scope = { key, media, selectorCondition };
 
   const rules: CSSRuleData[] = [
     {
@@ -679,11 +684,8 @@ function effectToCSS(
 
   const { declarations } = rules[0];
 
-  // a sequence's stagger and reverse need its runtime, so only its effects' paused animations are generated
-  const scrollState = sequence ? undefined : ctx.scrollState;
-  // switching an animation between triggers by the scroll direction re-applies their actions, which in current
-  // browsers rewinds an animation that's already finished in its direction, so a direction is left to the runtime
-  const triggerScrollState = scrollState?.scrolled ? undefined : scrollState;
+  const { scrollState } = ctx;
+  const { scrollStateWiring } = effect;
 
   // The first child's state rules query the winning effect's mark on the wrapper, which is why a gate is only on the
   // wrapper when its effects have only media conditions: other conditions can mean something else on the wrapper.
@@ -720,8 +722,8 @@ function effectToCSS(
     }));
 
     const animationTrigger =
-      triggerScrollState && cssAnimations.length
-        ? `${getTimelineTriggerName(ctx, triggerScrollState)} ${TRIGGER_TYPE_TO_ACTIONS[effect.triggerType]}`
+      scrollState && scrollStateWiring === 'trigger'
+        ? `${getTimelineTriggerName(ctx, scrollState)} ${TRIGGER_TYPE_TO_ACTIONS[effect.triggerType]}`
         : undefined;
     const listValue = (animation: (typeof cssAnimations)[number], name: AnimationPropertyName) => {
       if (name === 'animation-trigger') {
@@ -823,30 +825,15 @@ function effectToCSS(
           },
     );
 
-    // a state that's only added or removed on enter isn't a function of the scroll-state, so it's set at runtime,
-    // and a container the page only names can't hold the threshold animation of an offset
-    const { stateAction = 'toggle' } = effect as StateEffect;
-    const stateScrollState =
-      scrollState && (scrollState.host.selector || scrollState.isZeroOffset)
-        ? scrollState
-        : undefined;
-    if (
-      stateScrollState &&
-      stateAction === 'toggle' &&
-      properties.length &&
-      (!gate || gate.onWrapper)
-    ) {
-      let queries = withContainerQuery(
-        containers,
-        stateScrollState.host.containerName,
-        getScrollStateQuery(ctx, stateScrollState),
-      );
-      // an unnamed style query alone selects the wrapper, but ANDed with a size query it selects the nearest size
-      // container, which is why the gate is only on the wrapper without container conditions
-      if (gate) queries = withContainerQuery(queries, '', `style(${gate.name}: ${gate.value})`);
+    if (scrollState && scrollStateWiring === 'container' && (!gate || gate.onWrapper)) {
+      const containers = {
+        [scrollState.host.containerName]: getScrollStateQuery(ctx, scrollState),
+      };
+      // The unnamed style query checks the winning effect on the target's wrapper.
+      if (gate) containers[''] = `style(${gate.name}: ${gate.value})`;
       rules.push({
         ...scope,
-        containers: queries,
+        containers,
         childSelector,
         declarations: properties,
       });
@@ -1048,7 +1035,7 @@ function parseInteraction(
         'interaction',
         interaction,
         key,
-        getFullPredicateByType(conditions, ctx.configConditions, 'media'),
+        getMediaPredicate(conditions, ctx.configConditions),
         ctx.plugins,
       )
     : [];
@@ -1081,7 +1068,8 @@ function parseInteraction(
     })
     .filter((effect) => effect !== null);
   if (ctx.collectSlots && trigger === 'scrollState') {
-    collectStateGates(ctx, resolvedEffects);
+    const { container } = getScrollStateCSSSupport((interaction.params || {}) as ScrollStateParams);
+    collectStateGates(ctx, resolvedEffects, container);
   }
 
   effectRules.push(
@@ -1166,6 +1154,7 @@ function parseConfig(config: InteractConfig, options: GenerateOptions, slots?: R
     scrollStateHosts: new Map(),
     scrollThresholds: new Map(),
     timelineTriggers: new Map(),
+    containerQueryProbes: new Set(),
   };
 
   const cssRules = config.interactions.flatMap((interaction, interactionIdx) =>
@@ -1254,6 +1243,7 @@ export function _generate(
   atProperty: string[];
   timelineScopeRule: string;
   triggerPlayStateRule: string;
+  containerQueryProbeRules: CSSRuleData[];
 } {
   const generateOptions = normalizeGenerateOptions(options);
   const { ctx, cssRules } = parseConfig(
@@ -1300,6 +1290,7 @@ export function _generate(
     listsRule,
     timelineScopeRule,
     triggerPlayStateRule,
+    containerQueryProbeRules: buildContainerQueryProbeRules(ctx.containerQueryProbes),
   };
 }
 /**
@@ -1320,8 +1311,15 @@ export function _generate(
  * @returns string containing all of the CSS rules needed for time-based animations
  */
 export function generate(config: InteractConfig, options?: boolean | GenerateOptions): string {
-  const { cssRules, keyframes, atProperty, listsRule, timelineScopeRule, triggerPlayStateRule } =
-    _generate(config, options);
+  const {
+    cssRules,
+    keyframes,
+    atProperty,
+    listsRule,
+    timelineScopeRule,
+    triggerPlayStateRule,
+    containerQueryProbeRules,
+  } = _generate(config, options);
 
   const css = [
     ...atProperty,
@@ -1330,6 +1328,7 @@ export function generate(config: InteractConfig, options?: boolean | GenerateOpt
     listsRule,
     timelineScopeRule,
     triggerPlayStateRule,
+    ...containerQueryProbeRules.map(CSSRuleToString),
   ].filter((rule) => rule);
 
   return css.join('\n');

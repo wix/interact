@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>scrollState trigger — test page</title>
+    <style>
+      :root {
+        --bg: #0f1117;
+        --panel: #171a22;
+        --line: #2c3140;
+        --text: #e6e8ee;
+        --muted: #8b93a7;
+        --off: #2a2f3b;
+        --toolbar-h: 72px;
+        --hud-w: 470px;
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        overflow-anchor: none;
+      }
+      html {
+        overflow-anchor: none;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          13px/1.4 ui-sans-serif,
+          system-ui,
+          -apple-system,
+          sans-serif;
+      }
+      body {
+        margin: 0;
+        padding-top: var(--toolbar-h);
+        min-height: 5600px;
+        position: relative;
+      }
+      code,
+      pre {
+        font:
+          11px/1.4 ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          monospace;
+      }
+      a {
+        color: #93c5fd;
+      }
+      interact-element {
+        display: block;
+      }
+
+      /* ---------- toolbar ---------- */
+      .toolbar {
+        position: fixed;
+        inset: 0 0 auto 0;
+        height: var(--toolbar-h);
+        z-index: 100;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 0 14px;
+        background: rgba(15, 17, 23, 0.94);
+        border-bottom: 1px solid var(--line);
+        backdrop-filter: blur(6px);
+      }
+      .toolbar h1 {
+        font-size: 14px;
+        margin: 0;
+        white-space: nowrap;
+      }
+      .modes,
+      .features,
+      .summary {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .pill {
+        padding: 2px 8px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        color: var(--muted);
+        text-decoration: none;
+        white-space: nowrap;
+        font-size: 11px;
+      }
+      .pill.on {
+        color: #0b1020;
+        background: #93c5fd;
+        border-color: #93c5fd;
+      }
+      .pill.yes {
+        color: #86efac;
+        border-color: #166534;
+      }
+      .pill.no {
+        color: #fca5a5;
+        border-color: #7f1d1d;
+      }
+      .readout {
+        margin-left: auto;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        white-space: nowrap;
+      }
+      button {
+        background: #1f2430;
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 3px 8px;
+        font: inherit;
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: #93c5fd;
+      }
+
+      /* ---------- HUD (root scroller cases) ---------- */
+      .hud {
+        position: fixed;
+        top: calc(var(--toolbar-h) + 8px);
+        right: 8px;
+        bottom: 8px;
+        width: var(--hud-w);
+        z-index: 50;
+        overflow: auto;
+        background: rgba(23, 26, 34, 0.96);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px;
+      }
+      .hud h2 {
+        margin: 0 0 6px;
+        font-size: 13px;
+      }
+      .hud .grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+      }
+
+      /* ---------- tiles ---------- */
+      .tile {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 6px;
+        background: #12151c;
+        min-width: 0;
+      }
+      .tile-h {
+        display: flex;
+        justify-content: space-between;
+        gap: 4px;
+        align-items: start;
+      }
+      .tile-h b {
+        font-size: 11px;
+        font-weight: 600;
+      }
+      .tile-p {
+        color: var(--muted);
+        font-size: 10px;
+        margin: 2px 0 5px;
+        min-height: 26px;
+        word-break: break-word;
+      }
+      :where(.sw) {
+        height: 26px;
+        border-radius: 6px;
+        background-color: var(--off);
+        opacity: 1;
+      }
+      :where(.sw.has-dots) {
+        background: transparent;
+        height: auto;
+      }
+      .dots,
+      .chips {
+        display: flex;
+        gap: 4px;
+        flex-wrap: wrap;
+      }
+      :where(.dots > i) {
+        display: block;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background-color: var(--off);
+      }
+      :where(.chips > span) {
+        padding: 2px 7px;
+        border-radius: 999px;
+        background-color: var(--off);
+        font-size: 11px;
+      }
+      .chips > span.pick {
+        outline: 1px dashed #f59e0b;
+      }
+      .badge {
+        font-size: 10px;
+        font-weight: 700;
+        padding: 0 5px;
+        border-radius: 4px;
+        background: #374151;
+        color: #e5e7eb;
+        white-space: nowrap;
+      }
+      .badge.pass {
+        background: #166534;
+        color: #dcfce7;
+      }
+      .badge.fail {
+        background: #991b1b;
+        color: #fee2e2;
+      }
+      .badge.manual {
+        background: #78350f;
+        color: #fef3c7;
+      }
+      .meta {
+        font-size: 10px;
+        color: var(--muted);
+        margin-top: 3px;
+        height: 14px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #root-info {
+        height: auto;
+        white-space: normal;
+        word-break: break-all;
+      }
+
+      /* ---------- main column ---------- */
+      main {
+        margin-right: calc(var(--hud-w) + 24px);
+        padding: 14px 18px;
+      }
+      .intro {
+        max-width: 900px;
+        color: var(--muted);
+      }
+      .intro b {
+        color: var(--text);
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(520px, 100%), 1fr));
+        gap: 14px;
+        margin-top: 14px;
+      }
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px;
+      }
+      .card h3 {
+        margin: 0 0 4px;
+        font-size: 13px;
+      }
+      .card .desc {
+        color: var(--muted);
+        margin: 0 0 8px;
+        font-size: 11px;
+      }
+      .card .controls {
+        display: flex;
+        gap: 6px;
+        margin: 6px 0;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .scinfo {
+        font-size: 10px;
+        color: var(--muted);
+        margin-top: 6px;
+        word-break: break-all;
+      }
+
+      /* ---------- scrollers ---------- */
+      .panel {
+        position: relative;
+        height: 230px;
+        overflow: auto;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: repeating-linear-gradient(
+          180deg,
+          transparent 0 49px,
+          rgba(255, 255, 255, 0.04) 49px 50px
+        );
+      }
+      .panel.hidden {
+        overflow: hidden;
+      }
+      .panel.horizontal {
+        height: 150px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        background: repeating-linear-gradient(
+          90deg,
+          transparent 0 49px,
+          rgba(255, 255, 255, 0.04) 49px 50px
+        );
+      }
+      .sticky {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+        padding: 6px;
+        background: rgba(18, 21, 28, 0.92);
+        border-bottom: 1px solid var(--line);
+      }
+      .content {
+        position: relative;
+      }
+      .mark {
+        position: absolute;
+        left: 0;
+        right: 0;
+        border-top: 1px dashed #f472b6;
+        color: #f472b6;
+        font-size: 10px;
+        padding-left: 4px;
+      }
+      .hrow {
+        display: flex;
+        height: 100%;
+        width: max-content;
+      }
+      .sticky-x {
+        position: sticky;
+        inset-inline-start: 0;
+        z-index: 2;
+        width: 330px;
+        flex: none;
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 6px;
+        padding: 6px;
+        background: rgba(18, 21, 28, 0.92);
+        border-inline-end: 1px solid var(--line);
+      }
+      .track {
+        position: relative;
+        height: 100%;
+      }
+      .vmark {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        border-inline-start: 1px dashed #f472b6;
+        color: #f472b6;
+        font-size: 10px;
+        padding-inline-start: 4px;
+      }
+      .outside {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 6px;
+        margin-top: 6px;
+      }
+      /* longhands, so a browser without scroll-state containers still keeps the name the runtime finds them by */
+      .named-a {
+        container-name: named-a;
+        container-type: scroll-state;
+      }
+      #p2 {
+        container-name: user-panel;
+        container-type: scroll-state;
+      }
+      .hlist {
+        display: grid;
+        gap: 6px;
+      }
+      :where(.hitem) {
+        overflow-x: auto;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background-color: var(--off);
+      }
+      .hitem .strip {
+        width: 700px;
+        padding: 6px;
+        font-size: 11px;
+        color: var(--muted);
+      }
+
+      /* ---------- root ruler ---------- */
+      .ruler {
+        position: absolute;
+        left: 0;
+        right: calc(var(--hud-w) + 24px);
+        border-top: 1px dashed #f472b6;
+        color: #f472b6;
+        font-size: 11px;
+        padding-left: 6px;
+        pointer-events: none;
+        z-index: 1;
+      }
+
+      details.gen {
+        margin-top: 18px;
+      }
+      details.gen pre {
+        max-height: 480px;
+        overflow: auto;
+        background: #0b0d12;
+        border: 1px solid var(--line);
+        padding: 8px;
+        border-radius: 8px;
+        white-space: pre-wrap;
+      }
+      .report {
+        white-space: pre-wrap;
+        background: #0b0d12;
+        border: 1px solid var(--line);
+        padding: 8px;
+        border-radius: 8px;
+        max-height: 300px;
+        overflow: auto;
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="toolbar">
+      <h1>scrollState</h1>
+      <div class="modes" id="modes"></div>
+      <div class="features" id="features"></div>
+      <div class="readout">
+        <span id="pos">scrollY 0</span>
+        <span class="summary" id="summary"></span>
+        <button id="run">Run all</button>
+        <button id="evaluate">Check now</button>
+      </div>
+    </div>
+
+    <aside class="hud">
+      <h2>Root scroller (page) — scroll the page</h2>
+      <div class="grid" id="hud"></div>
+      <div class="meta" id="root-info"></div>
+    </aside>
+
+    <main>
+      <div class="intro">
+        <p>
+          Each tile's swatch is the target of one <code>scrollState</code> interaction. Its badge
+          compares the swatch with a state computed independently by this page from the scroller's
+          position and last scroll direction, ~0.8s after scrolling stops: <b>PASS</b>, <b>FAIL</b>,
+          or <b>MANUAL</b> (check by eye). Green is a state effect, blue a time effect, amber an
+          override. Pink dashed lines are offsets. <b>Run all</b> steps every scroller down past
+          each offset and back up, and reports failures.
+        </p>
+        <p>
+          Modes: <b>Generated CSS</b> injects <code>generate(config)</code> in
+          <code>&lt;style data-interact-style="0"&gt;</code>, so the runtime skips what the CSS
+          plays. <b>Custom elements</b> uses
+          <code>&lt;interact-element&gt;</code> (<code>useFirstChild</code>), which the state-gate
+          case needs to be rendered in CSS. <b>Reduced motion</b> sets
+          <code>forceReducedMotion</code>.
+        </p>
+      </div>
+      <pre class="report" id="report"></pre>
+      <div class="cards" id="cards"></div>
+      <details class="gen" id="gen">
+        <summary>Generated CSS</summary>
+        <pre id="gen-css"></pre>
+      </details>
+    </main>
+
+    <script type="module" src="./scroll-state.js"></script>
+  </body>
+</html>

@@ -7,6 +7,7 @@ import type {
   IInteractionController,
   EventTriggerConfigEnterLeave,
   TimeEffectHandler,
+  TriggerEvent,
 } from '../types';
 import { effectToAnimationOptions } from './utilities';
 import fastdom from 'fastdom';
@@ -30,7 +31,7 @@ export function createTimeEffectHandler(
   let isActive = false;
   const type = effect.triggerType || 'alternate';
 
-  const handler = (event: Event) => {
+  const handler = (event: TriggerEvent) => {
     const isToggle = !enterLeave;
     const isEnter = enterLeave?.enter?.includes(event.type);
     const isLeave = enterLeave?.leave?.includes(event.type);
@@ -110,13 +111,13 @@ export function createTransitionHandler(
   }: StateEffect & EffectBase & { effectId: string },
   selectorCondition?: string,
   enterLeave?: EventTriggerConfigEnterLeave,
-): (event: Event) => void {
+): (event: TriggerEvent) => void {
   const shouldSetStateOnElement = !!listContainer;
   const listItem = `${listContainer} > ${listItemSelector || '*'}`;
   const action = stateAction ?? 'toggle';
   const isToggle = action === 'toggle';
 
-  return (event: Event) => {
+  return (event: TriggerEvent) => {
     if (selectorCondition && !element.matches(selectorCondition)) return;
 
     // The item that holds the state: the element itself when it is a list item, else the item it sits in

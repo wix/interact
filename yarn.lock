@@ -667,6 +667,17 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@playwright/test@npm:^1.66.0":
+  version: 1.66.0
+  resolution: "@playwright/test@npm:1.66.0"
+  dependencies:
+    playwright: "npm:1.66.0"
+  bin:
+    playwright: cli.js
+  checksum: 10/5865fffc8eb10b52fe1df15678f9c5883800dbb1bf5397bea17f1f3fe18d9ad8c1efde21140f10781273d7580c44ddaa6c778d2209ae1e2198738200c9dcce4e
+  languageName: node
+  linkType: hard
+
 "@rolldown/pluginutils@npm:1.0.0-beta.27":
   version: 1.0.0-beta.27
   resolution: "@rolldown/pluginutils@npm:1.0.0-beta.27"
@@ -1361,6 +1372,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@wix/interact@workspace:packages/interact"
   dependencies:
+    "@playwright/test": "npm:^1.66.0"
     "@testing-library/dom": "npm:^10.4.0"
     "@testing-library/react": "npm:^16.1.0"
     "@types/react": "npm:^18.3.2"
@@ -1369,7 +1381,7 @@ __metadata:
     "@vitest/coverage-v8": "npm:^4.0.14"
     "@wix/motion": "npm:^2.2.7"
     fastdom: "npm:^1.0.12"
-    fizban: "npm:^0.8.0"
+    fizban: "npm:^0.9.0"
     jsdom: "npm:^24.0.0"
     kuliso: "npm:^0.4.13"
     react: "npm:^18.3.1"
@@ -2605,10 +2617,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"fizban@npm:^0.8.0":
-  version: 0.8.0
-  resolution: "fizban@npm:0.8.0"
-  checksum: 10/261fdc1feb70437a7b663fffd7a0eab1882903ebb4c1495995fc583de66938fbcd8e3f6786deebc1c623fe4b1e3cbe882559a5835e347dc8844ae9ef49a802e9
+"fizban@npm:^0.9.0":
+  version: 0.9.0
+  resolution: "fizban@npm:0.9.0"
+  checksum: 10/6b01d20b31bd9e54040072a098e237ea75d1be18dc9d3a96e2de69ec133c44677e3044517decd8f407a11ab7083bbc7b0d1c2835e5d516d63e4c41e69bc56277
   languageName: node
   linkType: hard
 
@@ -3991,6 +4003,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"playwright-core@npm:1.66.0":
+  version: 1.66.0
+  resolution: "playwright-core@npm:1.66.0"
+  bin:
+    playwright-core: cli.js
+  checksum: 10/62b0c7d47c497720d2834208b815cfdcc9112b2896131c6c48fe619770a78811d85e58e424acb9fbb38fd8b8ec66624e49bc86798cc57bbf79da9f67b7b8b68b
+  languageName: node
+  linkType: hard
+
 "playwright@npm:1.58.2":
   version: 1.58.2
   resolution: "playwright@npm:1.58.2"
@@ -4003,6 +4024,17 @@ __metadata:
   bin:
     playwright: cli.js
   checksum: 10/d89d6c8a32388911b9aff9ee0f1a90076219f15c804f2b287db048b9e9cde182aea3131fac1959051d25189ed4218ec4272b137c83cd7f9cd24781cbc77edd86
+  languageName: node
+  linkType: hard
+
+"playwright@npm:1.66.0":
+  version: 1.66.0
+  resolution: "playwright@npm:1.66.0"
+  dependencies:
+    playwright-core: "npm:1.66.0"
+  bin:
+    playwright: cli.js
+  checksum: 10/e9927da6c08be7585195fb704dab574eb30fc771c97386407d299092cc77bc4532a517727ec9ccbfb595435e6f218982b0a42e1f82845a9453e89194b0ee6098
   languageName: node
   linkType: hard
 

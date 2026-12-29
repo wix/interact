@@ -15,7 +15,6 @@ import {
 } from '../src/core/cssUtils';
 import type { ListKind, ListSlots } from '../src/core/cssUtils';
 import type { CSSRuleData } from '../src/types/css';
-import { getContainerQueries, withContainerQuery } from '../src/utils';
 
 const listLengths = (
   lengths: Partial<Record<ListKind, number>> = {},
@@ -673,77 +672,6 @@ describe('buildSequenceListsRule', () => {
 
     expect(rule.media).toBeUndefined();
     expect(rule.selectorCondition).toBeUndefined();
-  });
-
-  it('should add the container query of conditions with container type', () => {
-    const rule = buildSequenceListsRule(
-      target({ animation: { slotsInSequence: 1 } }),
-      ['wide', 'tall'],
-      {
-        wide: { type: 'container' as const, predicate: 'min-width: 300px' },
-        tall: { type: 'container' as const, predicate: 'min-height: 200px' },
-      },
-    )!;
-
-    expect(rule.containers).toEqual({ '': '(min-width: 300px) and (min-height: 200px)' });
-  });
-});
-
-describe('getContainerQueries', () => {
-  const conditions = {
-    media: { type: 'media' as const, predicate: '(min-width: 768px)' },
-    bare: { type: 'container' as const, predicate: 'min-width: 350px' },
-    parens: { type: 'container' as const, predicate: '(max-width: 900px)' },
-    style: { type: 'container' as const, predicate: 'style(--x: 1)' },
-    negated: { type: 'container' as const, predicate: 'not (width > 50px)' },
-    named: { type: 'container' as const, predicate: 'sidebar (min-width: 350px)' },
-    namedStyle: { type: 'container' as const, predicate: ' card style(--x: 1) ' },
-    namedNegated: { type: 'container' as const, predicate: 'sidebar not (height > 50px)' },
-  };
-
-  it('should return no queries without container conditions', () => {
-    expect(getContainerQueries(undefined, conditions)).toEqual({});
-    expect(getContainerQueries(['media', 'missing'], conditions)).toEqual({});
-  });
-
-  it('should query the unnamed predicates together', () => {
-    expect(getContainerQueries(['bare', 'parens', 'style', 'negated'], conditions)).toEqual({
-      '': '(min-width: 350px) and ((max-width: 900px)) and (style(--x: 1)) and (not (width > 50px))',
-    });
-  });
-
-  it('should query each named container by its name, after the unnamed ones', () => {
-    const queries = getContainerQueries(['named', 'bare', 'namedStyle'], conditions);
-    expect(queries).toEqual({
-      '': '(min-width: 350px)',
-      sidebar: '(min-width: 350px)',
-      card: 'style(--x: 1)',
-    });
-    expect(Object.keys(queries)).toEqual(['', 'sidebar', 'card']);
-  });
-
-  it('should query the predicates of the same named container together', () => {
-    expect(getContainerQueries(['named', 'namedStyle', 'namedNegated'], conditions)).toEqual({
-      sidebar: '((min-width: 350px)) and (not (height > 50px))',
-      card: 'style(--x: 1)',
-    });
-  });
-});
-
-describe('withContainerQuery', () => {
-  it('should add the query of a new container after the others', () => {
-    const containers = { '': '(min-width: 300px)' };
-    expect(Object.entries(withContainerQuery(containers, 'main', 'style(--x: 1)'))).toEqual([
-      ['', '(min-width: 300px)'],
-      ['main', 'style(--x: 1)'],
-    ]);
-    expect(containers).toEqual({ '': '(min-width: 300px)' });
-  });
-
-  it("should AND a query with the container's query", () => {
-    expect(
-      withContainerQuery({ main: 'style(--x: 1) or style(--y: 1)' }, 'main', 'style(--z: 1)'),
-    ).toEqual({ main: '(style(--x: 1) or style(--y: 1)) and (style(--z: 1))' });
   });
 });
 

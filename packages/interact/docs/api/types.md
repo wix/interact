@@ -367,8 +367,6 @@ type TriggerType =
   | 'scrollState';
 ```
 
-> **Note:** `@wix/interact-validate` doesn't support `'scrollState'` yet and rejects configs that use it.
-
 ### Trigger Parameters
 
 #### `ViewEnterParams`
@@ -483,6 +481,8 @@ type ScrollStateParams = {
 - `scroller` - `'root'` (default, the page), `'self'` (the source element), `'nearest'` (the source's nearest scroll container, including `overflow: hidden` ancestors), or a scroller element described by an object with at least one of:
   - `scrollerSelector` - A CSS selector matching the scroller, which should be a single element. `generate()` sets the threshold animations and timeline triggers on it, and state effects apply in CSS only to targets inside it.
   - `containerName` - The `container-name` the page already sets on the scroller. Targets query it, and `generate()` sets neither the scroller's `container-name` nor its `container-type`, so with `direction` or without a `scrollerSelector` the page must also set `container-type: scroll-state` on it. Without a `scrollerSelector`, time effects find the scroller as the source's nearest scroll container, so the named container must be it. Without `containerName`, `generate()` names the container itself.
+
+  The runtime resolves the scroller when the effect is attached: the source's closest `scrollerSelector` match, else the first in the document, or else the source's nearest ancestor named `containerName`. If neither is on the page then, the effect isn't attached (it doesn't fall back to the page's scroller).
 
 [`generate()`](./functions.md#scroll-state-css-scrollstate) renders the root scroller and scrollers given by `scrollerSelector` in static CSS. A scroller given only by `containerName` is rendered for time effects, and for state effects at `offset: 0`. `'self'` / `'nearest'` and time effects with `direction` are always played at runtime.
 
@@ -946,14 +946,14 @@ Defines conditional logic for interactions.
 
 ```typescript
 type Condition = {
-  type: 'media' | 'container' | 'selector';
+  type: 'media' | 'selector';
   predicate: string;
 };
 ```
 
 **Properties:**
 
-- `type` - `'media'` (media query), `'container'` (container query), or `'selector'`
+- `type` - `'media'` (media query) or `'selector'` (CSS selector)
 - `predicate` - The query string or selector to evaluate
 
 **Examples:**
@@ -975,10 +975,10 @@ const reducedMotion: Condition = {
   predicate: '(prefers-reduced-motion: reduce)',
 };
 
-// Container query condition
-const wideContainer: Condition = {
-  type: 'container',
-  predicate: '(min-width: 400px)',
+// Selector condition
+const active: Condition = {
+  type: 'selector',
+  predicate: '.is-active',
 };
 ```
 

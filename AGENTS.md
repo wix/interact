@@ -92,6 +92,7 @@ nvm use
 # then run your command, e.g.:
 yarn build             # build all packages, then apps
 yarn test              # run tests in every package (not scripts/)
+yarn test:e2e          # Playwright e2e in motion and interact (run `npx playwright install` in the package once)
 yarn lint              # eslint, zero warnings allowed
 yarn format            # prettier --write
 yarn format:check      # prettier --check (apps/docs is excluded)

@@ -111,7 +111,7 @@ Thrown by `assertValidInteractConfig`. `.name` is `'InteractValidationError'`, `
 
 For host-project schema composition, the package re-exports its schemas:
 
-`InteractConfigSchema`, `Interaction`, `TriggerType`, `ViewEnterParams`, `PointerMoveParams`, `AnimationEndParams`, `TriggerParams`, `Effect`, `EffectRef`, `EffectSource`, `TimeEffect`, `NamedEffect`, `SequenceConfig`, `SequenceConfigRef`, `Keyframe`, `LengthPercentage`, `RangeOffset`, `Condition`.
+`InteractConfigSchema`, `Interaction`, `TriggerType`, `ViewEnterParams`, `PointerMoveParams`, `AnimationEndParams`, `ScrollStateParams`, `ScrollStateScroller`, `ScrollDirection`, `TriggerParams`, `Effect`, `EffectRef`, `EffectSource`, `TimeEffect`, `NamedEffect`, `SequenceConfig`, `SequenceConfigRef`, `Keyframe`, `LengthPercentage`, `RangeOffset`, `Condition`.
 
 Plus the types `InteractConfig`, `ConditionDef`, `SequenceOptionsConfig`, `InteractionDef`, `InteractionTrigger`, `Severity`, `ValidationError`, `ValidationResult`, and `ValidateOptions`.
 
@@ -171,6 +171,7 @@ Every issue is `'error'`, `'warning'` or `'info'`. `valid` is `true` **iff** no 
 | `OFFSET_EASING`          | `FUNCTION_OFFSET_EASING`                                                                                                                                                 | warning          |
 | `NAMED_EFFECT_PARAMS`    | `NAMED_EFFECT_INVALID_PARAM` (error), `NAMED_EFFECT_UNKNOWN_PARAM` (warning)                                                                                             | per code         |
 | `REDUCED_MOTION`         | `REDUCED_MOTION_SELF_REFERENCE`, `REDUCED_MOTION_SHADOWED_EFFECT_ID`, `REDUCED_MOTION_ANIMATION_END_SOURCE_MISMATCH` (warning), `REDUCED_MOTION_COLLAPSE_CANCELS` (info) | per code         |
+| `SCROLL_STATE`           | `SCROLL_STATE_NAME_ONLY_OFFSET`                                                                                                                                          | info             |
 
 Set a category to `'off'` to drop those issues, or `'info'` / `'warning'` / `'error'` to set their severity. **All other codes** (every `SCHEMA_*`, numeric, effect-source, and referential code, including `REDUCED_MOTION_EFFECT_NOT_FOUND` and `REDUCED_MOTION_INCOMPATIBLE_EFFECT`) are not in a category and **cannot** be silenced or re-leveled via `severityOverrides` — they always emit at their built-in severity. Precedence: `'off'` first (drops the issue), then an `'info'`/`'warning'`/`'error'` override, then `strict` (forces the rest to `'error'`).
 
@@ -199,7 +200,7 @@ The single source of truth for every code the validator emits. The agent-facing 
 | `NEGATIVE_DURATION`                  | `duration` is negative.                                                                                                                                                                                 |
 | `NEGATIVE_DELAY`                     | `delay` is negative.                                                                                                                                                                                    |
 | `NEGATIVE_ITERATIONS`                | `iterations` is negative (or `0`/non-integer on a scroll/pointer effect).                                                                                                                               |
-| `NEGATIVE_OFFSET`                    | A sequence `offset` is negative.                                                                                                                                                                        |
+| `NEGATIVE_OFFSET`                    | A sequence `offset` or a `scrollState` `params.offset` (a number or a `{ value, unit }`) is negative.                                                                                                   |
 | `THRESHOLD_OUT_OF_RANGE`             | `viewEnter` `params.threshold` outside `[0, 1]`.                                                                                                                                                        |
 | `ITERATIONS_INFINITY_ON_SCRUB`       | `iterations: Infinity` on a `viewProgress`/`pointerMove` effect (time effects DO allow `Infinity`).                                                                                                     |
 | `MULTIPLE_EFFECT_SOURCES`            | Not exactly one of `namedEffect`/`keyframeEffect`/`customEffect` (surfaces when resolving an `effectId` reference).                                                                                     |
@@ -262,11 +263,12 @@ These encode statically-detectable authoring pitfalls from the trigger rule file
 
 Advice, or an outcome worth knowing about. Info never fails `valid` unless `strict` or an override raises it.
 
-| Code                              | Trigger                                                                                                                                     | Rule category      |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| `RECOMMENDED_FILL_BOTH`           | A scrubbed (`viewProgress`/`pointerMove`) or toggling (`alternate`/`repeat`/`state`) effect omits `fill: 'both'`.                           | `RECOMMENDED_FILL` |
-| `RECOMMENDED_FILL_BACKWARDS`      | A `viewEnter` + `once` named/keyframe effect targeting another element or using a same-element delay omits `fill: 'backwards'` or `'both'`. | `RECOMMENDED_FILL` |
-| `REDUCED_MOTION_COLLAPSE_CANCELS` | An effect with an explicit or inherited policy collapses, but is scroll/pointer driven or looping, so reduced motion cancels it instead.    | `REDUCED_MOTION`   |
+| Code                              | Trigger                                                                                                                                                                                                                        | Rule category      |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ |
+| `RECOMMENDED_FILL_BOTH`           | A scrubbed (`viewProgress`/`pointerMove`) or toggling (`alternate`/`repeat`/`state`) effect omits `fill: 'both'`. A `scrollState` time effect outside a sequence is `alternate` by default.                                    | `RECOMMENDED_FILL` |
+| `RECOMMENDED_FILL_BACKWARDS`      | A `viewEnter` + `once` named/keyframe effect targeting another element or using a same-element delay omits `fill: 'backwards'` or `'both'`.                                                                                    | `RECOMMENDED_FILL` |
+| `REDUCED_MOTION_COLLAPSE_CANCELS` | An effect with an explicit or inherited policy collapses, but is scroll/pointer driven or looping, so reduced motion cancels it instead.                                                                                       | `REDUCED_MOTION`   |
+| `SCROLL_STATE_NAME_ONLY_OFFSET`   | A toggled `scrollState` state effect on a scroller given only by `containerName`, with a nonzero `offset`. `generate()` can't render it, so it applies once `Interact.create()` runs; add `scrollerSelector` to pre-render it. | `SCROLL_STATE`     |
 
 ## Usage recipes
 
@@ -319,7 +321,7 @@ const DocumentSchema = z.object({
 ## Relationship to `@wix/interact`
 
 - `@wix/interact` is a **peer dependency** (`^2.8.8`); install it alongside this package. `@wix/splittext` (`^0.2.1`) is an optional peer, needed only for the `@wix/interact-validate/splittext` subpath.
-- All config **types** come from `@wix/interact` and are re-exported here — the zod schemas are kept in lockstep with those types by `type-parity.spec.ts`, a compile-time drift guard.
+- All config **types** come from `@wix/interact` and are re-exported here — the zod schemas are kept in lockstep with those types by `type-parity.spec.ts`, a compile-time drift guard that the package's `test` script type-checks (covering the trigger union and the trigger params).
 - At runtime the validator reads only the `Interact` effects registry from `@wix/interact`, to check `namedEffect` params (see [Checking `namedEffect` params](#checking-namedeffect-params)). The dependency goes one way: `@wix/interact` never imports the validator, so `zod` stays out of its bundles. Keep the validator out of shipped browser code; run it in CI, at build time or on the server.
 
 ## Links

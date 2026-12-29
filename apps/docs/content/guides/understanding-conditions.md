@@ -53,7 +53,7 @@ Every condition has two fields, and both are required:
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `type` | `'media' \| 'selector' \| 'container'` | *required* | How the condition is evaluated: `'media'` against the viewport, `'selector'` against the element. The schema accepts `'container'`, but Interact 2.8.8 does not evaluate container queries. |
+| `type` | `'media' \| 'selector'` | *required* | How the condition is evaluated: `'media'` against the viewport or device, `'selector'` against the element. |
 | `predicate` | `string` | *required* | The media query or CSS selector to test, matching the `type`. |
 
 ```ts

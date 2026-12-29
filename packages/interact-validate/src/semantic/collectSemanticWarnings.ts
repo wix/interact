@@ -15,6 +15,7 @@ import {
 } from './ignored';
 import { checkEmptyStyleProperties, checkStateRemoveWithoutEffectId } from './partialData';
 import { checkRecommendedFill } from './recommendedPatterns';
+import { checkScrollStateNameOnlyOffset } from './scrollState';
 import { findAnimationEndWarnings } from './animationEndGraph';
 import { checkNamedEffectParams } from './namedEffectParams';
 import { createReducedMotionWarnings } from './reducedMotion';
@@ -44,8 +45,9 @@ export function collectSemanticWarnings(config: AnyConfig): SemanticIssue[] {
       warnings.push(...checkRedundantSelector(path, resolvedEffect));
       warnings.push(...checkEmptyStyleProperties(path, effect));
       warnings.push(...checkStateRemoveWithoutEffectId(path, effect));
-      warnings.push(...checkRecommendedFill(path, resolvedEffect, owner));
+      warnings.push(...checkRecommendedFill(path, resolvedEffect, owner, sequence));
       warnings.push(...checkPointerAxisIgnored(path, resolvedEffect, owner));
+      warnings.push(...checkScrollStateNameOnlyOffset(path, resolvedEffect, owner, sequence));
       warnings.push(...checkCSSPropertyNames(path, effect));
       warnings.push(...checkNamedEffectParams(path, effect));
       warnings.push(...reducedMotion.onEffect(path, effect, isTopLevel, owner, sequence));

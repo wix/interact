@@ -9,14 +9,21 @@ import type {
   FullEffect,
   ResolveOptions,
   ResolveEffectOptions,
+  ScrollStateParams,
+  ScrollStateWiring,
   SequenceConfig,
   SequenceConfigRef,
+  StateEffect,
   TimeAnimationTriggerType,
+  TimeEffect,
   TriggerType,
 } from '../types';
-import { isTemplatedKey, generateId } from '../utils';
+import { getCSSAnimation } from '@wix/motion';
+import { isTemplatedKey, generateId, getStateStyleProperties, isTransitionEffect } from '../utils';
 import { shouldUseInitial } from './utilities';
 import { getReducedMotionPolicy, getReducedMotionVariants } from './reducedMotion';
+import { getScrollStateCSSSupport } from './cssUtils';
+import { effectToAnimationOptions } from '../handlers/utilities';
 
 const TIME_TRIGGER_TO_DEFAULT_TYPE: Map<TriggerType, TimeAnimationTriggerType> = new Map([
   ['viewEnter', 'once'],
@@ -60,6 +67,46 @@ function resolveBody(
   } else {
     return transitionProperties ? { transitionProperties, ...rest } : rest;
   }
+}
+
+/**
+ * How generate() wires an effect of a scrollState interaction (not of its sequences) to the scroll-state in CSS,
+ * ignoring state gates and the effect's conditions: a time effect by a timeline trigger on its CSS animations, and a
+ * toggled state effect with styles by a container query. A state that's only added or removed on enter isn't a
+ * function of the scroll-state, so it's set at runtime. The runtime asks it too, so it doesn't play what CSS does.
+ */
+export function getScrollStateWiring(
+  effect: Effect | ResolvedEffect,
+  params: ScrollStateParams,
+): ScrollStateWiring | undefined {
+  // resolveEffectForCSS omits template targets even when the runtime has resolved a concrete item.
+  if (effect.key && isTemplatedKey(effect.key)) {
+    return undefined;
+  }
+
+  const support = getScrollStateCSSSupport(params);
+  // an entrance's `initial` is only for viewEnter (see shouldUseInitial), so it isn't checked
+  const { namedEffect, keyframeEffect } = effect as ResolvedEffect;
+
+  if (namedEffect || keyframeEffect) {
+    const hasAnimations =
+      support.trigger &&
+      getCSSAnimation(null, effectToAnimationOptions(effect as TimeEffect)).some(
+        ({ name }) => name,
+      );
+    return hasAnimations ? 'trigger' : undefined;
+  }
+
+  if (!isTransitionEffect(effect)) {
+    return undefined;
+  }
+
+  const { stateAction = 'toggle' } = effect as StateEffect;
+  const isToggled =
+    support.container &&
+    stateAction === 'toggle' &&
+    getStateStyleProperties(effect as StateEffect).length > 0;
+  return isToggled ? 'container' : undefined;
 }
 
 export function resolveEffectForCSS(
@@ -124,6 +171,18 @@ export function resolveEffectForCSS(
   const full = { ...fullEffect, key, conditions, effectId, triggerType };
   const resolved = { ...full, initial: shouldUseInitial(interaction, full) };
 
+  // a sequence's stagger and reverse need its runtime, so only its effects' paused animations are generated
+  const scrollStateParams =
+    trigger === 'scrollState' && !options.inSequence
+      ? ((interaction.params || {}) as ScrollStateParams)
+      : undefined;
+  // a reduced-motion variant's body may differ from the original's, so each is wired by its own
+  const toCSSBody = (effect: typeof resolved): ResolvedEffect => {
+    const body = resolveBody(effect, isPointerMove);
+    const scrollStateWiring = scrollStateParams && getScrollStateWiring(body, scrollStateParams);
+    return scrollStateWiring ? { ...body, scrollStateWiring } : body;
+  };
+
   const variants = getReducedMotionVariants(
     resolved,
     getReducedMotionPolicy(
@@ -133,9 +192,9 @@ export function resolveEffectForCSS(
       options.defaultPolicy,
     ),
     { effects, force: options.force, collapsesStagger: options.collapsesStagger },
-  ).map((variant) => resolveBody(variant, isPointerMove));
+  ).map(toCSSBody);
 
-  return variants.length ? { ...resolveBody(resolved, isPointerMove), variants } : null;
+  return variants.length ? { ...toCSSBody(resolved), variants } : null;
 }
 
 export function resolveSequenceForCSS(
@@ -199,7 +258,7 @@ export function resolveSequenceForCSS(
       interaction,
       config,
       `${sequenceId}-eff-${index}`,
-      { ...options, policy, collapsesStagger: policy !== 'ignore' },
+      { ...options, policy, collapsesStagger: policy !== 'ignore', inSequence: true },
     );
     return resolved && Object.assign(resolved, { slotKey: getSlotKey?.(index) });
   });

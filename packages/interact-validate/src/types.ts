@@ -80,7 +80,15 @@ export type AnyInteraction = {
   selector?: string;
   listContainer?: string;
   listItemSelector?: string;
-  params?: { hitArea?: string; axis?: string; inset?: string; effectId?: string };
+  params?: {
+    hitArea?: string;
+    axis?: string;
+    inset?: string;
+    effectId?: string;
+    offset?: number | { value?: number; unit?: string };
+    direction?: string;
+    scroller?: string | { scrollerSelector?: string; containerName?: string };
+  };
   effects?: AnyEffect[];
   sequences?: AnySequence[];
   conditions?: string[];

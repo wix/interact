@@ -254,7 +254,7 @@ export class PgInteractionList extends BaseComponent {
       });
     }
     sections.push(`<h3>Conditions <button type="button" class="link" data-act="add-condition">+ New</button></h3>
-      ${this.list(rows, from, selection, 'None. Conditions limit effects to media, container or selector matches.')}`);
+      ${this.list(rows, from, selection, 'None. Conditions limit effects to media or selector matches.')}`);
 
     this.rows = rows;
     root.innerHTML = sections.join('');

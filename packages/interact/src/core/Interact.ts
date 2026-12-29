@@ -232,6 +232,9 @@ export class Interact {
       TRIGGER_TO_HANDLER_MODULE_MAP.viewProgress.registerOptionsGetter?.(
         options.scrollOptionsGetter,
       );
+      TRIGGER_TO_HANDLER_MODULE_MAP.scrollState.registerOptionsGetter?.(
+        options.scrollOptionsGetter,
+      );
     }
 
     if (options.pointerOptionsGetter) {

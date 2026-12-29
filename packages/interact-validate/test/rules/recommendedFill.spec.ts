@@ -43,7 +43,60 @@ describe('recommendedFill — RECOMMENDED_FILL_BOTH', () => {
     expect(result.errors.some((e) => e.code === CODE)).toBe(true);
   });
 
+  it("warns for a scrollState time effect without triggerType (defaults to 'alternate')", () => {
+    const result = validateInteractConfig({
+      interactions: [
+        {
+          key: 'el',
+          trigger: 'scrollState',
+          params: { offset: 80 },
+          effects: [{ namedEffect: { type: 'FadeIn' }, duration: 300 }],
+        },
+      ],
+    });
+    const err = result.errors.find((e) => e.code === CODE);
+    expect(err?.path).toEqual(['interactions', 0, 'effects', 0, 'fill']);
+    expect(err?.message).toContain("triggerType 'alternate'");
+  });
+
+  it('warns for a referenced scrollState time effect without fill', () => {
+    const result = validateInteractConfig({
+      effects: { fade: { namedEffect: { type: 'FadeIn' }, duration: 300 } },
+      interactions: [{ key: 'el', trigger: 'scrollState', effects: [{ effectId: 'fade' }] }],
+    });
+    expect(result.errors.some((e) => e.code === CODE)).toBe(true);
+  });
+
   describe('no warning for the documented valid patterns', () => {
+    it("does not warn for a scrollState time effect with triggerType: 'once'", () => {
+      const result = validateInteractConfig({
+        interactions: [
+          {
+            key: 'el',
+            trigger: 'scrollState',
+            effects: [{ namedEffect: { type: 'FadeIn' }, duration: 300, triggerType: 'once' }],
+          },
+        ],
+      });
+      expect(result.errors.filter((e) => e.code === CODE)).toHaveLength(0);
+    });
+
+    it('does not warn for scrollState state effects or sequence effects', () => {
+      const result = validateInteractConfig({
+        interactions: [
+          {
+            key: 'el',
+            trigger: 'scrollState',
+            effects: [
+              { transition: { duration: 200, styleProperties: [{ name: 'opacity', value: '0' }] } },
+            ],
+            sequences: [{ effects: [{ namedEffect: { type: 'FadeIn' }, duration: 300 }] }],
+          },
+        ],
+      });
+      expect(result.errors.filter((e) => e.code === CODE)).toHaveLength(0);
+    });
+
     it('does not warn when fill: both is present on a scrubbed effect', () => {
       const result = validateInteractConfig({
         interactions: [

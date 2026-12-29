@@ -182,9 +182,10 @@ describe('css.generate scrollState', () => {
         options,
       );
 
+      // with an always true style() term, so Chromium keeps re-evaluating the container's style() queries nearby
       expect(containersOf(cssRules)).toEqual([
         [
-          '--intrct-rt scroll-state(scrollable: inline-start) and scroll-state(scrolled: inline-end)',
+          '--intrct-rt scroll-state(scrollable: inline-start) and scroll-state(scrolled: inline-end) and (not style(--intrct-nn: 1))',
         ],
       ]);
       expect(atProperty.join('\n')).not.toContain('--intrct-scrll');
@@ -193,32 +194,50 @@ describe('css.generate scrollState', () => {
       expect(triggerPlayStateRule).toBe('');
     });
 
-    it('nests the scroll-state container in the effect container conditions', () => {
-      const { cssRules } = _generate(
-        {
-          conditions: { wide: { type: 'container', predicate: '(min-width: 300px)' } },
-          interactions: [scrollState({ offset: 80 }, [{ ...color, conditions: ['wide'] }])],
-        },
-        options,
-      );
+    it('probes the container query features of its queries on <head>, for the runtime', () => {
+      const probesOf = (...interactions: Interaction[]) =>
+        _generate({ interactions }, options).containerQueryProbeRules;
+      const scrolledQuery = 'scroll-state(scrolled: none) or (not scroll-state(scrolled: none))';
 
-      expect(containersOf(cssRules)).toEqual([
-        ['((min-width: 300px))'],
-        ['((min-width: 300px))'],
-        ['((min-width: 300px))', '--intrct-rt style(--intrct-scrll-0: 1)'],
+      const styleProbes = [
+        { childSelector: ':root', declarations: [{ name: '--intrct-prb-styl', value: 0 }] },
+        {
+          childSelector: 'head',
+          containers: { '': 'style(--intrct-prb-styl: 0)' },
+          declarations: [{ name: '--intrct-prb-styl', value: 1 }],
+        },
+      ];
+
+      expect(probesOf(scrollState({ offset: 80 }, [slide]))).toEqual([]);
+      expect(probesOf(scrollState({ offset: 80 }, [color]))).toEqual(styleProbes);
+      // a scroll-state() query has a style() term too
+      expect(probesOf(scrollState({ scroller: { containerName: 'main' } }, [color]))).toEqual(
+        styleProbes,
+      );
+      expect(
+        probesOf(
+          scrollState({ direction: 'end' }, [color]),
+          scrollState({ offset: 80, scroller: { scrollerSelector: '#main' } }, [color]),
+        ),
+      ).toEqual([
+        {
+          childSelector: ':root',
+          declarations: [
+            { name: '--intrct-prb-styl', value: 0 },
+            { name: '--intrct-prb-scrlld', value: 0 },
+            { name: 'container-type', value: 'scroll-state' },
+          ],
+        },
+        styleProbes[1],
+        {
+          childSelector: 'head',
+          containers: { '': scrolledQuery },
+          declarations: [{ name: '--intrct-prb-scrlld', value: 1 }],
+        },
       ]);
-    });
-
-    it("doesn't apply the interaction container conditions to the effects", () => {
-      const { cssRules } = _generate(
-        {
-          conditions: { wide: { type: 'container', predicate: '(min-width: 300px)' } },
-          interactions: [scrollState({ offset: 80 }, [color], { conditions: ['wide'] })],
-        },
-        options,
-      );
-
-      expect(containersOf(cssRules)).toEqual([['--intrct-rt style(--intrct-scrll-0: 1)']]);
+      expect(
+        generate({ interactions: [scrollState({ direction: 'end' }, [color])] }, options),
+      ).toContain(`@container ${scrolledQuery} {\nhead {\n  --intrct-prb-scrlld: 1;\n}\n}`);
     });
 
     it('applies the state of an effect only where no later effect on its target wins the cascade', () => {
@@ -339,37 +358,31 @@ describe('css.generate scrollState', () => {
       ]);
     });
 
-    it.each([
-      ['a selector condition', { type: 'selector' as const, predicate: '.active' }],
-      ['a container condition', { type: 'container' as const, predicate: '(min-width: 300px)' }],
-    ])(
-      'leaves the state of an effect overridden by a later one with %s to the runtime',
-      (_, condition) => {
-        const { cssRules } = _generate(
-          {
-            conditions: { later: condition },
-            interactions: [
-              scrollState({ offset: 80 }, [
-                color,
-                {
-                  transitionProperties: [{ name: 'opacity', value: '0' }],
-                  effectId: 'later',
-                  conditions: ['later'],
-                },
-              ]),
-            ],
-          },
-          options,
-        );
+    it('leaves the state overridden by a later selector condition to the runtime', () => {
+      const { cssRules } = _generate(
+        {
+          conditions: { later: { type: 'selector', predicate: '.active' } },
+          interactions: [
+            scrollState({ offset: 80 }, [
+              color,
+              {
+                transitionProperties: [{ name: 'opacity', value: '0' }],
+                effectId: 'later',
+                conditions: ['later'],
+              },
+            ]),
+          ],
+        },
+        options,
+      );
 
-        expect(
-          cssRules.filter(({ containers }) =>
-            Object.values(containers || {}).some((query) => query.includes('scrl')),
-          ),
-        ).toHaveLength(0);
-        expect(cssRules.some(({ states }) => states?.includes('colored'))).toBe(true);
-      },
-    );
+      expect(
+        cssRules.filter(({ containers }) =>
+          Object.values(containers || {}).some((query) => query.includes('scrl')),
+        ),
+      ).toHaveLength(0);
+      expect(cssRules.some(({ states }) => states?.includes('colored'))).toBe(true);
+    });
 
     it('keeps the collapsed state of reduced motion', () => {
       const css = generate({ interactions: [scrollState({ offset: 80 }, [color])] });
@@ -798,11 +811,15 @@ describe('css.generate scrollState', () => {
     });
 
     it.each([
-      ['without a direction', undefined, 'main scroll-state(scrollable: block-start)'],
+      [
+        'without a direction',
+        undefined,
+        'main scroll-state(scrollable: block-start) and (not style(--intrct-nn: 1))',
+      ],
       [
         'with a direction',
         'end' as const,
-        'main scroll-state(scrollable: block-start) and scroll-state(scrolled: block-end)',
+        'main scroll-state(scrollable: block-start) and scroll-state(scrolled: block-end) and (not style(--intrct-nn: 1))',
       ],
     ])(
       'queries only the scroll-state of a named container from the start, %s',
@@ -925,124 +942,5 @@ describe('css.generate scrollState', () => {
     expect(css).not.toMatch(/--anm-trggr-\d+:/);
     expect(css).not.toContain('@container');
     expect(css).not.toContain('@supports');
-  });
-});
-
-describe('css.generate container conditions', () => {
-  it("wraps the effect rules in the effect's container query, but not the interaction's", () => {
-    const css = generate(
-      {
-        conditions: {
-          wide: { type: 'container', predicate: '(min-width: 300px)' },
-          tall: { type: 'container', predicate: '(min-height: 200px)' },
-          sidebar: { type: 'container', predicate: '(max-width: 100px)' },
-        },
-        interactions: [
-          {
-            key: 'card',
-            trigger: 'hover',
-            conditions: ['sidebar'],
-            effects: [
-              {
-                effectId: 'colored',
-                conditions: ['wide', 'tall'],
-                transition: { duration: 200, styleProperties: [{ name: 'color', value: 'red' }] },
-              },
-            ],
-          },
-        ],
-      },
-      { reducedMotionPolicy: 'ignore' },
-    );
-
-    expect(css).toContain(
-      '@container ((min-width: 300px)) and ((min-height: 200px)) {\n[data-interact-key="card"] > :first-child {\n  --trns-0: color 200ms ease;\n}\n}',
-    );
-    expect(css).not.toContain('max-width');
-  });
-
-  it('nests the query of a named container in the unnamed ones', () => {
-    const css = generate(
-      {
-        conditions: {
-          wide: { type: 'container', predicate: '(min-width: 300px)' },
-          sidebar: { type: 'container', predicate: 'sidebar (max-width: 200px)' },
-        },
-        interactions: [
-          {
-            key: 'card',
-            trigger: 'hover',
-            effects: [
-              {
-                effectId: 'colored',
-                conditions: ['sidebar', 'wide'],
-                transition: { duration: 200, styleProperties: [{ name: 'color', value: 'red' }] },
-              },
-            ],
-          },
-        ],
-      },
-      { reducedMotionPolicy: 'ignore' },
-    );
-
-    expect(css).toContain(
-      '@container ((min-width: 300px)) {\n@container sidebar (max-width: 200px) {\n[data-interact-key="card"] > :first-child {\n  --trns-0: color 200ms ease;\n}\n}\n}',
-    );
-  });
-
-  it('queries the same named container in a single rule', () => {
-    const css = generate(
-      {
-        conditions: {
-          narrow: { type: 'container', predicate: 'sidebar (max-width: 200px)' },
-          themed: { type: 'container', predicate: 'sidebar not style(--theme: dark)' },
-        },
-        interactions: [
-          {
-            key: 'card',
-            trigger: 'hover',
-            effects: [
-              {
-                effectId: 'colored',
-                conditions: ['narrow', 'themed'],
-                transition: { duration: 200, styleProperties: [{ name: 'color', value: 'red' }] },
-              },
-            ],
-          },
-        ],
-      },
-      { reducedMotionPolicy: 'ignore' },
-    );
-
-    expect(css).toContain(
-      '@container sidebar ((max-width: 200px)) and (not style(--theme: dark)) {\n[data-interact-key="card"] > :first-child {\n  --trns-0: color 200ms ease;\n}\n}',
-    );
-    expect(css.match(/@container/g)).toHaveLength(2);
-  });
-
-  it('wraps the view timeline of a viewProgress source in the interaction container query', () => {
-    const { cssRules } = _generate({
-      conditions: { wide: { type: 'container', predicate: '(min-width: 300px)' } },
-      interactions: [
-        {
-          key: 'section',
-          trigger: 'viewProgress',
-          conditions: ['wide'],
-          effects: [
-            {
-              effectId: 'fade',
-              keyframeEffect: { name: 'fade', keyframes: [{ opacity: 0 }, { opacity: 1 }] },
-            },
-          ],
-        },
-      ],
-    });
-
-    expect(cssRules[0]).toMatchObject({
-      key: 'section',
-      containers: { '': '((min-width: 300px))' },
-      declarations: [{ name: '--vw-tmln-0', value: '--trigger-0' }],
-    });
-    expect(cssRules.slice(1).every(({ containers }) => !containers)).toBe(true);
   });
 });

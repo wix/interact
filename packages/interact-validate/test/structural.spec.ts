@@ -179,6 +179,17 @@ describe('validateStructural', () => {
     expect(err).toBeDefined();
   });
 
+  it('rejects container queries as config conditions', () => {
+    const result = validateStructural({
+      interactions: [],
+      conditions: { wide: { type: 'container', predicate: '(min-width: 400px)' } },
+    });
+    expect(result.ok).toBe(false);
+    expect(result.errors).toContainEqual(
+      expect.objectContaining({ path: ['conditions', 'wide', 'type'] }),
+    );
+  });
+
   it('emits SCHEMA_TOO_SMALL when condition predicate is an empty string', () => {
     const result = validateStructural({
       interactions: [],

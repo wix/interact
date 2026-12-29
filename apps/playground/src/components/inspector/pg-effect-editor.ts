@@ -103,7 +103,7 @@ export function conditionSpecs(state: PlaygroundState): FieldSpec[] {
     return [
       {
         type: 'note',
-        html: 'No conditions yet. Add media, container or selector conditions under Conditions in the outline.',
+        html: 'No conditions yet. Add media or selector conditions under Conditions in the outline.',
       },
     ];
   return [

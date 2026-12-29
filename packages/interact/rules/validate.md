@@ -144,6 +144,7 @@ Severity is one of `'error' | 'warning' | 'info'`. Only `'error'` makes `valid` 
 | `OFFSET_EASING`          | `FUNCTION_OFFSET_EASING`                                                                                                                                       | warning          |
 | `NAMED_EFFECT_PARAMS`    | `NAMED_EFFECT_INVALID_PARAM` (error), `NAMED_EFFECT_UNKNOWN_PARAM`                                                                                             | warning          |
 | `REDUCED_MOTION`         | `REDUCED_MOTION_SELF_REFERENCE`, `REDUCED_MOTION_SHADOWED_EFFECT_ID`, `REDUCED_MOTION_ANIMATION_END_SOURCE_MISMATCH`, `REDUCED_MOTION_COLLAPSE_CANCELS` (info) | warning          |
+| `SCROLL_STATE`           | `SCROLL_STATE_NAME_ONLY_OFFSET`                                                                                                                                | info             |
 
 For each category, set `'off'` to drop those issues entirely, `'info'` / `'warning'` / `'error'` to set their severity:
 
@@ -182,7 +183,7 @@ This is the authoritative list of every code the validator emits today. Codes no
 | `NEGATIVE_DURATION`            | `duration` is negative.                                                                                                                                                                                               |
 | `NEGATIVE_DELAY`               | `delay` is negative.                                                                                                                                                                                                  |
 | `NEGATIVE_ITERATIONS`          | `iterations` is negative (or, on scroll/pointer effects, `0` / non-integer).                                                                                                                                          |
-| `NEGATIVE_OFFSET`              | A sequence `offset` is negative.                                                                                                                                                                                      |
+| `NEGATIVE_OFFSET`              | A sequence `offset`, or a `scrollState` `params.offset` (a number or a `{ value, unit }` with a negative `value`), is negative.                                                                                       |
 | `THRESHOLD_OUT_OF_RANGE`       | `viewEnter` `params.threshold` is outside `[0, 1]`.                                                                                                                                                                   |
 | `ITERATIONS_INFINITY_ON_SCRUB` | `iterations: Infinity` on a `viewProgress` / `pointerMove` effect. Scrubbed effects are progress-driven, so an infinite count is invalid. (Time-based effects DO allow `Infinity`, and `0` is treated as `Infinity`.) |
 
@@ -211,6 +212,14 @@ This is the authoritative list of every code the validator emits today. Codes no
 | `INVALID_MEDIA_QUERY` | A `media` condition's `predicate` fails static media-query syntax validation (balanced parentheses + allowed characters). Belongs to the `VALID_MEDIA_QUERIES` rule category.       |
 | `ANIMATION_END_CYCLE` | A cycle of `animationEnd` interactions wait on each other's effects → deadlock; none can start. Belongs to the `ANIMATION_END_GRAPH` rule category (so it can be demoted/silenced). |
 
+### `scrollState` params
+
+A `scrollState` interaction takes time effects, state effects and sequences, like `hover`. Its `params` (see [scrollstate.md](https://wix.github.io/interact/rules/scrollstate.md)) are checked as follows:
+
+- `offset` is a number of pixels or a `LengthPercentage` (`{ value, unit }` with `px`, `em`, `rem`, `vh`, `vw`, `vmin`, `vmax` or `percentage`). A negative value is `NEGATIVE_OFFSET`. Other units, including CSS strings, are rejected.
+- `direction` is `'end'` or `'start'`, and `axis` is `'y'` or `'x'`.
+- `scroller` is `'root'`, `'self'`, `'nearest'`, or an object with a non-empty `scrollerSelector`, `containerName`, or both. An empty object, an unknown key or an unknown keyword is `SCHEMA_INVALID_UNION`; an empty string is `SCHEMA_TOO_SMALL`.
+
 ### Best-practice warnings (severity: warning)
 
 | Code                      | What it flags                                                                | Rule category           |
@@ -225,27 +234,28 @@ This is the authoritative list of every code the validator emits today. Codes no
 
 Statically-detectable authoring pitfalls lifted from the trigger rule files. Each belongs to its own rule category, so `severityOverrides` can silence (`'off'`) or escalate (`'error'`) it. `strict: true` promotes all of these to `error`.
 
-| Code                                           | What it flags                                                                                                                                                                                 | Rule category            |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| `SAME_ELEMENT_RETRIGGER`                       | `viewEnter` with `triggerType` `repeat`/`alternate`/`state` on the same source+target element (re-trigger loop).                                                                              | `SAME_ELEMENT_RETRIGGER` |
-| `HIT_AREA_SHIFT`                               | `hover`/`click`/`interest`/`activate` (or `pointerMove` with an explicit `hitArea: 'self'`) `keyframeEffect` with a `translate`/`scale`/`matrix` transform on the same source+target element. | `HIT_AREA_SHIFT`         |
-| `ANIMATION_END_SELF_REFERENCE`                 | An `animationEnd` interaction waits for an effect it also produces → it can never start.                                                                                                      | `ANIMATION_END_GRAPH`    |
-| `LIST_ITEM_SELECTOR_WITHOUT_CONTAINER`         | `listItemSelector` present without `listContainer` (inert) — on an interaction or an effect.                                                                                                  | `ELEMENT_SELECTION`      |
-| `REDUNDANT_SELECTOR_WITH_LIST_ITEM`            | `selector` is ignored when both `listContainer` and `listItemSelector` are present.                                                                                                           | `ELEMENT_SELECTION`      |
-| `EMPTY_STYLE_PROPERTIES`                       | A state effect's `transition.styleProperties` / `transitionProperties` is `[]` (toggles nothing).                                                                                             | `STATE_EFFECT`           |
-| `STATE_REMOVE_WITHOUT_EFFECT_ID`               | `stateAction: 'remove'` with no `effectId` to pair with a matching `'add'`.                                                                                                                   | `STATE_EFFECT`           |
-| `RECOMMENDED_FILL_BOTH` (info)                 | A scrubbed (`viewProgress`/`pointerMove`) or toggling (`alternate`/`repeat`/`state`) effect omits `fill: 'both'`.                                                                             | `RECOMMENDED_FILL`       |
-| `RECOMMENDED_FILL_BACKWARDS` (info)            | A `viewEnter` + `once` named/keyframe effect omits `fill: 'backwards'` or `'both'`.                                                                                                           | `RECOMMENDED_FILL`       |
-| `POINTER_AXIS_IGNORED`                         | `pointerMove` `params.axis` set on a `namedEffect`/`customEffect` (axis only applies to `keyframeEffect`).                                                                                    | `POINTER_AXIS`           |
-| `INVALID_CSS_PROPERTY_NAME`                    | A keyframe or state-effect property name is neither camelCase nor kebab-case (both casings are accepted; this one cannot be normalized).                                                      | `CSS_PROPERTY_NAME`      |
-| `INVALID_INSET`                                | `viewEnter` `params.inset` is not 1–4 whitespace-separated CSS lengths/percentages.                                                                                                           | `VIEW_INSET`             |
-| `FUNCTION_OFFSET_EASING`                       | A sequence's `offsetEasing` is a function, so `generate()` omits that sequence from the generated CSS.                                                                                        | `OFFSET_EASING`          |
-| `NAMED_EFFECT_INVALID_PARAM` (error)           | A `namedEffect` param does not match its effect's registered `schema` (type, enum values, min/max, length/angle format).                                                                      | `NAMED_EFFECT_PARAMS`    |
-| `NAMED_EFFECT_UNKNOWN_PARAM`                   | A `namedEffect` param is not declared in its effect's registered `schema` (e.g. a renamed param).                                                                                             | `NAMED_EFFECT_PARAMS`    |
-| `REDUCED_MOTION_SELF_REFERENCE`                | An effect's `reducedMotionPolicy` names the effect itself, which is the same as `'ignore'`.                                                                                                   | `REDUCED_MOTION`         |
-| `REDUCED_MOTION_SHADOWED_EFFECT_ID`            | A `config.effects` key is `ignore` / `cancel` / `collapse`, so `reducedMotionPolicy` can't name it.                                                                                           | `REDUCED_MOTION`         |
-| `REDUCED_MOTION_ANIMATION_END_SOURCE_MISMATCH` | An `animationEnd` source effect gets a different `reducedMotionPolicy` where it plays than from its registry entry, which is all the `animationEnd` trigger sees.                             | `REDUCED_MOTION`         |
-| `REDUCED_MOTION_COLLAPSE_CANCELS` (info)       | A collapsed effect has no end state (infinite iterations, or `viewProgress` / `pointerMove`), so reduced motion cancels it. Not reported when no `reducedMotionPolicy` is set.                | `REDUCED_MOTION`         |
+| Code                                           | What it flags                                                                                                                                                                                                                                             | Rule category            |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| `SAME_ELEMENT_RETRIGGER`                       | `viewEnter` with `triggerType` `repeat`/`alternate`/`state` on the same source+target element (re-trigger loop).                                                                                                                                          | `SAME_ELEMENT_RETRIGGER` |
+| `HIT_AREA_SHIFT`                               | `hover`/`click`/`interest`/`activate` (or `pointerMove` with an explicit `hitArea: 'self'`) `keyframeEffect` with a `translate`/`scale`/`matrix` transform on the same source+target element.                                                             | `HIT_AREA_SHIFT`         |
+| `ANIMATION_END_SELF_REFERENCE`                 | An `animationEnd` interaction waits for an effect it also produces → it can never start.                                                                                                                                                                  | `ANIMATION_END_GRAPH`    |
+| `LIST_ITEM_SELECTOR_WITHOUT_CONTAINER`         | `listItemSelector` present without `listContainer` (inert) — on an interaction or an effect.                                                                                                                                                              | `ELEMENT_SELECTION`      |
+| `REDUNDANT_SELECTOR_WITH_LIST_ITEM`            | `selector` is ignored when both `listContainer` and `listItemSelector` are present.                                                                                                                                                                       | `ELEMENT_SELECTION`      |
+| `EMPTY_STYLE_PROPERTIES`                       | A state effect's `transition.styleProperties` / `transitionProperties` is `[]` (toggles nothing).                                                                                                                                                         | `STATE_EFFECT`           |
+| `STATE_REMOVE_WITHOUT_EFFECT_ID`               | `stateAction: 'remove'` with no `effectId` to pair with a matching `'add'`.                                                                                                                                                                               | `STATE_EFFECT`           |
+| `RECOMMENDED_FILL_BOTH` (info)                 | A scrubbed (`viewProgress`/`pointerMove`) or toggling (`alternate`/`repeat`/`state`) effect omits `fill: 'both'`. A `scrollState` time effect outside a sequence counts as `alternate` by default.                                                        | `RECOMMENDED_FILL`       |
+| `RECOMMENDED_FILL_BACKWARDS` (info)            | A `viewEnter` + `once` named/keyframe effect omits `fill: 'backwards'` or `'both'`.                                                                                                                                                                       | `RECOMMENDED_FILL`       |
+| `POINTER_AXIS_IGNORED`                         | `pointerMove` `params.axis` set on a `namedEffect`/`customEffect` (axis only applies to `keyframeEffect`).                                                                                                                                                | `POINTER_AXIS`           |
+| `INVALID_CSS_PROPERTY_NAME`                    | A keyframe or state-effect property name is neither camelCase nor kebab-case (both casings are accepted; this one cannot be normalized).                                                                                                                  | `CSS_PROPERTY_NAME`      |
+| `INVALID_INSET`                                | `viewEnter` `params.inset` is not 1–4 whitespace-separated CSS lengths/percentages.                                                                                                                                                                       | `VIEW_INSET`             |
+| `FUNCTION_OFFSET_EASING`                       | A sequence's `offsetEasing` is a function, so `generate()` omits that sequence from the generated CSS.                                                                                                                                                    | `OFFSET_EASING`          |
+| `NAMED_EFFECT_INVALID_PARAM` (error)           | A `namedEffect` param does not match its effect's registered `schema` (type, enum values, min/max, length/angle format).                                                                                                                                  | `NAMED_EFFECT_PARAMS`    |
+| `NAMED_EFFECT_UNKNOWN_PARAM`                   | A `namedEffect` param is not declared in its effect's registered `schema` (e.g. a renamed param).                                                                                                                                                         | `NAMED_EFFECT_PARAMS`    |
+| `REDUCED_MOTION_SELF_REFERENCE`                | An effect's `reducedMotionPolicy` names the effect itself, which is the same as `'ignore'`.                                                                                                                                                               | `REDUCED_MOTION`         |
+| `REDUCED_MOTION_SHADOWED_EFFECT_ID`            | A `config.effects` key is `ignore` / `cancel` / `collapse`, so `reducedMotionPolicy` can't name it.                                                                                                                                                       | `REDUCED_MOTION`         |
+| `REDUCED_MOTION_ANIMATION_END_SOURCE_MISMATCH` | An `animationEnd` source effect gets a different `reducedMotionPolicy` where it plays than from its registry entry, which is all the `animationEnd` trigger sees.                                                                                         | `REDUCED_MOTION`         |
+| `REDUCED_MOTION_COLLAPSE_CANCELS` (info)       | A collapsed effect has no end state (infinite iterations, or `viewProgress` / `pointerMove`), so reduced motion cancels it. Not reported when no `reducedMotionPolicy` is set.                                                                            | `REDUCED_MOTION`         |
+| `SCROLL_STATE_NAME_ONLY_OFFSET` (info)         | A toggled `scrollState` state effect on a scroller given only by `containerName`, with a nonzero `offset`. `generate()` can't render it, so the state applies only once `Interact.create()` runs. Add the scroller's `scrollerSelector` to pre-render it. | `SCROLL_STATE`           |
 
 The instance's `reducedMotionPolicy` (an `Interact.setup()` / `Interact.create()` option) isn't part of the config, so the `REDUCED_MOTION_*` checks take it to be the default `'collapse'`.
 
@@ -263,6 +273,9 @@ import {
   ViewEnterParams,
   PointerMoveParams,
   AnimationEndParams,
+  ScrollStateParams,
+  ScrollStateScroller,
+  ScrollDirection,
   TriggerParams,
   Effect,
   EffectRef,

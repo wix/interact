@@ -639,7 +639,7 @@ Named conditions that gate interactions, effects, or sequences.
 
 Attach via `conditions: ['[CONDITION_ID]']` on interactions, effects, or sequences. On an interaction, conditions gate the entire trigger; on an effect, only that specific effect is skipped. All listed conditions must pass.
 
-In `generate()` output, an interaction's `media` conditions are also merged onto each of its effects and sequences, so their CSS sits under the same `@media` as the runtime gate. `selector` conditions are not merged: put them on the effect or sequence that needs them. The schema also accepts `type: 'container'`, but neither `generate()` nor the runtime applies container conditions yet — do not rely on them.
+In `generate()` output, an interaction's `media` conditions are also merged onto each of its effects and sequences, so their CSS sits under the same `@media` as the runtime gate. `selector` conditions are not merged: put them on the effect or sequence that needs them.
 
 ### Examples
 
@@ -736,6 +736,8 @@ const css = generate(config, { useFirstChild: true }); // true for web; false fo
 </body>
 ```
 
+For a config with `scrollState` interactions, tell the instance its CSS is on the page, so the runtime doesn't also play what the CSS drives: add `data-interact-style="<configIndex>"` (`"0"` without a `configIndex`) to the `<style>`, or, with a linked stylesheet, pass `Interact.create(config, { hasGeneratedCSS: true })`.
+
 ### FOUC Prevention (viewEnter + once)
 
 **Problem:** Elements with entrance animations (e.g. `viewEnter` + `triggerType: 'once'` with `FadeIn`) start in their final visible state. Before the animation framework initializes and applies the starting keyframe (e.g. `opacity: 0`), the element is briefly visible at full opacity — causing a flash of unstyled/un-animated content (FOUC).
@@ -754,7 +756,7 @@ Scroll-driven animations do not need separate FOUC prevention — the animation 
 - state effects with `stateAction: 'toggle'` (with or without `direction`) — on a `{ scrollerSelector }` scroller, only for targets inside it, and
 - time effects **without** `direction`.
 
-A `{ containerName }` scroller without `scrollerSelector` is rendered for time effects without `direction` (their trigger is on the source, by its nearest scroller) and for state effects at `offset: 0`. Time effects with `direction`, `scroller: 'self'` / `'nearest'`, sequences, `customEffect`, and `stateAction` `'add'` / `'remove'` / `'clear'` are played by the runtime — CSS holds their animations paused. The runtime also takes over in browsers without the CSS features. For state effects, the generated CSS owns the scroller's `animation` and, without `containerName`, its `container-name` and `container-type` — don't set them on `:root` or the `scrollerSelector`. Time effects only set its `timeline-trigger` (or the source's, without `scrollerSelector`). `triggerType: 'once'` maps to the `play` action: the animation keeps its state, so it plays once. See `scrollstate.md` for the CSS limitations behind this split.
+A `{ containerName }` scroller without `scrollerSelector` is rendered for time effects without `direction` (their trigger is on the source, by its nearest scroller) and for state effects at `offset: 0`. Time effects with `direction`, `scroller: 'self'` / `'nearest'`, sequences, `customEffect`, and `stateAction` `'add'` / `'remove'` / `'clear'` are played by the runtime — CSS holds their animations paused. The runtime also takes over in browsers without the CSS features. For state effects, the generated CSS owns the scroller's `animation` and, without `containerName`, its `container-name` and `container-type` — don't set them on `:root` or the `scrollerSelector`. Time effects only set its `timeline-trigger` (or the source's, without `scrollerSelector`). `triggerType: 'once'` maps to the `play` action: the animation keeps its state, so it plays once. Mark the generated stylesheet `<style data-interact-style="<configIndex>">` (`"0"` without a `configIndex`) or pass `Interact.create(config, { hasGeneratedCSS: true })`; otherwise the runtime also plays the effects the CSS already drives. See `scrollstate.md` for the CSS limitations behind this split.
 
 ### Rules
 
@@ -856,14 +858,14 @@ Default split wrapper classes: `.split-c` (chars), `.split-w` (words), `.split-l
 
 **`Interact.setup(options)`** — optional configuration object:
 
-| Option                 | Type                           | Description                                                                                  |
-| :--------------------- | :----------------------------- | :------------------------------------------------------------------------------------------- |
-| `scrollOptionsGetter`  | `() => Partial<scrollConfig>`  | Function returning defaults for scroll-driven animation configuration                        |
-| `pointerOptionsGetter` | `() => Partial<PointerConfig>` | Function returning defaults for pointer-move animation configuration                         |
-| `viewEnter`            | `Partial<ViewEnterParams>`     | Defaults for all viewEnter triggers (`threshold`,`inset`)                                    |
-| `allowA11yTriggers`    | `boolean`                      | Default `true`: `click` and `hover` get the keyboard/focus behavior of `activate`/`interest` |
-| `forceReducedMotion`   | `boolean`                      | Apply the reduced-motion outcome regardless of OS setting                                    |
-| `reducedMotionPolicy`  | `ReducedMotionPolicy`          | Default policy of effects (default `'collapse'`)                                             |
+| Option                 | Type                           | Description                                                                                                                                                       |
+| :--------------------- | :----------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scrollOptionsGetter`  | `() => Partial<scrollConfig>`  | Function returning defaults for scroll-driven animation configuration (`viewProgress`; `scrollState` takes only `observeViewportResize` / `observeContentResize`) |
+| `pointerOptionsGetter` | `() => Partial<PointerConfig>` | Function returning defaults for pointer-move animation configuration                                                                                              |
+| `viewEnter`            | `Partial<ViewEnterParams>`     | Defaults for all viewEnter triggers (`threshold`,`inset`)                                                                                                         |
+| `allowA11yTriggers`    | `boolean`                      | Default `true`: `click` and `hover` get the keyboard/focus behavior of `activate`/`interest`                                                                      |
+| `forceReducedMotion`   | `boolean`                      | Apply the reduced-motion outcome regardless of OS setting                                                                                                         |
+| `reducedMotionPolicy`  | `ReducedMotionPolicy`          | Default policy of effects (default `'collapse'`)                                                                                                                  |
 
 Use `setup()` when you need to override default observer thresholds or provide global configuration that applies to all interactions of a given trigger type.
 

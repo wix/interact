@@ -6,6 +6,9 @@ export {
   ViewEnterParams,
   PointerMoveParams,
   AnimationEndParams,
+  ScrollStateParams,
+  ScrollStateScroller,
+  ScrollDirection,
   TriggerParams,
 } from './interactions';
 

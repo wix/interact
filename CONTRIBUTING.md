@@ -59,6 +59,9 @@ yarn build
 # Run tests
 yarn test
 
+# Run the Playwright e2e tests of motion and interact (install the browsers once with `npx playwright install`)
+yarn test:e2e
+
 # Run linting and type checks
 yarn lint
 

@@ -1,9 +1,14 @@
-import type { Condition, ListPropertyName, CSSRuleData } from '../types';
-import { escapeCSSIdentifier, toCSSPropertyName } from '@wix/motion';
+import type {
+  Condition,
+  ListPropertyName,
+  CSSRuleData,
+  ScrollStateParams,
+  ScrollStateScroller,
+} from '../types';
+import { escapeCSSIdentifier, getCssUnits, toCSSPropertyName } from '@wix/motion';
 import {
   roundNumber,
-  getFullPredicateByType,
-  getContainerQueries,
+  getMediaPredicate,
   getSelectorCondition,
   applySelectorCondition,
 } from '../utils';
@@ -263,12 +268,6 @@ export function buildAtPropertyRules(
   ];
 }
 
-export function withContainers(
-  containers: Record<string, string>,
-): Pick<CSSRuleData, 'containers'> {
-  return Object.keys(containers).length ? { containers } : {};
-}
-
 export function buildSequenceListsRule(
   target: {
     key?: string;
@@ -300,9 +299,8 @@ export function buildSequenceListsRule(
   const rule: CSSRuleData = { key: target.key, childSelector: target.childSelector, declarations };
 
   if (conditions) {
-    rule.media = getFullPredicateByType(conditions, configConditions || {}, 'media');
+    rule.media = getMediaPredicate(conditions, configConditions || {});
     rule.selectorCondition = getSelectorCondition(conditions, configConditions || {});
-    Object.assign(rule, withContainers(getContainerQueries(conditions, configConditions || {})));
   }
 
   return rule;
@@ -383,6 +381,53 @@ export const TRIGGER_PLAY_STATE = getPropName('interact-trigger-play-state');
 
 export const ROOT_SCROLLER_ID = 'root';
 
+/**
+ * A style() term that's always true, since nothing sets its property, for queries that would only have scroll-state()
+ * terms. Chromium stops re-evaluating a scroll-state container's style() queries (e.g. a threshold's) on the elements
+ * of a subtree that also holds an element depending on its scroll-state() queries alone.
+ */
+export const SCROLL_STATE_STYLE_TERM = `not style(${getPropName('interact-none')}: 1)`;
+
+/**
+ * Probes of the container query features `CSS.supports()` can't detect: style queries on custom properties and
+ * scroll-state's `scrolled`. Each is 0 on the root, which `<head>` inherits, and 1 on `<head>` where its query
+ * evaluates against the root, so the runtime tells a probe missing from the page (empty) from an unsupported feature.
+ */
+export const CONTAINER_QUERY_PROBES = {
+  style: getPropName('interact-probe-style'),
+  scrolled: getPropName('interact-probe-scrolled'),
+};
+
+export type ContainerQueryFeature = keyof typeof CONTAINER_QUERY_PROBES;
+
+const CONTAINER_QUERY_PROBE_QUERIES: Record<ContainerQueryFeature, string> = {
+  style: `style(${CONTAINER_QUERY_PROBES.style}: 0)`,
+  // either state, since the root's latches the last scroll direction
+  scrolled: 'scroll-state(scrolled: none) or (not scroll-state(scrolled: none))',
+};
+
+export function buildContainerQueryProbeRules(features: Set<ContainerQueryFeature>): CSSRuleData[] {
+  if (!features.size) {
+    return [];
+  }
+
+  const probed = [...features];
+  return [
+    {
+      childSelector: ':root',
+      declarations: [
+        ...probed.map((feature) => ({ name: CONTAINER_QUERY_PROBES[feature], value: 0 })),
+        ...(features.has('scrolled') ? [{ name: 'container-type', value: 'scroll-state' }] : []),
+      ],
+    },
+    ...probed.map((feature) => ({
+      childSelector: 'head',
+      containers: { '': CONTAINER_QUERY_PROBE_QUERIES[feature] },
+      declarations: [{ name: CONTAINER_QUERY_PROBES[feature], value: 1 }],
+    })),
+  ];
+}
+
 // A scroller has a single container-name, which the configs on a page share since their instances' trees can
 // overlap, so its id depends only on its selector. Characters a name can't hold, and `_`, are escaped by their code.
 export function getScrollerId(selector: string): string {
@@ -397,6 +442,64 @@ export function getScrollerContainerName(id: string): string {
 
 export function getScrollThresholdName(index: number, configIndex?: number): string {
   return getCustomPropName(SCROLL_THRESHOLD, index, false, configIndex);
+}
+
+type ScrollStateOffset = NonNullable<ScrollStateParams['offset']>;
+
+// a number is in pixels, and a percentage is of the scroller's scroll range, like fizban's
+export function getScrollStateOffsetCss(offset: ScrollStateOffset): string {
+  return typeof offset === 'number' ? `${offset}px` : `${offset.value}${getCssUnits(offset.unit)}`;
+}
+
+export function isZeroScrollStateOffset(offset: ScrollStateOffset): boolean {
+  return (typeof offset === 'number' ? offset : offset.value) === 0;
+}
+
+// active past the offset, with an unreachable after phase since a scroll timeline's progress is clamped
+export function getScrollStateRangeCss(offsetCss: string): string {
+  return `calc(${offsetCss} + 0.1px) max(calc(${offsetCss} + 1px), calc(100% + 1px))`;
+}
+
+// whether a scroller object names a container without a selector, so CSS can't select it
+function isNameOnlyScroller(scroller: ScrollStateScroller): boolean {
+  return typeof scroller === 'object' && !scroller.scrollerSelector;
+}
+
+/**
+ * Whether a toggled state effect queries a threshold of its scroller. A scroller past its start is scrollable towards
+ * it, so at offset 0 the effect queries that instead when it has a direction, or when its scroller is a container the
+ * page only names, which can't hold a threshold.
+ */
+export function usesScrollStateThreshold({
+  offset = 0,
+  direction,
+  scroller = 'root',
+}: ScrollStateParams): boolean {
+  return !(isZeroScrollStateOffset(offset) && (direction || isNameOnlyScroller(scroller)));
+}
+
+/**
+ * What generate() can wire of a scrollState interaction's effects (outside its sequences). CSS can't select an
+ * element's own or nearest scroll container, so neither is wired for `'self'` and `'nearest'`.
+ * - `trigger`: time effects, by a timeline trigger, unless they have a direction, since switching an animation
+ *   between triggers by the scroll direction re-applies their actions, which in current browsers rewinds an animation
+ *   that's already finished in its direction
+ * - `container`: toggled state effects, by a container query, unless the scroller is a container the page only names
+ *   and there's an offset, since such a container can't hold the offset's threshold
+ */
+export function getScrollStateCSSSupport({
+  offset = 0,
+  direction,
+  scroller = 'root',
+}: ScrollStateParams): { trigger: boolean; container: boolean } {
+  const hasHost =
+    scroller === 'root' ||
+    (typeof scroller === 'object' && !!(scroller.scrollerSelector || scroller.containerName));
+
+  return {
+    trigger: hasHost && !direction,
+    container: hasHost && (!isNameOnlyScroller(scroller) || isZeroScrollStateOffset(offset)),
+  };
 }
 
 // plays the triggered animations where triggers are supported

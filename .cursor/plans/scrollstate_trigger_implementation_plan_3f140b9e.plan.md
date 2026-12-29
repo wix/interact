@@ -12,20 +12,20 @@ todos:
     content: Implement scrollState and container condition CSS rendering in packages/interact/src/core/cssUtils.ts and css.ts through the list and slot mechanism (thresholds and timeline-triggers as scroller list entries, animation-trigger list property, global play-state @supports, configIndex support)
     status: completed
   - id: interact-runtime-handler
-    content: 'Adapt the existing three-tier handler in PR #442 after rebasing onto #441. Align the per-effect skip guard, target cascade probes, stylesheet ownership, scroller resolution and tests with Phase 3. See Phase 4 for the rebase checklist.'
-    status: in_progress
+    content: 'Ported the handler and runtime tests from #442 (ed578aa9) onto master instead of rebasing, and rebuilt the native CSS guard on Phase 3 (shared predicates in cssUtils, hasGeneratedCSS, target gate probe, strict-descendant query container). Real-browser verification done in the scroll-state e2e suite (Dec 28).'
+    status: completed
   - id: interact-validate-schema
-    content: Not started. Add scrollState schema (incl. scroller objects), non-negative offset validation, containerName-only offset warning, RECOMMENDED_FILL_BOTH semantic check, extend the drift guard to cover TriggerType and trigger params (it currently passes without scrollState), and write the validate docs (rules/validate.md, skills validate.md, interact-validate README)
-    status: pending
+    content: "Done: scrollState schema (scroller objects, non-negative offset), SCROLL_STATE_NAME_ONLY_OFFSET info, RECOMMENDED_FILL_BOTH default 'alternate', drift guard now type-checked by vitest and covering TriggerType / TriggerParams / scrollState params, validate docs updated"
+    status: completed
   - id: interact-tests-verify
-    content: 'Keep Phase 3 generation tests. Extend the existing runtime tests in PR #442 with the Phase 4 parity cases, then verify the monorepo build, typecheck and tests.'
-    status: pending
+    content: 'Done (Dec 28): remaining Phase 4 parity cases (reconnect, shared effect definitions, nested selector and list winners, time-effect override of a gated state), sequences across vanilla, custom element and React controllers, and e2e checks for CSS ownership and a breakpoint switch past the offset. Interact tests, typecheck and e2e (3 browsers) pass.'
+    status: completed
   - id: docs-rules-skills
     content: First pass done in 44dd6bee - rules/scrollstate.md (new), full-lean.md, integration.md, root + interact READMEs, docs/api/types.md + functions.md, docs/guides/understanding-triggers.md, skills/interactor SKILL.md + triggers.md + config-schema.md, generate-llms.mjs ordering. They document the final generate() split and the runtime contract up front
     status: completed
   - id: docs-alignment-pass
-    content: After Phases 4 and 5, a validation and alignment pass over the already-updated docs/rules/skills against the shipped runtime and validator, plus the small gaps left - interact-class.md (scrollOptionsGetter also applies to scrollState), conditions-and-media-queries.md (generate() now emits @container for container conditions), and skills validate.md / rules validate.md cross-checks
-    status: pending
+    content: 'Done (Dec 28): runtime claims checked against the shipped handler and fixed where they overreached (runtime scope, scroller resolution, sentinels, RTL, hasGeneratedCSS marker), scrollOptionsGetter scope, container conditions in generate() and their runtime limitation, stale validate note in types.md, llms regenerated'
+    status: completed
 isProject: false
 ---
 
@@ -35,15 +35,15 @@ isProject: false
 
 Branch `scrollstate-trigger-phase-3`, PR [#441](https://github.com/wix/interact/pull/441). Phase 2 and the plan were squash-merged to `master` in [#437](https://github.com/wix/interact/pull/437); this branch also changes some of that code after the #441 review (see Phases 2 and 3).
 
-| Phase                           | State                                                                                                                                                                                                                                         |
-| :------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. fizban `ScrollTimeline`      | Merged ([#22](https://github.com/wix-incubator/fizban/pull/22), [#23](https://github.com/wix-incubator/fizban/pull/23), [#24](https://github.com/wix-incubator/fizban/pull/24)), not yet published. Interact uses a `portal:` link.           |
-| 2. Types, conditions, resolvers | Done.                                                                                                                                                                                                                                         |
-| 3. `generate()` static CSS      | Done, with tests, and restructured onto the list and slot mechanism after the #441 review.                                                                                                                                                    |
-| 4. Runtime                      | Implemented separately in [#442](https://github.com/wix/interact/pull/442). Rebase and adapt the native CSS guard to Phase 3 before merging.                                                                                                  |
-| 5. `@wix/interact-validate`     | Not started. No changes in the package.                                                                                                                                                                                                       |
-| 6. Tests                        | `generate()` tests done. Runtime tests in [#442](https://github.com/wix/interact/pull/442) need the Phase 4 parity cases below.                                                                                                               |
-| 6. Docs, rules, skills          | First pass done, ahead of the runtime: the docs already describe the runtime's behavior (see "Runtime contract already documented" in Phase 4). What's left is a validation and alignment pass after Phases 4 and 5, plus the validator docs. |
+| Phase                           | State                                                                                                                                                                                                                               |
+| :------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. fizban `ScrollTimeline`      | Merged ([#22](https://github.com/wix-incubator/fizban/pull/22), [#23](https://github.com/wix-incubator/fizban/pull/23), [#24](https://github.com/wix-incubator/fizban/pull/24)), not yet published. Interact uses a `portal:` link. |
+| 2. Types, conditions, resolvers | Done.                                                                                                                                                                                                                               |
+| 3. `generate()` static CSS      | Done, with tests, and restructured onto the list and slot mechanism after the #441 review.                                                                                                                                          |
+| 4. Runtime                      | Done on `scrollstate-trigger-phase-4-second-try`: #442's handler and tests ported onto master, native CSS guard rebuilt on Phase 3, real-browser check in the e2e suite.                                                            |
+| 5. `@wix/interact-validate`     | Done (Dec 28): schema, semantic checks, an effective drift guard, and the validator docs.                                                                                                                                           |
+| 6. Tests                        | Done (Dec 28): `generate()` tests, the Phase 4 parity cases, sequences across controllers, and the real-browser checks (see Phase 6).                                                                                               |
+| 6. Docs, rules, skills          | Done (Dec 28): first pass, validator docs (Phase 5), and the alignment pass against the shipped runtime and validator (see "Docs alignment pass" below).                                                                            |
 
 Decisions made since the original plan, all reflected in the code and docs:
 
@@ -209,7 +209,19 @@ flowchart TD
 
 ## Phase 4: Three-Tier JS Runtime & Double-Play Guard in `@wix/interact`
 
-**Status (Dec 15, 2026):** [#442](https://github.com/wix/interact/pull/442) implements the handler and runtime tests in [ed578aa9](https://github.com/wix/interact/commit/ed578aa9fc85005e3a80f1448f0bfc15ca74772d) against an older Phase 3. [#441](https://github.com/wix/interact/pull/441) owns CSS generation, the cascade metadata and CSS tests. Keep handler registration, runtime wiring and runtime tests in #442. On rebase, replay the runtime changes onto #441, not the superseded Phase 2/3 commits or their plan. Do not add a second scroll controller for cascading states.
+**Status (Dec 23, 2026):** #442's branch still carried the superseded Phase 2/3 commits, and a cherry-pick of `ed578aa9` conflicted only in the generator-side predicates, so the handler and runtime tests were copied onto `master` (branch `scrollstate-trigger-phase-4-second-try`) and the guard was rewritten. What changed from #442:
+
+- `getScrollStateOffsetCss`, `isZeroScrollStateOffset`, `getScrollStateRangeCss`, `usesScrollStateThreshold` and `getScrollStateCSSSupport` live in `cssUtils.ts`, and `generate()` uses them, so both sides share one predicate. `isScrollStateEffectInCSS` (in `css.ts`) mirrors `effectToCSS`, including instant entrances.
+- `addInteraction` decides per resolved effect, before `createTransitionCSS`: `hasGeneratedCSS` (the instance's), `isScrollStateEffectInCSS`, then `canUseNativeScrollStateCSS(target, params, isState, gate)`. The `:root` marker and `InteractCache.configIndex` are gone.
+- A gated state reads `<gate>-css` on its target and never infers wrapper support from the runtime's options; the probe implies scroll timelines and style queries, so only the scroll-state and `scrolled` probes are checked on top. A time effect ignores the gate.
+- A state target must be strictly inside the container its query reaches: the root, the nearest ancestor named `containerName`, or else the nearest ancestor matching `scrollerSelector`. A selector with no match isn't treated as root coverage.
+- Tier 3 starts a scroller/axis's first controller synchronously (active on load is known once `add()` returns) and batches later rebuilds in a microtask.
+- A toggled state is removed when its handler is cleaned up, so a media or reduced-motion winner switch, or `remove()`, doesn't leave the previous winner's state behind.
+- A watcher is released a microtask after its last listener, so a controller `update()` (media or reduced-motion change) re-attaches to the same watcher, sentinel and scene, and the new winner enters in the same task as the old one leaves.
+- `test/scrollState.cascade.spec.ts`'s fallback suite is unskipped and passes against real fizban, with a live winner switch. `test/scrollState.spec.ts` adds the sequence-with-generated-CSS, same-property (no gate), strict-descendant, gate probe and retained-watcher cases.
+- **Real-browser check: done (Dec 28)** in `e2e/tests/scroll-state.spec.ts`, see Phase 6.
+
+_Superseded by the Dec 23 status above; kept for the rationale._ **Status (Dec 15, 2026):** [#442](https://github.com/wix/interact/pull/442) implements the handler and runtime tests in [ed578aa9](https://github.com/wix/interact/commit/ed578aa9fc85005e3a80f1448f0bfc15ca74772d) against an older Phase 3. [#441](https://github.com/wix/interact/pull/441) owns CSS generation, the cascade metadata and CSS tests. Keep handler registration, runtime wiring and runtime tests in #442. On rebase, replay the runtime changes onto #441, not the superseded Phase 2/3 commits or their plan. Do not add a second scroll controller for cascading states.
 
 **Runtime contract already documented.** `rules/scrollstate.md`, `full-lean.md`, `integration.md`, `docs/api/types.md` / `functions.md`, `docs/guides/understanding-triggers.md`, and `skills/interactor` already promise all of the following, so the runtime has to deliver them (or the alignment pass has to change the docs):
 
@@ -226,7 +238,7 @@ flowchart TD
 - **Tier 2:** for undirected runtime effects with scroll timeline support and adopted stylesheets, share sentinel rules on the scroller. Enter on `animationstart`, leave on `animationend` / `animationcancel`, filtering by host and animation name. Keep `hasForeignAnimations`: any non-sentinel animation, including a Phase 3 threshold, forces Tier 3. Never overwrite the generated animation lists.
 - **Tier 3:** one fizban `Scroll` per scroller and axis. Batch controller rebuilds in a microtask, recreate scenes and retain watcher state. Force root, axis, scenes, velocity tracking, clamping, no viewport entry observer and no smoothing after applying user options. Pass the unshifted offset and `duration: 0.01`; enter only at `progress > 0`. Latch direction only on nonzero velocity so resize and controller rebuilds do not change it.
 
-### Rebase checklist for #442
+### Rebase checklist for #442 (superseded: applied by porting, see the Dec 23 status)
 
 1. **Port the shared predicates, not the old generator.** Keep #441's list/slot traversal, `getContainerQueries` (including nested named queries), selector-derived scroller IDs and cascade gates. Adapt #442's offset/range helpers, `usesScrollStateThreshold`, `getScrollStateCSSSupport` and `isScrollStateEffectInCSS` to those paths. Replace `scroller.selector` with `scroller.scrollerSelector` in predicates, resolution and fixtures; leave interaction/effect `selector` alone. Preserve keyword resolution via `resolveScrollSource`, closest/document selector lookup and named-ancestor lookup.
 2. **Use the instance's `hasGeneratedCSS`.** In `isScrollStateCSSGenerated`, read the source instance's `hasGeneratedCSS` (the `Interact.create()` option, defaulting to whether the page has `<style data-interact-style="<configIndex>">`), not a computed marker on `:root`. Cache feature support, never computed styles.
@@ -259,7 +271,16 @@ Extend `test/scrollState.spec.ts` and its existing fizban mocks after the rebase
 
 ## Phase 5: Static Validation in `@wix/interact-validate`
 
-**Status:** not started. Nothing in `packages/interact-validate` has changed. Today a `scrollState` interaction fails validation with `SCHEMA_INVALID_UNION`. The drift guard (`test/type-parity.spec.ts`) still passes, because it only covers conditions, top-level config fields, `reducedMotionPolicy`, and plugin keys, not `TriggerType` or trigger params. So it didn't catch Phase 2 adding `'scrollState'` to interact.
+**Status (Dec 28, 2026):** done. Differences from the sketch below:
+
+- **The drift guard never ran.** `tsconfig.json` only includes `src/` and vitest had no typecheck mode, so `expectTypeOf` was a no-op; type-checked, two existing `reducedMotionPolicy` assertions failed. `vitest.config.ts` now type-checks `test/type-parity.spec.ts` with `tsconfig.test.json`, so `yarn test` (and CI) runs it. `withPluginFields` took `<T extends z.ZodObject<any>>`, which erased every interaction and effect shape to `ZodObject<any>`; it's now generic over the shape.
+- **Offset** is `number | Length | Percentage` (a discriminated union on `unit`, so it's type-identical to `@wix/motion`), with a custom `NEGATIVE_OFFSET` at `params.offset`.
+- **Scroller objects** are a union of two strict objects (type-identical to `ScrollStateScrollerContainer`); an empty object is `SCHEMA_INVALID_UNION` with a custom message.
+- **The containerName-only check is `SCROLL_STATE_NAME_ONLY_OFFSET`, severity `info`** (category `SCROLL_STATE`), not a warning: the runtime handles the case, it's only missing from `generate()`. It mirrors `getScrollStateCSSSupport` (toggled state effects outside sequences, nonzero offset).
+- **`RECOMMENDED_FILL_BOTH`** defaults a `scrollState` time effect outside a sequence to `'alternate'`. `hover` / `click` / `activate` / `interest` default to `'alternate'` too but are still only checked on an explicit `triggerType`.
+- The guard also compares the whole `TriggerParams` union.
+
+_Original plan:_ Today a `scrollState` interaction fails validation with `SCHEMA_INVALID_UNION`. The drift guard (`test/type-parity.spec.ts`) still passes, because it only covers conditions, top-level config fields, `reducedMotionPolicy`, and plugin keys, not `TriggerType` or trigger params. So it didn't catch Phase 2 adding `'scrollState'` to interact.
 
 - **Schema (`[packages/interact-validate/src/schema/interactions.ts](packages/interact-validate/src/schema/interactions.ts)` & `[packages/interact-validate/src/types.ts](packages/interact-validate/src/types.ts)`):**
   - Add `'scrollState'` to `TriggerType`.
@@ -279,7 +300,14 @@ Extend `test/scrollState.spec.ts` and its existing fizban mocks after the rebase
 
 - **Unit & integration tests (`packages/interact/test/`):**
   - ~~Extend `cssUtils.spec.ts` and the `generate()` tests~~ Done in Phase 3, along with `resolvers.spec.ts` (the `scrollState` default `triggerType`, and container conditions not cascading). `css.scrollState.spec.ts` covers Form 1 / Form 2, deduplication, the `offset: 0` fast path, scroller objects, `configIndex`, reduced motion, deferral, sequence slot alignment, and container conditions.
-  - Keep the `resolveScrollSource` mocks and `test/scrollState.spec.ts` from [#442](https://github.com/wix/interact/pull/442). Complete the Phase 4 parity checks above and verify sequence reverse stagger and cleanup across custom element, React and vanilla controllers.
+  - ~~Keep the `resolveScrollSource` mocks and `test/scrollState.spec.ts` from [#442](https://github.com/wix/interact/pull/442). Complete the Phase 4 parity checks above and verify sequence reverse stagger and cleanup across custom element, React and vanilla controllers.~~ Done (Dec 28). Most parity cases were already in `scrollState.spec.ts` / `scrollState.cascade.spec.ts`. Added:
+    - `scrollState.cascade.spec.ts`: the winner alone is reapplied when its element reconnects past the offset; a gate stays on the use site of a shared `effects` definition (an ungated use of the same definition still renders its CSS) and survives the reference resolution, so a referenced gated state with its probe set is left to CSS; a nested `selector` and a `listContainer` group (no wrapper, no probe) select the winner at runtime beside the generated CSS. The probe tests now wait a microtask, since a fizban controller starts a microtask after attaching; before that they passed even with the gate dropped.
+    - `scrollState.spec.ts`: a time effect winning over a gated state (played by the runtime, or by the generated trigger where supported), and the state on the other breakpoint.
+    - `scrollState.controllers.spec.tsx` (new): a `listContainer` sequence under vanilla `add()`, `<interact-element>` and React `<Interaction>` plays on enter, reverses on leave (motion reverses the stagger), is cancelled and stops watching on unmount, and gets a new sequence when mounted again.
+  - **Real-browser checks** (`e2e/tests/scroll-state.spec.ts`, all three browsers):
+    - In generated-CSS modes, where the browser supports every feature the CSS uses (Chromium), no target of a case the CSS plays gets a runtime state or stylesheet, and `#p2` (only CSS cases) gets no scroll or sentinel listener (it does in runtime modes). Checked to fail with `hasGeneratedCSS: false`.
+    - Resizing 1280 → 900 → 1400 → 1280 while the page is past the offset switches `r-gate`'s winner and toggles `r-media`'s interaction, in runtime and generated-CSS modes, with and without custom elements.
+    - Sentinel enter/leave and the computed winner were already covered by the existing run of every case.
 - **Documentation, rules & skills: first pass done (`44dd6bee`).** It added [`rules/scrollstate.md`](packages/interact/rules/scrollstate.md) and updated:
   - [`rules/full-lean.md`](packages/interact/rules/full-lean.md) and [`rules/integration.md`](packages/interact/rules/integration.md)
   - the root [`README.md`](README.md) and [`packages/interact/README.md`](packages/interact/README.md)
@@ -289,7 +317,16 @@ Extend `test/scrollState.spec.ts` and its existing fizban mocks after the rebase
 
   These docs describe the final `generate()` split, the scroller objects, and the runtime contract listed in Phase 4. The validator docs moved to Phase 5.
 
-- **Docs alignment pass (after Phases 4 and 5).** This is validation, not a rewrite:
+- **Docs alignment pass: done (Dec 28).** What changed against the list below:
+  - "The runtime handles every case below" overreached: the threshold replacing the scroller's animations, the generated container replacing the page's, and global trigger names come with the generated CSS, and the runtime can't undo them. `scrollstate.md`, `functions.md` and `skills/interactor/references/triggers.md` now separate the two.
+  - Added the runtime scroller resolution (closest / first `scrollerSelector` match, nearest named ancestor, no fallback to root), the Tier 2 sentinel conditions (no other animation on the scroller when the first attaches, no `direction`, not in a shadow root; overrides later animations), and the RTL `axis: 'x'` row.
+  - `hasGeneratedCSS` / `data-interact-style` was only in `scrollstate.md`, `functions.md` and `interact-class.md`; it's now next to every "embed the CSS" instruction (`integration.md`, `full-lean.md`, `integration-recipes.md`), the README `create()` options and `config-schema.md`. A linked stylesheet needs `hasGeneratedCSS: true`.
+  - `scrollOptionsGetter`: Tier 3 takes only `observeViewportResize` / `observeContentResize` (default `true`); `velocityMax` and the rest are ignored. The forced options listed below are outdated. `interact-class.md` wrongly listed `velocityMax`.
+  - Container conditions: four docs said they aren't applied. Now: `generate()` wraps effect/sequence CSS in `@container` (named containers nested), interaction-level ones only wrap the interaction's own rules, and the runtime doesn't evaluate them, so a runtime-played or runtime-styled effect ignores them.
+  - `types.md` still said the validator rejects `scrollState`; `config-schema.md` said `selector` for `scrollerSelector`.
+  - Not rebuilt: `skills/interactor.skill` (the archive isn't rebuilt per change).
+
+  _Original list:_ This is validation, not a rewrite:
   - Re-check every runtime claim in the files above against the shipped handler: the scope of "the runtime handles every case below", Form 2 being inactive on load, `'nearest'` and `overflow: hidden`, how a scroller object's `scrollerSelector` / `containerName` is resolved at runtime, and taking over in browsers without the CSS features. Fix whichever side diverges.
   - Distinguish generated thresholds, which own the scroller's animation list, from Tier 2 sentinels, which defer to Tier 3 if that list is already in use.
   - [`docs/api/interact-class.md`](packages/interact/docs/api/interact-class.md) and the `scrollOptionsGetter` rows in `full-lean.md` / `config-schema.md`: say that the getter also applies to `scrollState`'s fizban fallback, and which options are forced (`velocityActive`, `clampToScrollRange`, `observeViewportEntry`, `transitionActive`). Today they say it's for `viewProgress` only, or say nothing.

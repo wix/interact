@@ -15,6 +15,7 @@ import type {
   AnimationOptions,
   ReducedMotionPolicy,
   TriggerLatch,
+  ScrollStateParams,
 } from '../types';
 import { PLUGIN_FIELD_PREFIX } from '../types';
 import {
@@ -33,6 +34,8 @@ import {
 import { effectToAnimationOptions } from '../handlers/utilities';
 import { Interact, getListItemStateSelector, getSelector } from './Interact';
 import TRIGGER_TO_HANDLER_MODULE_MAP from '../handlers';
+import { canUseNativeScrollStateCSS, resolveScroller } from '../handlers/scrollState';
+import { getScrollStateWiring } from './resolvers';
 import type { AnimationGroupArgs } from '@wix/motion';
 
 type InteractionsToApply = Array<
@@ -350,6 +353,14 @@ function _getElementsFromData(
       return [];
     }
 
+    if (data.listItemSelector) {
+      const items = _filterListItems(data, Array.from(container.children) as HTMLElement[]);
+
+      return data.selector
+        ? items.flatMap((item) => Array.from(item.querySelectorAll<HTMLElement>(data.selector!)))
+        : items;
+    }
+
     if (data.selector) {
       return Array.from(container.querySelectorAll(data.selector)) as HTMLElement[];
     }
@@ -379,8 +390,14 @@ function _getElementsFromData(
     : (root as HTMLElement | null);
 }
 
+function _filterListItems(data: Interaction | Effect, items: HTMLElement[]): HTMLElement[] {
+  return data.listItemSelector
+    ? items.filter((item) => item.matches(data.listItemSelector!))
+    : items;
+}
+
 function _queryItemElement(data: Interaction | Effect, elements: HTMLElement[]): HTMLElement[] {
-  return elements
+  return _filterListItems(data, elements)
     .map((element) => {
       return data.selector ? element.querySelector(data.selector) : element;
     })
@@ -460,8 +477,22 @@ function _applyInteraction(
   const isTargetArray = Array.isArray(targetElements);
 
   if (isSourceArray) {
+    // on one list, each side may filter its items differently, so a source pairs with its own item's target
+    const sharedItem =
+      isTargetArray &&
+      targetKey === (sourceKey ?? interaction.key) &&
+      interaction.listContainer &&
+      interaction.listContainer === effect.listContainer
+        ? `${interaction.listContainer} > *`
+        : undefined;
+
     sourceElements.forEach((sourceEl, index) => {
-      const targetEl = isTargetArray ? targetElements[index] : targetElements;
+      const item = sharedItem && sourceEl.closest(sharedItem);
+      const targetEl = !isTargetArray
+        ? targetElements
+        : sharedItem
+          ? targetElements.find((el) => item && item.contains(el))
+          : targetElements[index];
 
       if (targetEl) {
         addInteraction(
@@ -717,6 +748,10 @@ function _addInteraction(
   const interactionsToApply: InteractionsToApply = [];
 
   prepared.effects.forEach(({ interactionId, effectOptions, target, targetController }) => {
+    // An item pass only extends an attached effect. Until then it attaches to every item at once —
+    // marking it added for the new items alone would make the full pass skip the others (e.g. the
+    // one about to resume once an async plugin settled).
+    const items = instance.addedInteractions[interactionId] ? elements : undefined;
     const [sourceElements, targetElements] = _getInteractionElements(
       interaction,
       effectOptions,
@@ -724,10 +759,10 @@ function _addInteraction(
       sourceController.useFirstChild,
       targetController.element,
       targetController.useFirstChild,
-      // An item pass only extends an attached effect. Until then it attaches to every item at once —
-      // marking it added for the new items alone would make the full pass skip the others (e.g. the
-      // one about to resume once an async plugin settled).
-      instance.addedInteractions[interactionId] ? elements : undefined,
+      interaction.listContainer ? items : undefined,
+      // An effect with a list is on the list of the interaction's own element (see `Interact`), and each
+      // source on that list pairs with its own item's target, so its targets are the new items too.
+      effectOptions.listContainer ? items : undefined,
     );
 
     if (!sourceElements || !targetElements) {
@@ -1344,6 +1379,32 @@ function addEffectsForTarget(
 }
 
 /**
+ * Whether the browser plays a scrollState effect by the generated CSS on the page, so the runtime would play it twice:
+ * the CSS wires the effect (e.g. not a time effect with a direction, see `getScrollStateWiring`), and the browser
+ * applies it on this target. Decided per resolved effect and target. A sequence needs its runtime, so its triggers are
+ * always attached (see `_attachSequenceTriggers`).
+ */
+function _isScrollStateInCSS(
+  target: HTMLElement,
+  effect: Effect,
+  params: ScrollStateParams,
+  hasGeneratedCSS: boolean,
+  scroller: HTMLElement | Window | null,
+): boolean {
+  return (
+    hasGeneratedCSS &&
+    !!getScrollStateWiring(effect, params) &&
+    canUseNativeScrollStateCSS(
+      target,
+      params,
+      isTransitionEffect(effect),
+      (effect as { [STATE_GATE]?: string })[STATE_GATE],
+      scroller,
+    )
+  );
+}
+
+/**
  * Registers a handler to an event on a given element.
  */
 function addInteraction<T extends TriggerType>(
@@ -1357,6 +1418,25 @@ function addInteraction<T extends TriggerType>(
   useFirstChild?: boolean,
   sourceKey?: string,
 ): void {
+  const hasGeneratedCSS = !!sourceKey && !!Interact.getInstance(sourceKey)?.hasGeneratedCSS;
+  let scrollStateScroller: HTMLElement | Window | undefined;
+
+  if (trigger === 'scrollState') {
+    const params = (options || {}) as ScrollStateParams;
+    // resolved before the effect's CSS is rendered, so its ancestor reads don't recalculate the styles the insert
+    // invalidated, and nothing is rendered for an effect whose scroller isn't on the page
+    const scroller = resolveScroller(params.scroller, source);
+
+    if (_isScrollStateInCSS(target, effect, params, hasGeneratedCSS, scroller)) {
+      return;
+    }
+
+    if (!scroller) {
+      return;
+    }
+    scrollStateScroller = scroller;
+  }
+
   let targetController;
 
   if (isTransitionEffect(effect)) {
@@ -1382,7 +1462,6 @@ function addInteraction<T extends TriggerType>(
     }
 
     const gate = (effect as { [STATE_GATE]?: string })[STATE_GATE];
-    const hasGeneratedCSS = !!sourceKey && Interact.getInstance(sourceKey)?.hasGeneratedCSS;
     // the generated state selectors already carry their gate, conditions and transition slots
     if (!gate || !hasGeneratedCSS) {
       targetController.renderStyle(createTransitionCSS(args));
@@ -1416,6 +1495,7 @@ function addInteraction<T extends TriggerType>(
     selectorCondition,
     allowA11yTriggers: Interact.allowA11yTriggers,
     sourceAnimationOptions,
+    scrollStateScroller,
   });
 }
 
@@ -1481,6 +1561,29 @@ export function add(controller: IInteractionController): boolean {
   return hasTriggers || hasEffects;
 }
 
+/**
+ * The interaction with only its effects on the list of its own element, for an interaction that isn't on that list.
+ * They aren't cached on their target (see `Interact`), so the target's pass doesn't extend them to new items.
+ */
+function _narrowToOwnListEffects(
+  interaction: Interaction,
+  listContainer: string,
+  instance: Interact,
+): Interaction | undefined {
+  if (interaction.listContainer) {
+    return undefined;
+  }
+
+  const effects = (interaction.effects || []).filter((effect) => {
+    const referenced = instance.dataCache.effects[(effect as EffectRef).effectId];
+    const effectList = effect.listContainer ?? referenced?.listContainer;
+
+    return effect.key === interaction.key && effectList === listContainer;
+  });
+
+  return effects.length ? { ...interaction, effects, sequences: undefined } : undefined;
+}
+
 export function addListItems(
   controller: IInteractionController,
   listContainer: string,
@@ -1492,8 +1595,13 @@ export function addListItems(
   if (instance) {
     const { triggers = [] } = instance?.get(key) || {};
 
-    triggers.forEach((interaction, index) => {
-      if (interaction.listContainer !== listContainer) {
+    triggers.forEach((trigger, index) => {
+      const interaction =
+        trigger.listContainer === listContainer
+          ? trigger
+          : _narrowToOwnListEffects(trigger, listContainer, instance);
+
+      if (!interaction) {
         return;
       }
 

@@ -104,12 +104,12 @@ describe('css resolvers', () => {
         );
         expect(result?.conditions).toEqual(['condition']);
       });
-      it('should cascade interaction-level media conditions (but not container or selector)', () => {
+      it('should cascade interaction-level media conditions (but not selector conditions)', () => {
         const result = resolveEffectForCSS(
           { conditions: ['effectCond'] },
           {
             ...BASE_INTERACTION,
-            conditions: ['mediaCond', 'containerCond', 'selectorCond'],
+            conditions: ['mediaCond', 'selectorCond'],
           },
           {
             interactions: [],
@@ -117,7 +117,6 @@ describe('css resolvers', () => {
             conditions: {
               effectCond: BASE_CONDITION,
               mediaCond: { type: 'media', predicate: '(min-width: 768px)' },
-              containerCond: { type: 'container', predicate: '(min-width: 350px)' },
               selectorCond: { type: 'selector', predicate: '.active' },
             },
           },
@@ -277,6 +276,61 @@ describe('css resolvers', () => {
         expect(result?.keyframeEffect?.name).not.toEqual('orig');
       });
     });
+
+    describe('scrollStateWiring', () => {
+      const SCROLL_STATE_INTERACTION = { ...BASE_INTERACTION, trigger: 'scrollState' as const };
+      const timeEffect = {
+        keyframeEffect: { name: 'fade', keyframes: [{ opacity: 0 }, { opacity: 1 }] },
+        duration: 300,
+      } as Effect;
+      const stateEffect = {
+        transition: { duration: 200, styleProperties: [{ name: 'opacity', value: '1' }] },
+      } as Effect;
+
+      it('should wire a time effect by a trigger and a toggled state effect by a container', () => {
+        const time = resolveEffectForCSS(timeEffect, SCROLL_STATE_INTERACTION, EMPTY_CONFIG);
+        const state = resolveEffectForCSS(stateEffect, SCROLL_STATE_INTERACTION, EMPTY_CONFIG);
+
+        expect(time?.scrollStateWiring).toBe('trigger');
+        expect(time?.variants?.map((v) => v.scrollStateWiring)).toEqual(['trigger', 'trigger']);
+        expect(state?.scrollStateWiring).toBe('container');
+      });
+      it('should not wire what CSS cannot drive', () => {
+        const withDirection = { ...SCROLL_STATE_INTERACTION, params: { direction: 'end' } };
+        const added = { ...stateEffect, stateAction: 'add' } as Effect;
+
+        expect(
+          resolveEffectForCSS(timeEffect, withDirection, EMPTY_CONFIG)?.scrollStateWiring,
+        ).toBeUndefined();
+        expect(
+          resolveEffectForCSS(added, SCROLL_STATE_INTERACTION, EMPTY_CONFIG)?.scrollStateWiring,
+        ).toBeUndefined();
+        expect(
+          resolveEffectForCSS(timeEffect, BASE_INTERACTION, EMPTY_CONFIG)?.scrollStateWiring,
+        ).toBeUndefined();
+      });
+      it('should wire each reduced-motion variant by its own body', () => {
+        const result = resolveEffectForCSS(
+          { ...timeEffect, reducedMotionPolicy: 'still' } as Effect,
+          SCROLL_STATE_INTERACTION,
+          { interactions: [], effects: { still: { customEffect: () => {}, duration: 300 } } },
+        );
+
+        expect(result?.variants?.map((v) => v.scrollStateWiring)).toEqual(['trigger', undefined]);
+      });
+      it("should not wire a sequence's effects", () => {
+        const result = resolveSequenceForCSS(
+          { effects: [timeEffect, stateEffect] },
+          SCROLL_STATE_INTERACTION,
+          EMPTY_CONFIG,
+        );
+
+        expect(result?.effects.map((effect) => effect.scrollStateWiring)).toEqual([
+          undefined,
+          undefined,
+        ]);
+      });
+    });
   });
 
   describe('sequence', () => {
@@ -418,16 +472,15 @@ describe('css resolvers', () => {
         );
         expect(result?.conditions).toEqual(['condition']);
       });
-      it("shouldn't cascade interaction-level container conditions to sequence and its effects", () => {
+      it('should cascade only interaction-level media conditions to a sequence and its effects', () => {
         const result = resolveSequenceForCSS(
           { effects: [{ effectId: 'e1' }] },
-          { ...BASE_INTERACTION, conditions: ['mediaCond', 'containerCond', 'selectorCond'] },
+          { ...BASE_INTERACTION, conditions: ['mediaCond', 'selectorCond'] },
           {
             interactions: [],
             effects: {},
             conditions: {
               mediaCond: { type: 'media', predicate: '(min-width: 768px)' },
-              containerCond: { type: 'container', predicate: '(min-width: 350px)' },
               selectorCond: { type: 'selector', predicate: '.active' },
             },
           },

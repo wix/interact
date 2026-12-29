@@ -122,12 +122,15 @@ export function createTransitionCSS({
   const escapedKey = key.replace(/"/g, "'");
   const withCondition = (selector: string) =>
     selectorCondition ? applySelectorCondition(selector, selectorCondition) : selector;
+  // no child selector targets the keyed element itself, so a condition must apply to it, not its descendants
+  const withChild = (selector: string) =>
+    childSelector ? `${selector} ${childSelector}` : selector;
 
   const stateSelectors = listItemStateSelector
     ? [`[data-interact-key="${escapedKey}"] ${listItemStateSelector}`]
     : [
-        `:is(:state(${effectId}), :--${effectId}) ${childSelector}`,
-        `[data-interact-effect~="${effectId}"] ${childSelector}`,
+        withChild(`:is(:state(${effectId}), :--${effectId})`),
+        withChild(`[data-interact-effect~="${effectId}"]`),
       ];
 
   const result = [
@@ -139,7 +142,7 @@ export function createTransitionCSS({
   ];
 
   if (transitions.length) {
-    const transitionSelector = `[data-interact-key="${escapedKey}"] ${childSelector}`;
+    const transitionSelector = withChild(`[data-interact-key="${escapedKey}"]`);
     const finalTransitionSelector = selectorCondition
       ? applySelectorCondition(transitionSelector, selectorCondition)
       : transitionSelector;
@@ -151,14 +154,13 @@ export function createTransitionCSS({
   return result;
 }
 
-export function getFullPredicateByType(
+export function getMediaPredicate(
   conditionNames: string[] | undefined,
   conditions: Record<string, Condition>,
-  type: 'media' | 'container',
 ) {
   const conditionContent = (conditionNames || [])
     .filter((conditionName) => {
-      return conditions[conditionName]?.type === type && conditions[conditionName].predicate;
+      return conditions[conditionName]?.type === 'media' && conditions[conditionName].predicate;
     })
     .map((conditionName) => {
       return conditions[conditionName].predicate;
@@ -168,54 +170,11 @@ export function getFullPredicateByType(
   return conditionContent && `(${conditionContent})`;
 }
 
-// a query of a named container, e.g. `sidebar (min-width: 300px)`
-const NAMED_CONTAINER_QUERY =
-  /^\s*(?!(?:none|and|not|or)\s)(-?[_a-zA-Z][\w-]*)\s+((?:\(|not\s|[\w-]+\()[\s\S]*?)\s*$/;
-
-/**
- * ANDs the query with the container's other queries. A prelude can only AND the queries of a single container name,
- * so CSSRuleToString nests the queries of different names.
- */
-export function withContainerQuery(
-  containers: Record<string, string>,
-  name: string,
-  query: string,
-): Record<string, string> {
-  const existing = containers[name];
-  return { ...containers, [name]: existing ? `(${existing}) and (${query})` : query };
-}
-
-/**
- * The container queries of the conditions by container name: the unnamed ones query the nearest container together,
- * and the named ones query their container together.
- */
-export function getContainerQueries(
-  conditionNames: string[] | undefined,
-  conditions: Record<string, Condition>,
-): Record<string, string> {
-  const unnamed: string[] = [];
-  let named: Record<string, string> = {};
-
-  for (const conditionName of conditionNames || []) {
-    const condition = conditions[conditionName];
-    if (condition?.type !== 'container' || !condition.predicate) continue;
-
-    const [, name, query] = condition.predicate.match(NAMED_CONTAINER_QUERY) || [];
-    if (name) {
-      named = withContainerQuery(named, name, query);
-    } else {
-      unnamed.push(condition.predicate);
-    }
-  }
-
-  return unnamed.length ? { '': `(${unnamed.join(') and (')})`, ...named } : named;
-}
-
 export function getMediaQuery(
   conditionNames: string[] | undefined,
   conditions: Record<string, Condition>,
 ) {
-  const condition = getFullPredicateByType(conditionNames, conditions, 'media');
+  const condition = getMediaPredicate(conditionNames, conditions);
   const mql = condition && window.matchMedia(condition);
 
   return mql;
