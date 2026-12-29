@@ -38,7 +38,9 @@ type InteractConfig = {
 
 ## Interactions {#interactions}
 
-An interaction binds a trigger — `hover`, `click`, `interest`, `activate`, `viewEnter`, `viewProgress`, `pointerMove`, or `animationEnd` — on a source element to one or more effects that play in response. It is the only required part of a config: a config with no registries still works, a config with no interactions does nothing.
+An interaction binds a trigger — `hover`, `click`, `interest`, `activate`, `viewEnter`, `viewProgress`, `scrollState`, `pointerMove`, or `animationEnd` — on a source element to one or more effects that play in response. It is the only required part of a config: a config with no registries still works, a config with no interactions does nothing.
+
+Set `reducedMotionPolicy` on an interaction to choose what its effects do for users who prefer reduced motion. It is the default for every effect and sequence inside.
 
 See [What is an interaction?](what-is-an-interaction.md)
 
@@ -53,13 +55,20 @@ An effect is a single visual change applied to a target element when its interac
 
 Declaring an effect inline on an interaction is fine. Putting it in the `effects` registry instead lets several interactions share one definition, and gives `animationEnd` an `effectId` to wait on.
 
+An effect's own `reducedMotionPolicy` wins over the one on its sequence or interaction. Its value can also be the id of another entry in the `effects` registry, which then plays instead.
+
 See [What are effects?](what-are-effects.md)
 
 ## Sequences {#sequences}
 
 A sequence coordinates several effects, optionally with staggered timing, so that they fire and are controlled as one orchestrated group instead of as separate effects.
 
+A sequence takes a `reducedMotionPolicy` too. It is the default for the sequence's effects, and it decides whether the stagger is kept.
+
 See [What is a sequence?](what-is-a-sequence.md)
+
+> [!NOTE]
+> **Note:** The config root has no `reducedMotionPolicy`. To set a default for everything, pass it to `Interact.setup()` or `Interact.create()`. See [Reduced motion](understanding-conditions.md#reduced).
 
 ## Conditions {#conditions}
 

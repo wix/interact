@@ -27,6 +27,7 @@
     - viewenter
     - click-hover
     - viewprogress
+    - scrollstate
     - pointermove
     - animationend
 

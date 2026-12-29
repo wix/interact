@@ -105,7 +105,7 @@ With the default, `fill: 'none'`, the effect only applies while the scroll posit
 
 ### Custom scroll effects
 
-In Interact 2.8.8, native `ViewTimeline` ignores `rangeStart` and `rangeEnd` on a `customEffect`. Use the default full pass and [remap progress in the callback](custom-effects.md#ex-draw) for a shorter window.
+`rangeStart` and `rangeEnd` apply to a [customEffect](custom-effects.md#scroll) from Interact 2.9.0. Earlier versions ignore them in browsers with native `ViewTimeline`, and the callback receives progress over the full pass.
 
 ### overflow: hidden breaks the timeline {#caveat}
 
@@ -304,7 +304,7 @@ The layout works like this:
 
 - **.viewport** — the scroll container, and the ViewTimeline source. It uses **overflow: clip** (never hidden) on the cross axis, because `hidden` would establish a second scroll context and silently kill the timeline.
 - **.rail** — a tall child (here `200vh + 340vh`). Its height *is* the scroll distance.
-- **.span** — the timeline subject, inset **one scrollport height at each end** of the rail. That inset is what makes the default `cover 0% → 100%` line up precisely with `scrollTop 0 → max`, which is why the [range caveat](#caveat) above never bites here.
+- **.span** — the timeline subject, inset **one scrollport height at each end** of the rail. That inset is what makes the default `cover 0% → 100%` line up precisely with `scrollTop 0 → max`, so the effect needs no range of its own.
 - **.deck** — the scene itself, `position: fixed` and dead-centre. Being fixed is what pins it: the rail scrolls underneath while the deck does not move.
 
 A single **viewProgress** interaction on `.rail` drives everything, through one `customEffect`. A keyframe effect could not do this job: the circles are interpolated in **polar coordinates** about the one circle that never moves, so each of them arcs along the designed spiral rather than cutting a straight line between poses. Angles and radii are not CSS properties, so the arithmetic has to happen in JavaScript — which is exactly what [custom effects](custom-effects.md) are for.

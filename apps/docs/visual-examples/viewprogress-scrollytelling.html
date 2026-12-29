@@ -79,9 +79,8 @@
 
     /* The ViewTimeline subject, inset from both ends of the rail by exactly one
        scrollport height. That inset is what makes the default `cover 0% → 100%`
-       line up precisely with scrollTop 0 → max — @wix/interact 2.8.8 does not
-       apply `rangeStart` / `rangeEnd` to a `customEffect`, so this is the way
-       to get "how far through the content am I" without bespoke range maths. */
+       line up precisely with scrollTop 0 → max, so the effect needs no
+       `rangeStart` / `rangeEnd` to get "how far through the content am I". */
     .span { position: absolute; left: 0; right: 0; top: 100vh; bottom: 100vh; }
 
     /* The pinned scene. Dead-centre of the frame at every shape — being a fixed
@@ -149,7 +148,7 @@
        all nine circles. The scene is position: fixed, so it stays put while the rail
        scrolls past: sticky and scroll-driven from a single interaction. -->
   <script type="module">
-    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
+    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.9.0/web';
     import { scrollControls } from './vx-scroll.js?v=56';
 
     const viewport = document.getElementById('viewport');

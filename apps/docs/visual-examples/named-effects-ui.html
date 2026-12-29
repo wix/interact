@@ -2583,7 +2583,7 @@
     'use strict';
 
     /* ── The four triggers and their catalogues ───────────────────────────────────────────────────
-       One button per preset FAMILY, which is what `@wix/motion-presets@1.0.4` actually ships:
+       One button per preset FAMILY, which is what `@wix/motion-presets@1.1.1` actually ships:
        `library/{entrance,scroll,ongoing,mouse}`. (There is a fifth, `backgroundScroll`, which this
        frame has no button for: its twelve Bg* presets animate an element's background image rather
        than the element, so it is a different kind of thing from the four the reference counts.)
@@ -2727,7 +2727,7 @@
       activateSelector(bar.querySelector('.ne-fade--l'));
     });
 
-    import('https://esm.sh/@wix/interact@2.8.8/web').then(function (api) {
+    import('https://esm.sh/@wix/interact@2.9.0/web').then(function (api) {
       selectorMotion = api;
       bindControls();
       bindTrack();
@@ -3409,8 +3409,8 @@
        triggers all still work and the stage simply stays the empty box it is for the other three
        triggers. The two talk over the `ne:effect` / `ne:stage-ready` pair documented up there. -->
   <script type="module">
-    import { Interact, add } from 'https://esm.sh/@wix/interact@2.8.8/web';
-    import * as presets from 'https://esm.sh/@wix/motion-presets@1.1.0';
+    import { Interact, add } from 'https://esm.sh/@wix/interact@2.9.0/web';
+    import * as presets from 'https://esm.sh/@wix/motion-presets@1.1.1';
 
     /* ── The eleven ──────────────────────────────────────────────────────────────────────────────
        The Mouse family, and ONLY the Mouse family: these are the eleven names the reference lists

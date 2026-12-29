@@ -308,8 +308,8 @@
 </div><!-- /.viewport -->
 
 <script type="module">
-import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
-import { CustomMouse } from 'https://esm.sh/@wix/motion-presets@1.1.0';
+import { Interact, generate } from 'https://esm.sh/@wix/interact@2.9.0/web';
+import { CustomMouse } from 'https://esm.sh/@wix/motion-presets@1.1.1';
 
 Interact.registerEffects({ CustomMouse: { web: CustomMouse } });
 
@@ -1184,7 +1184,7 @@ const viewport = document.getElementById("viewport");
 const RAIL_VH = 180, PORT_VH = 100;
 scroller.style.height = RAIL_VH + "vh";
 
-// In 2.8.8 custom scrubs report raw cover progress, even with range offsets.
+// The unfold declares no range, so it receives raw cover progress. Map the scrollable part to 0–1.
 const P0 = PORT_VH / (RAIL_VH + PORT_VH);
 const P1 = RAIL_VH / (RAIL_VH + PORT_VH);
 const IDLE_OPEN = 3.4, IDLE_SHUT = 1.5;

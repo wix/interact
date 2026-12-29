@@ -9,7 +9,7 @@ pills:
 
 # Time and scrub effects
 
-Time effects and scrub effects are the two animated effect kinds. A time effect plays over a fixed duration and is started by an event trigger (`viewEnter`, `click`, `hover`, `animationEnd`). A scrub effect has no duration: its progress is driven continuously by a continuous trigger (`viewProgress`, `pointerMove`).
+Time effects and scrub effects are the two animated effect kinds. A time effect plays over a fixed duration and is started by an event trigger (`viewEnter`, `click`, `hover`, `animationEnd`, `scrollState`). A scrub effect has no duration: its progress is driven continuously by a continuous trigger (`viewProgress`, `pointerMove`).
 
 Both kinds carry exactly one payload — a `namedEffect`, a `keyframeEffect`, or a `customEffect`. This page covers the first two, with an emphasis on writing keyframes by hand.
 
@@ -26,7 +26,7 @@ Time effects are traditional time-based animations, suited to entrance effects, 
 | `alternate` | `boolean` | false | Reverse direction on every other iteration. |
 | `reversed` | `boolean` | false | Start from the finished state and play backwards. |
 | `fill` | `'none' \| 'forwards' \| 'backwards' \| 'both'` | 'none' | Which end state persists outside the active period. |
-| `triggerType` | `'once' \| 'repeat' \| 'alternate' \| 'state'` | 'once' for `viewEnter`, 'alternate' for `hover` and `click` | Playback behaviour on re-trigger. |
+| `triggerType` | `'once' \| 'repeat' \| 'alternate' \| 'state'` | 'once' for `viewEnter`, 'alternate' for `hover`, `click` and `scrollState` | Playback behaviour on re-trigger. |
 | `composite` | `'replace' \| 'add' \| 'accumulate'` | 'replace' | How this effect combines with others animating the same property. |
 
 ### Named effects

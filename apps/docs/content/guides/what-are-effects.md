@@ -19,14 +19,14 @@ Effects vary along two independent axes. Keep them separate in your head — the
 
 | Kind | Driven by | Used with triggers |
 | --- | --- | --- |
-| **time effect** | A fixed duration — it plays from start to finish. | `hover`, `click`, `interest`, `activate`, `viewEnter`, `animationEnd` |
+| **time effect** | A fixed duration — it plays from start to finish. | `hover`, `click`, `interest`, `activate`, `viewEnter`, `animationEnd`, `scrollState` |
 | **scrub effect** | Continuous progress, from scroll position or pointer movement. | `viewProgress`, `pointerMove` |
-| **state effect** | A CSS state toggle, transitioned over time. | `hover`, `click`, `interest`, `activate` |
+| **state effect** | A CSS state toggle, transitioned over time. | `hover`, `click`, `interest`, `activate`, `scrollState` |
 
 `viewProgress` and `pointerMove` are the **continuous triggers**; everything else is an **event trigger**.
 
 > [!NOTE]
-> **Note:** `hover`, `click`, `interest` and `activate` can drive **either** a time effect or a state effect — you choose by which fields you set (see `triggerType` vs `stateAction` below). Scrub effects are the only kind bound to specific triggers. `interest` and `activate` are the accessibility-upgraded forms of `hover` and `click` (focus as well as pointer, keyboard Enter/Space as well as click); they take the same effects.
+> **Note:** `hover`, `click`, `interest`, `activate` and `scrollState` can drive **either** a time effect or a state effect — you choose by which fields you set (see `triggerType` vs `stateAction` below). Scrub effects are the only kind bound to specific triggers. `interest` and `activate` are the accessibility-upgraded forms of `hover` and `click` (focus as well as pointer, keyboard Enter/Space as well as click); they take the same effects.
 
 ### 2. How you describe the change (its payload)
 
@@ -57,7 +57,7 @@ These fields apply to any effect:
   selector?: string;
   // CSS selector for a list container (stagger across its children)
   listContainer?: string;
-  // narrow the CSS written for the list to matching children
+  // keep only the list's matching children
   listItemSelector?: string;
   // animation effects only
   composite?: 'replace' | 'add' | 'accumulate';
@@ -78,7 +78,7 @@ Controls how this effect combines with other animations on the same property: `'
 
 ## Time effects {#time}
 
-Play over a fixed duration. Used with `hover`, `click`, `interest`, `activate`, `viewEnter`, and `animationEnd`.
+Play over a fixed duration. Used with `hover`, `click`, `interest`, `activate`, `viewEnter`, `animationEnd`, and `scrollState`.
 
 ```ts
 {
@@ -102,7 +102,7 @@ Play over a fixed duration. Used with `hover`, `click`, `interest`, `activate`, 
 
 ### triggerType — playback behaviour
 
-`triggerType` decides what repeated firings of the trigger mean. It defaults to `'alternate'` for `hover`, `click`, `interest` and `activate`, and to `'once'` for `viewEnter`. Although `animationEnd` also defaults to `'once'`, its listener stays attached and plays the effect on each matching event.
+`triggerType` decides what repeated firings of the trigger mean. It defaults to `'alternate'` for `hover`, `click`, `interest`, `activate` and `scrollState`, and to `'once'` for `viewEnter`. Although `animationEnd` also defaults to `'once'`, its listener stays attached and plays the effect on each matching event.
 
 ::: columns name text text text
 
@@ -113,7 +113,7 @@ Play over a fixed duration. Used with `hover`, `click`, `interest`, `activate`, 
 | `'once'` | Plays once per input method. | Plays once per input method. | Plays once; the trigger is then removed. |
 | `'state'` | Plays or resumes on enter (unless finished); pauses on leave, keeping its progress. | Plays or toggles play/pause while the animation is unfinished. | Plays or resumes on entry; pauses once fully out of view, keeping its progress. |
 
-For details of each trigger's behaviour, see [click and hover](click-hover.md) and [entrance animations](viewenter.md).
+`scrollState` follows the hover column: passing the position is the enter, and scrolling back is the leave. For details of each trigger's behaviour, see [click and hover](click-hover.md), [entrance animations](viewenter.md) and [scrollState](scrollstate.md).
 
 > [!WARNING]
 > For `viewEnter`, `repeat` / `alternate` / `state` require **separate** source and target elements. Animating the observed element itself can make it leave and re-enter the viewport and re-trigger. Same source and target is safe only with `once`.
@@ -189,7 +189,7 @@ type RangeOffset = {
 
 ## State effects {#state}
 
-State effects — also called transition effects, after the `transition` field — toggle CSS styles instead of running keyframes. Used with `hover`, `click`, `interest` and `activate`.
+State effects — also called transition effects, after the `transition` field — toggle CSS styles instead of running keyframes. Used with `hover`, `click`, `interest`, `activate` and `scrollState`, which enters and leaves like `hover`.
 
 Use `transition` when all properties share timing; use `transitionProperties` when each property needs its own duration, delay, or easing. Control behaviour with **stateAction**.
 

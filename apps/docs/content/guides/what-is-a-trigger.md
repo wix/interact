@@ -33,7 +33,7 @@ In Interact you don't wire up your own event listeners or observers. Instead you
 
 ## Trigger list and overview {#list}
 
-Interact ships with eight triggers, spanning pointer input, the viewport, scrolling, and animation chaining:
+Interact ships with nine triggers, spanning pointer input, the viewport, scrolling, and animation chaining:
 
 ::: columns name desc type
 
@@ -45,6 +45,7 @@ Interact ships with eight triggers, spanning pointer input, the viewport, scroll
 | [`activate`](click-hover.md) | accessible click — click, Enter, or Space | none |
 | [`viewEnter`](viewenter.md) | the element scrolls into the viewport | `ViewEnterParams`, optional |
 | [`viewProgress`](viewprogress.md) | continuously, mapped to scroll position | none — the range lives on the effect, as `rangeStart` / `rangeEnd` |
+| [`scrollState`](scrollstate.md) | the page, or another scroller, is scrolled past a position | `ScrollStateParams`, optional |
 | [`pointerMove`](pointermove.md) | continuously, mapped to the cursor's position | `PointerMoveParams`, optional |
 | [`animationEnd`](animationend.md) | another effect finishes (for chaining) | `AnimationEndParams`, required — the `effectId` to wait on |
 
@@ -59,4 +60,5 @@ Each trigger has its own chapter with its full options and examples. The four po
 - [What is an interaction?](what-is-an-interaction.md)
 - [Click and hover](click-hover.md)
 - [Entrance animations (viewEnter)](viewenter.md)
+- [Reacting to scroll position (scrollState)](scrollstate.md)
 - [Multi-interaction compositions](multi-interaction.md)

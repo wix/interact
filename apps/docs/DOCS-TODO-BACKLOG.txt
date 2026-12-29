@@ -9,66 +9,18 @@ by eye: 5 x class="todo-tag", 1 x class="ph-slot", 0 x class="todo" cards,
 0 x class="hero-ph", and exactly 1 .tg-preview with no iframe in it (the one
 below). Nothing else in the chapters was marked.
 
-There are only TWO real items here, not five. Four of the five markers are the
-same cross-reference repeated.
+There are TWO open items: the finished-page example (ITEM 2) and the scrollState
+example (ITEM 3). ITEM 1 is resolved.
 ================================================================================
 
 
 --------------------------------------------------------------------------------
-ITEM 1 — "See Plugins TODO" x4  ·  STALE, NOT ACTUALLY DEFERRED
+ITEM 1 — "See Plugins TODO" x4  ·  RESOLVED
 --------------------------------------------------------------------------------
 
-WHAT IT IS
-  Four inline <span class="todo-tag">TODO</span> badges, each following a bold
-  "Plugins" cross-reference in prose or in a parameter table. They were written
-  while the Plugins chapter did not exist yet, so the reference had nowhere to
-  point and was flagged instead of linked.
-
-WHY IT IS NO LONGER A TODO
-  content/guides/plugins.md EXISTS, with section ids including #how, #register,
-  #field, #when, #teardown, #css, #validation and #example. So each of these
-  four is a link that can simply be written, not work to schedule.
-
-  This is why they were resolved into real links rather than stripped: deleting
-  the badge alone would leave "See Plugins." as dead prose pointing at a chapter
-  that is right there.
-
-WHERE THEY WERE, AND WHAT EACH ONE SHOULD POINT AT
-
-  1. content/guides/config-object.md
-     section: "Fields" (#fields), in the parameter table
-     text:    "...the only unknown key @wix/interact-validate accepts on an
-              interaction or an effect. See Plugins TODO."
-     subject: the $<name> plugin field on an interaction or effect
-     target:  plugins.md#field   ("the $-prefixed field")
-
-  2. content/getting-started/html-integration.md
-     section: "generate() options" — parameter table
-     text:    "Map of plugin name -> SSR style generator. For every $<name> field
-              in the config, the matching generator is called and its CSS is
-              appended. See Plugins TODO."
-     target:  plugins.md#css
-
-  3. content/getting-started/html-integration.md
-     section: "Parameters" — parameter table
-     text:    "Map of plugin name to a build-time style generator. Required to
-              server-render the styles for any $-prefixed plugin field in the
-              config. See Plugins TODO."
-     target:  plugins.md#css
-
-  4. content/getting-started/html-integration.md
-     section: "Plugins" — body prose
-     text:    "To style plugin-owned elements before the plugin has run — which
-              is what prevents FOUC on, say, pre-split text — pass a matching
-              build-time generator in generate()'s plugins option. That is a
-              separate callback from the one given to Interact.use(). See
-              Plugins TODO for the full contract."
-     target:  plugins.md#css
-
-NEXT PHASE
-  Nothing, unless the anchors above turn out to be the wrong sections. Worth one
-  read-through of plugins.md#field and #css to confirm each landing point
-  actually answers the sentence that links to it.
+The four badges are links now. config-object.md points at plugins.md#field, and the
+three in html-integration.md point at plugins.md#css. Checked 29 Dec 2026: each
+section answers the sentence that links to it.
 
 
 --------------------------------------------------------------------------------
@@ -146,6 +98,33 @@ TO LAND THE REAL EXAMPLE NEXT PHASE
      visual-examples/ is a 493 square.
   3. The chapter template loads docs-example-controls.js on every page, so the
      Full screen / Code / Replay cluster appears with no further wiring.
+
+
+--------------------------------------------------------------------------------
+ITEM 3 — THE scrollState EXAMPLE  ·  NOT BUILT, NOT DESIGNED
+--------------------------------------------------------------------------------
+
+WHAT IT IS
+  content/guides/scrollstate.md was added 29 Dec 2026 as prose and code. It is the only
+  trigger with a chapter of its own and no live example, other than animationEnd.
+
+WHAT IT SHOULD SHOW
+  One object with two looks, switched by the scroll position rather than scrubbed by
+  it. The reader has to see the difference from viewProgress: past the offset the
+  change plays on its own clock, and stopping the scroll does not stop it. A second
+  mode with `direction` would show the header that hides on the way down.
+
+CONSTRAINTS
+  · Examples scroll an inner .viewport, not the document, so the config needs
+    scroller: { scrollerSelector: '.viewport' }.
+  · Needs @wix/interact 2.9.0 or later. The pins already are.
+  · It needs a brief and a frame first. See
+    .claude/skills/visual-example-design/references/brief.md.
+
+TO LAND IT
+  Add a demo block to scrollstate.md (README, "Live demos"). The "what is a trigger"
+  board shows five triggers and does not include this one; that is a separate
+  decision.
 
 
 --------------------------------------------------------------------------------

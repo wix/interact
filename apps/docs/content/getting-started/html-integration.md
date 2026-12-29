@@ -22,7 +22,7 @@ All three entry points follow the same lifecycle. You can skip registration when
 
 1. **Define a config** — an [InteractConfig](../guides/config-object.md) object describing your interactions.
 2. **Register presets** — call `Interact.registerEffects(...)` before [generating CSS and creating the runtime](#presets). Include each preset used by `namedEffect` and register `CustomMouse` for a `pointerMove` callback.
-3. **Generate CSS** — call `generate(config, options)` at build time or on the server, and inject the result into `<head>`. This prepares `@keyframes`, view-timeline declarations, transitions, and — for entrance animations — prevents a flash of unstyled content (FOUC).
+3. **Generate CSS** — call `generate(config, options)` at build time or on the server, and inject the result into `<head>`. This prepares `@keyframes`, view-timeline declarations, transitions, and — for entrance animations — prevents a flash of unstyled content (FOUC). [Mark the stylesheet](#marker) so the runtime knows it is there.
 4. **Create the runtime** — call `Interact.create(config)` on the client to start observing triggers and running effects.
 
 The only per-framework difference is how each keyed element is bound to the runtime.
@@ -90,7 +90,7 @@ Interact.create(config);
 
 ```html
 <head>
-  <style>
+  <style data-interact-style="0">
     ${interactCSS}
 
     /* Optional — keep the wrapper from affecting layout */
@@ -133,7 +133,7 @@ For environments without a package manager or build step, load the pre-bundled m
 
   document.head.insertAdjacentHTML(
     'beforeend',
-    `<style>${generate(config, { useFirstChild: true })}</style>`,
+    `<style data-interact-style="0">${generate(config, { useFirstChild: true })}</style>`,
   );
 
   Interact.create(config);
@@ -190,7 +190,7 @@ export function App() {
 
   return (
     <>
-      <style>{interactCSS}</style>
+      <style data-interact-style="0">{interactCSS}</style>
 
       {/* <Interaction> renders <section data-interact-key="hero"> and binds it */}
       <Interaction tagName="section" interactKey="hero" className="hero">
@@ -275,7 +275,7 @@ const config: InteractConfig = {
 // 1. Inject generated CSS (ideally done at build time / on the server)
 document.head.insertAdjacentHTML(
   'beforeend',
-  `<style>${generate(config, { useFirstChild: false })}</style>`,
+  `<style data-interact-style="0">${generate(config, { useFirstChild: false })}</style>`,
 );
 
 // 2. Start the runtime
@@ -386,7 +386,7 @@ The generated CSS must reach the browser before the elements it guards are paint
 ```html
 <!-- Option 1: inline in <head> — preferred -->
 <head>
-  <style>
+  <style data-interact-style="0">
     /* generated css */
   </style>
 </head>
@@ -398,7 +398,7 @@ The generated CSS must reach the browser before the elements it guards are paint
 
 <!-- Option 3: render-blocking, at the start of <body> -->
 <body>
-  <style blocking="render">
+  <style data-interact-style="0" blocking="render">
     /* generated css */
   </style>
   <!-- or -->
@@ -410,6 +410,23 @@ The generated CSS must reach the browser before the elements it guards are paint
 
 > [!WARNING]
 > If you generate CSS in the browser at runtime, inject it before the matching `Interact.create()` call and before you reveal any initially hidden content. Runtime generation cannot fully prevent FOUC on its own.
+
+### Tell the runtime the CSS is there {#marker}
+
+`generate()` can drive some [scrollState](../guides/scrollstate.md) effects entirely in CSS. The runtime has to know that CSS is on the page, or it plays those effects as well. Set `data-interact-style` on the `<style>` element to the config's index: `"0"` for a single config, or the `configIndex` you passed to `generate()`.
+
+```html
+<style data-interact-style="0">/* generate(headerConfig, { configIndex: 0 }) */</style>
+<style data-interact-style="1">/* generate(pageConfig, { configIndex: 1 }) */</style>
+```
+
+Interact looks for the marker when you call `Interact.create()`, and only on `<style>` elements. For a linked stylesheet, pass `hasGeneratedCSS` instead:
+
+```ts
+Interact.create(config, { hasGeneratedCSS: true });
+```
+
+Other triggers do not depend on the marker, but adding it every time is harmless and keeps the page ready for a `scrollState` interaction. The [scroll-state CSS reference](../../../../packages/interact/docs/api/functions.md#scroll-state-css-scrollstate) lists which configurations CSS can drive.
 
 ## Preventing FOUC {#fouc}
 
@@ -510,7 +527,7 @@ If that first frame would be visibly wrong, apply the starting keyframe yourself
 
 Keep the instance returned by `Interact.create()` so you can call `instance.destroy()` when the page or component unmounts. Use the [Interact class reference](../../../../packages/interact/docs/api/interact-class.md) for the full method signatures, including [instance cleanup](../../../../packages/interact/docs/api/interact-class.md#destroyoptions) and [looking up an instance by key](../../../../packages/interact/docs/api/interact-class.md#interactgetinstancekey).
 
-- [Create an instance](../../../../packages/interact/docs/api/interact-class.md#interactcreateconfig-options) with options matching the CSS you generated.
+- [Create an instance](../../../../packages/interact/docs/api/interact-class.md#interactcreateconfig-options) with options matching the CSS you generated: `configIndex`, `reducedMotionPolicy`, `forceReducedMotion` and [`hasGeneratedCSS`](#marker).
 - [Configure global defaults](../../../../packages/interact/docs/api/interact-class.md#interactsetupoptions) before generating CSS or creating instances.
 - [Bind elements and generate CSS](../../../../packages/interact/docs/api/functions.md) with the standalone functions.
 

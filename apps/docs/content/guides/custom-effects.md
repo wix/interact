@@ -49,7 +49,7 @@ A custom effect is a single function placed on an effect object:
 - The callback receives exactly these two arguments, and its return value is ignored.
 - `customEffect` is mutually exclusive with `namedEffect` and `keyframeEffect`. An effect must define exactly one of the three.
 
-A custom effect uses the same targeting and condition fields as other effects. Use `duration` and `easing` for time effects, or `centeredToTarget` for pointer movement. For scroll windows, [map the progress inside the callback](#ex-draw).
+A custom effect uses the same targeting and condition fields as other effects. Use `duration` and `easing` for time effects, or `centeredToTarget` for pointer movement. For a scroll window, set [`rangeStart` and `rangeEnd`](#scroll).
 
 > [!NOTE]
 > **Note:** A `customEffect` holds a function, so a config that uses one is no longer JSON-serializable. If your config has to travel as JSON — stored in a CMS, sent over the wire, or produced by a model — stay with `namedEffect`, `keyframeEffect`, and transition effects, and keep `customEffect` for configs authored directly in JavaScript or TypeScript.
@@ -58,13 +58,13 @@ A custom effect uses the same targeting and condition fields as other effects. U
 
 | Trigger | Kind | Progress argument |
 | --- | --- | --- |
-| `viewEnter`, `hover`, `click`, `activate`, `interest`, `animationEnd` | event trigger | `number \| null`, driven by the effect's duration. |
+| `viewEnter`, `hover`, `click`, `activate`, `interest`, `animationEnd`, `scrollState` | event trigger | `number \| null`, driven by the effect's duration. |
 | `viewProgress` | continuous trigger | `number \| null`, driven by scroll position. |
 | `pointerMove` | continuous trigger | A 2D progress object, never `null`. |
 
 ## Custom effects with event triggers {#event}
 
-For `viewEnter`, `hover`, `click`, `activate`, `interest`, and `animationEnd`, the effect is a time effect and `progress` is a `number | null`:
+For `viewEnter`, `hover`, `click`, `activate`, `interest`, `animationEnd`, and `scrollState`, the effect is a time effect and `progress` is a `number | null`:
 
 - **0** — the effect is at its start.
 - **1** — the effect is complete.
@@ -104,7 +104,10 @@ const config: InteractConfig = {
 
 ## Custom effects with viewProgress {#scroll}
 
-On `viewProgress`, the callback receives a number or `null`. Scrolling back reverses progress. In Interact 2.8.8, native `ViewTimeline` uses the full pass for a `customEffect`, even if you set `rangeStart` and `rangeEnd`. For the same result with and without native support, leave both unset and map the progress yourself. This example maps 10%–90% to 0–1 and clamps the values at both ends.
+On `viewProgress`, the callback receives a number or `null`. Scrolling back reverses progress. Use `rangeStart` and `rangeEnd` to choose the part of the pass that maps to 0–1, as for any other [scroll effect](viewprogress.md). With `fill: 'both'`, the callback receives 0 before the range and 1 after it. This example draws between 10% and 90% of the pass.
+
+> [!NOTE]
+> **Note:** Ranges on a `customEffect` need Interact 2.9.0 or later. Earlier versions ignore them in browsers with native `ViewTimeline` and report progress over the full pass.
 
 ### Example: drawing an SVG line as the visitor scrolls {#ex-draw}
 
@@ -116,14 +119,15 @@ const config: InteractConfig = {
       trigger: 'viewProgress',
       effects: [
         {
+          rangeStart: { name: 'cover', offset: { value: 10, unit: 'percentage' } },
+          rangeEnd: { name: 'cover', offset: { value: 90, unit: 'percentage' } },
           fill: 'both',
           customEffect: (element, progress) => {
             const path = element.querySelector('.chart-path') as SVGPathElement | null;
             if (!path) return;
 
-            const drawn = progress === null ? 0
-              : Math.min(1, Math.max(0, (progress - 0.1) / 0.8));
-            path.style.strokeDashoffset = String(100 * (1 - drawn));
+            // null means the animation was cancelled
+            path.style.strokeDashoffset = String(100 * (1 - (progress ?? 0)));
           },
         },
       ],

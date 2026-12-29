@@ -25,7 +25,7 @@ Because the trigger is described on the interaction and the animation is describ
 | Field | Required | What it does |
 | --- | --- | --- |
 | `key` | yes | Identifies the element the trigger attaches to. |
-| `trigger` | yes | What starts the interaction: `viewEnter`, `click`, `hover`, `viewProgress`, `pointerMove`, `animationEnd`, `activate`, `interest`. |
+| `trigger` | yes | What starts the interaction: `viewEnter`, `click`, `hover`, `viewProgress`, `scrollState`, `pointerMove`, `animationEnd`, `activate`, `interest`. |
 | `params` | no | Trigger-specific options, such as the `threshold` of a `viewEnter` observer. |
 | `conditions` | no | Names of conditions declared elsewhere in the config that must hold for the interaction to run. |
 | `reducedMotionPolicy` | no | What the interaction's effects do for users who prefer reduced motion, unless a sequence or an effect sets its own. See [Reduced motion](understanding-conditions.md#reduced). |

@@ -3,7 +3,7 @@
 Load the interactor skill for anything non-trivial. The house pattern:
 
 ```js
-import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
+import { Interact, generate } from 'https://esm.sh/@wix/interact@2.9.0/web';
 const config = { interactions: [...], effects: {...} };
 const style = document.createElement('style');
 style.textContent = generate(config, /* useFirstChild: web */ true);
@@ -54,29 +54,27 @@ Six things bite, all learned the hard way:
 
 1. **`overflow: clip`, never `hidden`.** `hidden` establishes a scroll container
    and silently kills the ViewTimeline. Applies to `html`/`body` too.
-2. **`rangeStart` / `rangeEnd` are ignored on a `customEffect`** by `@wix/interact@2.8.8` —
-   the scrub runs on `cover 0% → 100%` regardless, `name: 'contain'` included. Keyframe and
-   named effects honour them. To map a scroller's full range, inset the
-   timeline subject from both ends of the content by exactly one scrollport
+2. **Know which range the scrub runs on.** With no `rangeStart` / `rangeEnd` it is
+   `cover 0% → 100%`, which is not the scroller's own travel. To map a scroller's full range,
+   inset the timeline subject from both ends of the content by exactly one scrollport
    height; then the default `cover 0% → 100%` lands precisely on
    `scrollTop 0 → max`.
    ```css
    .span { position: absolute; left: 0; right: 0; top: 100vh; bottom: 100vh; }
    ```
-   **`offset` is ignored too — the whole range declaration is.** Measured on
-   `index-mobile` in real Chrome over CDP: with
-   `rangeStart: { name: 'cover', offset: { value: 35.714, unit: 'percentage' } }` and a matching
-   `rangeEnd`, progress still arrived as raw `cover 0% → 100%`, running **0.3571 → 0.6427** across
-   the travel instead of 0 → 1 — the animation played its middle third and never reached its end
-   state. So treat a `customEffect` scrub as *always* raw `cover`, and when the travel is not one scrollport,
-   **remap inside the effect** rather than declaring a range the runtime discards:
+   When the subject is taller than the scrollport, `contain 0% → 100%` gives the same 0 → 1
+   without the inset. Since `@wix/interact@2.9.0` a `customEffect` honours its range like keyframe and
+   named effects do. Measured in real Chrome on a 900px subject in a 500px scroller: `contain`
+   reports 0 → 1, where 2.8.8 discarded the range and reported raw `cover`, **0.3571 → 0.6429**.
+
+   `index-mobile` was built before that and declares no range. It **remaps inside the effect**, which
+   still works:
    ```js
    const P0 = PORT_VH / (RAIL_VH + PORT_VH);   // raw cover progress at scrollTop 0
    const P1 = RAIL_VH / (RAIL_VH + PORT_VH);   // raw cover progress at scrollTop max
    customEffect: (el, p) => { if (p !== null) draw(clamp((p - P0) / (P1 - P0), 0, 1)); }
    ```
-   Delete the ignored `rangeStart`/`rangeEnd` when you do — leaving them in is worse than never
-   writing them, because the next reader will believe them.
+   Do one or the other. A declared range *and* a remap now apply twice.
 
    **Why the inset-subject trick could not be used there**, which is the case that forces this: it
    maps a travel of *exactly one scrollport*, because a zero-height subject's cover range **is** the

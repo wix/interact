@@ -1001,8 +1001,7 @@
     .sc-rail { position: relative; height: calc(2 * var(--sc-vh) + var(--sc-span-run)); }
     /* The ViewTimeline subject, inset from both ends of the rail by exactly one scrollport. That
        inset is what makes the default `cover 0% -> 100%` line up precisely with scrollTop 0 -> max
-       — @wix/interact 2.8.8 does not apply `rangeStart` / `rangeEnd` to a `customEffect`, so this
-       is the way to get "how far through the content am I" without bespoke range maths. */
+       — so the effect needs no `rangeStart` / `rangeEnd` to get "how far through the content am I". */
     .sc-span { position: absolute; left: 0; right: 0; top: var(--sc-vh); bottom: var(--sc-vh); }
 
     /* ── Frame 519, the Full screen / Code / Replay bar: NOT DRAWN ──────────────────────────
@@ -1324,8 +1323,8 @@
 
   <!-- Board interactions -->
   <script type="module">
-    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
-    import { CustomMouse } from 'https://esm.sh/@wix/motion-presets@1.1.0';
+    import { Interact, generate } from 'https://esm.sh/@wix/interact@2.9.0/web';
+    import { CustomMouse } from 'https://esm.sh/@wix/motion-presets@1.1.1';
 
     Interact.registerEffects({ CustomMouse: { web: CustomMouse } });
     Interact.allowA11yTriggers = true;
@@ -1828,7 +1827,7 @@
   </script>
 
   <script type="module">
-  import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';
+  import { Interact, generate } from 'https://esm.sh/@wix/interact@2.9.0/web';
 
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
