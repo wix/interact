@@ -1,6 +1,6 @@
 ---
 name: interactor
-description: 'Use when user asks to add/edit motion without specific library, or with @wix/interact - hover, click, view/scroll triggered, scroll-driven, and pointer-driven animations for web. Wire animations to user interactions; install or set up @wix/interact; edit an existing interact config. Do NOT use for other animation libraries.'
+description: 'Use when user asks to add/edit motion without specific library, or with @wix/interact - hover, click, view/scroll triggered, scroll-driven, and pointer-driven animations for web, and state changes at a scroll position (compact or hiding headers, back-to-top buttons). Wire animations to user interactions; install or set up @wix/interact; edit an existing interact config; choose what animations do under prefers-reduced-motion. Do NOT use for other animation libraries.'
 ---
 
 # Interactor — build interactions with @wix/interact
@@ -166,7 +166,7 @@ To **add** an interaction:
 
 1. Choose the **trigger** (see decision table below).
 2. Choose the **effect**: prefer a `namedEffect` preset (browse `references/presets.md`); fall back to inline `keyframeEffect` for custom keyframes, or `customEffect` for non-CSS (SVG/canvas/text).
-3. Set the **playback field** the trigger needs: `triggerType` for time effects on hover/click/viewEnter; `stateAction` for CSS-state (transition) effects; `rangeStart`/`rangeEnd` for `viewProgress`. Never set both `triggerType` and `stateAction` on one effect.
+3. Set the **playback field** the trigger needs: `triggerType` for time effects on hover/click/viewEnter/scrollState; `stateAction` for CSS-state (transition) effects; `rangeStart`/`rangeEnd` for `viewProgress`. Never set both `triggerType` and `stateAction` on one effect.
 4. Bind it: give the target element the matching `key` in the markup. If the thing
    you're animating is a stack of layers that should move together (hero
    background + overlay + content, card image + text), key the **one container**
@@ -393,6 +393,7 @@ Items the validator cannot check — walk these after automated validation passe
 - [ ] Child-target effects put `selector`/`key` on the **effect**, not the interaction. Groups of items use one keyed wrapper + a **descendant** match (no duplicate keys): `selector` on the effect for a one-trigger stagger/sequence, `listContainer` on the interaction for per-item triggers.
 - [ ] Composite elements whose layers animate as one unit are keyed on a **single container** with one effect — the same effect is not copied onto each layer (distinct from intentional per-layer parallax, which uses different rates, or child-targeting to avoid hit-area shift).
 - [ ] Invariants 5–7 and 10–13 hold for the relevant triggers (separate source/target, child targets, `overflow: clip`, unique keys, layers collapsed to one container, plugins registered and paired).
+- [ ] `scrollState`: the generated stylesheet is marked `<style data-interact-style="<configIndex>">` (`"0"` without a `configIndex`), or `create()` gets `{ hasGeneratedCSS: true }` for a linked one; the page's own CSS sets no `animation`, `container-name` or `container-type` on `:root` or the scroller, unless its container is passed as `containerName`.
 - [ ] When using plugins: both halves wired (`Interact.use()` before `create()`, SSR generator in `generate()`); `$`-prefixed fields only; split targets carry `fill: 'backwards'` and a `.split-*` selector matching the classes the chosen `type` actually produces.
 - [ ] Reduced motion: no `reducedMotionPolicy` on the config root; any effectId policy names a registry effect of the same kind (time / scroll-or-pointer-driven / state); no interaction is duplicated behind `(prefers-reduced-motion: …)` conditions unless it swaps in a genuinely different effect — and such a manual fallback carries `reducedMotionPolicy: 'ignore'`.
 - [ ] `generate()` gets the same `reducedMotionPolicy` / `forceReducedMotion` / `configIndex` as the instance (`Interact.setup()` / `Interact.create()`), and each config sharing a page has its own `configIndex`.
@@ -406,7 +407,7 @@ Read the one(s) relevant to the task — they are self-contained and source-accu
 
 - **`examples/index.md`** — table of contents for the curated demo library, with summaries, tags, and exact file links across all example categories.
 - **`references/config-schema.md`** — every config object field-by-field: `InteractConfig`, `Interaction`, all three effect variants, sequences, conditions, reduced motion, element resolution (source vs target), FOUC, and the full `Interact` static API.
-- **`references/triggers.md`** — per-trigger deep rules and gotchas: `viewEnter`, `viewProgress`, `hover`/`click` (+ `triggerType`/`stateAction` tables), `pointerMove`, `animationEnd`, accessibility variants, and sequences/stagger.
+- **`references/triggers.md`** — per-trigger deep rules and gotchas: `viewEnter`, `viewProgress`, `hover`/`click` (+ `triggerType`/`stateAction` tables), `pointerMove`, `scrollState`, `animationEnd`, accessibility variants, and sequences/stagger.
 - **`references/presets.md`** — the full preset catalog by category with parameters, defaults, accessibility risk tiers + `reducedMotionPolicy` fallbacks, and an "atmosphere → preset" selection guide.
 - **`references/integration-recipes.md`** — complete copy-paste setup per entry point (web / React / vanilla / CDN), with SSR, lifecycle/cleanup, and verification.
 - **`references/plugins.md`** — Interact's `$`-field plugin bridge (`Interact.use`, SSR style generators) with `@wix/splittext` as the worked example for per-char/word/line text animation.

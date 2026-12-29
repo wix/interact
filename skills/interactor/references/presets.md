@@ -67,7 +67,13 @@ produces silently-wrong output. Never invent a `type`.
 
 ## Entrance — for `viewEnter` (time-based)
 
-`triggerType: 'once'` for the classic entrance. Default easing is per-preset.
+`triggerType: 'once'` for the classic entrance. Default easing is per-preset; `FadeIn`,
+`FloatIn`, `CurveIn` and `BounceIn` use a fixed easing and ignore the effect's `easing`.
+For a slide with no fade, use `GlideIn` — `SlideIn` also fades.
+
+In a staggered sequence, give `SpinIn` a `scale` above `0` (e.g. `0.1`). Its fade lasts
+`duration × scale`, so at the default `0`, with `generate()`'s CSS on the page, every
+target after the first stays invisible. The validator doesn't catch this.
 
 For per-char or per-word text entrances, use the `$splitText` plugin to split
 text into spans, then stagger them with a sequence — see `plugins.md`.
@@ -76,7 +82,7 @@ text into spans, then stagger them with a sequence — see `plugins.md`.
 | :----------- | :------------------------------------------------------------------------------------------- | :-------------------------------------- |
 | `FadeIn`     | —                                                                                            | transparent → opaque                    |
 | `GlideIn`    | `from` 0–360 \| cardinal (`180`/left), `travel` (`{100,'percentage'}`)                       | glides in from off-screen — **no fade** |
-| `SlideIn`    | `from` cardinal (`'left'`), `start` 0–1 (`0`)                                                | slides in behind a clip mask            |
+| `SlideIn`    | `from` cardinal (`'left'`), `start` 0–1 (`0`)                                                | slides in behind a clip mask + fade     |
 | `FloatIn`    | `from` cardinal (`'left'`)                                                                   | gentle drift + fade                     |
 | `RevealIn`   | `from` cardinal (`'left'`)                                                                   | clip-path reveal from an edge           |
 | `ExpandIn`   | `scale` 0–1 (`0`), `from` number\|cardinal (`270`/top), `travel` (`{120,'percentage'}`)      | expands from a point + fade             |

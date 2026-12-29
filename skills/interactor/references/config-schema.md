@@ -2,7 +2,7 @@
 
 The complete `InteractConfig` schema, every effect variant, sequences, conditions,
 element resolution, FOUC, reduced motion, and the static API. This is
-source-accurate as of `@wix/interact` 2.8.x.
+source-accurate as of `@wix/interact` 2.9.x.
 
 ## Table of contents
 
@@ -152,11 +152,11 @@ names like `easeOutCubic`/`elasticOut` are **not** valid and silently no-op.)
 | `namedEffect`                         | `{ type: string, ...presetOptions }`      | Prebuilt preset (preferred). Do **not** guess option names — omit unknowns.                                            |
 | `keyframeEffect`                      | `{ name: string, keyframes: Keyframe[] }` | Inline custom keyframes (WAAPI; camelCase or kebab-case props).                                                        |
 | `customEffect`                        | `(element, progress) => void`             | Imperative; only when CSS can't express it (SVG/canvas/text). `progress` is `0–1`, or the 2D object for `pointerMove`. |
-| `transition` / `transitionProperties` | see [State effect](#state-effect)         | CSS-state toggle (transitions) on hover/click.                                                                         |
+| `transition` / `transitionProperties` | see [State effect](#state-effect)         | CSS-state toggle (transitions) on hover/click/scrollState.                                                             |
 
 ### Time effect
 
-For `hover`, `click`, `viewEnter`, `animationEnd`.
+For `hover`, `click`, `viewEnter`, `animationEnd`, `scrollState`.
 
 ```ts
 {
@@ -224,7 +224,7 @@ ViewTimeline source) stays fixed; animate during `name: 'contain'`.
 
 ### State effect
 
-For `hover` / `click` CSS-state toggles. Set `stateAction` (not `triggerType`).
+For `hover` / `click` / `scrollState` CSS-state toggles. Set `stateAction` (not `triggerType`).
 
 ```ts
 {
@@ -291,9 +291,9 @@ case; `listContainer` is for when each item needs its _own_ trigger, like per-ca
 {
   interactions: [{
     key: 'cards', trigger: 'viewEnter',
-    sequences: [{ offset: 120, offsetEasing: 'quadOut', effects: [{ effectId: 'card-in', selector: '.card' }] }],
+    sequences: [{ triggerType: 'once', offset: 120, offsetEasing: 'quadOut', effects: [{ effectId: 'card-in', selector: '.card' }] }],
   }],
-  effects: { 'card-in': { duration: 600, easing: 'ease-out', fill: 'backwards', namedEffect: { type: 'FadeIn' }, triggerType: 'once' } },
+  effects: { 'card-in': { duration: 600, easing: 'ease-out', fill: 'backwards', namedEffect: { type: 'FadeIn' } } },
 }
 ```
 
@@ -320,6 +320,9 @@ In `generate()` output, an interaction's `media` conditions are also merged onto
 each of its effects and sequences, so their CSS sits under the same `@media` as the
 runtime gate. `selector` conditions are not merged — put them on the effect or
 sequence that needs them.
+
+`container` conditions were removed in 2.9.0 and are now a schema error. To change state at
+a scroll position, use the `scrollState` trigger (`triggers.md`).
 
 For reduced-motion alternatives, use [`reducedMotionPolicy`](#reduced-motion), not a
 `(prefers-reduced-motion: reduce)` condition.
