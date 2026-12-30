@@ -98,21 +98,35 @@ function addAnimationEndHandler(
       if (sourceAnimationGroup.playState === 'running') return false;
       if (animName && !sourceAnimationGroup.hasAnimationName(animName)) {
         return false;
-      } else if (
-        eventEffectId &&
-        eventEffectId !== effectId &&
-        !sourceAnimationGroup.hasAnimationId(eventEffectId)
-      ) {
-        return false;
       }
     }
 
-    return true;
+    // Another effect's end on the same source, e.g. of this very animation, must not trigger it.
+    return (
+      !eventEffectId ||
+      eventEffectId === effectId ||
+      !!sourceAnimationGroup?.hasAnimationId(eventEffectId)
+    );
+  };
+
+  let isAwaitingEnd = false;
+
+  // `onFinish` dispatches the `animationend` of a WAAPI animation, which the next step of a chain waits for.
+  // It is called once playing, since until then a replayed animation still reports its previous end.
+  const play = () => {
+    animation.play(() => {
+      if (isAwaitingEnd) return;
+
+      isAwaitingEnd = true;
+      animation.onFinish(() => {
+        isAwaitingEnd = false;
+      });
+    });
   };
 
   const handler = (event: Event) => {
     if (matches(event)) {
-      animation.play();
+      play();
     }
   };
 
@@ -130,7 +144,7 @@ function addAnimationEndHandler(
   // The source's animation ended while this trigger was held back (see `latchAnimationEnd`) — that
   // event is gone, so play now if one of them would have triggered it.
   if (getLatchedEvents(source).some(matches)) {
-    animation.play();
+    play();
   }
 }
 
