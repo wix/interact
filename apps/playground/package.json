@@ -11,7 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@wix/interact": "^2.9.0",
+    "@wix/interact": "^2.9.1",
     "@wix/interact-validate": "^0.4.0",
     "@wix/motion-presets": "^1.1.1",
     "@wix/splittext": "^0.2.1"
