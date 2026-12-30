@@ -6,13 +6,14 @@ A monorepo for Wix's web animation and interaction libraries, built on the nativ
 
 ### Project Map
 
-| Project   | Package                  | Directory                     | Entry points                                                      |
-| --------- | ------------------------ | ----------------------------- | ----------------------------------------------------------------- |
-| Motion    | `@wix/motion`            | `packages/motion/`            | `@wix/motion`                                                     |
-| Interact  | `@wix/interact`          | `packages/interact/`          | `@wix/interact`, `@wix/interact/react`, `@wix/interact/web`       |
-| Presets   | `@wix/motion-presets`    | `packages/motion-presets/`    | `@wix/motion-presets`, `@wix/motion-presets/browser`              |
-| Validate  | `@wix/interact-validate` | `packages/interact-validate/` | `@wix/interact-validate`, `@wix/interact-validate/splittext`      |
-| SplitText | `@wix/splittext`         | `packages/splittext/`         | `@wix/splittext`, `@wix/splittext/react`, `@wix/splittext/plugin` |
+| Project      | Package                  | Directory                     | Entry points                                                      |
+| ------------ | ------------------------ | ----------------------------- | ----------------------------------------------------------------- |
+| Motion       | `@wix/motion`            | `packages/motion/`            | `@wix/motion`                                                     |
+| Interact     | `@wix/interact`          | `packages/interact/`          | `@wix/interact`, `@wix/interact/react`, `@wix/interact/web`       |
+| Presets      | `@wix/motion-presets`    | `packages/motion-presets/`    | `@wix/motion-presets`, `@wix/motion-presets/browser`              |
+| Validate     | `@wix/interact-validate` | `packages/interact-validate/` | `@wix/interact-validate`, `@wix/interact-validate/splittext`      |
+| SplitText    | `@wix/splittext`         | `packages/splittext/`         | `@wix/splittext`, `@wix/splittext/react`, `@wix/splittext/plugin` |
+| Shader graph | `@wix/shader-graph`      | `packages/shader-graph/`      | `@wix/shader-graph`                                               |
 
 ### Dependency Graph
 
@@ -27,6 +28,7 @@ A monorepo for Wix's web animation and interaction libraries, built on the nativ
         └──── @wix/interact-validate ────┘   ← static config validation
 
 @wix/splittext           ← standalone; no @wix/motion or @wix/interact dependency
+@wix/shader-graph        ← standalone; three.js is passed in, not imported
 ```
 
 `@wix/splittext/plugin` is an Interact plugin that does **not** import `@wix/interact`; it is typed against Interact's plugin shapes structurally and registered by the consumer with `Interact.use('splitText', …)`.

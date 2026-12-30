@@ -1,0 +1,55 @@
+{
+  "name": "@wix/shader-graph",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Serializable compute graphs for WebGL shader effects: a closed, typed JSON node vocabulary that compiles to GLSL ES 3.00 and evaluates in JavaScript.",
+  "license": "MIT",
+  "main": "dist/cjs/index.js",
+  "module": "dist/es/index.js",
+  "types": "dist/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/es/index.js",
+      "require": "./dist/cjs/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "rimraf dist && vite build && npm run build:types",
+    "build:types": "tsc -p tsconfig.build.json",
+    "lint": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "test:e2e:fixtures": "vite --config e2e/fixtures/vite.config.ts"
+  },
+  "keywords": [
+    "webgl",
+    "shader",
+    "glsl",
+    "node-graph",
+    "compute-graph",
+    "wix"
+  ],
+  "author": {
+    "name": "wow!Team",
+    "email": "wow-dev@wix.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wix/interact.git"
+  },
+  "bugs": {
+    "url": "https://github.com/wix/interact/issues"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.2",
+    "rimraf": "^6.0.1",
+    "typescript": "^5.9.3",
+    "vite": "^7.2.2",
+    "vitest": "^4.0.14"
+  }
+}

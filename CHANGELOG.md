@@ -8,6 +8,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## @wix/shader-graph
+
+### [Unreleased]
+
+#### Added
+
+- New package: shader effects as serializable JSON graphs, compiled to GLSL ES 1.00, GLSL ES 3.00, WGSL and three.js TSL nodes, and evaluated in JavaScript
+- About 60 core nodes, each implemented for every target, and about 40 library nodes defined as subgraphs of them
+- Named outputs for color, vertex deformation and lit three.js materials
+- Validation with node- and port-level diagnostics, budgets, constant folding and shared-node elimination
+- WebGL, WebGPU and three.js renderers, and `locateSamples` to find the source pixel under a point
+
+---
+
 ## @wix/splittext
 
 ### [0.2.1] - 2026-10-25
