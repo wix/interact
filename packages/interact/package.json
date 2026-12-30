@@ -73,10 +73,7 @@
     "url": "https://github.com/wix/interact/issues"
   },
   "dependencies": {
-    "@wix/motion": "^2.2.8",
-    "fastdom": "^1.0.12",
-    "fizban": "^0.9.0",
-    "kuliso": "^0.4.13"
+    "@wix/motion": "^2.2.8"
   },
   "peerDependencies": {
     "react": "^18.3.1 || ^19.0.0",
@@ -98,7 +95,10 @@
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.4",
     "@vitest/coverage-v8": "^4.0.14",
+    "fastdom": "^1.0.12",
+    "fizban": "^0.9.0",
     "jsdom": "^24.0.0",
+    "kuliso": "^0.4.13",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "rimraf": "^6.0.1",
