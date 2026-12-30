@@ -131,6 +131,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## @wix/interact
 
+### [2.9.1] - 2026-12-30
+
+#### Fixed
+
+- `fizban`, `kuliso` and `fastdom` are no longer runtime dependencies. They are bundled into every build, so consumers no longer install them, and installing from a registry that doesn't have the latest `fizban` yet (such as one with a minimum package age) no longer fails with `No matching version found for fizban@^0.9.0` (#499)
+
 ### [2.9.0] - 2026-12-29
 
 #### Added
