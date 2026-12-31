@@ -11,6 +11,7 @@ These rules help generate scroll-driven interactions using `@wix/interact`. View
 - [Rule 1: ViewProgress with keyframeEffect or namedEffect](#rule-1-viewprogress-with-keyframeeffect-or-namedeffect)
 - [Rule 2: ViewProgress with customEffect](#rule-2-viewprogress-with-customeffect)
 - [Rule 3: ViewProgress with Tall Wrapper + Sticky Container (contain range)](#rule-3-viewprogress-with-tall-wrapper--sticky-container-contain-range)
+- [Rule 4: ViewProgress on Panels that Share a Sticky Stage](#rule-4-viewprogress-on-panels-that-share-a-sticky-stage)
 - [Pre-rendering Scroll-driven CSS with generate()](#pre-rendering-scroll-driven-css-with-generate)
 
 ---
@@ -146,6 +147,61 @@ For static sites, pre-render CSS via `generate()` at build time — see
 - `[END_PERCENTAGE]` — 0–100, end point within the `contain` range.
 - `[UNIQUE_EFFECT_ID]` — same as Rule 1.
 - `[EASING_FUNCTION]` — CSS easing string or named easing from `@wix/motion`. Typically `'linear'` for scrolling effects.
+
+---
+
+## Rule 4: ViewProgress on Panels that Share a Sticky Stage
+
+**Use Case**: Several panels share one place in a sticky stage, and each is shown for a part of the page scroll. All panels have the same position on the page, so an element's own position can't tell which part of the scroll its panel is shown for. Use this when the elements' interactions are authored on the elements themselves, without knowing the layout they are in. When the config can name the tall wrapper as the source, use [Rule 3](#rule-3-viewprogress-with-tall-wrapper--sticky-container-contain-range).
+
+**Layout Structure**: each panel names the step whose place on the page drives the effects inside the panel. Set BOTH pointers on the panel:
+
+- `data-motion-view-source="[STEP_ID]"` — the step's `id`, for the runtime.
+- `--motion-view-source: --[STEP_TIMELINE]` — the step's `view-timeline` name, for the CSS of `generate()`. Put `timeline-scope` with these names on a common ancestor of the stage and the steps.
+
+```html
+<div class="story">
+  <div class="stage">
+    <div class="panel" data-motion-view-source="step-1" style="--motion-view-source: --step-1">
+      <h2 data-interact-key="title-1">One</h2>
+    </div>
+    <div class="panel" data-motion-view-source="step-2" style="--motion-view-source: --step-2">
+      <h2 data-interact-key="title-2">Two</h2>
+    </div>
+  </div>
+  <div class="step" id="step-1" style="view-timeline: --step-1"></div>
+  <div class="step" id="step-2" style="view-timeline: --step-2"></div>
+</div>
+```
+
+```css
+.story {
+  timeline-scope: --step-1, --step-2;
+}
+.stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+.panel {
+  position: absolute;
+  inset: 0;
+}
+.step {
+  height: 300vh;
+}
+.stage + .step {
+  margin-top: -100vh; /* the first step starts with the stage */
+}
+```
+
+The interactions stay as in Rules 1–2, each on its own element, e.g. `key: 'title-1'` with no other target.
+
+**Behavior**:
+
+- Applies only to effects whose target is the trigger's own source element. Effects that target another element keep their source.
+- The range is `contain` on the step, whatever range name was authored, with the authored percentages. Offsets that a scroll preset adds for the target's own movement are left out.
+- The runtime reads the attribute when an interaction is added. Changing it later has no effect until the interaction is added again.
 
 ---
 

@@ -118,6 +118,7 @@ export function CSSRuleToString(rule: CSSRuleData): string {
     states,
     selectorCondition,
     selectorSuffix,
+    within,
   } = rule;
   if (!declarations.length) {
     return '';
@@ -141,6 +142,10 @@ export function CSSRuleToString(rule: CSSRuleData): string {
 
   if (selectorSuffix) {
     selector = `${selector}${selectorSuffix}`;
+  }
+
+  if (within) {
+    selector = `${selector}:where(${within}, ${within} *)`;
   }
 
   // maybe nesting is simpler? -
@@ -366,6 +371,12 @@ export function buildTimelineScopeRule(names: string[], configIndex?: number): s
   ).join(', ');
   return `:root {\n  ${getConfigListPropName('timeline-scope', configIndex)}: ${names.join(', ')};\n  timeline-scope: ${scopes};\n}`;
 }
+
+// ----- viewProgress -----
+
+// a container sets both on itself: the attribute is for the runtime, and marks the container for the generated CSS
+export const VIEW_SOURCE_CONTAINER = '[data-motion-view-source]';
+export const VIEW_SOURCE = '--motion-view-source';
 
 // ----- scrollState -----
 

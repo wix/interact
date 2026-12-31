@@ -60,6 +60,8 @@ export type CSSRuleData = {
   states?: string[];
   selectorCondition?: string;
   selectorSuffix?: string;
+  // only applies to an element that matches this selector or is inside one that does, without adding specificity
+  within?: string;
 };
 
 // an effect merged with its definition, as resolved for CSS

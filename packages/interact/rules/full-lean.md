@@ -479,6 +479,7 @@ Used with `viewProgress` and `pointerMove` triggers.
 - Tall wrapper: height defines scroll distance (e.g. `300vh` for ~2 viewport-heights of scroll travel).
 - Sticky child (`key`) with `position: sticky; top: 0; height: 100vh`: stays fixed while the wrapper scrolls. This is the ViewTimeline source.
 - Use `rangeStart/rangeEnd` with `name: 'contain'` to animate only during the stuck phase.
+- When several panels share the sticky stage and the interactions are on elements inside them, point each panel to the element that takes up its part of the scroll: `data-motion-view-source="<id>"` (runtime) and `--motion-view-source: --<view-timeline name>` (`generate()` CSS). See `./viewprogress.md`, Rule 4.
 
 ### StateEffect (CSS style toggle)
 

@@ -287,6 +287,18 @@ describe('CSSRuleToString', () => {
     expect(CSSRuleToString(rule)).toEqual(expected);
   });
 
+  it('should limit the rule to elements within a selector', () => {
+    const rule: CSSRuleData = {
+      key: 'my-el',
+      childSelector: '.inner',
+      within: '[data-container]',
+      declarations: [{ name: 'opacity', value: '0' }],
+    };
+    const expected =
+      '[data-interact-key="my-el"] .inner:where([data-container], [data-container] *) {\n  opacity: 0;\n}';
+    expect(CSSRuleToString(rule)).toEqual(expected);
+  });
+
   it('should add state selectors when states are provided', () => {
     const rule: CSSRuleData = {
       key: 'my-el',

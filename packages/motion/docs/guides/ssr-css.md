@@ -27,6 +27,7 @@ function getCSSAnimation(
   id: string | undefined;
   animationTimeline: string;
   animationRange: string;
+  providedViewRange: string;
 }>;
 ```
 
@@ -34,17 +35,18 @@ The first argument is unused — pass `null`. The descriptors carry no selector:
 each rule applies to. One entry is returned per generated `@keyframes`/`animation` pair (e.g. one per
 preset part), and `part` names the sub-element it animates.
 
-| Field               | Meaning                                                                                                                                                                                                                                |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `part`              | The preset part this entry animates (e.g. `"MEDIA_WRAPPER"` for `BgParallax`), or `undefined` for the element itself. Target it with `[data-motion-part~="<part>"]` inside your element's selector.                                    |
-| `animation`         | The CSS `animation` shorthand value. **Paused by default** — see [below](#paused-by-default). The delay becomes a `calc()` when `sequenceOptions` is passed — see [Staggering a list from one rule](#staggering-a-list-from-one-rule). |
-| `composition`       | `CompositeOperation`, if the effect set one.                                                                                                                                                                                           |
-| `custom`            | Custom property values referenced by the keyframes, if any.                                                                                                                                                                            |
-| `name`              | The `@keyframes` name — pair it with `keyframes` to build the `@keyframes` block.                                                                                                                                                      |
-| `keyframes`         | Ordered keyframe declarations (property-bag objects, not a WAAPI `Keyframe[]`) — the steps of the `@keyframes` block.                                                                                                                  |
-| `id`                | Effect id, if `animationOptions.effectId` was set.                                                                                                                                                                                     |
-| `animationTimeline` | `` `--${trigger.id}` `` for `view-progress` triggers, else `""`. Maps to the CSS `animation-timeline` property.                                                                                                                        |
-| `animationRange`    | e.g. `"cover 0% cover 100%"` for `view-progress` triggers, else `""`. Maps to `animation-range`.                                                                                                                                       |
+| Field               | Meaning                                                                                                                                                                                                                                             |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `part`              | The preset part this entry animates (e.g. `"MEDIA_WRAPPER"` for `BgParallax`), or `undefined` for the element itself. Target it with `[data-motion-part~="<part>"]` inside your element's selector.                                                 |
+| `animation`         | The CSS `animation` shorthand value. **Paused by default** — see [below](#paused-by-default). The delay becomes a `calc()` when `sequenceOptions` is passed — see [Staggering a list from one rule](#staggering-a-list-from-one-rule).              |
+| `composition`       | `CompositeOperation`, if the effect set one.                                                                                                                                                                                                        |
+| `custom`            | Custom property values referenced by the keyframes, if any.                                                                                                                                                                                         |
+| `name`              | The `@keyframes` name — pair it with `keyframes` to build the `@keyframes` block.                                                                                                                                                                   |
+| `keyframes`         | Ordered keyframe declarations (property-bag objects, not a WAAPI `Keyframe[]`) — the steps of the `@keyframes` block.                                                                                                                               |
+| `id`                | Effect id, if `animationOptions.effectId` was set.                                                                                                                                                                                                  |
+| `animationTimeline` | `` `--${trigger.id}` `` for `view-progress` triggers, else `""`. Maps to the CSS `animation-timeline` property.                                                                                                                                     |
+| `animationRange`    | e.g. `"cover 0% cover 100%"` for `view-progress` triggers, else `""`. Maps to `animation-range`.                                                                                                                                                    |
+| `providedViewRange` | The range to use instead of `animationRange` when a container provides the view source, e.g. `"contain 0% contain 100%"` for `view-progress` triggers, else `""`. See [View source of a container](../core-concepts.md#view-source-of-a-container). |
 
 ## Building a stylesheet from descriptors
 

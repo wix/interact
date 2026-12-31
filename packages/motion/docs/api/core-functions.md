@@ -91,6 +91,7 @@ function getCSSAnimation(
   id: string | undefined;
   animationTimeline: string;
   animationRange: string;
+  providedViewRange: string;
 }>;
 ```
 
@@ -107,17 +108,18 @@ function getCSSAnimation(
 
 **An array of descriptor objects — never a string.** Each entry describes one `@keyframes` block plus the `animation` shorthand that applies it:
 
-| Field               | Type                                                         | Description                                                                                                                                                                      |
-| ------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `part`              | `string \| undefined`                                        | The preset part this entry animates (e.g. `"MEDIA_WRAPPER"`), or `undefined` for the element itself. Select it with `[data-motion-part~="<part>"]` inside your element selector. |
-| `animation`         | `string`                                                     | The CSS `animation` shorthand value. **Paused by default** — toggle `animation-play-state` or add a class to start it.                                                           |
-| `composition`       | `CompositeOperation \| undefined`                            | Composite operation, if set.                                                                                                                                                     |
-| `custom`            | `Record<string, string \| number \| undefined> \| undefined` | Custom property values referenced by the keyframes.                                                                                                                              |
-| `name`              | `string`                                                     | The `@keyframes` name.                                                                                                                                                           |
-| `keyframes`         | `Record<string, string \| number \| undefined>[]`            | Ordered keyframe declarations, rendered as `@keyframes` steps.                                                                                                                   |
-| `id`                | `string \| undefined`                                        | Effect id, if provided.                                                                                                                                                          |
-| `animationTimeline` | `string`                                                     | `` `--${trigger.id}` `` for `view-progress` triggers, else `""`.                                                                                                                 |
-| `animationRange`    | `string`                                                     | e.g. `"cover 0% cover 100%"` for `view-progress` triggers, else `""`.                                                                                                            |
+| Field               | Type                                                         | Description                                                                                                                                                                                                                                         |
+| ------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `part`              | `string \| undefined`                                        | The preset part this entry animates (e.g. `"MEDIA_WRAPPER"`), or `undefined` for the element itself. Select it with `[data-motion-part~="<part>"]` inside your element selector.                                                                    |
+| `animation`         | `string`                                                     | The CSS `animation` shorthand value. **Paused by default** — toggle `animation-play-state` or add a class to start it.                                                                                                                              |
+| `composition`       | `CompositeOperation \| undefined`                            | Composite operation, if set.                                                                                                                                                                                                                        |
+| `custom`            | `Record<string, string \| number \| undefined> \| undefined` | Custom property values referenced by the keyframes.                                                                                                                                                                                                 |
+| `name`              | `string`                                                     | The `@keyframes` name.                                                                                                                                                                                                                              |
+| `keyframes`         | `Record<string, string \| number \| undefined>[]`            | Ordered keyframe declarations, rendered as `@keyframes` steps.                                                                                                                                                                                      |
+| `id`                | `string \| undefined`                                        | Effect id, if provided.                                                                                                                                                                                                                             |
+| `animationTimeline` | `string`                                                     | `` `--${trigger.id}` `` for `view-progress` triggers, else `""`.                                                                                                                                                                                    |
+| `animationRange`    | `string`                                                     | e.g. `"cover 0% cover 100%"` for `view-progress` triggers, else `""`.                                                                                                                                                                               |
+| `providedViewRange` | `string`                                                     | The range to use instead of `animationRange` when a container provides the view source, e.g. `"contain 0% contain 100%"` for `view-progress` triggers, else `""`. See [View source of a container](../core-concepts.md#view-source-of-a-container). |
 
 ### Example
 

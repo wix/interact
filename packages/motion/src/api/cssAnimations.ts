@@ -3,11 +3,18 @@ import type {
   AnimationDataForScrub,
   AnimationEffectAPI,
   AnimationOptions,
+  ScrubAnimationOptions,
   SequenceOptions,
   TriggerVariant,
 } from '../types';
 import { escapeCSSIdentifier, getJsEasingInCSS, normalizeKeyframes } from '../utils';
-import { getEffectsData, getRanges, getNamedEffect, isNotAScrubTrigger } from './common';
+import {
+  getEffectsData,
+  getRanges,
+  getProvidedViewOffsets,
+  getNamedEffect,
+  isNotAScrubTrigger,
+} from './common';
 
 function getAnimationAsCSS(
   data: {
@@ -82,10 +89,13 @@ function getCSSAnimation(
   const data = getEffectsData(animationsData, trigger, animationOptions.effectId, true);
   const isViewProgress = trigger?.trigger === 'view-progress';
 
+  const getRangeText = (effect: AnimationDataForScrub) => {
+    const { start, end } = getRanges(effect);
+    return `${start} ${end}`;
+  };
+
   return data.map((item, index) => {
-    const { start, end }: { start?: string; end?: string } = isViewProgress
-      ? getRanges(item.effect as AnimationDataForScrub)
-      : {};
+    const effect = item.effect as AnimationDataForScrub;
 
     return {
       part: item.part,
@@ -96,7 +106,11 @@ function getCSSAnimation(
       keyframes: normalizeKeyframes(item.effect.keyframes),
       id: item.id && `${item.id}-${index + 1}`,
       animationTimeline: isViewProgress ? `--${trigger?.id}` : '',
-      animationRange: start || end ? `${start} ${end}` : '',
+      animationRange: isViewProgress ? getRangeText(effect) : '',
+      // replaces `animationRange` when the target's container provides its view source
+      providedViewRange: isViewProgress
+        ? getRangeText(getProvidedViewOffsets(effect, animationOptions as ScrubAnimationOptions))
+        : '',
     };
   });
 }
