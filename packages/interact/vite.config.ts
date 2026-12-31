@@ -23,6 +23,9 @@ export default defineConfig(({ command }) => {
         external: ['react', 'react-dom'],
         output: {
           entryFileNames: '[format]/[name].js',
+          // The entries share one chunk. Without a name it gets a content hash, so a page that
+          // preloads it from a CDN would need a new URL with every release.
+          chunkFileNames: '[format]/chunks/[name].js',
           compact: true,
         },
       },
