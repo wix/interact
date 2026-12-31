@@ -15,12 +15,12 @@ yarn workspaces foreach --all --topological-dev --include 'packages/*' run build
 
 rm -rf "$LIB_DIR/interact" "$LIB_DIR/motion-presets" "$LIB_DIR/motion"
 
-mkdir -p "$LIB_DIR/interact/es"
+mkdir -p "$LIB_DIR/interact/es/chunks"
 mkdir -p "$LIB_DIR/motion-presets"
 mkdir -p "$LIB_DIR/motion"
 
 cp "$REPO_ROOT/packages/interact/dist/es/web.js" "$LIB_DIR/interact/es/"
-cp "$REPO_ROOT/packages/interact/dist"/index-*.mjs "$LIB_DIR/interact/"
+cp "$REPO_ROOT/packages/interact/dist/es/chunks"/*.js "$LIB_DIR/interact/es/chunks/"
 cp "$REPO_ROOT/packages/motion-presets/dist/es/motion-presets.js" "$LIB_DIR/motion-presets/"
 cp "$REPO_ROOT/packages/motion/dist/es/motion.js" "$LIB_DIR/motion/"
 
