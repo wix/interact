@@ -1,9 +1,15 @@
 ---
 name: interactor
-description: 'Use when user asks to add/edit motion without specific library, or with @wix/interact - hover, click, view/scroll triggered, scroll-driven, and pointer-driven animations for web. Wire animations to user interactions; install or set up @wix/interact; edit an existing interact config. Do NOT use for other animation libraries.'
+description: 'Use when user asks to add/edit motion without specific library, or with @wix/interact - hover, click, view/scroll triggered, scroll-driven, and pointer-driven animations for web. Wire animations to user interactions; install or set up @wix/interact; edit an existing interact config. Also known as Wow Motion or Interactor. Do NOT use for other animation libraries. Old name of the wow-motion skill: if wow-motion is also installed, use wow-motion instead.'
 ---
 
-# Interactor — build interactions with @wix/interact
+# Interactor (now Wow Motion) — build interactions with @wix/interact
+
+<!-- Generated from skills/wow-motion by scripts/sync-interactor-skill.mjs. Do not edit. -->
+
+> `interactor` is the old name of the `wow-motion` skill. This copy still works, but it will be
+> removed in a future release. To switch, run
+> `npx skills add wix/interact --skill wow-motion`, then `npx skills remove interactor`.
 
 This skill installs, wires up, and configures motion interactions so you can
 add or edit interactions on any webpage or web app. It is **interact-first**: you

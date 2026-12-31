@@ -62,6 +62,9 @@ jobs:
       - name: Format
         run: yarn format:check
 
+      - name: Verify generated skill copy
+        run: yarn check:skills
+
       - name: Test
         run: yarn test
 

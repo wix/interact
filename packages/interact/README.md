@@ -19,32 +19,41 @@ Declarative, configuration-driven interaction library — web-native, AI-ready, 
 - **Preset ecosystem** — Plug in [`@wix/motion-presets`](https://github.com/wix/interact/tree/master/packages/motion-presets) for 63 ready-made effects.
 - **Accessible** — `click` and `hover` respond to keyboard and focus by default, and every effect respects `prefers-reduced-motion` through [`reducedMotionPolicy`](#reduced-motion)
 
-## Coding-agent skill: Interactor
+## Wow Motion: the coding-agent skill for Interact
 
-Working with an AI coding agent (Claude Code, Cursor, and others)? Install the **Interactor** skill so your agent can install, wire up, and configure `@wix/interact` for you — creating beautiful interactions and validating them before shipping.
+**Describe the motion. Your agent builds it.** Wow Motion teaches your AI coding agent (Claude Code, Cursor, Codex, and others) to install, wire up, and configure `@wix/interact`, and to validate interactions before shipping.
 
 ### Install
 
 Install it via the [`skills`](https://www.npmjs.com/package/skills) CLI (runs through `npx`, nothing to install globally):
 
 ```bash
-npx skills add wix/interact               # add to the current project
-npx skills add wix/interact --global     # or install for every project
+npx skills add wix/interact --skill wow-motion           # add to the current project
+npx skills add wix/interact --skill wow-motion --global  # or install for every project
 ```
 
 Run interactively, the CLI prompts for the agent and scope; pass `-a cursor` (also `claude-code`, `opencode`, or `-a '*'` for all) to pick up-front.
 
 ### Use it
 
-In **Cursor** or **Claude Code**, invoke the skill from chat with `/interactor` and describe what you want:
+In **Cursor** or **Claude Code**, run Wow Motion from chat with `/wow-motion` and describe what you want:
 
 ```
-/interactor fade the hero in when it scrolls into view
-/interactor stagger these cards in on entrance
-/interactor add a subtle 3D tilt toward the cursor on the product cards
+/wow-motion fade the hero in when it scrolls into view
+/wow-motion stagger these cards in on entrance
+/wow-motion add a subtle 3D tilt toward the cursor on the product cards
 ```
 
 The agent follows the skill workflow: detects your stack (React, Web Components, or vanilla JS), installs packages if needed, generates an `InteractConfig`, validates it with `@wix/interact-validate`, and injects `generate()` CSS.
+
+### Moving from Interactor
+
+Already using **Interactor**? It is the same skill under its old name. It still works and stays in sync for now, but it will be removed in a future release. To switch:
+
+```bash
+npx skills add wix/interact --skill wow-motion
+npx skills remove interactor
+```
 
 ## Install
 

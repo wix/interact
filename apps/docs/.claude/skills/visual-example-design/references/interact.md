@@ -1,6 +1,6 @@
 # Interact wiring
 
-Load the interactor skill for anything non-trivial. The house pattern:
+Load the wow-motion skill for anything non-trivial. The house pattern:
 
 ```js
 import { Interact, generate } from 'https://esm.sh/@wix/interact@2.8.8/web';

@@ -38,39 +38,59 @@ Web-native animation and interaction libraries — declarative, AI-ready, framew
 @wix/splittext (standalone — pairs with @wix/motion for staggered animations)
 ```
 
-## Coding-agent skill: Interactor
+## Wow Motion: the coding-agent skill for Interact
 
-Building with Interact through an AI coding agent (Claude Code, Cursor, and others)? Install the **Interactor** skill — it teaches your agent to install, wire up, and configure `@wix/interact` end to end, and validate before shipping.
+**Describe the motion. Your agent builds it.** Wow Motion teaches your AI coding agent (Claude Code, Cursor, Codex, and others) to add hover, click, scroll, and pointer animations with `@wix/interact`, from install to validated config.
 
 ### Install
 
 Install it with the [`skills`](https://www.npmjs.com/package/skills) CLI — nothing to install globally, it runs through `npx`:
 
 ```bash
-# Add to the current project (e.g. ./.claude/skills/interactor for Claude Code)
-npx skills add wix/interact
+# Add to the current project (e.g. ./.claude/skills/wow-motion for Claude Code)
+npx skills add wix/interact --skill wow-motion
 
-# ...or install for every project (e.g. ~/.cursor/skills/interactor)
-npx skills add wix/interact --global
+# ...or install for every project (e.g. ~/.cursor/skills/wow-motion)
+npx skills add wix/interact --skill wow-motion --global
 ```
 
 Run interactively, the CLI detects your installed agents and asks which to target; pass `-a` to pick up-front (and for use in scripts):
 
 ```bash
-npx skills add wix/interact -a cursor        # also: -a claude-code, -a opencode, -a '*' for all
+npx skills add wix/interact --skill wow-motion -a cursor        # also: -a claude-code, -a opencode, -a '*' for all
+```
+
+Or paste this into your coding agent and let it do the setup:
+
+```text
+Install the Wow Motion skill for @wix/interact in this project:
+
+1. From the project root, run: npx -y skills add wix/interact --skill wow-motion -y
+2. Find the installed wow-motion/SKILL.md (under .agents/skills/ or .claude/skills/) and read it.
+3. Follow its Install and Integrate steps to set up @wix/interact for this project's stack.
+4. Tell me what you set up, then ask me what I'd like to animate.
 ```
 
 ### Use it
 
-In **Cursor** or **Claude Code**, invoke the skill from chat with `/interactor` and describe what you want:
+In **Cursor** or **Claude Code**, run Wow Motion from chat with `/wow-motion` and describe what you want:
 
 ```
-/interactor fade the hero in when it scrolls into view
-/interactor stagger these cards in on entrance
-/interactor add a subtle 3D tilt toward the cursor on the product cards
+/wow-motion fade the hero in when it scrolls into view
+/wow-motion stagger these cards in on entrance
+/wow-motion add a subtle 3D tilt toward the cursor on the product cards
 ```
 
 The agent follows the skill workflow: detects your stack (React, Web Components, or vanilla JS), installs `@wix/interact` and `@wix/motion-presets` if needed, generates an `InteractConfig`, validates it with `@wix/interact-validate`, and injects `generate()` CSS.
+
+### Moving from Interactor
+
+Already using **Interactor**? It is the same skill under its old name. It still works and stays in sync for now, but it will be removed in a future release. To switch:
+
+```bash
+npx skills add wix/interact --skill wow-motion
+npx skills remove interactor
+```
 
 ## Quick Start
 
