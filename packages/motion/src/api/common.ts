@@ -4,6 +4,7 @@ import type {
   AnimationOptions,
   MeasureCallback,
   RangeOffset,
+  ScrubAnimationOptions,
   TimeAnimationOptions,
   TriggerVariant,
   UnitLengthPercentage,
@@ -60,6 +61,47 @@ function getRanges(effect: AnimationDataForScrub) {
   return {
     start: getRange(effect.startOffset!, effect.startOffsetAdd),
     end: getRange(effect.endOffset!, effect.endOffsetAdd, true),
+  };
+}
+
+const VIEW_SOURCE_ATTRIBUTE = 'data-motion-view-source';
+
+// A container can name another element by its id, whose place on the page drives the view-progress animations inside the
+// container, e.g. for panels that share one place in a sticky stage and are each shown for a part of the scroll.
+function getProvidedViewSource(
+  target: Element | null,
+  trigger: Partial<TriggerVariant> & { element?: HTMLElement },
+): HTMLElement | null {
+  // a source other than the target was chosen by the config, so it's kept
+  if (!target || target !== (trigger.element || getElement(trigger.componentId!))) {
+    return null;
+  }
+
+  const id = target.closest(`[${VIEW_SOURCE_ATTRIBUTE}]`)?.getAttribute(VIEW_SOURCE_ATTRIBUTE);
+  return getElement(id || null, target.ownerDocument);
+}
+
+// An effect's range on a provided view source is the same part of the time that the source covers the viewport.
+// The added lengths make up for the target's own movement on the page, so they are left out.
+function getProvidedViewOffsets(
+  effect: AnimationDataForScrub,
+  { startOffset, endOffset }: ScrubAnimationOptions,
+): AnimationDataForScrub {
+  const toContain = (
+    { name, offset }: RangeOffset,
+    authoredName: RangeOffset['name'],
+  ): RangeOffset => ({
+    name: 'contain',
+    // presets can turn a `contain` range into an `entry-crossing` one, whose percentages count down
+    offset:
+      authoredName === 'contain' && name !== 'contain' && offset?.unit === 'percentage'
+        ? { ...offset, value: 100 - offset.value }
+        : offset,
+  });
+
+  return {
+    startOffset: toContain(effect.startOffset || startOffset!, startOffset?.name),
+    endOffset: toContain(effect.endOffset || endOffset!, endOffset?.name || startOffset?.name),
   };
 }
 
@@ -161,4 +203,6 @@ export {
   getDirection,
   getLength,
   getRanges,
+  getProvidedViewSource,
+  getProvidedViewOffsets,
 };

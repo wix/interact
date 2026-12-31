@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>View Source of a Container</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <style>
+      .story {
+        timeline-scope: --first-step, --second-step;
+      }
+
+      .stage {
+        position: sticky;
+        top: 0;
+        height: 100vh;
+      }
+
+      /* All panels share one place in the stage */
+      .panel {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 24px;
+      }
+
+      .step {
+        height: 300vh;
+      }
+
+      /* The first step starts with the stage */
+      .stage + .step {
+        margin-top: -100vh;
+      }
+
+      #first-step {
+        view-timeline: --first-step;
+      }
+
+      #second-step {
+        view-timeline: --second-step;
+      }
+    </style>
+  </head>
+  <body>
+    <nav class="fixture-nav">
+      <strong>View Source Fixture</strong>
+      <a href="./index.html">← Back</a>
+    </nav>
+
+    <div class="story">
+      <div class="stage">
+        <div
+          class="panel"
+          data-motion-view-source="first-step"
+          style="--motion-view-source: --first-step"
+        >
+          <div id="first-panel-waapi" class="fixture-box">1 WAAPI</div>
+          <div id="first-panel-css" class="fixture-box">1 CSS</div>
+        </div>
+        <div
+          class="panel"
+          data-motion-view-source="second-step"
+          style="--motion-view-source: --second-step"
+        >
+          <div id="second-panel-waapi" class="fixture-box">2 WAAPI</div>
+          <div id="second-panel-css" class="fixture-box">2 CSS</div>
+        </div>
+      </div>
+
+      <!-- Each step is the part of the page scroll that its panel is shown for -->
+      <div id="first-step" class="step"></div>
+      <div id="second-step" class="step"></div>
+    </div>
+
+    <script type="module" src="./view-source.ts"></script>
+  </body>
+</html>

@@ -3,7 +3,7 @@ import { registerEffects } from '@wix/motion';
 import { getKeyframeSlots } from '../src/core/css';
 import { Interact } from '../src/core/Interact';
 import { generate, _generate, DEFAULT_INITIAL } from '../src/core/css';
-import type { InteractConfig, CSSRuleData } from '../src/types';
+import type { InteractConfig, CSSRuleData, GenerateOptions } from '../src/types';
 
 describe('css.generate', () => {
   describe('filtering logic', () => {
@@ -2000,6 +2000,90 @@ describe('css._generate', () => {
 
       expect(css).not.toContain('timeline-scope');
     });
+
+    describe('view source provided by a container', () => {
+      const ranged = (effectId: string) => ({
+        ...scrub(effectId),
+        rangeStart: { name: 'entry' as const, offset: { value: 20, unit: 'percentage' as const } },
+        rangeEnd: { name: 'exit' as const, offset: { value: 80, unit: 'percentage' as const } },
+      });
+      const providedRulesOf = (config: InteractConfig, options?: GenerateOptions) =>
+        _generate(config, options).cssRules.filter(({ within }) => within);
+
+      it('is followed by an effect on its own source, in a rule after the one for the source', () => {
+        const { cssRules } = _generate({
+          interactions: [{ key: 'a', trigger: 'viewProgress', effects: [ranged('in')] }],
+        });
+        const [rule, providedRule] = cssRules.filter(({ declarations }) =>
+          declarations.some(({ name }) => isTimelineProp(name)),
+        );
+
+        expect(rule.within).toBeUndefined();
+        expect(rule.declarations).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ name: '--anm-tmln-0', value: '--trigger-0' }),
+            expect.objectContaining({ name: '--anm-rng-0', value: 'entry 20% exit 80%' }),
+          ]),
+        );
+        expect(providedRule).toEqual({
+          key: rule.key,
+          childSelector: rule.childSelector,
+          media: rule.media,
+          selectorCondition: rule.selectorCondition,
+          within: '[data-motion-view-source]',
+          declarations: [
+            { name: '--anm-tmln-0', value: 'var(--motion-view-source, --trigger-0)' },
+            { name: '--anm-rng-0', value: 'contain 20% contain 80%' },
+          ],
+        });
+      });
+
+      it('is not followed by effects on other elements or of other triggers', () => {
+        const rules = providedRulesOf({
+          interactions: [
+            { key: 'a', trigger: 'viewProgress', effects: [{ ...ranged('other'), key: 'b' }] },
+            { key: 'a', trigger: 'click', effects: [{ ...scrub('click'), duration: 100 }] },
+          ],
+        });
+
+        expect(rules).toEqual([]);
+      });
+
+      it('is followed by each effect in its own list entry, under its conditions', () => {
+        const rules = providedRulesOf({
+          conditions: { desktop: { type: 'media', predicate: 'min-width: 1024px' } },
+          interactions: [
+            { key: 'a', trigger: 'viewProgress', effects: [ranged('in')] },
+            {
+              key: 'a',
+              trigger: 'viewProgress',
+              effects: [{ ...ranged('out'), conditions: ['desktop'] }],
+            },
+          ],
+        });
+
+        expect(rules.map(({ declarations }) => declarations[0])).toEqual([
+          { name: '--anm-tmln-0', value: 'var(--motion-view-source, --trigger-0)' },
+          { name: '--anm-tmln-1', value: 'var(--motion-view-source, --trigger-1)' },
+        ]);
+        expect(rules.map(({ media }) => !!media?.includes('min-width: 1024px'))).toEqual([
+          false,
+          true,
+        ]);
+      });
+
+      it('is followed with the names of each config when there are several', () => {
+        const [rule] = providedRulesOf(
+          { interactions: [{ key: 'a', trigger: 'viewProgress', effects: [ranged('in')] }] },
+          { configIndex: 1 },
+        );
+
+        expect(rule.declarations).toEqual([
+          { name: '--anm-tmln-c1-0', value: 'var(--motion-view-source, --trigger-c1-0)' },
+          { name: '--anm-rng-c1-0', value: 'contain 20% contain 80%' },
+        ]);
+      });
+    });
   });
 
   describe('multiple configs (configIndex option)', () => {
@@ -2137,6 +2221,9 @@ describe('css._generate', () => {
       expect(listsRule).toContain(
         '[data-interact-key="a"] > :first-child, [data-interact-key="a"] [data-motion-part~="MEDIA_WRAPPER"], [data-interact-key="a"] [data-motion-part~="MEDIA"] {',
       );
+      expect(
+        cssRules.filter(({ within }) => within).map(({ childSelector }) => childSelector),
+      ).toEqual(['[data-motion-part~="MEDIA_WRAPPER"]', '[data-motion-part~="MEDIA"]']);
     });
   });
 

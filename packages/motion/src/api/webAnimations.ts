@@ -19,6 +19,8 @@ import {
   mutate,
   mutateAfterMeasure,
   getRanges,
+  getProvidedViewSource,
+  getProvidedViewOffsets,
   getNamedEffect,
   getEffectsData,
   isNotAScrubTrigger,
@@ -117,13 +119,14 @@ function getWebAnimation(
 
   let timeline: typeof window.ViewTimeline | undefined;
   const isViewProgress = trigger?.trigger === 'view-progress';
+  const providedViewSource = isViewProgress ? getProvidedViewSource(element, trigger) : null;
 
   // if this is a ScrubAnimation with view-progress trigger and the browser supports the ViewTimeline API
   if (isViewProgress && window.ViewTimeline) {
     // generate the timeline object
     // @ts-expect-error
     timeline = new ViewTimeline({
-      subject: trigger.element || getElement(trigger.componentId!),
+      subject: providedViewSource || trigger.element || getElement(trigger.componentId!),
     });
   }
 
@@ -166,12 +169,18 @@ function getWebAnimation(
 
     // if this is a ScrubAnimation with view-progress trigger and the browser supports the ViewTimeline API
     if (isViewProgress) {
+      // only called after measurements and mutations, since the ranges of a preset can depend on them
+      const getOffsets = () =>
+        providedViewSource
+          ? getProvidedViewOffsets(effect, animationOptions as ScrubAnimationOptions)
+          : (effect as AnimationDataForScrub);
+
       if (timeline) {
         // set the ranges for the animation after measurements and mutations
         mutateAfterMeasure(() => {
           // An effect with a missing target throws on a CSS-text range, and there is nothing to animate anyway.
           if (effectTarget) {
-            const { start, end } = getRanges(effect as AnimationDataForScrub);
+            const { start, end } = getRanges(getOffsets());
             animations[index] = setViewProgressRanges(animation, start, end);
           }
 
@@ -182,19 +191,20 @@ function getWebAnimation(
 
         // set the ranges for the animation after measurements and mutations
         mutateAfterMeasure(() => {
-          const startOffsetToWrite = (effect as AnimationDataForScrub).startOffset || startOffset;
-          const endOffsetToWrite = (effect as AnimationDataForScrub).endOffset || endOffset;
+          const offsets = getOffsets();
+          const startOffsetToWrite = offsets.startOffset || startOffset;
+          const endOffsetToWrite = offsets.endOffset || endOffset;
 
           Object.assign(animation, {
             start: {
               name: startOffsetToWrite!.name,
               offset: startOffsetToWrite!.offset?.value,
-              add: (effect as AnimationDataForScrub)!.startOffsetAdd,
+              add: offsets.startOffsetAdd,
             },
             end: {
               name: endOffsetToWrite!.name,
               offset: endOffsetToWrite!.offset?.value,
-              add: (effect as AnimationDataForScrub)!.endOffsetAdd,
+              add: offsets.endOffsetAdd,
             },
           });
         });

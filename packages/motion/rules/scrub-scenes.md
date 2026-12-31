@@ -96,7 +96,9 @@ interface ScrubScrollScene {
   (`../src/motion.ts:99-104`). Use these to align your own scroll-progress calculation to the same
   named range the animation was authored against.
 - **`viewSource`** — the element to observe: `trigger.element`, or the element resolved from
-  `trigger.componentId` via `getElementById`.
+  `trigger.componentId` via `getElementById`. When the target is its own trigger and a container
+  provides another view source, it's that element, and `start`/`end` are `contain` offsets — see
+  [View source of a container](./waapi.md#view-source-of-a-container).
 - **`ready`** — resolves once the animation's target has been measured/mutated (same `AnimationGroup.ready`
   promise underneath).
 - **`getProgress()`** — reads back `AnimationGroup.getProgress()` (0 if no computed timing yet).

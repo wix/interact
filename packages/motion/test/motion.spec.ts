@@ -170,6 +170,39 @@ const mockParallaxScrollPreset = {
   ]),
 };
 
+// like the presets with parallax, which write the range as `entry-crossing` percentages with added lengths
+const crossingRangeEffect = (options: any) => {
+  const toOffset = ({ name, offset: { value } }: any) => ({
+    name: 'entry-crossing',
+    offset: { value: name === 'contain' ? 100 - value : value, unit: 'percentage' },
+  });
+
+  return [
+    {
+      ...options,
+      name: 'crossing-range',
+      keyframes: [{ opacity: 0 }, { opacity: 1 }],
+      startOffset: toOffset(options.startOffset),
+      startOffsetAdd: `${options.startOffset.offset.value}vh`,
+      endOffset: toOffset(options.endOffset),
+      endOffsetAdd: `${options.endOffset.offset.value}vh`,
+    },
+  ];
+};
+
+const mockCrossingRangePreset = {
+  web: vi.fn(crossingRangeEffect),
+  style: vi.fn(crossingRangeEffect),
+  getNames: vi.fn(() => ['crossing-range']),
+};
+
+const getRangeOptions = (type: string, name: string, start = 0, end = 100) =>
+  ({
+    namedEffect: { type },
+    startOffset: { name, offset: { value: start, unit: 'percentage' } },
+    endOffset: { name, offset: { value: end, unit: 'percentage' } },
+  }) as AnimationOptions;
+
 const mockPokePreset = {
   web: vi.fn((options: AnimationOptions) => [
     {
@@ -187,6 +220,7 @@ registerEffects({
   BgPan: mockBgPanPreset,
   BgParts: mockBgPartsPreset,
   ParallaxScroll: mockParallaxScrollPreset,
+  CrossingRange: mockCrossingRangePreset,
   Poke: mockPokePreset,
   CustomMouse,
   BlobMouse,
@@ -303,6 +337,41 @@ describe('motion.ts', () => {
 
         expect(result[0].animationRange).toContain('entry 20%');
         expect(result[0].animationRange).toContain('exit 80%');
+      });
+
+      test.each([
+        ['FadeScroll', 'entry', 'entry 20% entry 80%'],
+        [
+          'CrossingRange',
+          'cover',
+          'entry-crossing calc(20% + 20vh) entry-crossing calc(80% + 80vh)',
+        ],
+        [
+          'CrossingRange',
+          'contain',
+          'entry-crossing calc(80% + 20vh) entry-crossing calc(20% + 80vh)',
+        ],
+      ])(
+        'should add the range on a view source provided by a container (%s, %s)',
+        (type, name, animationRange) => {
+          const [result] = getCSSAnimation(null, getRangeOptions(type, name, 20, 80), {
+            id: 'view-timeline-1',
+            trigger: 'view-progress',
+            componentId: '',
+          });
+
+          expect(result).toMatchObject({
+            animationTimeline: '--view-timeline-1',
+            animationRange,
+            providedViewRange: 'contain 20% contain 80%',
+          });
+        },
+      );
+
+      test('should not return ranges for other triggers', () => {
+        const [result] = getCSSAnimation(null, getRangeOptions('FadeScroll', 'cover'));
+
+        expect(result).toMatchObject({ animationRange: '', providedViewRange: '' });
       });
 
       test('should generate correct animation IDs', () => {
@@ -514,6 +583,7 @@ describe('motion.ts', () => {
           id: 'test-element',
           querySelector: vi.fn(),
           matches: vi.fn(),
+          closest: vi.fn(() => null),
           getAnimations: vi.fn(() => []),
           ownerDocument: document,
           getAttribute: vi.fn(),
@@ -792,6 +862,103 @@ describe('motion.ts', () => {
         expect(mockAnimationGroup.animations[0].timeline).toBe(mockViewTimeline);
 
         (AnimationGroup as Mock).mockRestore();
+      });
+
+      describe('view source provided by a container', () => {
+        let source: HTMLElement;
+        let otherSource: HTMLElement;
+        let container: HTMLElement;
+        let target: HTMLElement;
+
+        const animate = async (options: AnimationOptions, triggerElement = target) => {
+          const { AnimationGroup } = await import('../src/AnimationGroup');
+          (AnimationGroup as Mock).mockImplementation(function (animations: any) {
+            mockAnimationGroup.animations = animations;
+            return mockAnimationGroup;
+          });
+
+          getWebAnimation(target, options, { element: triggerElement, trigger: 'view-progress' });
+
+          (AnimationGroup as Mock).mockRestore();
+          return mockAnimationGroup.animations[0];
+        };
+
+        beforeEach(() => {
+          source = document.createElement('section');
+          otherSource = document.createElement('section');
+          container = document.createElement('div');
+          target = document.createElement('div');
+          container.append(target);
+          container.setAttribute('data-motion-view-source', 'source');
+
+          const elements: Record<string, HTMLElement> = { source, 'other-source': otherSource };
+          (document.getElementById as Mock).mockImplementation((id) => elements[id] || null);
+        });
+
+        test.each([
+          ['FadeScroll', 'entry'],
+          ['CrossingRange', 'cover'],
+          ['CrossingRange', 'contain'],
+        ])('should follow the source while it covers the viewport (%s, %s)', async (type, name) => {
+          const animation = await animate(getRangeOptions(type, name, 20, 80));
+
+          expect(animation.timeline.subject).toBe(source);
+          expect(animation.rangeStart).toBe('contain 20%');
+          expect(animation.rangeEnd).toBe('contain 80%');
+        });
+
+        test.each([
+          ['FadeScroll', 'entry'],
+          ['CrossingRange', 'cover'],
+          ['CrossingRange', 'contain'],
+        ])('should use the same range without ViewTimeline (%s, %s)', async (type, name) => {
+          delete (globalThis as any).ViewTimeline;
+
+          const animation = await animate(getRangeOptions(type, name, 20, 80));
+
+          expect(animation.start).toEqual({ name: 'contain', offset: 20, add: undefined });
+          expect(animation.end).toEqual({ name: 'contain', offset: 80, add: undefined });
+        });
+
+        test('should follow the source of the closest container', async () => {
+          const outerContainer = document.createElement('div');
+          outerContainer.setAttribute('data-motion-view-source', 'other-source');
+          outerContainer.append(container);
+
+          const animation = await animate(getRangeOptions('FadeScroll', 'cover'));
+
+          expect(animation.timeline.subject).toBe(source);
+        });
+
+        test('should follow the source of a container that is the target itself', async () => {
+          target.setAttribute('data-motion-view-source', 'other-source');
+
+          const animation = await animate(getRangeOptions('FadeScroll', 'cover'));
+
+          expect(animation.timeline.subject).toBe(otherSource);
+        });
+
+        test('should keep a trigger that is not the target', async () => {
+          const trigger = document.createElement('div');
+          container.append(trigger);
+
+          const animation = await animate(getRangeOptions('CrossingRange', 'cover'), trigger);
+
+          expect(animation.timeline.subject).toBe(trigger);
+          expect(animation.rangeEnd).toBe('entry-crossing calc(100% + 100vh)');
+        });
+
+        test.each(['missing', ''])(
+          'should follow the target when there is no element with the id "%s"',
+          async (id) => {
+            container.setAttribute('data-motion-view-source', id);
+
+            const animation = await animate(getRangeOptions('CrossingRange', 'cover'));
+
+            expect(animation.timeline.subject).toBe(target);
+            expect(animation.rangeEnd).toBe('entry-crossing calc(100% + 100vh)');
+          },
+        );
       });
 
       test('should not set animation ranges for view-progress when the part element is missing', async () => {
@@ -2253,6 +2420,34 @@ describe('motion.ts', () => {
         expect(utils.getJsEasing).toHaveBeenCalledWith('easeOut');
 
         getWebAnimationSpy.mockRestore();
+      });
+
+      test('should create scroll scenes on the view source provided by a container', async () => {
+        const container = document.createElement('div');
+        const target = document.createElement('div');
+        const otherTrigger = document.createElement('div');
+        container.setAttribute('data-motion-view-source', 'view-source');
+        container.append(target, otherTrigger);
+
+        const { AnimationGroup } = await import('../src/AnimationGroup');
+        (AnimationGroup as Mock).mockImplementation(function (_: any) {
+          mockAnimationGroup.animations = mockAnimations;
+          return mockAnimationGroup;
+        });
+
+        const [scene] = getScrubScene(target, getRangeOptions('ParallaxScroll', 'cover'), {
+          trigger: 'view-progress',
+          element: target,
+        }) as any[];
+        const [otherScene] = getScrubScene(target, getRangeOptions('ParallaxScroll', 'cover'), {
+          trigger: 'view-progress',
+          element: otherTrigger,
+        }) as any[];
+
+        expect(scene.viewSource).toBe(mockViewSource);
+        expect(otherScene.viewSource).toBe(otherTrigger);
+
+        (AnimationGroup as Mock).mockRestore();
       });
 
       test('should create scroll scenes with start/end getters', async () => {

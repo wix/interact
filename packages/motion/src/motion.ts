@@ -17,7 +17,7 @@ import { getEasing, getJsEasing } from './utils';
 import { getWebAnimation } from './api/webAnimations';
 import { getCSSAnimation } from './api/cssAnimations';
 import { prepareAnimation } from './api/prepare';
-import { getElement, getNamedEffect, getTargetParts } from './api/common';
+import { getElement, getNamedEffect, getProvidedViewSource, getTargetParts } from './api/common';
 
 function getElementCSSAnimation(
   target: HTMLElement | string | null,
@@ -92,7 +92,11 @@ function getScrubScene(
 
   if (trigger.trigger === 'view-progress' && !window.ViewTimeline) {
     // TODO(ameerf): consider doing this only for bgscrub to not affect the other scroll effects
-    const viewSource = trigger.element || getElement(trigger.componentId!);
+    const targetElement = typeof target === 'string' ? getElement(target) : target;
+    const viewSource =
+      getProvidedViewSource(targetElement, trigger) ||
+      trigger.element ||
+      getElement(trigger.componentId!);
     const { ready } = animation as AnimationGroup;
 
     return (animation as AnimationGroup).animations.map((partialAnimation) => {

@@ -51,6 +51,7 @@ function getCSSAnimation(
   id: string | undefined;
   animationTimeline: string;
   animationRange: string;
+  providedViewRange: string;
 }>;
 ```
 
@@ -80,6 +81,7 @@ one per `part`.
 | `id`                | `${effectId}-${index + 1}` if the animation options had an `effectId`, else `undefined`. For tracking the descriptor back to its source effect — not itself required in the emitted CSS.                                                                                                                                                                                                                 |
 | `animationTimeline` | `--${trigger.id}` when `trigger.trigger === 'view-progress'`, else `''` — apply as `animation-timeline`.                                                                                                                                                                                                                                                                                                 |
 | `animationRange`    | e.g. `"cover 0% cover 100%"` for `view-progress`, else `''` — apply as `animation-range`.                                                                                                                                                                                                                                                                                                                |
+| `providedViewRange` | The range to use instead of `animationRange` when a container provides the view source, e.g. `"contain 0% contain 100%"` for `view-progress` triggers, else `""`. See [View source of a container](./waapi.md#view-source-of-a-container).                                                                                                                                                               |
 
 ## Sequence Stagger in CSS
 

@@ -88,6 +88,23 @@ The trigger is the third argument to `getWebAnimation()` / `getScrubScene()`:
 
 If you're using `@wix/interact`, its bundled scroll polyfill, [`fizban`](https://github.com/wix-incubator/fizban), automates driving the polyfill path.
 
+### View source of a container
+
+When several panels share one place in a `position: sticky` stage, an element's own position can't tell which part of the scroll its panel is shown for. The panel can name another element to follow instead:
+
+```html
+<div class="story" style="timeline-scope: --step-1, --step-2">
+  <div class="stage">
+    <div data-motion-view-source="step-1" style="--motion-view-source: --step-1">First panel</div>
+    <div data-motion-view-source="step-2" style="--motion-view-source: --step-2">Second panel</div>
+  </div>
+  <div id="step-1" style="view-timeline: --step-1; height: 300vh"></div>
+  <div id="step-2" style="view-timeline: --step-2; height: 300vh"></div>
+</div>
+```
+
+`getWebAnimation()` and `getScrubScene()` read the `id` in `data-motion-view-source`. CSS can't, so CSS animations use the timeline name in `--motion-view-source`, with the descriptor's `providedViewRange`. Animations whose trigger is their own target then run while the named element covers the viewport (the `contain` range), at the percentages they were authored with. Animations with another trigger aren't affected.
+
 ## Easing system
 
 `getEasing` and `getJsEasing` are exported from `@wix/motion`:

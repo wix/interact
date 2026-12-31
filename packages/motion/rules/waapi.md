@@ -72,6 +72,30 @@ function getWebAnimation(
   is written directly onto each `Animation` object. This is the data `getScrubScene` reads to build
   `ScrubScrollScene[]` — see `./scrub-scenes.md`.
 
+### View source of a container
+
+Panels that share one place in a `position: sticky` stage have the same position on the page, so an element's
+own `ViewTimeline` can't tell which part of the scroll its panel is shown for. A container can name another
+element whose place on the page drives the `view-progress` animations inside it:
+
+```html
+<div data-motion-view-source="step-2" style="--motion-view-source: --step-2">…</div>
+<!-- elsewhere on the page, as tall as the scroll that the container is shown for -->
+<div id="step-2" style="view-timeline: --step-2"></div>
+```
+
+- **`data-motion-view-source`** — the `id` of the view source. `getWebAnimation` and `getScrubScene` read it
+  when they are called, from the target or its closest ancestor with the attribute.
+- **`--motion-view-source`** — the name of the view source's timeline, for CSS animations. Set
+  `animation-timeline: var(--motion-view-source, <animationTimeline>)` and
+  `animation-range: <providedViewRange>` from the `getCSSAnimation` descriptor. The name must be in scope: put
+  `timeline-scope` on a common ancestor of the container and the view source.
+- **Only for a target that is its own trigger.** A `trigger.element`/`trigger.componentId` other than the
+  target is kept, and so is the target itself when no element has the `id`.
+- **The range becomes `contain`** — the authored percentages, over the scroll that the view source covers the
+  viewport for (or is fully inside it, if it's shorter). `startOffsetAdd`/`endOffsetAdd` are left out: presets
+  add them to make up for the target's own movement on the page.
+
 ## `TimeAnimationOptions`
 
 Used when `trigger` is omitted (time-based). `duration`/`delay`/`endDelay` are **milliseconds**.

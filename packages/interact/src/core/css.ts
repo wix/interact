@@ -51,6 +51,8 @@ import {
   SCROLL_STATE_STYLE_TERM,
   SCROLL_TIMELINE_SUPPORTS,
   TRIGGER_PLAY_STATE,
+  VIEW_SOURCE,
+  VIEW_SOURCE_CONTAINER,
 } from './cssUtils';
 import type { ContainerQueryFeature, ListKind, ListSlots } from './cssUtils';
 import { effectToAnimationOptions } from '../handlers/utilities';
@@ -152,6 +154,8 @@ type GenerateContext = {
   configIndex?: number;
   // of the interaction being parsed
   scrollState?: ScrollStateCSS;
+  // the source of the viewProgress interaction being parsed
+  viewProgressSource?: TargetContext;
   // shared by the config's scrollState interactions, by their scroller, axis and offset (and source for triggers)
   scrollStateHosts: Map<string, ScrollStateHost>;
   scrollThresholds: Map<string, string>;
@@ -597,6 +601,7 @@ function triggerToCSS(
     NO_SLOTS,
   );
   ctx.targetsMap.set(sourceHash, source);
+  ctx.viewProgressSource = source;
   visited.add(sourceHash);
 
   return {
@@ -793,6 +798,27 @@ function effectToCSS(
         } else {
           declarations.push(...animationDeclarations);
         }
+      }
+
+      // a target that is its own source follows the view source its container provides, if there is one
+      if (target === ctx.viewProgressSource && animations.length) {
+        rules.push({
+          ...scope,
+          childSelector: childOrPartSelector,
+          within: VIEW_SOURCE_CONTAINER,
+          declarations: [
+            {
+              name: customProps['animation-timeline'],
+              value: animations
+                .map(({ animationTimeline }) => `var(${VIEW_SOURCE}, ${animationTimeline})`)
+                .join(', '),
+            },
+            {
+              name: customProps['animation-range'],
+              value: animations.map(({ providedViewRange }) => providedViewRange).join(', '),
+            },
+          ],
+        });
       }
     });
   } else if (transition || transitionProperties) {
@@ -1095,6 +1121,7 @@ function parseInteraction(
     ),
   );
   ctx.scrollState = undefined;
+  ctx.viewProgressSource = undefined;
 
   // the effects tell which of the scroller's thresholds, triggers and container they use
   if (scrollState) {

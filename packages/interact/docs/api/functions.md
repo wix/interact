@@ -318,6 +318,17 @@ For `viewProgress` interactions, `generate()` emits `view-timeline` declarations
 
 A named view timeline is visible only to its source element and its descendants, so when an effect targets another element (e.g. a sibling of the source), `generate()` also adds the trigger's timeline name to a `:root { timeline-scope: ... }` rule.
 
+When an effect targets its own source, `generate()` adds a second rule for the case that the element is inside a container with a `data-motion-view-source` attribute. There the animation follows the timeline named in `--motion-view-source`, in its `contain` range:
+
+```css
+[data-interact-key='title']:where([data-motion-view-source], [data-motion-view-source] *) {
+  --anm-tmln-0: var(--motion-view-source, --trigger-0);
+  --anm-rng-0: contain 0% contain 100%;
+}
+```
+
+Use it for panels that share one place in a `position: sticky` stage, where an element's own position can't tell which part of the scroll its panel is shown for. Set both the attribute (the `id` of the element to follow, for the runtime) and the property (its `view-timeline` name) on the container, and put `timeline-scope` with that name on a common ancestor of the container and that element.
+
 ### Scroll-state CSS (scrollState)
 
 `generate()` renders a `scrollState` interaction in static CSS only where CSS can express it reliably. The rest is played by the runtime once `Interact.create()` runs — the generated CSS only holds those animations paused — and the runtime also takes over in browsers that lack the CSS features.
